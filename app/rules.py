@@ -1,0 +1,135 @@
+"""What counts as a valid expense. The model proposes; this decides."""
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from decimal import Decimal, InvalidOperation
+from zoneinfo import ZoneInfo
+
+INDIA = ZoneInfo("Asia/Kolkata")
+MAX_RUPEES = 1_000_000
+MAX_ITEM = 60
+MAX_CATEGORY = 30
+OTHER = "other"
+
+# key -> what belongs there (used in the model's instructions)
+CATEGORIES = {
+    "chai_snacks": "chai, coffee, samosa, vada pav, pani puri, biscuits, paan",
+    "eating_out": "restaurant, dhaba, tiffin, thali, Swiggy or Zomato food",
+    "groceries": "kirana, ration, atta, dal, rice, oil, masala, Blinkit or DMart",
+    "vegetables_fruit": "sabzi, fruit, flowers from the mandi or thela",
+    "milk_dairy": "doodh, dahi, paneer, ghee, eggs",
+    "local_travel": "auto, rickshaw, bus, metro, local train, Ola, Uber, Rapido, parking, FASTag",
+    "fuel": "petrol, diesel, CNG, EV charging",
+    "trips": "train or flight tickets, hotel, holiday, yatra",
+    "recharge_internet": "mobile recharge, broadband, DTH",
+    "bijli_gas_water": "electricity bill, LPG cylinder, piped gas, water tanker",
+    "rent_society": "rent, society maintenance, repairs, plumber, electrician",
+    "house_help": "maid, cook, driver, dhobi, watchman, car wash",
+    "school_tuition": "school fees, tuition, coaching, books, stationery, uniform",
+    "health": "doctor, medicine, tests, hospital, gym, health insurance",
+    "clothes_shopping": "clothes, shoes, tailor, jewellery to wear, Myntra",
+    "home_items": "utensils, furniture, appliances, phone, electronics",
+    "puja_festivals": "puja samagri, temple, daan, Diwali, Holi, Eid, Christmas",
+    "gifts_shaadi": "shagun, wedding expenses, birthday gifts",
+    "family_support": "money sent home, parents, pocket money",
+    "emi_loans": "EMI, loan, credit card bill, money lent or repaid",
+    "savings_gold": "SIP, FD, RD, PPF, LIC, chit fund, gold bought to save",
+    "personal_care": "salon, barber, parlour, cosmetics",
+    "entertainment": "movie, OTT, cricket match, games, outing",
+    OTHER: "nothing above fits",
+}
+
+
+class InvalidAction(ValueError):
+    """The model or a form proposed something that must not be saved."""
+
+
+@dataclass(frozen=True)
+class Action:
+    type: str
+    entry_id: int | None
+    item: str | None
+    amount_paise: int | None
+    category: str | None
+    day: date | None
+    by_user: bool = False
+
+
+def today_india() -> date:
+    return datetime.now(INDIA).date()
+
+
+def week_start(day: date) -> date:
+    return day - timedelta(days=day.weekday())
+
+
+def _amount(value) -> int | None:
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        raise InvalidAction("amount")
+    try:
+        rupees = Decimal(str(value))
+    except InvalidOperation as error:
+        raise InvalidAction("amount") from error
+    if not rupees.is_finite() or not 0 < rupees <= MAX_RUPEES:
+        raise InvalidAction("amount")
+    paise = int((rupees * 100).to_integral_value())
+    if paise < 1:
+        raise InvalidAction("amount")
+    return paise
+
+
+def _day(value, today: date) -> date | None:
+    if value is None:
+        return None
+    try:
+        day = date.fromisoformat(value)
+    except (TypeError, ValueError) as error:
+        raise InvalidAction("date") from error
+    if day > today:
+        raise InvalidAction("future date")
+    return day
+
+
+def _category(value, named: bool, customs: list[str]) -> str | None:
+    name = " ".join(str(value or "").split())
+    if not name:
+        return None
+    if name in CATEGORIES:
+        return name
+    known = next((c for c in customs if c.casefold() == name.casefold()), None)
+    if known:
+        return known
+    return name[:MAX_CATEGORY] if named else OTHER
+
+
+def _one(raw: dict, allowed: set[int], customs: list[str], today: date) -> Action:
+    kind = raw.get("type")
+    if kind not in ("add", "change", "delete"):
+        raise InvalidAction("type")
+    entry_id = None
+    if kind != "add":
+        entry_id = raw.get("entry_id")
+        if entry_id not in allowed:
+            raise InvalidAction("unknown entry")
+    if kind == "delete":
+        return Action("delete", entry_id, None, None, None, None)
+
+    named = raw.get("user_named_category") is True
+    item = " ".join(str(raw.get("item") or "").split())[:MAX_ITEM] or None
+    amount = _amount(raw.get("amount"))
+    category = _category(raw.get("category"), named, customs)
+    day = _day(raw.get("date"), today)
+    by_user = named and category is not None
+
+    if kind == "add":
+        if item is None or amount is None:
+            raise InvalidAction("incomplete")
+        return Action("add", None, item, amount, category or OTHER, day or today, by_user)
+    if (item, amount, category, day) == (None, None, None, None):
+        raise InvalidAction("nothing to change")
+    return Action("change", entry_id, item, amount, category, day, by_user)
+
+
+def validate(raw: list[dict], allowed_ids: set[int], customs: list[str], today: date) -> list[Action]:
+    return [_one(action, allowed_ids, customs, today) for action in raw]

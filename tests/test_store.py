@@ -1,0 +1,106 @@
+from datetime import date
+
+import pytest
+
+from app.rules import Action
+from app.store import Store, UndoConflict
+
+DAY = date(2026, 12, 25)
+
+
+@pytest.fixture
+def store(tmp_path):
+    return Store(str(tmp_path / "t.db"))
+
+
+def add(item="auto", paise=12000, **over):
+    return Action(**{**dict(type="add", entry_id=None, item=item, amount_paise=paise,
+                            category="local_travel", day=DAY, by_user=False), **over})
+
+
+def edit(entry_id, **over):
+    return Action(**{**dict(type="change", entry_id=entry_id, item=None, amount_paise=None,
+                            category=None, day=None, by_user=False), **over})
+
+
+def test_visitor_round_trip(store):
+    token, list_id = store.create_visitor("hi-IN")
+    assert store.visitor(token) == (list_id, "hi-IN")
+    store.set_language(list_id, "ta-IN")
+    assert store.visitor(token) == (list_id, "ta-IN")
+    assert store.visitor("nope") is None
+    with open(store.path, "rb") as f:
+        assert token.encode() not in f.read()
+
+
+def test_undo_adds(store):
+    _, mine = store.create_visitor("hi-IN")
+    batch, changes = store.apply(mine, [add(), add("chai", 4000)], "r1")
+    assert len(changes) == 2
+    store.undo(mine, batch)
+    assert store.entries(mine, DAY) == []
+
+
+def test_undo_change_and_delete(store):
+    _, mine = store.create_visitor("hi-IN")
+    store.apply(mine, [add()], "r1")
+    entry = store.entries(mine, DAY)[0]
+    batch, changes = store.apply(mine, [edit(entry.id, amount_paise=15000)], "r2")
+    assert (changes[0].before.amount_paise, changes[0].after.amount_paise) == (12000, 15000)
+    store.undo(mine, batch)
+    assert store.entries(mine, DAY)[0].amount_paise == 12000
+    batch, _ = store.apply(mine, [edit(entry.id, type="delete")], "r3")
+    assert store.entries(mine, DAY) == []
+    store.undo(mine, batch)
+    assert store.entries(mine, DAY)[0].item == "auto"
+
+
+def test_batch_is_all_or_nothing_and_private(store):
+    _, mine = store.create_visitor("hi-IN")
+    _, other = store.create_visitor("hi-IN")
+    batch, _ = store.apply(other, [add()], "r1")
+    theirs = store.entries(other, DAY)[0]
+    with pytest.raises(KeyError):
+        store.apply(mine, [add("chai"), edit(theirs.id, amount_paise=1)], "r2")
+    assert store.entries(mine, DAY) == []
+    with pytest.raises(KeyError):
+        store.undo(mine, batch)
+
+
+def test_same_request_saves_once(store):
+    _, mine = store.create_visitor("hi-IN")
+    assert store.apply(mine, [add()], "r1") == store.apply(mine, [add()], "r1")
+    assert len(store.entries(mine, DAY)) == 1
+
+
+def test_undo_refuses_after_newer_edit(store):
+    _, mine = store.create_visitor("hi-IN")
+    first, _ = store.apply(mine, [add()], "r1")
+    entry = store.entries(mine, DAY)[0]
+    store.apply(mine, [edit(entry.id, amount_paise=15000)], "r2")
+    with pytest.raises(UndoConflict):
+        store.undo(mine, first)
+    assert store.entries(mine, DAY)[0].amount_paise == 15000
+
+
+def test_learned_and_custom_categories(store):
+    _, mine = store.create_visitor("hi-IN")
+    batch, _ = store.apply(mine, [add(category="Goa trip", by_user=True), add("chai")], "r1")
+    assert store.learned(mine) == {"auto": "Goa trip"}
+    assert store.customs(mine) == ["Goa trip"]
+    store.undo(mine, batch)
+    assert store.learned(mine) == {}
+
+
+def test_usage_limit_resets_daily(store):
+    assert [store.use("rec", "a", DAY, 2) for _ in range(3)] == [True, True, False]
+    assert store.use("rec", "a", date(2026, 12, 26), 2)
+
+
+def test_talk(store):
+    _, mine = store.create_visitor("hi-IN")
+    assert store.get_talk(mine) is None
+    store.set_talk(mine, {"question": "?"})
+    assert store.get_talk(mine) == {"question": "?"}
+    store.clear_talk(mine)
+    assert store.get_talk(mine) is None
