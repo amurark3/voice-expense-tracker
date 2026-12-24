@@ -123,3 +123,17 @@ def test_ask_with_a_time_limit_does_not_retry_past_it():
     Sarvam(client).ask([])
     assert client.calls[0]["request_options"] == {"timeout_in_seconds": 7.5, "max_retries": 0}
     assert client.calls[1]["request_options"] == {"max_retries": 0}
+
+
+class Refused(Exception):
+    def __init__(self, status_code):
+        self.status_code = status_code
+
+
+@pytest.mark.parametrize("error,retryable", [
+    (Refused(429), True), (Refused(500), True), (Refused(503), True),
+    (Refused(400), False), (Refused(None), False), (RuntimeError(), False)])
+def test_busy_errors_say_they_can_be_retried(error, retryable):
+    with pytest.raises(SarvamUnavailable) as caught:
+        Sarvam(Client(error=error)).ask([])
+    assert caught.value.retryable is retryable

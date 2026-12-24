@@ -10,7 +10,7 @@ from app.sarvam import SarvamUnavailable, connect
 from app.store import Entry
 
 TODAY = date(2026, 12, 25)
-PARALLEL = 8
+PARALLEL = 4
 BUSY_WAITS = (5, 15, 30)
 CUSTOMS = ["Goa trip"]
 ENTRIES = [
@@ -86,8 +86,12 @@ class Counting:
 
 
 def harmful(result: Understood, want: dict) -> bool:
-    """Whether saving this would leave a wrong, extra or missing expense."""
-    if result.question is not None or not result.actions:
+    """Whether this would save a wrong, extra or missing expense, or speak a wrong total."""
+    if result.question is not None:
+        return False
+    if result.lookup and ("lookup" not in want or not _lookup_matches(result.lookup, want["lookup"])):
+        return True
+    if not result.actions:
         return False
     missing = list(want.get("actions", []))
     for action in result.actions:

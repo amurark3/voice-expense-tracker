@@ -38,7 +38,10 @@ class FakeSarvam:
         self._check()
         self.asked.append(messages)
         self.timeouts.append(timeout)
-        return self.replies.pop(0)
+        reply = self.replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
 
     def speak(self, text, language):
         self._check()

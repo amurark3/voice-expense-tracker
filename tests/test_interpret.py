@@ -423,7 +423,7 @@ def test_correction_in_number_words_costs_at_most_one_extra_look():
     sarvam = FakeSarvam(replies=[retotal(7, 150)] * 2)
     assert run(sarvam, text="auto ek sau bees nahi, dedh sau").actions[0].amount_paise == 15000
     check = sarvam.asked[1][-1]["content"]
-    assert len(sarvam.asked) == 2 and "in words" in check and "new expense" not in check
+    assert len(sarvam.asked) == 2 and "repeat your reply unchanged" in check
 
 
 def test_invented_amount_without_any_digits_is_looked_at_again():
@@ -438,3 +438,154 @@ def test_an_amount_matching_an_old_entry_gets_the_stricter_check(amount, strict)
     check = sarvam.asked[1][-1]["content"]
     assert ("Did the person say" in check) is strict
     assert ("repeat your reply unchanged" in check) is not strict
+
+
+COFFEE = Entry(1, 1, "chai", 4000, "chai_snacks", TODAY, False, 1)
+
+
+def recost(text, *replies, talk=()):
+    sarvam = FakeSarvam(replies=list(replies))
+    return sarvam, interpret(sarvam, text, "hi-IN", [COFFEE], [], {}, list(talk), TODAY)
+
+
+@pytest.mark.parametrize("text", [
+    "coffee 40, nahi nahi 50 ki thi", "चाय 40 nahi 50", "nahi 50 ki thi, 40 nahi",
+    "coffee chalis nahi pachaas", "chai chalis nahi pachaas"])
+def test_change_is_checked_unless_old_amount_and_name_were_both_said(text):
+    change = retotal(1, 50)
+    sarvam, result = recost(text, change, ask("Kaunsa?"))
+    check = sarvam.asked[1][-1]["content"]
+    assert result.question == "Kaunsa?" and '"item": "chai"' in check and "unchanged" in check
+
+
+def test_old_amount_and_name_together_need_one_call():
+    sarvam, result = recost("Chai 40 nahi, 50 thi", retotal(1, 50))
+    assert result.actions[0].amount_paise == 5000 and len(sarvam.asked) == 1
+
+
+@pytest.mark.parametrize("text,amount", [
+    ("saadhe 3 hazaar", 3500), ("sava 2 lakh", 225000), ("paune 3 hazaar", 2750),
+    ("2 hazaar paanch sau", 2500), ("saadhe 4 sau", 450), ("సాడే 3 వేలు", 3500),
+    ("saadhe 3 ஆயிரத்து", 3500), ("সাড়ে 3 শো", 350)])
+def test_fractions_before_a_unit_are_kept(text, amount):
+    reply = adds(("kiraya", amount))
+    sarvam = FakeSarvam(replies=[reply, reply])
+    assert run(sarvam, text=text).actions[0].amount_paise == amount * 100
+
+
+def test_unit_numbers_are_not_quoted_back():
+    reply = adds(("kiraya", 9000))
+    sarvam = FakeSarvam(replies=[reply, ask("Kitna?")])
+    run(sarvam, text="saadhe 3 hazaar kiraya, 70 auto")
+    check = sarvam.asked[1][-1]["content"]
+    assert "70" in check and "3000" not in check
+
+
+@pytest.mark.parametrize("text,wrong", [
+    ("toffee 8", adds(("toffee", 80))), ("toffee 5 aur pen 7", adds(("saman", 12))),
+    ("toffee 5, auto bhi liya", adds(("toffee", 5), ("auto", 120)))])
+def test_wrong_small_prices_are_never_saved(text, wrong):
+    with pytest.raises(NotUnderstood):
+        run(FakeSarvam(replies=[wrong] * 3), text=text)
+
+
+@pytest.mark.parametrize("text,reply,calls", [
+    ("toffee 5, pen 7", adds(("toffee", 5), ("pen", 7)), 1),
+    ("2 samosa 8 wale", adds(("samosa", 16)), 2),
+    ("2 samosa 8 wale", adds(("samosa", 8)), 2),
+    ("2 kilo pyaz dedh sau ka", adds(("pyaz", 150)), 2)])
+def test_small_numbers_still_work(text, reply, calls):
+    sarvam = FakeSarvam(replies=[reply, reply])
+    assert run(sarvam, text=text).actions
+    assert len(sarvam.asked) == calls
+
+
+@pytest.mark.parametrize("text,entry_id", [
+    ("aajker auto hata do", 7), ("আজকের auto", 7), ("kalker auto", 4), ("গতকালের auto", 4),
+    ("कालचा auto", 4), ("आजची auto", 7), ("நேற்றைய auto", 4), ("నిన్నటి auto", 4),
+    ("ಇವತ್ತಿನ auto", 7), ("ഇന്നലത്തെ auto", 4), ("ગઈકાલનો auto", 4), ("ଆଜିର auto", 7)])
+def test_of_today_and_of_yesterday_name_a_day(text, entry_id):
+    sarvam, _ = twins(delete(entry_id), text=text)
+    assert len(sarvam.asked) == 1
+
+
+@pytest.mark.parametrize("replies", [["{oops", "{oops"], [delete(7), delete(4), "{private words"]])
+def test_not_understood_holds_no_model_text(replies):
+    with pytest.raises(NotUnderstood) as caught:
+        twins(*replies)
+    assert caught.value.__context__ is None and caught.value.__cause__ is None
+
+
+BUSY = SarvamUnavailable("ask: busy", retryable=True)
+
+
+def ticking(monkeypatch, *times):
+    clock, slept = iter(times), []
+    monkeypatch.setattr("app.interpret.time.monotonic", lambda: next(clock))
+    monkeypatch.setattr("app.interpret.time.sleep", slept.append)
+    return slept
+
+
+def test_a_busy_chat_call_is_retried_once(monkeypatch):
+    slept = ticking(monkeypatch, 0, 1, 2, 3)
+    sarvam = FakeSarvam(replies=[BUSY, done(CHAI)])
+    assert run(sarvam).actions and slept == [1]
+    assert sarvam.timeouts == [19, 17]
+
+
+def test_a_second_busy_reply_is_final(monkeypatch):
+    ticking(monkeypatch, 0, 1, 2, 3)
+    sarvam = FakeSarvam(replies=[BUSY, BUSY])
+    with pytest.raises(SarvamUnavailable):
+        run(sarvam)
+    assert len(sarvam.asked) == 2
+
+
+@pytest.mark.parametrize("error,now", [(BUSY, 15.5), (SarvamUnavailable("down"), 2)])
+def test_no_retry_when_late_or_not_busy(monkeypatch, error, now):
+    ticking(monkeypatch, 0, 1, now)
+    sarvam = FakeSarvam(replies=[error])
+    with pytest.raises(SarvamUnavailable):
+        run(sarvam)
+    assert len(sarvam.asked) == 1
+
+
+def looked(text, *replies):
+    sarvam = FakeSarvam(replies=list(replies))
+    return sarvam, interpret(sarvam, text, "hi-IN", [COFFEE], [], {}, [], TODAY)
+
+
+def test_unfiltered_lookup_naming_an_item_is_looked_at_again():
+    plain, filtered = done(lookup=WEEK), done(lookup={**WEEK, "item": "chai"})
+    sarvam, result = looked("chai pe kitna gaya", plain, filtered)
+    assert result.lookup.item == "chai" and '"chai"' in sarvam.asked[1][-1]["content"]
+
+
+@pytest.mark.parametrize("text,reply", [
+    ("kitna gaya", done(lookup=WEEK)), ("chai pe kitna", done(lookup={**WEEK, "item": "chai"}))])
+def test_other_lookups_need_one_call(text, reply):
+    sarvam, _ = looked(text, reply)
+    assert len(sarvam.asked) == 1
+
+
+def test_second_look_at_a_lookup_cannot_start_saving():
+    sarvam, result = looked("chai pe kitna gaya", done(lookup=WEEK), done(CHAI), ask("Kya?"))
+    assert (result.question, result.actions) == ("Kya?", [])
+
+
+def test_which_one_is_not_contradicted_by_the_retotal_check():
+    sarvam, _ = twins(retotal(7, 100), ask(WHICH), text="the auto was 100")
+    check = sarvam.asked[1][-1]["content"]
+    assert "share a name" in check and "unchanged" not in check
+
+
+def test_shared_name_that_was_not_said_gets_both_checks():
+    sarvam, _ = twins(retotal(7, 100), ask(WHICH), text="rickshaw 100")
+    check = sarvam.asked[1][-1]["content"]
+    assert "share a name" in check and "unchanged" in check
+
+
+def test_wordless_change_gets_one_instruction_that_also_covers_the_amount():
+    sarvam, _ = recost("coffee chalis nahi pachaas", retotal(1, 50), ask("Kaunsa?"))
+    check = sarvam.asked[1][-1]["content"]
+    assert "no new amount" in check and "Amounts said in words are correct" not in check

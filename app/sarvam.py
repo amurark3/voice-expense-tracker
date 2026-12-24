@@ -19,6 +19,10 @@ AUDIO_TYPES = {"audio/webm": "webm", "audio/mp4": "mp4", "audio/mpeg": "mp3",
 class SarvamUnavailable(Exception):
     """Sarvam failed, was slow or refused. Carries no transcript or key."""
 
+    def __init__(self, message: str, retryable: bool = False):
+        super().__init__(message)
+        self.retryable = retryable
+
 
 @dataclass(frozen=True)
 class Heard:
@@ -31,8 +35,10 @@ def _calling(what: str, call: Callable):
         return call()
     except Exception as error:
         failure = type(error).__name__
+        status = getattr(error, "status_code", None)
     # Raised out here so that nothing from the SDK, which may hold speech, stays attached.
-    raise SarvamUnavailable(f"{what}: {failure}")
+    busy = status is not None and (status == 429 or 500 <= status < 600)
+    raise SarvamUnavailable(f"{what}: {failure}", retryable=busy)
 
 
 class Sarvam:

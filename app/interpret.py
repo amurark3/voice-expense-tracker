@@ -14,6 +14,8 @@ from app.store import Entry
 
 ATTEMPTS = 2
 DEADLINE_SECONDS = 20
+RETRY_WAIT = 1
+RETRY_NEEDS = 5
 LANGUAGE_NAMES = {
     "hi-IN": "Hindi", "bn-IN": "Bengali", "ta-IN": "Tamil", "te-IN": "Telugu", "mr-IN": "Marathi",
     "gu-IN": "Gujarati", "kn-IN": "Kannada", "ml-IN": "Malayalam", "pa-IN": "Punjabi",
@@ -240,14 +242,23 @@ def _correction(reply: str, reason: Exception) -> list[dict]:
 
 
 def _timed(sarvam) -> Callable[[list[dict]], str]:
-    """Asks the model, with one time limit shared by every call."""
+    """Asks the model, with one time limit shared by every call and retry."""
     deadline = time.monotonic() + DEADLINE_SECONDS
 
-    def model(messages: list[dict]) -> str:
+    def ask(messages: list[dict]) -> str:
         left = deadline - time.monotonic()
         if left <= 0:
             raise SarvamUnavailable("ask: out of time")
         return sarvam.ask(messages, SCHEMA, left)
+
+    def model(messages: list[dict]) -> str:
+        try:
+            return ask(messages)
+        except SarvamUnavailable as error:
+            if not error.retryable or deadline - time.monotonic() < RETRY_NEEDS:
+                raise
+        time.sleep(RETRY_WAIT)
+        return ask(messages)
 
     return model
 
@@ -272,13 +283,22 @@ def _must_ask(model, messages: list[dict], parse) -> Understood:
     """Nothing proposed so far is safe to save, so only a question will do."""
     order = ('That cannot be saved safely. Reply with status "ask" and one short question '
              "about what is unclear.")
+    reply = model([*messages, {"role": "user", "content": order}])
+    result, reason = None, "not safe to save"
     try:
-        result = parse(model([*messages, {"role": "user", "content": order}]))
+        result = parse(reply)
     except (ValueError, TypeError) as error:
-        raise NotUnderstood(str(error)) from None
-    if result.question is None:
-        raise NotUnderstood("not safe to save")
+        reason = str(error)
+    # Raised out here so that the model's text does not stay attached.
+    if result is None or result.question is None:
+        raise NotUnderstood(reason)
     return result
+
+
+def _holds(first: Understood, second: Understood, entries: list[Entry], said: list[str]) -> bool:
+    """Whether a second look kept to what the first proposed."""
+    return (_targets(second) == _targets(first) and bool(first.actions or not second.actions)
+            and not contradicted(second.actions, entries, said))
 
 
 def interpret(sarvam, text: str, language: str, entries: list[Entry], customs: list[str],
@@ -288,13 +308,12 @@ def interpret(sarvam, text: str, language: str, entries: list[Entry], customs: l
     model = _timed(sarvam)
     parse = partial(_parse, entries=entries, customs=customs, learned=learned, today=today)
     first, messages = _valid_reply(model, messages, parse)
-    doubt = "" if first.question else doubts(first.actions, entries, talk, text, today)
+    doubt = "" if first.question else doubts(first, entries, talk, text, today)
     if not doubt:
         return first
     check = {"role": "user", "content": f"Check before this is saved. {doubt}"}
     second, messages = _valid_reply(model, [*messages, check], parse)
     said = [*(turn["content"] for turn in talk if turn["role"] == "user"), text]
-    if second.question or (_targets(second) == _targets(first)
-                           and not contradicted(second.actions, entries, said)):
+    if second.question or _holds(first, second, entries, said):
         return second
     return _must_ask(model, messages, parse)
