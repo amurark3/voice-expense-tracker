@@ -115,3 +115,17 @@ def test_long_custom_name_matches_after_cutting():
 def test_cut_custom_name_has_no_trailing_space():
     action = one(category="a" * 29 + " tail", user_named_category=True)
     assert action.category == "a" * 29
+
+
+def test_unmatched_category_on_a_change_is_left_alone():
+    changed = one(type="change", entry_id=7, ids=[7], item=None, amount=150, category="Zebra")
+    assert (changed.category, changed.by_user) == (None, False)
+
+
+def test_unmatched_category_on_an_add_is_other():
+    assert one(category="Zebra", user_named_category=False).category == "other"
+
+
+def test_change_with_only_an_unmatched_category_is_nothing_to_change():
+    with pytest.raises(InvalidAction):
+        one(type="change", entry_id=7, ids=[7], item=None, amount=None, category="Zebra")

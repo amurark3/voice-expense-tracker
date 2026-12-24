@@ -108,7 +108,7 @@ def _category(value, named: bool, customs: list[str]) -> str | None:
     known = next((c for c in customs if c.casefold() == short.casefold()), None)
     if known:
         return known
-    return short if named else OTHER
+    return short if named else None
 
 
 def _one(raw: dict, allowed: set[int], customs: list[str], today: date) -> Action:

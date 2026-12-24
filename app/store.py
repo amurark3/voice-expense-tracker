@@ -191,7 +191,7 @@ class Store:
             return Change(before, None)
         updates = {k: v for k, v in (("item", action.item), ("amount_paise", action.amount_paise),
                                      ("category", action.category), ("day", action.day)) if v is not None}
-        if action.category is not None:
+        if action.category is not None and (action.by_user or action.category != before.category):
             updates = {**updates, "by_user": action.by_user, "chosen": batch_id if action.by_user else 0}
         after = replace(before, **updates, version=before.version + 1)
         _put(db, after)

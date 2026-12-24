@@ -177,3 +177,14 @@ def test_concurrent_same_request_saves_once(store):
         results = list(pool.map(save, range(8)))
     assert all(result == results[0] for result in results)
     assert len(store.entries(mine, DAY)) == 1
+
+
+@pytest.mark.parametrize("category", ["Goa trip", "fuel"])
+def test_echoed_category_keeps_the_users_choice(store, category):
+    _, mine = store.create_visitor("hi-IN")
+    store.apply(mine, [add(category=category, by_user=True)], "r1")
+    chosen = store.entries(mine, DAY)[0]
+    store.apply(mine, [edit(chosen.id, amount_paise=15000, category=category)], "r2")
+    after = store.entries(mine, DAY)[0]
+    assert (after.by_user, after.chosen) == (True, chosen.chosen)
+    assert store.learned(mine) == {"auto": category}
