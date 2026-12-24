@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Edit(**/.env)",
+      "Edit(**/.env.*)",
+      "Bash(*.env)",
+      "Bash(*.env *)",
+      "Bash(op read *)",
+      "Bash(op item get *)",
+      "Bash(op inject *)",
+      "Bash(op document get *)",
+      "Bash(op run *--no-masking*)"
+    ]
+  }
+}
