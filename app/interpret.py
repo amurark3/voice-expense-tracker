@@ -1,19 +1,26 @@
 """Turns what was said into proposed actions, a question to ask, or a lookup."""
 import json
 import re
+import time
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
+from functools import partial
 
-from app.rules import CATEGORIES, MAX_ITEM, Action, InvalidAction, validate, week_start
+from app.checks import contradicted, doubts, entry_line
+from app.rules import CATEGORIES, MAX_ITEM, OTHER, Action, InvalidAction, validate, week_start
+from app.sarvam import SarvamUnavailable
 from app.store import Entry
 
 ATTEMPTS = 2
+DEADLINE_SECONDS = 20
 LANGUAGE_NAMES = {
     "hi-IN": "Hindi", "bn-IN": "Bengali", "ta-IN": "Tamil", "te-IN": "Telugu", "mr-IN": "Marathi",
     "gu-IN": "Gujarati", "kn-IN": "Kannada", "ml-IN": "Malayalam", "pa-IN": "Punjabi",
     "od-IN": "Odia", "en-IN": "English"}
 FIELD_NAMES = {"amount", "item", "category", "date"}
 ENTRY_ID = re.compile(r"(?<![a-z])ids?\s*[:#=]?\s*\d", re.IGNORECASE)
+ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 class NotUnderstood(Exception):
@@ -108,15 +115,15 @@ When to ask:
 - Never ask to confirm something clear. Never ask when only one entry matches.
 - Ask one short question in {language}, in its own script, in everyday words.
 - Describe entries by item, day or amount. Never by id.
+- Name a day as today, yesterday or the weekday. Never write a date in figures in a question.
 
 Questions about spending:
-- lookup has start and end as ISO dates, both included. Weeks start on Monday.
-  "This month" or "is mahine" starts on the 1st and ends today.
-  "Last week" and "last month" are the whole previous week or calendar month, ending before this one began.
+- lookup has start and end as ISO dates, both included. Take the range from the list below.
 - When the question names a thing or a kind of spending, set lookup category to its key,
   or set item if no key fits. Otherwise both are null.
 
-Today is {today} ({weekday}). Yesterday was {yesterday}. This week began {week}. This month began {month}.
+Today is {today} ({weekday}). Weeks start on Monday. Date ranges:
+{ranges}
 
 Category keys and what belongs there:
 {categories}
@@ -127,20 +134,23 @@ Recent entries, newest first:
 {entries}"""
 
 
-def _entry_line(entry: Entry) -> str:
-    return json.dumps({"id": entry.id, "item": entry.item, "rupees": entry.amount_paise / 100,
-                       "date": entry.day.isoformat(), "category": entry.category}, ensure_ascii=False)
+def _ranges(today: date) -> str:
+    yesterday, week = today - timedelta(1), week_start(today)
+    month = today.replace(day=1)
+    last_month_end = month - timedelta(1)
+    named = (("yesterday", yesterday, yesterday), ("this week", week, today),
+             ("last week", week - timedelta(7), week - timedelta(1)), ("this month", month, today),
+             ("last month", last_month_end.replace(day=1), last_month_end))
+    return "\n".join(f"- {name}: {start.isoformat()} to {end.isoformat()}" for name, start, end in named)
 
 
 def _instructions(language: str, entries: list[Entry], customs: list[str], today: date) -> str:
     return INSTRUCTIONS.format(
         language=LANGUAGE_NAMES.get(language, language),
-        today=today.isoformat(), weekday=today.strftime("%A"),
-        yesterday=(today - timedelta(1)).isoformat(), week=week_start(today).isoformat(),
-        month=today.replace(day=1).isoformat(),
+        today=today.isoformat(), weekday=today.strftime("%A"), ranges=_ranges(today),
         categories="\n".join(f"- {key}: {about}" for key, about in CATEGORIES.items()),
         customs=json.dumps(customs, ensure_ascii=False),
-        entries="\n".join(map(_entry_line, entries)) or "none")
+        entries="\n".join(map(entry_line, entries)) or "none")
 
 
 def _name(value) -> str | None:
@@ -150,7 +160,8 @@ def _name(value) -> str | None:
 
 
 def _question(value) -> str:
-    if not isinstance(value, str) or not value.strip() or ENTRY_ID.search(value):
+    if (not isinstance(value, str) or not value.strip()
+            or ENTRY_ID.search(value) or ISO_DATE.search(value)):
         raise InvalidAction("bad question")
     return value.strip()
 
@@ -170,21 +181,34 @@ def _lookup(raw, customs: list[str], today: date) -> Lookup | None:
     return Lookup(start, end, category, _name(raw.get("item")))
 
 
-def _keeps_category(action: Action, entries: list[Entry]) -> bool:
-    """A change moves the category only if the person named one or the item is now different."""
-    old = next(e for e in entries if e.id == action.entry_id)
+def _adjust_add(action: Action, learned: dict[str, str]) -> Action:
+    remembered = learned.get(action.item.casefold())
+    if remembered and (not action.by_user or action.category == OTHER):
+        return replace(action, category=remembered, by_user=False)
+    return action
+
+
+def _adjust_change(action: Action, old: Entry, learned: dict[str, str]) -> Action:
+    """The category moves only when the person named one or the item is now different."""
     renamed = action.item is not None and action.item.casefold() != old.item.casefold()
-    return action.by_user or (renamed and not old.by_user)
+    moved = renamed or action.amount_paise not in (None, old.amount_paise) or action.day not in (None, old.day)
+    # The model sometimes flags "other" on a correction that names no category.
+    if action.by_user and not (action.category == OTHER and moved):
+        return action
+    category = None
+    if renamed:
+        guess = None if action.category == OTHER else action.category
+        category = learned.get(action.item.casefold(), guess)
+    if (action.item, action.amount_paise, category, action.day) == (None, None, None, None):
+        raise InvalidAction("nothing to change")
+    return replace(action, category=category, by_user=False)
 
 
 def _adjust(action: Action, entries: list[Entry], learned: dict[str, str]) -> Action:
-    if action.type == "add" and not action.by_user:
-        return replace(action, category=learned.get(action.item.casefold(), action.category))
-    if action.type == "change" and not _keeps_category(action, entries):
-        unchanged = (action.item, action.amount_paise, action.day) == (None, None, None)
-        if unchanged:
-            raise InvalidAction("nothing to change")
-        return replace(action, category=None)
+    if action.type == "add":
+        return _adjust_add(action, learned)
+    if action.type == "change":
+        return _adjust_change(action, next(e for e in entries if e.id == action.entry_id), learned)
     return action
 
 
@@ -215,60 +239,62 @@ def _correction(reply: str, reason: Exception) -> list[dict]:
             {"role": "user", "content": f"That reply was rejected ({reason}). Reply again, following the rules."}]
 
 
-def _twins(actions: list[Action], entries: list[Entry]) -> list[Entry]:
-    """Entries sharing a name with one about to be changed or deleted."""
-    targets = {a.entry_id for a in actions if a.type != "add"}
-    names = {e.item.casefold() for e in entries if e.id in targets}
-    same = [e for e in entries if e.item.casefold() in names]
-    return same if len(same) > len(names) else []
+def _timed(sarvam) -> Callable[[list[dict]], str]:
+    """Asks the model, with one time limit shared by every call."""
+    deadline = time.monotonic() + DEADLINE_SECONDS
+
+    def model(messages: list[dict]) -> str:
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise SarvamUnavailable("ask: out of time")
+        return sarvam.ask(messages, SCHEMA, left)
+
+    return model
 
 
-def _maybe_copied(actions: list[Action], entries: list[Entry], said: list[str]) -> bool:
-    """A new amount equal to an earlier one, when the person spoke no digits."""
-    if any(char.isdigit() for words in said for char in words):
-        return False
-    earlier = {e.amount_paise for e in entries}
-    return any(a.type == "add" and a.amount_paise in earlier for a in actions)
+def _valid_reply(model, messages: list[dict], parse) -> tuple[Understood, list[dict]]:
+    """The first usable reply, and the conversation including it."""
+    for _ in range(ATTEMPTS):
+        reply = model(messages)
+        try:
+            return parse(reply), [*messages, {"role": "assistant", "content": reply}]
+        except (ValueError, TypeError) as error:
+            rejected = str(error)
+            messages = [*messages, *_correction(str(reply), error)]
+    raise NotUnderstood(rejected)
 
 
-def _doubts(actions: list[Action], entries: list[Entry], talk: list[dict], text: str, today: date) -> str:
-    """What the model should check again before this is saved, or nothing."""
-    doubts = []
-    # An answer to our own question has already settled which entry is meant.
-    same = [] if talk else _twins(actions, entries)
-    if not talk and any(a.type == "change" for a in actions):
-        doubts.append('Telling of something bought or paid for is a new expense, so use "add". '
-                      'Keep "change" only if the person said an entry is wrong or asked to alter it.')
-    if same:
-        doubts.append(
-            f"These entries share a name:\n{chr(10).join(map(_entry_line, same))}\n"
-            f"Today is {today.isoformat()} (\"aaj\"), yesterday was {(today - timedelta(1)).isoformat()} "
-            "(\"kal\"). If the person said which one, by day or amount, or said all of them, "
-            "repeat your reply. Otherwise reply with status \"ask\".")
-    said = [text, *(turn["content"] for turn in talk if turn["role"] == "user")]
-    if _maybe_copied(actions, entries, said):
-        doubts.append("Did the person say the amount, in digits or number words? "
-                      "If they did, repeat your reply. If not, reply with status \"ask\".")
-    return "\n".join(doubts)
+def _targets(result: Understood) -> list[tuple[str, int]]:
+    return sorted((a.type, a.entry_id) for a in result.actions if a.type != "add")
+
+
+def _must_ask(model, messages: list[dict], parse) -> Understood:
+    """Nothing proposed so far is safe to save, so only a question will do."""
+    order = ('That cannot be saved safely. Reply with status "ask" and one short question '
+             "about what is unclear.")
+    try:
+        result = parse(model([*messages, {"role": "user", "content": order}]))
+    except (ValueError, TypeError) as error:
+        raise NotUnderstood(str(error)) from None
+    if result.question is None:
+        raise NotUnderstood("not safe to save")
+    return result
 
 
 def interpret(sarvam, text: str, language: str, entries: list[Entry], customs: list[str],
               learned: dict[str, str], talk: list[dict], today: date) -> Understood:
     messages = [{"role": "system", "content": _instructions(language, entries, customs, today)},
                 *talk, {"role": "user", "content": text}]
-    failures, looked_again = 0, False
-    while failures < ATTEMPTS:
-        reply = sarvam.ask(messages, SCHEMA)
-        try:
-            result = _parse(reply, entries, customs, learned, today)
-        except (ValueError, TypeError) as error:
-            failures, rejected = failures + 1, str(error)
-            messages = [*messages, *_correction(str(reply), error)]
-            continue
-        doubts = "" if looked_again else _doubts(result.actions, entries, talk, text, today)
-        if not doubts:
-            return result
-        looked_again = True
-        messages = [*messages, {"role": "assistant", "content": reply},
-                    {"role": "user", "content": f"Check before this is saved. {doubts}"}]
-    raise NotUnderstood(rejected)
+    model = _timed(sarvam)
+    parse = partial(_parse, entries=entries, customs=customs, learned=learned, today=today)
+    first, messages = _valid_reply(model, messages, parse)
+    doubt = "" if first.question else doubts(first.actions, entries, talk, text, today)
+    if not doubt:
+        return first
+    check = {"role": "user", "content": f"Check before this is saved. {doubt}"}
+    second, messages = _valid_reply(model, [*messages, check], parse)
+    said = [*(turn["content"] for turn in talk if turn["role"] == "user"), text]
+    if second.question or (_targets(second) == _targets(first)
+                           and not contradicted(second.actions, entries, said)):
+        return second
+    return _must_ask(model, messages, parse)

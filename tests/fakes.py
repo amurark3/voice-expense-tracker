@@ -23,7 +23,7 @@ CHAI = dict(type="add", item="chai", amount=40, category="chai_snacks")
 class FakeSarvam:
     def __init__(self, heard="chai 40", replies=(), fail=False):
         self.heard, self.replies, self.fail = heard, list(replies), fail
-        self.listened, self.asked, self.spoken = [], [], []
+        self.listened, self.asked, self.spoken, self.timeouts = [], [], [], []
 
     def _check(self):
         if self.fail:
@@ -34,9 +34,10 @@ class FakeSarvam:
         self.listened.append((audio, content_type, language))
         return Heard(self.heard, language)
 
-    def ask(self, messages, schema=None):
+    def ask(self, messages, schema=None, timeout=None):
         self._check()
         self.asked.append(messages)
+        self.timeouts.append(timeout)
         return self.replies.pop(0)
 
     def speak(self, text, language):

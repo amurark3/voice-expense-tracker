@@ -1,7 +1,7 @@
 """Every call to Sarvam goes through here, so tests can use a fake."""
 import base64
 import os
-from contextlib import contextmanager
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from sarvamai import SarvamAI
@@ -26,12 +26,13 @@ class Heard:
     language: str
 
 
-@contextmanager
-def _calling(what: str):
+def _calling(what: str, call: Callable):
     try:
-        yield
+        return call()
     except Exception as error:
-        raise SarvamUnavailable(f"{what}: {type(error).__name__}") from None
+        failure = type(error).__name__
+    # Raised out here so that nothing from the SDK, which may hold speech, stays attached.
+    raise SarvamUnavailable(f"{what}: {failure}")
 
 
 class Sarvam:
@@ -44,30 +45,42 @@ class Sarvam:
             raise ValueError("unsupported audio type")
         # English speakers in India often mix languages, so let Sarvam detect it.
         spoken = "unknown" if language == "en-IN" else language
-        with _calling("listen"):
+
+        def call() -> Heard:
             reply = self.client.speech_to_text.transcribe(
                 file=(f"audio.{AUDIO_TYPES[mime]}", audio, mime),
                 model=LISTEN_MODEL, mode="codemix", language_code=spoken)
             return Heard((reply.transcript or "").strip(), reply.language_code or language)
 
-    def ask(self, messages: list[dict], schema: dict | None = None) -> str:
-        extra = {}
+        return _calling("listen", call)
+
+    def ask(self, messages: list[dict], schema: dict | None = None, timeout: float | None = None) -> str:
+        # No SDK retries: they would run past the caller's time limit.
+        options = {"max_retries": 0}
+        if timeout is not None:
+            options = {"timeout_in_seconds": timeout, **options}
+        extra = {"request_options": options}
         if schema is not None:
             extra["response_format"] = {
                 "type": "json_schema",
                 "json_schema": {"name": "reply", "strict": True, "schema": schema}}
-        with _calling("ask"):
+
+        def call() -> str:
             reply = self.client.chat.completions_v2(
                 model=CHAT_MODEL, messages=messages, reasoning_effort="none",
                 temperature=0, max_tokens=MAX_TOKENS, **extra)
             return reply.choices[0].message.content
 
+        return _calling("ask", call)
+
     def speak(self, text: str, language: str) -> bytes:
-        with _calling("speak"):
+        def call() -> bytes:
             reply = self.client.text_to_speech.convert(
                 text=text, language_code=language, model=VOICE_MODEL,
                 speaker=SPEAKER, output_audio_codec="mp3")
             return base64.b64decode(reply.audios[0])
+
+        return _calling("speak", call)
 
 
 def connect() -> Sarvam:

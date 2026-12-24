@@ -45,9 +45,9 @@ def test_no_actions_is_not_done():
         run(FakeSarvam(replies=[done(), done()]))
 
 
-def changed(change):
-    """A change is looked at twice, so the model is heard twice."""
-    return run(FakeSarvam(replies=[done(change)] * 2)).actions[0]
+def changed(change, text="auto 150 tha"):
+    """A change may be looked at twice, so the model is heard twice."""
+    return run(FakeSarvam(replies=[done(change)] * 2), text=text).actions[0]
 
 
 def test_field_name_as_item_is_dropped():
@@ -56,13 +56,13 @@ def test_field_name_as_item_is_dropped():
 
 def test_user_correction_beats_the_model():
     add = dict(type="add", item="Auto", amount=90, category="local_travel")
-    assert run(FakeSarvam(replies=[done(add)])).actions[0].category == "Goa trip"
+    assert run(FakeSarvam(replies=[done(add)]), text="auto 90").actions[0].category == "Goa trip"
     named = {**add, "category": "fuel", "user_named_category": True}
-    assert run(FakeSarvam(replies=[done(named)])).actions[0].category == "fuel"
+    assert run(FakeSarvam(replies=[done(named)]), text="auto 90").actions[0].category == "fuel"
 
 
 def test_talk_comes_before_the_new_sentence():
-    sarvam = FakeSarvam(replies=[done(CHAI)])
+    sarvam = FakeSarvam(replies=[done(CHAI)] * 2)
     run(sarvam, "kal wala", talk=[{"role": "user", "content": "auto hata do"}])
     assert [m["content"] for m in sarvam.asked[0][1:]] == ["auto hata do", "kal wala"]
 
@@ -163,10 +163,10 @@ def test_change_keeps_category_unless_named_or_item_changes(item):
 
 def test_change_may_recategorise():
     named = dict(type="change", entry_id=7, category="Shaadi", user_named_category=True)
-    action = changed(named)
+    action = changed(named, "auto shaadi mein daalo")
     assert (action.category, action.by_user) == ("Shaadi", True)
     renamed = dict(type="change", entry_id=7, item="petrol", category="fuel")
-    assert changed(renamed).category == "fuel"
+    assert changed(renamed, "woh petrol tha").category == "fuel"
 
 
 def test_model_is_told_the_context():
@@ -191,84 +191,250 @@ def test_reply_shape_requires_the_top_fields_but_lets_actions_be_short():
 
 def test_short_actions_are_accepted():
     reply = {"status": "done", "question": None, "lookup": None, "actions": [{"type": "delete", "entry_id": 7}]}
-    assert run(FakeSarvam(replies=[json.dumps(reply)])).actions[0].type == "delete"
+    assert run(FakeSarvam(replies=[json.dumps(reply)]), text="auto hata do").actions[0].type == "delete"
 
 
 OLD_AUTO = Entry(4, 1, "Auto", 9000, "local_travel", date(2026, 12, 24), False, 1)
 
 
-def twins(*replies):
+def twins(*replies, text="auto hata do", talk=()):
     sarvam = FakeSarvam(replies=list(replies))
-    return sarvam, interpret(sarvam, "auto hata do", "hi-IN", [AUTO, OLD_AUTO], [], {}, [], TODAY)
+    return sarvam, interpret(sarvam, text, "hi-IN", [AUTO, OLD_AUTO], [], {}, list(talk), TODAY)
 
 
-def test_change_among_same_named_entries_is_looked_at_again():
-    sarvam, result = twins(done(dict(type="delete", entry_id=7)), ask("Aaj wala ya kal wala?"))
-    assert (result.question, result.actions) == ("Aaj wala ya kal wala?", [])
-    assert "4" in sarvam.asked[1][-1]["content"]
+def delete(entry_id):
+    return done(dict(type="delete", entry_id=entry_id))
 
 
-def test_second_look_is_final():
-    delete = done(dict(type="delete", entry_id=4))
-    sarvam, result = twins(delete, delete)
+def retotal(entry_id, amount):
+    return done(dict(type="change", entry_id=entry_id, amount=amount))
+
+
+WHICH = "Aaj wala ya kal wala?"
+
+
+def test_delete_among_same_named_entries_is_looked_at_again():
+    sarvam, result = twins(delete(7), ask(WHICH))
+    assert (result.question, result.actions) == (WHICH, [])
+    check = sarvam.asked[1][-1]["content"]
+    assert '"id": 4' in check and "2026-12-25" in check and "2026-12-24" in check
+
+
+def test_second_look_keeping_the_same_target_is_accepted():
+    sarvam, result = twins(delete(4), delete(4))
     assert result.actions[0].entry_id == 4 and len(sarvam.asked) == 2
 
 
 def test_second_look_does_not_use_up_the_retry():
-    delete = done(dict(type="delete", entry_id=7))
-    sarvam, result = twins(delete, "{oops", delete)
+    sarvam, result = twins(delete(7), "{oops", delete(7))
     assert result.actions[0].entry_id == 7 and len(sarvam.asked) == 3
 
 
-def test_adds_need_no_second_look():
-    sarvam, _ = twins(done(CHAI))
+@pytest.mark.parametrize("first,second", [
+    (done(dict(type="delete", entry_id=7), dict(type="delete", entry_id=4)), delete(7)),
+    (delete(7), delete(4)),
+    (delete(7), done(dict(type="add", item="auto", amount=50)))])
+def test_different_targets_after_a_second_look_must_become_a_question(first, second):
+    sarvam, result = twins(first, second, ask(WHICH))
+    assert (result.question, result.actions) == (WHICH, [])
+    assert len(sarvam.asked) == 3
+
+
+def test_no_question_after_that_means_nothing_is_saved():
+    with pytest.raises(NotUnderstood):
+        twins(delete(7), delete(4), delete(4))
+
+
+@pytest.mark.parametrize("text,reply", [
+    ("auto 120 alla, 140 aanu", retotal(7, 140)),
+    ("90 wali auto hata do", delete(4)),
+    ("kal wala auto delete kar do", delete(4)),
+    ("आज वाला auto हटा दो", delete(7))])
+def test_a_settled_target_needs_one_call(text, reply):
+    sarvam, result = twins(reply, text=text)
+    assert result.actions and len(sarvam.asked) == 1
+
+
+def test_a_day_word_for_the_other_entry_does_not_settle_it():
+    sarvam, _ = twins(delete(7), delete(7), text="kal wala auto hata do")
+    assert len(sarvam.asked) == 2
+
+
+@pytest.mark.parametrize("change", [
+    dict(type="change", entry_id=7, date="2026-12-24"),
+    dict(type="change", entry_id=7, category="fuel", user_named_category=True)])
+def test_change_without_an_amount_is_not_doubted_as_a_new_expense(change):
+    sarvam = FakeSarvam(replies=[done(change)])
+    assert run(sarvam, text="woh auto theek karo").actions[0].type == "change"
     assert len(sarvam.asked) == 1
+
+
+def test_change_turned_into_an_add_asks_instead_of_saving():
+    add = done(dict(type="add", item="auto", amount=150))
+    sarvam = FakeSarvam(replies=[retotal(7, 150), add, ask("Naya ya purana?")])
+    result = run(sarvam, text="auto 150")
+    assert (result.question, result.actions) == ("Naya ya purana?", [])
+    assert '"ask"' in sarvam.asked[1][-1]["content"]
+
+
+@pytest.mark.parametrize("question", [WHICH, "120 wala ya 90 wala?", "आज वाला या कल वाला?"])
+def test_an_answer_to_which_one_is_not_asked_again(question):
+    talk = [{"role": "user", "content": "auto hata do"}, {"role": "assistant", "content": question}]
+    sarvam, result = twins(delete(4), text="doosra wala", talk=talk)
+    assert result.actions[0].entry_id == 4 and len(sarvam.asked) == 1
+
+
+def test_same_names_are_still_checked_after_another_question():
+    talk = [{"role": "user", "content": "auto galat hai"}, {"role": "assistant", "content": "Kitna tha?"}]
+    sarvam, result = twins(retotal(7, 150), ask(WHICH), text="150", talk=talk)
+    assert result.question == WHICH
+
+
+def test_numbers_from_earlier_turns_settle_the_target():
+    talk = [{"role": "user", "content": "90 wali auto galat hai"}, {"role": "assistant", "content": "Kitna tha?"}]
+    sarvam, _ = twins(retotal(4, 100), text="100", talk=talk)
+    assert len(sarvam.asked) == 1
+
+
+def adds(*pairs):
+    return done(*[dict(type="add", item=item, amount=amount) for item, amount in pairs])
+
+
+THREE = "chai 40, samosa 35, auto 120"
+ALL_THREE = adds(("chai", 40), ("samosa", 35), ("auto", 120))
+
+
+@pytest.mark.parametrize("text,wrong", [
+    (THREE, adds(("chai", 195))),
+    ("samosa 30 ka, auto bhi liya", adds(("samosa", 30), ("auto", 120))),
+    ("sabzi 130", adds(("sabzi", 1300)))])
+def test_a_contradicted_amount_is_never_saved(text, wrong):
+    with pytest.raises(NotUnderstood):
+        run(FakeSarvam(replies=[wrong, wrong, wrong]), text=text)
+    assert run(FakeSarvam(replies=[wrong, wrong, ask("Kitna?")]), text=text).question == "Kitna?"
+
+
+@pytest.mark.parametrize("text,wrong,right", [
+    (THREE, adds(("chai", 195)), ALL_THREE),
+    ("chai 40 aur auto 70", adds(("chai", 40)), adds(("chai", 40), ("auto", 70)))])
+def test_merged_or_dropped_amounts_are_looked_at_again(text, wrong, right):
+    sarvam = FakeSarvam(replies=[wrong, right])
+    assert len(run(sarvam, text=text).actions) == len(json.loads(right)["actions"])
+    assert "40" in sarvam.asked[1][-1]["content"]
+
+
+@pytest.mark.parametrize("text,amount", [
+    ("2 kilo pyaz dedh sau ka", 150), ("12 anda 84 ka", 84), ("sau rupaye ka doodh", 100),
+    ("2 lakh fees", 200000), ("10 hazaar kiraya", 10000), ("2 hazaar 500 ka saman", 2500),
+    ("ek kilo cheeni pachaas", 50)])
+def test_number_words_and_quantities_still_work(text, amount):
+    reply = adds(("saman", amount))
+    sarvam = FakeSarvam(replies=[reply, reply])
+    assert run(sarvam, text=text).actions[0].amount_paise == amount * 100
+    assert len(sarvam.asked) <= 2
+
+
+def test_amount_copied_without_any_digits_is_looked_at_again():
+    sarvam = FakeSarvam(replies=[adds(("sabzi", 120)), ask("Kitne ki?")])
+    assert run(sarvam, text="sabzi li").question == "Kitne ki?"
+
+
+@pytest.mark.parametrize("text,talk", [
+    ("sabzi 120", []), ("सब्ज़ी १२०", []), ("haan", [{"role": "user", "content": "sabzi 120"}])])
+def test_amount_said_in_digits_needs_no_second_look(text, talk):
+    sarvam = FakeSarvam(replies=[adds(("sabzi", 120))])
+    run(sarvam, text=text, talk=talk)
+    assert len(sarvam.asked) == 1
+
+
+def test_digits_in_our_own_question_do_not_count():
+    sarvam = FakeSarvam(replies=[adds(("sabzi", 120))] * 2)
+    run(sarvam, text="haan", talk=[{"role": "assistant", "content": "120 wala?"}])
+    assert len(sarvam.asked) == 2
 
 
 def test_lookup_needs_only_its_dates():
     assert SCHEMA["properties"]["lookup"]["anyOf"][0]["required"] == ["start", "end"]
 
 
-COPIED = done(dict(type="add", item="sabzi", amount=120, category="vegetables_fruit"))
+def renamed(learned, category, old_by_user=False):
+    old = Entry(7, 1, "auto", 12000, "local_travel", TODAY, old_by_user, 1)
+    reply = done(dict(type="change", entry_id=7, item="petrol", category=category))
+    sarvam = FakeSarvam(replies=[reply])
+    return interpret(sarvam, "woh petrol tha", "hi-IN", [old], ["Goa trip"], learned, [], TODAY).actions[0]
 
 
-def test_amount_copied_from_an_entry_is_looked_at_again():
-    sarvam = FakeSarvam(replies=[COPIED, ask("Kitne ki?")])
-    assert run(sarvam, text="sabzi li").question == "Kitne ki?"
-    assert "amount" in sarvam.asked[1][-1]["content"]
+@pytest.mark.parametrize("learned,category,expected", [
+    ({"petrol": "Goa trip"}, "fuel", "Goa trip"), ({}, "fuel", "fuel"),
+    ({}, "other", None), ({}, None, None), ({"petrol": "Goa trip"}, None, "Goa trip")])
+def test_rename_uses_the_remembered_category(learned, category, expected):
+    action = renamed(learned, category, old_by_user=True)
+    assert (action.category, action.by_user) == (expected, False)
 
 
-@pytest.mark.parametrize("text,talk", [
-    ("sabzi 120", []), ("सब्ज़ी १२०", []), ("haan", [{"role": "user", "content": "sabzi 120"}])])
-def test_amount_said_in_digits_needs_no_second_look(text, talk):
-    sarvam = FakeSarvam(replies=[COPIED])
-    run(sarvam, text=text, talk=talk)
+def test_flagged_other_counts_only_when_it_is_the_whole_change():
+    other = dict(type="change", entry_id=7, category="other", user_named_category=True)
+    assert changed(other, "isko other mein daalo").category == "other"
+    action = changed({**other, "amount": 150})
+    assert (action.category, action.by_user) == (None, False)
+
+
+def test_flagged_other_does_not_beat_a_remembered_category():
+    add = dict(type="add", item="auto", amount=90, category="other", user_named_category=True)
+    action = run(FakeSarvam(replies=[done(add)]), text="auto 90").actions[0]
+    assert (action.category, action.by_user) == ("Goa trip", False)
+
+
+def test_model_is_given_exact_date_ranges():
+    sarvam = FakeSarvam(replies=[done(CHAI)])
+    run(sarvam)
+    system = sarvam.asked[0][0]["content"]
+    for part in ("yesterday: 2026-12-24 to 2026-12-24", "this week: 2026-12-21 to 2026-12-25",
+                 "last week: 2026-12-14 to 2026-12-20", "this month: 2026-12-01 to 2026-12-25",
+                 "last month: 2026-11-01 to 2026-11-30"):
+        assert part in system, part
+
+
+@pytest.mark.parametrize("question", ["2026-12-24 wala?", "२०२६-१२-२४ वाला?"])
+def test_question_with_an_iso_date_is_bad(question):
+    sarvam = FakeSarvam(replies=[ask(question), ask("Kal wala?")])
+    assert run(sarvam).question == "Kal wala?"
+
+
+def test_all_calls_share_one_deadline(monkeypatch):
+    clock = iter([100.0, 101.0, 112.0, 121.0])
+    monkeypatch.setattr("app.interpret.time.monotonic", lambda: next(clock))
+    sarvam = FakeSarvam(replies=["{oops", delete(99), done(CHAI)])
+    with pytest.raises(NotUnderstood):
+        run(sarvam)
+    assert sarvam.timeouts == [19.0, 8.0]
+
+
+def test_expired_deadline_is_unavailable(monkeypatch):
+    clock = iter([100.0, 101.0, 120.5])
+    monkeypatch.setattr("app.interpret.time.monotonic", lambda: next(clock))
+    sarvam = FakeSarvam(replies=["{oops", done(CHAI)])
+    with pytest.raises(SarvamUnavailable):
+        run(sarvam)
     assert len(sarvam.asked) == 1
 
 
-def test_digits_in_our_own_question_do_not_count():
-    sarvam = FakeSarvam(replies=[COPIED, COPIED])
-    run(sarvam, text="haan", talk=[{"role": "assistant", "content": "120 wala?"}])
-    assert len(sarvam.asked) == 2
-
-
-def test_second_look_gives_the_days():
-    sarvam, _ = twins(done(dict(type="delete", entry_id=4)), done(dict(type="delete", entry_id=4)))
+def test_correction_in_number_words_costs_at_most_one_extra_look():
+    sarvam = FakeSarvam(replies=[retotal(7, 150)] * 2)
+    assert run(sarvam, text="auto ek sau bees nahi, dedh sau").actions[0].amount_paise == 15000
     check = sarvam.asked[1][-1]["content"]
-    assert "2026-12-25" in check and "2026-12-24" in check and "kal" in check
+    assert len(sarvam.asked) == 2 and "in words" in check and "new expense" not in check
 
 
-def test_a_change_is_checked_against_being_a_new_expense():
-    change = done(dict(type="change", entry_id=7, amount=150))
-    sarvam = FakeSarvam(replies=[change, done(dict(type="add", item="auto", amount=150))])
-    assert run(sarvam, text="auto 150").actions[0].type == "add"
-    assert '"add"' in sarvam.asked[1][-1]["content"]
+def test_invented_amount_without_any_digits_is_looked_at_again():
+    sarvam = FakeSarvam(replies=[adds(("sabzi", 75)), ask("Kitne ki?")])
+    assert run(sarvam, text="sabzi li").question == "Kitne ki?"
 
 
-@pytest.mark.parametrize("reply", [
-    dict(type="change", entry_id=7, amount=150), dict(type="delete", entry_id=4)])
-def test_an_answer_to_our_question_is_not_checked_again(reply):
-    sarvam = FakeSarvam(replies=[done(reply)])
-    talk = [{"role": "user", "content": "auto hata do"}, {"role": "assistant", "content": "Kaunsa?"}]
-    interpret(sarvam, "kal wala, 150", "hi-IN", [AUTO, OLD_AUTO], [], {}, talk, TODAY)
-    assert len(sarvam.asked) == 1
+@pytest.mark.parametrize("amount,strict", [(120, True), (75, False)])
+def test_an_amount_matching_an_old_entry_gets_the_stricter_check(amount, strict):
+    sarvam = FakeSarvam(replies=[adds(("sabzi", amount))] * 2)
+    run(sarvam, text="sabzi li")
+    check = sarvam.asked[1][-1]["content"]
+    assert ("Did the person say" in check) is strict
+    assert ("repeat your reply unchanged" in check) is not strict

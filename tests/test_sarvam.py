@@ -92,7 +92,6 @@ def test_errors_carry_no_detail():
     with pytest.raises(SarvamUnavailable) as caught:
         Sarvam(Client(error=RuntimeError("secret detail"))).ask([])
     assert "secret detail" not in str(caught.value)
-    assert caught.value.__suppress_context__
 
 
 def test_connect_reads_the_key_and_sets_a_timeout(monkeypatch):
@@ -107,3 +106,20 @@ def test_connect_without_a_key_says_so(monkeypatch):
     monkeypatch.delenv("SARVAM_API_KEY", raising=False)
     with pytest.raises(RuntimeError, match="SARVAM_API_KEY"):
         connect()
+
+
+def test_nothing_from_the_sdk_stays_attached():
+    sarvam = Sarvam(Client(error=RuntimeError("secret detail")))
+    for call in (lambda: sarvam.ask([]), lambda: sarvam.speak("a", "hi-IN"),
+                 lambda: sarvam.listen(b"x", "audio/mp4", "hi-IN")):
+        with pytest.raises(SarvamUnavailable) as caught:
+            call()
+        assert caught.value.__context__ is None and caught.value.__cause__ is None
+
+
+def test_ask_with_a_time_limit_does_not_retry_past_it():
+    client = Client()
+    Sarvam(client).ask([], timeout=7.5)
+    Sarvam(client).ask([])
+    assert client.calls[0]["request_options"] == {"timeout_in_seconds": 7.5, "max_retries": 0}
+    assert client.calls[1]["request_options"] == {"max_retries": 0}

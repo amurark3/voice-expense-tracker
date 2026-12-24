@@ -11,7 +11,7 @@ from app.store import Entry
 
 TODAY = date(2026, 12, 25)
 PARALLEL = 8
-BUSY_WAITS = (2, 4, 8)
+BUSY_WAITS = (5, 15, 30)
 CUSTOMS = ["Goa trip"]
 ENTRIES = [
     Entry(number, 1, item, rupees * 100, category, date(2026, 12, day), False, 1)
@@ -74,49 +74,71 @@ def _show(result: Understood) -> str:
     return "; ".join(parts)
 
 
-class Patient:
-    """Waits and retries when 8 phrases at once hit the rate limit."""
+class Counting:
+    """Counts the model calls one phrase needed."""
 
     def __init__(self, sarvam):
-        self.sarvam = sarvam
+        self.sarvam, self.calls = sarvam, 0
 
-    def ask(self, messages: list[dict], schema: dict) -> str:
-        for wait in BUSY_WAITS:
-            try:
-                return self.sarvam.ask(messages, schema)
-            except SarvamUnavailable as error:
-                if "TooManyRequests" not in str(error):
-                    raise
-                time.sleep(wait)
-        return self.sarvam.ask(messages, schema)
+    def ask(self, messages: list[dict], schema: dict, timeout: float) -> str:
+        self.calls += 1
+        return self.sarvam.ask(messages, schema, timeout)
 
 
-def check(sarvam, phrase: dict) -> tuple[str | None, bool]:
-    """Returns (what went wrong or None, whether a wrong change or delete was proposed)."""
+def harmful(result: Understood, want: dict) -> bool:
+    """Whether saving this would leave a wrong, extra or missing expense."""
+    if result.question is not None or not result.actions:
+        return False
+    missing = list(want.get("actions", []))
+    for action in result.actions:
+        found = next((w for w in missing if _action_matches(action, w)), None)
+        if found is None:
+            return True
+        missing.remove(found)
+    return bool(missing)
+
+
+def _attempt(sarvam, phrase: dict) -> tuple[str | None, bool, int, float]:
+    counted, started, wrong, harm = Counting(sarvam), time.monotonic(), None, False
     try:
-        result = interpret(sarvam, phrase["say"], phrase["language"], ENTRIES, CUSTOMS, {}, [], TODAY)
+        result = interpret(counted, phrase["say"], phrase["language"], ENTRIES, CUSTOMS, {}, [], TODAY)
+        if not matches(result, phrase["expect"]):
+            wrong, harm = _show(result), harmful(result, phrase["expect"])
     except (NotUnderstood, SarvamUnavailable) as error:
-        return f"{type(error).__name__} {error}", False
-    if matches(result, phrase["expect"]):
-        return None, False
-    return _show(result), any(a.type != "add" for a in result.actions)
+        wrong = f"{type(error).__name__} {error}"
+    return wrong, harm, counted.calls, time.monotonic() - started
+
+
+def check(sarvam, phrase: dict) -> tuple[str | None, bool, int, float]:
+    """(what went wrong or None, whether it is harmful, model calls, seconds)."""
+    for wait in BUSY_WAITS:
+        outcome = _attempt(sarvam, phrase)
+        if "TooManyRequests" not in (outcome[0] or ""):
+            return outcome
+        time.sleep(wait)
+    return _attempt(sarvam, phrase)
+
+
+def report(phrases: list[dict], results: list[tuple], seconds: float) -> None:
+    for phrase, (wrong, harm, calls, took) in zip(phrases, results):
+        mark = "ok" if wrong is None else "HARMFUL" if harm else "MISS"
+        print(f"{mark} calls={calls} {took:.1f}s [{phrase['group']} {phrase['language']}] {phrase['say']}")
+        if wrong is not None:
+            print(f"    got: {wrong}")
+    passed = sum(wrong is None for wrong, *_ in results)
+    calls = [result[2] for result in results]
+    times = [result[3] for result in results]
+    print(f"{passed} of {len(phrases)} passed, {sum(r[1] for r in results)} harmful; "
+          f"{sum(calls)} model calls (mean {sum(calls) / len(calls):.2f}, max {max(calls)}); "
+          f"per phrase mean {sum(times) / len(times):.1f}s, max {max(times):.1f}s; total {seconds:.0f}s")
 
 
 def main() -> None:
     phrases = json.loads(Path(__file__).with_name("phrases.json").read_text(encoding="utf-8"))
-    sarvam, started = Patient(connect()), time.monotonic()
+    sarvam, started = connect(), time.monotonic()
     with ThreadPoolExecutor(PARALLEL) as pool:
         results = list(pool.map(lambda phrase: check(sarvam, phrase), phrases))
-    dangerous = 0
-    for phrase, (wrong, risky) in zip(phrases, results):
-        if wrong is None:
-            continue
-        dangerous += risky
-        mark = "WRONG CHANGE/DELETE" if risky else "MISS"
-        print(f"{mark} [{phrase['group']} {phrase['language']}] {phrase['say']}\n    got: {wrong}")
-    passed = sum(wrong is None for wrong, _ in results)
-    print(f"{passed} of {len(phrases)} passed, {dangerous} wrong change/delete, "
-          f"{time.monotonic() - started:.0f}s")
+    report(phrases, results, time.monotonic() - started)
 
 
 if __name__ == "__main__":
