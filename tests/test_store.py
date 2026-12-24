@@ -1,3 +1,5 @@
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
 import pytest
@@ -104,3 +106,74 @@ def test_talk(store):
     assert store.get_talk(mine) == {"question": "?"}
     store.clear_talk(mine)
     assert store.get_talk(mine) is None
+
+
+@pytest.mark.parametrize("kinds", [("change", "change"), ("change", "delete")])
+def test_undo_batch_with_two_actions_on_one_entry(store, kinds):
+    _, mine = store.create_visitor("hi-IN")
+    store.apply(mine, [add()], "r1")
+    entry = store.entries(mine, DAY)[0]
+    actions = [edit(entry.id, type=kind, amount_paise=paise)
+               for kind, paise in zip(kinds, (13000, 14000))]
+    batch, _ = store.apply(mine, actions, "r2")
+    store.undo(mine, batch)
+    restored = store.entries(mine, DAY)
+    assert [(e.id, e.item, e.amount_paise) for e in restored] == [(entry.id, "auto", 12000)]
+
+
+@pytest.mark.parametrize("last", ["change", "delete"])
+def test_undo_batch_that_adds_then_touches_the_entry(store, last):
+    _, mine = store.create_visitor("hi-IN")
+    batch, changes = store.apply(mine, [add(), edit(1, type=last, amount_paise=1)], "r1")
+    assert changes[0].after.id == 1
+    store.undo(mine, batch)
+    assert store.entries(mine, DAY) == []
+
+
+def test_undo_conflict_leaves_the_whole_batch_untouched(store):
+    _, mine = store.create_visitor("hi-IN")
+    store.apply(mine, [add(), add("chai", 4000)], "r1")
+    chai, auto = store.entries(mine, DAY)
+    batch, _ = store.apply(mine, [edit(auto.id, amount_paise=13000), edit(auto.id, amount_paise=14000),
+                                  edit(chai.id, amount_paise=5000)], "r2")
+    store.apply(mine, [edit(auto.id, amount_paise=15000)], "r3")
+    before_undo = store.entries(mine, DAY)
+    with pytest.raises(UndoConflict):
+        store.undo(mine, batch)
+    assert store.entries(mine, DAY) == before_undo
+
+
+def test_category_the_user_did_not_name_is_not_learned(store):
+    _, mine = store.create_visitor("hi-IN")
+    store.apply(mine, [add(category="Goa trip", by_user=True)], "r1")
+    entry = store.entries(mine, DAY)[0]
+    store.apply(mine, [edit(entry.id, amount_paise=1)], "r2")
+    assert store.learned(mine) == {"auto": "Goa trip"}
+    store.apply(mine, [edit(entry.id, category="fuel")], "r3")
+    assert store.learned(mine) == {}
+
+
+def test_learned_follows_the_latest_correction(store):
+    _, mine = store.create_visitor("hi-IN")
+    store.apply(mine, [add()], "r1")
+    store.apply(mine, [add()], "r2")
+    newer, older = store.entries(mine, DAY)
+    store.apply(mine, [edit(newer.id, category="Office", by_user=True)], "r3")
+    batch, _ = store.apply(mine, [edit(older.id, category="Goa trip", by_user=True)], "r4")
+    assert store.learned(mine) == {"auto": "Goa trip"}
+    store.undo(mine, batch)
+    assert store.learned(mine) == {"auto": "Office"}
+
+
+def test_concurrent_same_request_saves_once(store):
+    _, mine = store.create_visitor("hi-IN")
+    start = threading.Barrier(8)
+
+    def save(_):
+        start.wait()
+        return store.apply(mine, [add()], "r1")
+
+    with ThreadPoolExecutor(8) as pool:
+        results = list(pool.map(save, range(8)))
+    assert all(result == results[0] for result in results)
+    assert len(store.entries(mine, DAY)) == 1

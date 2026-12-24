@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS visitors (
 CREATE TABLE IF NOT EXISTS entries (
   id INTEGER PRIMARY KEY AUTOINCREMENT, list_id INTEGER NOT NULL REFERENCES lists(id),
   item TEXT NOT NULL, amount_paise INTEGER NOT NULL, category TEXT NOT NULL,
-  day TEXT NOT NULL, by_user INTEGER NOT NULL, version INTEGER NOT NULL);
+  day TEXT NOT NULL, by_user INTEGER NOT NULL, version INTEGER NOT NULL,
+  chosen INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS entries_by_day ON entries(list_id, day);
 CREATE TABLE IF NOT EXISTS batches (
   id INTEGER PRIMARY KEY, list_id INTEGER NOT NULL, request_id TEXT NOT NULL,
@@ -44,6 +45,7 @@ class Entry:
     day: date
     by_user: bool
     version: int
+    chosen: int = 0  # id of the batch in which the user last chose the category
 
 
 @dataclass(frozen=True)
@@ -66,16 +68,26 @@ def _load(text: str) -> list[Change]:
             for c in json.loads(text)]
 
 
+def _net(changes: list[Change]) -> list[Change]:
+    """One change per entry: its state before the batch and after it."""
+    net: dict[int, Change] = {}
+    for change in changes:
+        key = (change.before or change.after).id
+        before = net[key].before if key in net else change.before
+        net[key] = Change(before, change.after)
+    return list(net.values())
+
+
 def _hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
 def _put(db, entry: Entry) -> None:
     db.execute(
-        "INSERT OR REPLACE INTO entries (id, list_id, item, amount_paise, category, day, by_user, version)"
-        " VALUES (?,?,?,?,?,?,?,?)",
+        "INSERT OR REPLACE INTO entries (id, list_id, item, amount_paise, category, day, by_user, version, chosen)"
+        " VALUES (?,?,?,?,?,?,?,?,?)",
         (entry.id, entry.list_id, entry.item, entry.amount_paise, entry.category,
-         entry.day.isoformat(), int(entry.by_user), entry.version))
+         entry.day.isoformat(), int(entry.by_user), entry.version, entry.chosen))
 
 
 def _find(db, list_id: int, entry_id: int) -> Entry:
@@ -150,7 +162,7 @@ class Store:
         """Item -> category, for items whose category the user chose. Latest wins."""
         with self._db() as db:
             rows = db.execute("SELECT item, category FROM entries WHERE list_id=? AND by_user=1"
-                              " ORDER BY id DESC LIMIT 100", (list_id,)).fetchall()
+                              " ORDER BY chosen DESC, id DESC LIMIT 100", (list_id,)).fetchall()
         return {r["item"].casefold(): r["category"] for r in reversed(rows)}
 
     def apply(self, list_id: int, actions: list[Action], request_id: str) -> tuple[int, list[Change]]:
@@ -158,19 +170,20 @@ class Store:
             done = self._batch(db, list_id, request_id)
             if done:
                 return done
-            changes = [self._apply_one(db, list_id, a) for a in actions]
-            batch_id = db.execute("INSERT INTO batches (list_id, request_id, changes) VALUES (?,?,?)",
-                                  (list_id, request_id, _dump(changes))).lastrowid
+            batch_id = db.execute("INSERT INTO batches (list_id, request_id, changes) VALUES (?,?,'[]')",
+                                  (list_id, request_id)).lastrowid
+            changes = [self._apply_one(db, list_id, a, batch_id) for a in actions]
+            db.execute("UPDATE batches SET changes=? WHERE id=?", (_dump(changes), batch_id))
         return batch_id, changes
 
     @staticmethod
-    def _apply_one(db, list_id: int, action: Action) -> Change:
+    def _apply_one(db, list_id: int, action: Action, batch_id: int) -> Change:
         if action.type == "add":
             new_id = db.execute(
-                "INSERT INTO entries (list_id, item, amount_paise, category, day, by_user, version)"
-                " VALUES (?,?,?,?,?,?,1)",
+                "INSERT INTO entries (list_id, item, amount_paise, category, day, by_user, version, chosen)"
+                " VALUES (?,?,?,?,?,?,1,?)",
                 (list_id, action.item, action.amount_paise, action.category,
-                 action.day.isoformat(), int(action.by_user))).lastrowid
+                 action.day.isoformat(), int(action.by_user), batch_id if action.by_user else 0)).lastrowid
             return Change(None, _find(db, list_id, new_id))
         before = _find(db, list_id, action.entry_id)
         if action.type == "delete":
@@ -178,8 +191,9 @@ class Store:
             return Change(before, None)
         updates = {k: v for k, v in (("item", action.item), ("amount_paise", action.amount_paise),
                                      ("category", action.category), ("day", action.day)) if v is not None}
-        after = replace(before, **updates, by_user=action.by_user or before.by_user,
-                        version=before.version + 1)
+        if action.category is not None:
+            updates = {**updates, "by_user": action.by_user, "chosen": batch_id if action.by_user else 0}
+        after = replace(before, **updates, version=before.version + 1)
         _put(db, after)
         return Change(before, after)
 
@@ -201,12 +215,14 @@ class Store:
                 raise KeyError(batch_id)
             if row["undone"]:
                 return
-            for change in reversed(_load(row["changes"])):
+            for change in _net(_load(row["changes"])):
                 self._undo_one(db, list_id, change)
             db.execute("UPDATE batches SET undone=1 WHERE id=?", (batch_id,))
 
     @staticmethod
     def _undo_one(db, list_id: int, change: Change) -> None:
+        if change.before is None and change.after is None:
+            return
         if change.after is None:
             _put(db, replace(change.before, version=change.before.version + 1))
             return

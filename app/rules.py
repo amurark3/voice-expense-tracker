@@ -91,32 +91,42 @@ def _day(value, today: date) -> date | None:
     return day
 
 
+def _text(value) -> str:
+    if value is not None and not isinstance(value, str):
+        raise InvalidAction("text")
+    return " ".join((value or "").split())
+
+
 def _category(value, named: bool, customs: list[str]) -> str | None:
-    name = " ".join(str(value or "").split())
+    name = _text(value)
     if not name:
         return None
-    if name in CATEGORIES:
-        return name
-    known = next((c for c in customs if c.casefold() == name.casefold()), None)
+    key = name.casefold().replace(" ", "_")
+    if key in CATEGORIES:
+        return key
+    short = name[:MAX_CATEGORY].strip()
+    known = next((c for c in customs if c.casefold() == short.casefold()), None)
     if known:
         return known
-    return name[:MAX_CATEGORY] if named else OTHER
+    return short if named else OTHER
 
 
 def _one(raw: dict, allowed: set[int], customs: list[str], today: date) -> Action:
+    if not isinstance(raw, dict):
+        raise InvalidAction("action")
     kind = raw.get("type")
     if kind not in ("add", "change", "delete"):
         raise InvalidAction("type")
     entry_id = None
     if kind != "add":
         entry_id = raw.get("entry_id")
-        if entry_id not in allowed:
+        if type(entry_id) is not int or entry_id not in allowed:
             raise InvalidAction("unknown entry")
     if kind == "delete":
         return Action("delete", entry_id, None, None, None, None)
 
     named = raw.get("user_named_category") is True
-    item = " ".join(str(raw.get("item") or "").split())[:MAX_ITEM] or None
+    item = _text(raw.get("item"))[:MAX_ITEM] or None
     amount = _amount(raw.get("amount"))
     category = _category(raw.get("category"), named, customs)
     day = _day(raw.get("date"), today)
@@ -132,4 +142,6 @@ def _one(raw: dict, allowed: set[int], customs: list[str], today: date) -> Actio
 
 
 def validate(raw: list[dict], allowed_ids: set[int], customs: list[str], today: date) -> list[Action]:
+    if not isinstance(raw, list):
+        raise InvalidAction("actions")
     return [_one(action, allowed_ids, customs, today) for action in raw]

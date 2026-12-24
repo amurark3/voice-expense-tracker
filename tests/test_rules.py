@@ -70,3 +70,48 @@ def test_change_needs_something_to_change():
 
 def test_week_starts_monday():
     assert week_start(TODAY) == date(2026, 12, 21)
+
+
+@pytest.mark.parametrize("entry_id", [[1], {}, True, 1.0, "1"])
+@pytest.mark.parametrize("kind", ["change", "delete"])
+def test_entry_id_must_be_a_real_int(kind, entry_id):
+    with pytest.raises(InvalidAction):
+        one(type=kind, entry_id=entry_id, ids=[1])
+
+
+@pytest.mark.parametrize("action", ["x", None, []])
+def test_each_action_must_be_an_object(action):
+    with pytest.raises(InvalidAction):
+        validate([action], set(), [], TODAY)
+
+
+@pytest.mark.parametrize("actions", [None, {}])
+def test_actions_must_be_a_list(actions):
+    with pytest.raises(InvalidAction):
+        validate(actions, set(), [], TODAY)
+
+
+@pytest.mark.parametrize("value", [["a"], True])
+@pytest.mark.parametrize("field", ["item", "category"])
+def test_text_fields_must_be_text(field, value):
+    with pytest.raises(InvalidAction):
+        one(**{field: value})
+
+
+@pytest.mark.parametrize("named", [True, False])
+@pytest.mark.parametrize("said,key", [("Fuel", "fuel"), ("eating out", "eating_out")])
+def test_built_in_categories_ignore_case_and_spaces(said, key, named):
+    action = one(category=said, user_named_category=named, customs=[said])
+    assert (action.category, action.by_user) == (key, named)
+
+
+def test_long_custom_name_matches_after_cutting():
+    stored = "Grandmother eightieth birthday"
+    assert len(stored) == 30
+    said = "GRANDMOTHER EIGHTIETH BIRTHDAY party"
+    assert one(customs=[stored], category=said, user_named_category=True).category == stored
+
+
+def test_cut_custom_name_has_no_trailing_space():
+    action = one(category="a" * 29 + " tail", user_named_category=True)
+    assert action.category == "a" * 29
