@@ -44,6 +44,7 @@
   "yesterday": "Yesterday",
   "this_week": "This week",
   "gave_up": "Sorry, I couldn't follow that. Nothing was saved. You can type it instead.",
+  "off_topic": "I'm here to keep your accounts. Just tell me what you spent, like: chai 40, auto 120.",
   "err_no_visitor": "Choose your language to begin.",
   "err_not_found": "That expense is not here any more.",
   "err_undo_conflict": "You changed this later, so it can't be undone.",

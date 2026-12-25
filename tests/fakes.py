@@ -17,6 +17,10 @@ def ask(question):
     return json.dumps({"status": "ask", "question": question, "actions": [], "lookup": None})
 
 
+def off_topic(stray=None):
+    return json.dumps({"status": "off_topic", "question": stray, "actions": [], "lookup": None})
+
+
 def same(*chances, nameless=False, correction=True):
     """How likely the sentence means each entry not named in it, names nothing, and is a correction."""
     return {"nameless": nameless, "correction": correction,

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from app.answers import answer
+from app.i18n import strings
 from app.interpret import Understood, interpret
 from app.rules import INDIA
 from app.store import Change, Gone
@@ -15,7 +16,7 @@ MAX_ENTRIES = 50
 
 @dataclass(frozen=True)
 class Result:
-    kind: str  # saved, answered, ask or gave_up
+    kind: str  # saved, answered, ask, gave_up or off_topic
     question: str | None = None
     answer: str | None = None
     batch_id: int | None = None
@@ -33,8 +34,8 @@ def open_question(store, list_id: int, now: datetime) -> str | None:
 
 
 def speakable(store, list_id: int, now: datetime) -> str | None:
-    """The open question, or the latest answer."""
-    return open_question(store, list_id, now) or store.last_answer(list_id)
+    """The latest answer, the open question, or both when an off-topic sentence came before the reply."""
+    return " ".join(filter(None, (store.last_answer(list_id), open_question(store, list_id, now)))) or None
 
 
 def repeated(store, list_id: int, request_id: str) -> Result | None:
@@ -73,10 +74,15 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
         if before:
             return before
     talk = store.get_talk(list_id)
-    earlier, asked = (talk["messages"], talk["asked"]) if _is_open(talk, now) else ([], 0)
+    talk = talk if _is_open(talk, now) else None
+    earlier, asked = (talk["messages"], talk["asked"]) if talk else ([], 0)
     today = now.astimezone(INDIA).date()
     understood = interpret(sarvam, text, language, store.entries(list_id, today - REACH, MAX_ENTRIES),
                            store.customs(list_id), store.learned(list_id), earlier, today)
+    if understood.off_topic:
+        result = {"kind": "off_topic", "transcript": text, "answer": strings(language)["off_topic"],
+                  "question": talk and talk["question"]}
+        return _read(request_id, *store.end_turn(list_id, request_id, version, result, talk, [], store.edits(list_id)))
     result, still_open = _outcome(understood, text, earlier, asked, now)
 
     def said() -> tuple[str, int]:

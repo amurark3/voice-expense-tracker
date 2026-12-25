@@ -7,6 +7,7 @@ from app.rules import Action
 from app.speech import Speech, Spoken, exact, named, spoken_numbers, tokens
 
 OLD_AFTER = timedelta(days=31)
+YEAR = timedelta(days=365)
 
 
 def _unsaid(actions: list[Action], speech: Speech) -> set[int]:
@@ -40,10 +41,14 @@ def _unexplained(actions: list[Action], speech: Speech) -> tuple[set[int], list[
 
 
 def _old_dates(actions: list[Action], speech: Speech) -> list[date]:
-    """Days long past that the person did not say, for new expenses."""
+    """Days long past that the person did not say, for new expenses. A day over a year ago needs its year too."""
     numbers = exact(speech.numbers)
-    return sorted({a.day for a in actions if a.type == "add" and speech.today - a.day > OLD_AFTER
-                   and a.day.day * 100 not in numbers})
+
+    def unsaid(day: date) -> bool:
+        old = speech.today - day
+        return old > OLD_AFTER and day.day * 100 not in numbers or old >= YEAR and day.year * 100 not in numbers
+
+    return sorted({a.day for a in actions if a.type == "add" and unsaid(a.day)})
 
 
 def _amount_doubt(actions: list[Action], speech: Speech) -> str:
@@ -65,7 +70,8 @@ def _amount_doubt(actions: list[Action], speech: Speech) -> str:
 def _date_doubt(actions: list[Action], speech: Speech) -> str:
     old = ", ".join(day.isoformat() for day in _old_dates(actions, speech))
     return old and (f"You dated an expense long ago: {old}. Today is {speech.today.isoformat()}. Keep that "
-                    "date only if the person said it. Otherwise correct it; when they mentioned no day, it is today.")
+                    "date only if the person said it. A date said without a year is the latest past one. "
+                    "Otherwise correct it; when they mentioned no day, it is today.")
 
 
 def _lookup_doubt(lookup, speech: Speech) -> str:

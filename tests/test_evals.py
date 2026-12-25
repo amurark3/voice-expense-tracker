@@ -5,7 +5,7 @@ import pytest
 from app.interpret import Lookup, Understood
 from app.rules import Action
 from app.sarvam import SarvamUnavailable
-from evals.run import TODAY, Counting, check, harmful
+from evals.run import TODAY, Counting, check, harmful, matches
 from tests.fakes import FakeSarvam, ask, done, same
 
 
@@ -63,3 +63,10 @@ def test_every_request_is_counted_with_its_model():
     wrong, harm, calls, _ = check(sarvam, phrase)
     assert (wrong, harm, calls) == (None, False, 3)
     assert sarvam.used == ["gemma4", "sarvam-105b", "sarvam-prism"]
+
+
+def test_off_topic_is_scored():
+    off, want = Understood([], None, None, off_topic=True), {"off_topic": True}
+    assert matches(off, want) and not matches(off, WANT) and not matches(off, {"ask": True})
+    assert not matches(saved(add(40)), want) and not matches(Understood([], "Kitna?", None), want)
+    assert harmful(saved(add(40)), want) and not harmful(off, WANT)

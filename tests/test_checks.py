@@ -158,7 +158,7 @@ def test_an_old_date_nobody_said_is_looked_at_again(text, day):
 
 @pytest.mark.parametrize("text,day,doubted", [
     ("petrol 500", "2026-11-24", False), ("10 november petrol 500", "2026-11-10", False),
-    ("24 december petrol 500", "2025-12-24", False),
+    ("24 december 2025 petrol 500", "2025-12-24", False), ("24 december petrol 500", "2025-12-24", True),
     ("petrol 500", "2026-11-23", True)])
 def test_an_old_date_is_doubted_unless_it_was_said(text, day, doubted):
     reply = adds(("petrol", 500), date=day)

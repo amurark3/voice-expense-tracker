@@ -39,6 +39,9 @@ YESTERDAY_WORDS = _words(
     "kalker gotokaler gotokalker kalcha kalchi kalche kalno innalathe ninnati কালকের গতকালের "
     "कालचा कालची कालचे कालच्या કાલનો કાલની કાલનું કાલના ગઈકાલનો ગઈકાલની ગઈકાલનું ગઈકાલના "
     "நேற்றைய நேத்தைய నిన్నటి ನಿನ್ನೆಯ ನಿನ್ನಿನ ഇന്നലത്തെ ଗତକାଲିର କାଲିର")
+DAY_BEFORE_WORDS = _words(
+    "parson parso parsu paramdivse monna munthanal minnanju परसों परवा पोरवा পরশু முந்தாநாள் முந்தாநேத்து మొన్న પરમદિવસે "
+    "ಮೊನ್ನೆ മിനിഞ്ഞാന്ന് ਪਰਸੋਂ ପଅରଦିନ")
 
 ENTRY_WORDS = _nfc("entry|एंट्री|एन्ट्री|এন্ট্রি|என்ட்ரி|எண்ட்ரி|ఎంట్రీ|ಎಂಟ್ರಿ|എൻട്രി|એન્ટ્રી|ਐਂਟਰੀ|ଏଣ୍ଟ୍ରି|"
                    "आईडी|আইডি|ஐடி|ఐడి|ಐಡಿ|ഐഡി|આઈડી|ਆਈਡੀ|ଆଇଡି")
@@ -127,6 +130,6 @@ def named(entry: Entry, text: str) -> bool:
 
 
 def days_said(texts: list[str], today: date) -> set[date]:
-    words = tokens(texts)
-    said = ((TODAY_WORDS, today), (YESTERDAY_WORDS, today - timedelta(1)))
+    words = tokens([_nfc(text).replace("day before yesterday", "parson") for text in texts])
+    said = ((TODAY_WORDS, today), (YESTERDAY_WORDS, today - timedelta(1)), (DAY_BEFORE_WORDS, today - timedelta(2)))
     return {day for listed, day in said if words & listed}

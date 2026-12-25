@@ -88,7 +88,8 @@ One recording can contain any mix of add, change and delete.
 - The user taps the mic and answers naturally ("kal wala"). The app remembers the original recording and the conversation so far, so nothing needs repeating.
 - It can ask again if the answer is still unclear, up to 3 questions. After that it saves nothing and suggests adding the entry by hand. **(my call)**
 - Cancel drops the conversation. An unanswered question expires after 5 minutes.
-- "Kal" can mean yesterday or tomorrow. Expenses are in the past, so it means yesterday. Future dates are rejected.
+- "Kal" can mean yesterday or tomorrow. Expenses are in the past, so it means yesterday, and "parson" the day before. Future dates are rejected. Any past day can be said ("20 December ko", "pichhle somvaar"); without a year it is the latest past one.
+- Anything that is not about the user's own expenses, including greetings and attempts to change the instructions, gets one fixed sentence in the chosen language: the app only keeps accounts, with an example. Nothing is saved or looked up, an open question stays open and none is used up. If a sentence holds both, the expense part is handled. No expense is judged or refused.
 - Voice changes can reach entries from the last 14 days, up to the latest 50. Older entries can be edited by tapping.
 - Categories are chosen by the model and never asked about. See Categories.
 
@@ -129,7 +130,7 @@ The same mic button answers questions about the user's own expenses, out loud an
 5. For every change or delete, `sarvam-prism` gives the probability that the user means that entry. If they said its name word for word, only a clear no ("chai patti" for chai) becomes a question, and no answer from Prism goes ahead. If they did not, only a clear yes goes ahead, and anything else becomes a question. A new amount without the old one also needs a clear yes that it is a correction.
 6. Valid actions are saved together, or not at all.
 
-The model only proposes actions. Code decides what is saved. Invalid model output gets one retry, then a "please say that again" message. Of a question only the part up to its question mark is used, and one in English letters is refused unless the user speaks English or wrote in those letters. A sentence takes at most 3 successful chat calls plus 1 Prism call, within 20 seconds in all. Every request counts towards the daily ceiling.
+The model only proposes actions. Code decides what is saved. Invalid model output gets one retry, then a "please say that again" message. Of a question only the part up to its question mark is used, and one in English letters is refused unless the user speaks English or wrote in those letters. A sentence takes at most 3 successful chat calls plus 1 Prism call, within 20 seconds in all. Every request counts towards the daily ceiling. When the Prism call is still free, it holds back a question that is clearly not about an expense, and the fixed sentence is given instead.
 
 ## Weekly summary
 

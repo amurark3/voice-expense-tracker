@@ -6,7 +6,8 @@ from datetime import date
 from functools import partial
 
 from app.checks import doubts, refusal
-from app.instructions import LANGUAGE_NAMES, QUESTION_SCHEMA, SCHEMA, about_questions, instructions  # noqa: F401
+from app.instructions import (  # noqa: F401
+    ABOUT_EXPENSE, LANGUAGE_NAMES, QUESTION_SCHEMA, SCHEMA, SURELY_NOT, about_questions, instructions)
 from app.metered import CallsUsedUp
 from app.questions import clean_question
 from app.rules import CATEGORIES, MAX_ITEM, OTHER, Action, InvalidAction, validate
@@ -42,6 +43,10 @@ class Understood:
     actions: list[Action]
     question: str | None
     lookup: Lookup | None
+    off_topic: bool = False
+
+
+OFF_TOPIC = Understood([], None, None, off_topic=True)
 
 
 def _name(value) -> str | None:
@@ -106,14 +111,18 @@ def _actions(raw, entries: list[Entry], customs: list[str], learned: dict[str, s
 
 def _parse(reply: str, speech: Speech, customs: list[str], learned: dict[str, str]) -> Understood:
     data = json.loads(reply)
-    if not isinstance(data, dict) or data.get("status") not in ("done", "ask"):
+    if not isinstance(data, dict) or data.get("status") not in ("done", "ask", "off_topic"):
         raise InvalidAction("status")
     if data["status"] == "ask":
         return Understood([], clean_question(data.get("question"), speech), None)
+    if data["status"] == "off_topic":
+        if data.get("actions") or data.get("lookup"):
+            raise InvalidAction("off_topic, but with something to do; leave out only the part that is off topic")
+        return OFF_TOPIC
     actions = _actions(data.get("actions"), speech.entries, customs, learned, speech.today)
     lookup = _lookup(data.get("lookup"), customs, speech.today)
     if not actions and lookup is None:
-        raise InvalidAction("done with nothing to do")
+        raise InvalidAction('done with nothing to do; the status is "off_topic" if it is not about their expenses')
     return Understood(actions, None, lookup)
 
 
@@ -128,7 +137,7 @@ class _Model:
 
     def __init__(self, sarvam):
         self.sarvam, self.calls_left = sarvam, MAX_CALLS
-        self.main_failed = False
+        self.main_failed = self.decided = False
         self.deadline = time.monotonic() + DEADLINE_SECONDS
 
     def _time_left(self, needed: float = 0) -> float:
@@ -158,6 +167,7 @@ class _Model:
         return self._call(messages, schema, BACKUP_MODEL, BACKUP_SECONDS)
 
     def decide(self, state: dict, questions: dict[str, str]) -> dict[str, float]:
+        self.decided = True
         self._time_left(DECIDE_SECONDS)
         return self.sarvam.decide(state, questions)
 
@@ -201,11 +211,26 @@ def _wrong_entry(model: _Model, actions: list[Action], speech: Speech) -> str:
     return unsettled(actions, read_about(chances, names), speech)
 
 
+def _checked(model: _Model, result: Understood, speech: Speech) -> Understood:
+    """Holds back a question that is clearly not about an expense. A sentence gets one check, which may be used up."""
+    if result.question is None or model.decided:
+        return result
+    try:
+        chance = model.decide({"message": speech.text, "question": result.question}, ABOUT_EXPENSE)["about_expense"]
+    except SarvamUnavailable:
+        return result
+    return OFF_TOPIC if chance <= SURELY_NOT else result
+
+
 def interpret(sarvam, text: str, language: str, entries: list[Entry], customs: list[str],
               learned: dict[str, str], talk: list[dict], today: date) -> Understood:
     speech, model = Speech(text, talk, entries, today, language), _Model(sarvam)
-    messages = [{"role": "system", "content": instructions(language, entries, customs, today)},
-                *talk, {"role": "user", "content": text}]
+    return _checked(model, _understood(model, speech, customs, learned), speech)
+
+
+def _understood(model: _Model, speech: Speech, customs: list[str], learned: dict[str, str]) -> Understood:
+    messages = [{"role": "system", "content": instructions(speech.language, speech.entries, customs, speech.today)},
+                *speech.talk, {"role": "user", "content": speech.text}]
     parse = partial(_parse, speech=speech, customs=customs, learned=learned)
     first, messages = _valid_reply(model, messages, parse)
     unclear = _wrong_entry(model, first.actions, speech)
