@@ -88,19 +88,18 @@ def test_no_backup_when_late_or_when_the_day_is_used_up(monkeypatch, error, now)
     assert len(sarvam.asked) == 1
 
 
-def test_the_check_of_a_named_entry_counts_as_a_call_too():
+def test_the_check_of_an_entry_leaves_all_three_chat_calls():
     wrong = done(dict(type="change", entry_id=7, amount=1500))
     sarvam = FakeSarvam(replies=[wrong, same(True), wrong, ask("Kitna?")])
-    with pytest.raises(NotUnderstood):
-        run(sarvam, text="auto 120 nahi 150 tha")
-    assert (len(sarvam.asked), len(sarvam.decided)) == (2, 1)
+    assert run(sarvam, text="auto 120 nahi 150 tha").question == "Kitna?"
+    assert (len(sarvam.asked), len(sarvam.decided)) == (3, 1)
 
 
-def test_a_sentence_never_costs_more_than_three_calls():
-    sarvam = FakeSarvam(replies=["{oops", DELETE, same(False), ask("Kaunsa?")])
+def test_a_sentence_never_costs_more_than_three_chat_calls_and_one_check():
+    sarvam = FakeSarvam(replies=["{oops", DELETE, same(False), ask(""), ask("Kaunsa?")])
     with pytest.raises(NotUnderstood):
         run(sarvam, text="juice hata do")
-    assert (len(sarvam.asked), len(sarvam.decided)) == (2, 1)
+    assert (len(sarvam.asked), len(sarvam.decided)) == (3, 1)
 
 
 def test_a_refused_busy_request_does_not_use_up_a_call(monkeypatch):

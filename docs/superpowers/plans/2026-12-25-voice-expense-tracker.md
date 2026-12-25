@@ -21,6 +21,7 @@
 - A visitor is created when a language is picked. Entries record whether the user chose the category, so corrections are reused.
 - Voice edits reach the last 14 days, at most 50 entries.
 - Recording stops at 28 s. Questions: at most 3 per conversation, expiring after 5 minutes.
+- Understanding one sentence: at most 3 successful chat calls plus 1 Prism call, within 20 s in all. Every request counts towards the daily ceiling.
 - Limits per visitor per day: 40 recordings, 10 summaries. Per-network and global limits come from config.
 - Transcripts and audio are never logged. Test data is invented.
 - Phone layout 360-430 px; touch targets at least 44 px; inputs at least 16 px.

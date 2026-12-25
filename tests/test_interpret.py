@@ -252,7 +252,7 @@ def test_question_with_an_iso_date_is_bad(question):
 DELETE = done(dict(type="delete", entry_id=7))
 
 
-@pytest.mark.parametrize("replies", [["{oops"] * 2, [DELETE, same(False), "{private words"]])
+@pytest.mark.parametrize("replies", [["{oops"] * 2, [DELETE, same(False), "{private words", "{private words"]])
 def test_not_understood_holds_no_model_text(replies):
     with pytest.raises(NotUnderstood) as caught:
         run(FakeSarvam(replies=replies), text="juice hata do")
@@ -296,4 +296,4 @@ def test_a_question_over_200_characters_is_bad():
 
 def test_a_long_question_after_a_doubt_is_bad_too():
     with pytest.raises(NotUnderstood):
-        run(FakeSarvam(replies=[DELETE, same(False), ask("a" * 201)]), text="juice hata do")
+        run(FakeSarvam(replies=[DELETE, same(False), ask("a" * 201), ask("a" * 201)]), text="juice hata do")

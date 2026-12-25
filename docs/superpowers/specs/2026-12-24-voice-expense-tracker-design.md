@@ -129,7 +129,7 @@ The same mic button answers questions about the user's own expenses, out loud an
 5. For every change or delete, `sarvam-prism` gives the probability that the user means that entry. If they said its name word for word, only a clear no ("chai patti" for chai) becomes a question, and no answer from Prism goes ahead. If they did not, only a clear yes goes ahead, and anything else becomes a question. A new amount without the old one also needs a clear yes that it is a correction.
 6. Valid actions are saved together, or not at all.
 
-The model only proposes actions. Code decides what is saved. Invalid model output gets one retry, then a "please say that again" message. Of a question only the part up to its question mark is used, and one in English letters is refused unless the user speaks English or wrote in those letters. A sentence takes at most 3 model calls and 20 seconds.
+The model only proposes actions. Code decides what is saved. Invalid model output gets one retry, then a "please say that again" message. Of a question only the part up to its question mark is used, and one in English letters is refused unless the user speaks English or wrote in those letters. A sentence takes at most 3 successful chat calls plus 1 Prism call, within 20 seconds in all. Every request counts towards the daily ceiling.
 
 ## Weekly summary
 

@@ -124,7 +124,7 @@ def _correction(reply: str, reason: Exception) -> list[dict]:
 
 
 class _Model:
-    """Asks the models, with one time limit and one number of calls shared by all that a sentence needs."""
+    """Asks the models, with one time limit and one number of chat calls shared by all that a sentence needs."""
 
     def __init__(self, sarvam):
         self.sarvam, self.calls_left = sarvam, MAX_CALLS
@@ -132,14 +132,14 @@ class _Model:
         self.deadline = time.monotonic() + DEADLINE_SECONDS
 
     def _time_left(self, needed: float = 0) -> float:
-        if not self.calls_left:
-            raise NotUnderstood("too many calls")
         left = self.deadline - time.monotonic()
         if left <= needed:
             raise SarvamUnavailable("out of time")
         return left
 
     def _call(self, messages: list[dict], schema: dict, model: str, seconds: float) -> str:
+        if not self.calls_left:
+            raise NotUnderstood("too many calls")
         reply = self.sarvam.ask(messages, schema, min(self._time_left(), seconds), model)
         # A request that failed does not count.
         self.calls_left -= 1
@@ -159,9 +159,7 @@ class _Model:
 
     def decide(self, state: dict, questions: dict[str, str]) -> dict[str, float]:
         self._time_left(DECIDE_SECONDS)
-        chances = self.sarvam.decide(state, questions)
-        self.calls_left -= 1
-        return chances
+        return self.sarvam.decide(state, questions)
 
 
 def _valid_reply(model: _Model, messages: list[dict], parse, schema: dict = SCHEMA) -> tuple[Understood, list[dict]]:
