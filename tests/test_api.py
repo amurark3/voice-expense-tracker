@@ -149,8 +149,9 @@ def test_answer_is_spoken_and_not_worked_out_again(make):
     join(client)
     first = record(client).json()["data"]
     assert first["kind"] == "answered"
+    sarvam.asked.clear()
     assert record(client).json()["data"] == first
-    assert (len(sarvam.listened), len(sarvam.asked)) == (1, 1)
+    assert len(sarvam.listened) == 1 and sarvam.asked == []
     speech = client.post("/api/speech", json={"text": "something else"})
     assert speech.headers["content-type"] == "audio/mpeg"
     assert sarvam.spoken == [(first["answer"], "hi-IN")]

@@ -43,12 +43,13 @@ def test_question_then_answer(store, mine, say):
     assert (first.kind, first.question) == ("ask", "Aaj wala ya kal wala?")
     assert open_question(store, mine, NOW) == speakable(store, mine, NOW) == "Aaj wala ya kal wala?"
     assert len(store.entries(mine, old.day)) == 2
-    second = say(sarvam, "kal wala", "r2")
+    sarvam.asked.clear()
+    second = say(sarvam, "kal wala auto", "r2")
     assert second.kind == "saved"
     assert [e.day for e in store.entries(mine, old.day)] == [DAY]
-    assert sarvam.asked[1][1:] == [{"role": "user", "content": "auto hata do"},
+    assert sarvam.asked[0][1:] == [{"role": "user", "content": "auto hata do"},
                                    {"role": "assistant", "content": "Aaj wala ya kal wala?"},
-                                   {"role": "user", "content": "kal wala"}]
+                                   {"role": "user", "content": "kal wala auto"}]
     assert speakable(store, mine, NOW) is None
 
 
@@ -57,9 +58,10 @@ def test_gives_up_after_three_questions(store, mine, say):
     kinds = [say(sarvam, "hmm", f"r{n}").kind for n in range(4)]
     assert kinds == ["ask", "ask", "ask", "gave_up"]
     assert open_question(store, mine, NOW) is None
-    assert say(sarvam, "hmm", "r3").kind == "gave_up" and len(sarvam.asked) == 4
+    sarvam.asked.clear()
+    assert say(sarvam, "hmm", "r3").kind == "gave_up" and sarvam.asked == []
     say(sarvam, "chai 40", "r4")
-    assert "hmm" not in str(sarvam.asked[4][1:])
+    assert "hmm" not in str(sarvam.asked[0][1:])
 
 
 @pytest.mark.parametrize("minutes,kept", [(4, True), (5, False)])
@@ -68,8 +70,9 @@ def test_old_question_expires(store, mine, say, minutes, kept):
     say(sarvam, "petrol", "r1")
     later = NOW + timedelta(minutes=minutes)
     assert open_question(store, mine, later) == ("Kitna?" if kept else None)
+    sarvam.asked.clear()
     say(sarvam, "chai 40", "r2", later)
-    assert ("petrol" in str(sarvam.asked[1][1:])) is kept
+    assert ("petrol" in str(sarvam.asked[0][1:])) is kept
 
 
 def test_each_question_restarts_the_five_minutes(store, mine, say):
@@ -81,11 +84,12 @@ def test_each_question_restarts_the_five_minutes(store, mine, say):
 
 def test_retry_repeats_the_same_result(store, mine, say):
     sarvam = FakeSarvam(replies=[ask("Kitna?"), done(CHAI)])
-    first, again = say(sarvam, "chai", "r1"), say(sarvam, "chai", "r1")
-    assert first == again and first.kind == "ask"
-    first, again = say(sarvam, "chai 40", "r2"), say(sarvam, "chai 40", "r2")
-    assert first == again and first.kind == "saved" and first.transcript == "chai 40"
-    assert len(sarvam.asked) == 2
+    for text, request, kind in (("chai", "r1", "ask"), ("chai 40", "r2", "saved")):
+        first = say(sarvam, text, request)
+        assert (first.kind, first.transcript) == (kind, text)
+        sarvam.asked.clear()
+        assert say(sarvam, text, request) == first
+        assert sarvam.asked == []
     assert len(store.entries(mine, DAY)) == 1
 
 
@@ -104,8 +108,9 @@ def test_a_lookup_answers_and_saves_nothing(store, mine, say):
     result = say(sarvam, "aaj kitna hua", "r2")
     assert (result.kind, result.batch_id, result.changes) == ("answered", None, ())
     assert "40" in result.answer and speakable(store, mine, NOW) == result.answer
+    sarvam.asked.clear()
     assert say(sarvam, "aaj kitna hua", "r2") == result
-    assert len(sarvam.asked) == 2 and len(store.entries(mine, DAY)) == 1
+    assert sarvam.asked == [] and len(store.entries(mine, DAY)) == 1
 
 
 def test_saves_first_then_answers(store, mine, say):
@@ -155,8 +160,9 @@ def test_only_recent_entries_are_offered(store, mine, say):
     assert "item50" in listed and '"item0"' not in listed
     other = store.create_visitor("hi-IN")[1]
     store.apply(other, old, "seed")
+    sarvam.asked.clear()
     handle(store, sarvam, other, "chai 40", "hi-IN", "r1", NOW)
-    assert "purana" not in sarvam.asked[1][0]["content"]
+    assert "purana" not in sarvam.asked[0][0]["content"]
 
 
 def test_the_same_request_twice_at_once_saves_once(store, mine, say):
