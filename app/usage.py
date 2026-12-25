@@ -22,7 +22,7 @@ def _add(db, kind: str, key: str, day: date) -> None:
 def _delete_old(db, today: date) -> None:
     """After this an old batch can no longer be undone, nor an old request recognised."""
     db.execute("DELETE FROM daily_keys WHERE day<?", ((today - timedelta(1)).isoformat(),))
-    for table in ("batches", "results", "usage"):
+    for table in ("batches", "results", "usage", "spoken"):
         db.execute(f"DELETE FROM {table} WHERE day<?", ((today - KEPT_DAYS).isoformat(),))
 
 

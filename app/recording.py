@@ -75,15 +75,19 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
                            store.customs(list_id), store.learned(list_id), earlier, today)
     result, still_open = _outcome(understood, text, earlier, asked, now)
 
-    def said() -> str:
-        return answer(sarvam, store, list_id, understood.lookup, language, today)
+    def said() -> tuple[str, int]:
+        """The answer, and the number of edits it is based on."""
+        edits = store.edits(list_id)
+        return answer(sarvam, store, list_id, understood.lookup, language, today), edits
 
+    edits = None
     if understood.lookup and not understood.actions:
-        result = {**result, "answer": said()}
-    store.end_turn(list_id, request_id, version, result, still_open, understood.actions)
+        text_said, edits = said()
+        result = {**result, "answer": text_said}
+    store.end_turn(list_id, request_id, version, result, still_open, understood.actions, edits)
     # Raises when the turn was cancelled, before anything is answered.
     repeated(store, list_id, request_id)
     if understood.lookup and understood.actions:
         # Answered only now, so that it counts what was just saved.
-        store.add_answer(list_id, request_id, version + 1, said())
+        store.add_answer(list_id, request_id, version + 1, *said())
     return repeated(store, list_id, request_id)

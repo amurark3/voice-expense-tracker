@@ -3,6 +3,7 @@ import hashlib
 import secrets
 
 from app.entries import Change, Entry, Gone, UndoConflict
+from app.rules import today_india
 from app.talks import Talks
 from app.usage import Usage
 
@@ -54,7 +55,7 @@ class Store(Talks, Usage):
 
     def _keep_audio(self, list_id: int, kind: str, key: str, text: str, audio: bytes) -> None:
         with self._db(write=True) as db:
-            db.execute("INSERT INTO spoken (list_id, kind, key, text, audio) VALUES (?,?,?,?,?)"
+            db.execute("INSERT INTO spoken (list_id, kind, key, day, text, audio) VALUES (?,?,?,?,?,?)"
                        " ON CONFLICT (list_id, kind) DO UPDATE"
-                       " SET key=excluded.key, text=excluded.text, audio=excluded.audio",
-                       (list_id, kind, key, text, audio))
+                       " SET key=excluded.key, day=excluded.day, text=excluded.text, audio=excluded.audio",
+                       (list_id, kind, key, today_india().isoformat(), text, audio))

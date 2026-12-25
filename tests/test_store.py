@@ -244,16 +244,18 @@ def rows(store, table):
         return db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
 
 
-def test_old_batches_results_and_usage_are_deleted(store):
+def test_old_batches_results_usage_and_audio_are_deleted(store):
     _, mine = store.create_visitor("hi-IN")
     today = today_india()
     store.use("rec", "a", today, 5)
     store.end_turn(mine, "r1", 0, {"kind": "saved"}, None, [add(by_user=True)])
+    store.save_speech(mine, "a", b"mp3")
+    store.save_summary(mine, "a", "text", b"mp3")
     batch = store.batch(mine, "r1")[0]
     store.daily_key(today + timedelta(2))
-    assert [rows(store, t) for t in ("batches", "results", "usage")] == [1, 1, 1]
+    assert [rows(store, t) for t in ("batches", "results", "usage", "spoken")] == [1, 1, 1, 2]
     store.daily_key(today + timedelta(3))
-    assert [rows(store, t) for t in ("batches", "results", "usage")] == [0, 0, 0]
+    assert [rows(store, t) for t in ("batches", "results", "usage", "spoken")] == [0, 0, 0, 0]
     assert len(store.entries(mine, DAY)) == 1
     with pytest.raises(Gone):
         store.undo(mine, batch)

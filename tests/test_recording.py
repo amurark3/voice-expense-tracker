@@ -142,6 +142,26 @@ def test_an_outdated_answer_is_not_spoken(store, mine, say, change):
     assert speakable(store, mine, NOW) is None
 
 
+@pytest.mark.parametrize("change", ["edit", "undo"])
+@pytest.mark.parametrize("actions", [(), (CHAI,)])
+def test_an_answer_outdated_while_it_was_worked_out_is_not_spoken(store, mine, say, monkeypatch, actions, change):
+    batch, _ = store.apply(mine, [Action("add", None, "auto", 9000, "local_travel", DAY)], "seed")
+    work_out = recording.answer
+
+    def slow(*args):
+        text = work_out(*args)
+        if change == "undo":
+            store.undo(mine, batch)
+        else:
+            store.apply(mine, [Action("change", 1, None, 5000, None, None)], "m1")
+        return text
+
+    monkeypatch.setattr(recording, "answer", slow)
+    result = say(FakeSarvam(replies=[done(*actions, lookup=TODAY)]), "chai 40, aaj kitna hua")
+    assert result.kind == ("saved" if actions else "answered")
+    assert speakable(store, mine, NOW) is None
+
+
 def test_a_lookup_answers_and_saves_nothing(store, mine, say):
     sarvam = FakeSarvam(replies=[done(CHAI), done(lookup=TODAY)])
     say(sarvam, "chai 40", "r1")

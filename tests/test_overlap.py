@@ -129,13 +129,17 @@ def test_the_five_minutes_end_when_the_reply_arrives(make, monkeypatch):
     assert "petrol" in str(sarvam.asked[0][1:])
 
 
-def test_a_long_question_is_not_spoken(make):
-    sarvam = FakeSarvam(replies=[ask("a" * 401 + "?")])
+@pytest.mark.parametrize("length,status", [(400, 200), (401, 413)])
+def test_a_long_question_is_not_spoken(make, tmp_path, length, status):
+    sarvam = FakeSarvam()
     client = make(sarvam)
     join(client)
-    write(client, "petrol")
+    # Stored directly, because interpret() already refuses questions this long.
+    client.app.state.store.set_talk(1, {"question": "a" * length, "at": datetime.now(INDIA).isoformat()})
     speech = client.post("/api/speech")
-    assert speech.status_code in (404, 413) and sarvam.spoken == []
+    assert speech.status_code == status and len(sarvam.spoken) == (status == 200)
+    if status == 413:
+        assert code(speech, 413) == "too_large" and usage(tmp_path / "t.db", "speech") == 0
 
 
 def test_replaying_costs_nothing_until_the_language_changes(make):
