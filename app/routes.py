@@ -3,7 +3,7 @@ import base64
 import hashlib
 import json
 from collections.abc import Callable
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import datetime, timedelta
 from typing import Annotated
 
@@ -13,9 +13,9 @@ from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 from app.caller import COOKIE, Anyone, Caller, Visitor
 from app.errors import ApiError, log_failure
 from app.i18n import LANGUAGES
-from app.limits import count, count_new_visitor
+from app.limits import count, count_by_hand, count_new_visitor
 from app.recording import handle, open_question, repeated, speakable
-from app.rules import INDIA, today_india, validate, week_start
+from app.rules import INDIA, OTHER, today_india, validate, week_start
 from app.sarvam import SarvamUnavailable
 from app.summary import week_facts, write_summary
 from app.views import changes_view, ok, result_view, week_view
@@ -34,6 +34,7 @@ def _offered(code: str) -> str:
 Id = Annotated[int, Path(ge=1, lt=2 ** 63)]
 RequestId = Annotated[str, StringConstraints(min_length=1, max_length=64)]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_TYPED)]
+Amount = Annotated[float, Field(strict=True)]
 
 
 class Language(BaseModel):
@@ -45,10 +46,18 @@ class Sentence(BaseModel):
     request_id: RequestId
 
 
+class NewEntry(BaseModel):
+    request_id: RequestId
+    item: Text
+    amount: Amount
+    category: Text | None = None
+    date: str | None = None
+
+
 class Edit(BaseModel):
     request_id: RequestId
     item: Text | None = None
-    amount: Annotated[float, Field(strict=True)] | None = None
+    amount: Amount | None = None
     category: Text | None = None
     date: str | None = None
 
@@ -110,6 +119,21 @@ def recordings(request: Request, caller: Visitor, audio: UploadFile, request_id:
 @router.post("/sentences")
 def sentences(request: Request, caller: Visitor, body: Sentence):
     return _turn(request, caller, body.request_id, lambda: body.text)
+
+
+@router.post("/entries")
+def add(caller: Visitor, body: NewEntry):
+    """Works without Sarvam."""
+    raw = {**body.model_dump(exclude={"request_id"}), "type": "add", "user_named_category": body.category is not None}
+    [action] = validate([raw], set(), caller.store.customs(caller.list_id), today_india())
+    if body.category is None:
+        remembered = caller.store.learned(caller.list_id).get(action.item.casefold(), OTHER)
+        action = replace(action, category=remembered)
+    done = caller.store.batch(caller.list_id, body.request_id)
+    if done is None:
+        count_by_hand(caller, today_india(), body.request_id)
+        done = caller.store.apply(caller.list_id, [action], body.request_id)
+    return ok(changes_view(*done))
 
 
 def _apply(caller: Caller, raw: dict, request_id: str) -> dict:

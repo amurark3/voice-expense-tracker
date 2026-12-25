@@ -29,13 +29,23 @@ def network_key(store, address: str, day: date) -> str:
     return hmac.new(store.daily_key(day), _network(address).encode(), hashlib.sha256).hexdigest()
 
 
+def _request(caller, request_id: str | None) -> str | None:
+    return f"{caller.list_id}:{request_id}" if request_id else None
+
+
 def count(caller, kind: str, per_day: int, day: date, request_id: str | None = None) -> None:
     """Counts one use of something that costs credits, or refuses it. Each kind is counted apart."""
     limits = [(kind, str(caller.list_id), per_day),
               (f"{kind}.network", network_key(caller.store, caller.address, day), caller.settings.network_per_day),
               (f"{kind}.global", "", caller.settings.global_per_day)]
-    request = f"{caller.list_id}:{request_id}" if request_id else None
-    if not caller.store.use_all(limits, day, request):
+    if not caller.store.use_all(limits, day, _request(caller, request_id)):
+        raise ApiError("limit")
+
+
+def count_by_hand(caller, day: date, request_id: str) -> None:
+    """Costs no credits, so only the visitor's own number matters."""
+    limits = [("by_hand", str(caller.list_id), caller.settings.by_hand_per_day)]
+    if not caller.store.use_all(limits, day, _request(caller, request_id)):
         raise ApiError("limit")
 
 
