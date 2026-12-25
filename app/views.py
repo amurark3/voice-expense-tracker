@@ -10,14 +10,14 @@ def ok(data) -> dict:
     return {"success": True, "data": data, "error": None}
 
 
-def _entry(entry: Entry | None) -> dict | None:
+def entry_view(entry: Entry | None) -> dict | None:
     return entry and {"id": entry.id, "item": entry.item, "amount": entry.amount_paise / 100,
                       "category": entry.category, "date": entry.day.isoformat()}
 
 
 def changes_view(batch_id: int | None, changes) -> dict:
     return {"batch_id": batch_id,
-            "changes": [{"before": _entry(c.before), "after": _entry(c.after)} for c in changes]}
+            "changes": [{"before": entry_view(c.before), "after": entry_view(c.after)} for c in changes]}
 
 
 def result_view(result: Result) -> dict:
@@ -38,5 +38,5 @@ def week_view(store, list_id: int | None, language: str | None, question: str | 
     week = [e for e in entries if e.day >= monday]
     return {"language": language, "today": today.isoformat(),
             "total": sum(e.amount_paise for e in week) / 100, "categories": _by_category(week),
-            "entries": [_entry(e) for e in entries],
+            "entries": [entry_view(e) for e in entries],
             "customs": store.customs(list_id) if known else [], "question": question}

@@ -9,6 +9,7 @@ from app.caller import Anyone, Caller, Visitor, keep_token
 from app.errors import ApiError
 from app.i18n import LANGUAGES
 from app.limits import count_by_hand, count_new_visitor
+from app.month import month_view
 from app.recording import open_question
 from app.rules import OTHER, Action, validate
 from app.sarvam import AUDIO_TYPES
@@ -18,6 +19,7 @@ from app.views import changes_view, ok, result_view, week_view
 
 router = APIRouter(prefix="/api")
 MAX_TYPED = 500
+MONTH = r"^[0-9]{4}-[0-9]{2}$"
 
 
 def _offered(code: str) -> str:
@@ -72,6 +74,11 @@ def week(caller: Anyone):
         question = open_question(caller.store, caller.list_id, caller.now)
     shown = week_view(caller.store, caller.list_id, caller.language, question, caller.today)
     return ok({**shown, "sign_in": caller.supabase is not None, "signed_in": caller.signed_in})
+
+
+@router.get("/month")
+def month(caller: Visitor, month: Annotated[str | None, Query(pattern=MONTH)] = None):
+    return ok(month_view(caller.store, caller.list_id, month, caller.today))
 
 
 @router.put("/settings")
