@@ -63,7 +63,7 @@ def test_every_label_in_the_html_is_translated():
 
 def test_every_label_in_the_scripts_is_translated():
     used = set(re.findall(r"\bt\(['\"](\w+)['\"]", script_text()))
-    used |= set(re.findall(r"['\"]((?:mic|err|change|field|cat|try|copy|add|typed)_\w+)['\"]", script_text()))
+    used |= set(re.findall(r"['\"]((?:mic|err|change|field|cat|try|copy|add|typed|story|off)_\w+)['\"]", script_text()))
     assert used and used <= set(words())
 
 

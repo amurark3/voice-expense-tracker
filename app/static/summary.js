@@ -1,23 +1,38 @@
 // "Hear my week": asks for the summary, and gives way when the user speaks instead.
-import { getSummary, whenFree } from './api.js';
+import { getSummary, getSummarySound, whenFree } from './api.js';
 import { byId } from './dom.js';
 import { t } from './i18n.js';
 import { allowSound } from './sound.js';
 
-const mp3 = (base64) => new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type: 'audio/mpeg' });
+// While the voice is made, which can take half a minute. A clip made earlier arrives before the first line.
+export const WAITING = [[400, 'story_wait_1'], [5000, 'story_wait_2'], [12000, 'story_wait_3']];
 
 function showLoading(loading) {
   byId('hear').disabled = loading;
   byId('hear').querySelector('span').textContent = t(loading ? 'mic_working' : 'hear_week');
 }
 
-/** onSummary({ text, sound }) or onSummary(null) for an empty week; onFailed(code). */
+/** onSummary({ text, getSound }) at once, or onSummary(null) for an empty week; onFailed(code). */
 export function createSummary({ onSummary, onFailed }) {
   let turn = 0;
+  let again = false;
 
   function drop() {
     turn += 1;
     showLoading(false);
+  }
+
+  /** The server forgets the text when the language changes. Then both are asked for once more. */
+  async function getSound(isWanted) {
+    try {
+      return await whenFree(getSummarySound, isWanted);
+    } catch (error) {
+      if (error.code === 'not_found' && isWanted() && !again) {
+        again = true;
+        hear();
+      }
+      throw error;
+    }
   }
 
   async function hear() {
@@ -29,7 +44,7 @@ export function createSummary({ onSummary, onFailed }) {
     try {
       const summary = await whenFree(getSummary, isWanted);
       if (!isWanted()) return;
-      onSummary(summary && { text: summary.text, sound: summary.audio && mp3(summary.audio) });
+      onSummary(summary && { text: summary.text, getSound });
     } catch (error) {
       if (!isWanted()) return;
       onFailed(error.code ?? 'unavailable');
@@ -37,5 +52,5 @@ export function createSummary({ onSummary, onFailed }) {
     showLoading(false);
   }
 
-  return { hear, drop };
+  return { hear: () => { again = false; return hear(); }, drop };
 }

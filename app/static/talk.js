@@ -6,10 +6,10 @@ import { createListening } from './listening.js';
 import { afterForm, isTooOld, maySendItself, newTurn } from './lost.js';
 import { micState, setMic } from './mic.js';
 import { clearSentence, openHelp, openSheet } from './sheets.js';
-import { allowSound, hush, offer, quiet, say, sayReady } from './sound.js';
+import { allowSound, hush, offer, quiet, say } from './sound.js';
 import { currentSlip, setSlip } from './slip.js';
 import { answerSlip, changeSlip, formAction, noteSlip, questionSlip, retryAction, typeAction } from './slips.js';
-import { createSummary } from './summary.js';
+import { createSummary, WAITING } from './summary.js';
 import { markTouched } from './week.js';
 
 const DONE_FOR = 2500;
@@ -27,9 +27,7 @@ export function createTalk({ refresh, openAdd, openEntry, onNoVisitor }) {
   let sending = 0; // counts what was sent, so that a cancelled one is recognised when it answers
   let acting = false; // an undo or a cancel is on its way
 
-  const listening = createListening({
-    onClip: send, onRest: rest, onFailed: failed, onRefused: openHelp,
-  });
+  const listening = createListening({ onClip: send, onRest: rest, onFailed: failed, onRefused: openHelp });
   const summary = createSummary({ onSummary: showSummary, onFailed: summaryFailed });
   const idle = () => !['listening', 'working'].includes(micState());
 
@@ -87,18 +85,20 @@ export function createTalk({ refresh, openAdd, openEntry, onNoVisitor }) {
   }
 
   function show(result) {
-    setQuestion(result.kind === 'ask' ? result.question : null);
-    learnFrom(result);
-    if (result.kind === 'ask') {
-      showQuestion();
-      setMic('answer');
+    // After something off topic an open question is still waiting for its answer.
+    setQuestion(result.question);
+    const offTopic = result.kind === 'off_topic';
+    if (!offTopic) learnFrom(result);
+    if (question) {
+      showQuestion(offTopic ? 'off_topic' : null);
+      rest();
     } else if (result.kind === 'gave_up') {
       showNote('gave_up', [typeAction(openTyped), formAction(openAdd)]);
       rest();
     } else {
       if (result.kind === 'saved') showChanges(result);
       else setSlip(answerSlip({ said: result.transcript, text: result.answer }, dismiss));
-      done();
+      (offTopic ? rest : done)();
     }
     if (result.question || result.answer) say(getSpeech);
   }
@@ -249,7 +249,7 @@ export function createTalk({ refresh, openAdd, openEntry, onNoVisitor }) {
     hush();
     if (week) setSlip(answerSlip(week, dismiss));
     else showNote('week_empty');
-    if (week?.sound) sayReady(week.sound);
+    if (week) say(week.getSound, WAITING);
   }
 
   function summaryFailed(code) {

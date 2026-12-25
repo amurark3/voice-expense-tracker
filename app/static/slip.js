@@ -2,6 +2,7 @@
 import { button, byId, el, icon } from './dom.js';
 import { categoryName, dayName, rupees } from './format.js';
 import { t } from './i18n.js';
+import { soundComing } from './sound.js';
 
 /*
  * A slip has: said, changes, text, note (all optional), loud (needs a look),
@@ -111,6 +112,7 @@ export function drawActions() {
     className: action.key === 'close' ? 'icon-button slip-close' : 'button',
     hideLabel: action.key === 'close',
   })));
+  if (soundComing()) place.append(el('p', { class: 'coming' }, t(soundComing())));
   if (focused) (place.querySelector(`[data-key="${focused}"]`) ?? byId('mic')).focus();
 }
 

@@ -58,6 +58,7 @@ export const undoBatch = (batch) => send(`/batches/${batch}/undo`, { method: 'PO
 export const cancelTalk = () => send('/talk', { method: 'DELETE' });
 export const getSpeech = () => send('/speech', { method: 'POST' });
 export const getSummary = () => send('/summary', { method: 'POST' });
+export const getSummarySound = () => send('/summary/audio', { method: 'POST' });
 
 export function sendRecording(audio, id) {
   const form = new FormData();

@@ -147,5 +147,8 @@
   "err_email_taken": "This email already has an account. Sign in instead.",
   "err_weak_password": "Choose a longer password that's harder to guess.",
   "err_confirm_email": "Open the link we sent to your email first.",
-  "err_expired": "That was a while ago, so it wasn't sent again. Check your list, and say it once more if it's missing."
+  "err_expired": "That was a while ago, so it wasn't sent again. Check your list, and say it once more if it's missing.",
+  "story_wait_1": "Munim ji is opening the red book",
+  "story_wait_2": "He is putting on his glasses",
+  "story_wait_3": "He is running a finger down the page"
 }

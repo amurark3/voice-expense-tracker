@@ -7,6 +7,8 @@ let sound = null; // what is ready to play
 let fetchSound = null; // how to get it, when it is not here yet
 let waiting = false;
 let isSpeaking = false;
+let coming = null; // the words to show meanwhile, as a translation key
+let timers = [];
 let turn = 0; // whatever belongs to an earlier turn is dropped when it arrives
 
 const player = createPlayer((speaking) => {
@@ -17,7 +19,20 @@ const player = createPlayer((speaking) => {
 /** Every tap that may lead to speech goes through here, so that phones allow it. */
 export const allowSound = () => player.unlock();
 
+/** Quiet words that say the voice is on its way, one after the other: [[after ms, key], ...] */
+function announce(lines) {
+  timers.forEach(clearTimeout);
+  coming = null;
+  timers = lines.map(([after, key]) => setTimeout(() => {
+    coming = key;
+    drawActions();
+  }, after));
+}
+
+export const soundComing = () => coming;
+
 export function hush() {
+  announce([]);
   turn += 1;
   sound = null;
   fetchSound = null;
@@ -28,19 +43,22 @@ export function hush() {
 /** While the microphone is open nothing may be heard, or it would end up in the recording. */
 const mayPlay = () => !document.hidden && !['listening', 'working'].includes(micState());
 
-async function speak() {
+async function speak(lines = []) {
   const mine = turn;
   if (!sound) {
     waiting = true;
+    announce(lines);
     drawActions();
     let fetched = null;
     try {
-      fetched = await fetchSound();
-    } catch {
-      // The words are on the screen already; Play stays there to try again.
+      fetched = await fetchSound(() => mine === turn);
+    } catch (error) {
+      // The words are on the screen already. Play stays there to try again, unless that cannot help today.
+      if (error.code === 'limit' && mine === turn) fetchSound = null;
     }
     if (mine !== turn) return;
     waiting = false;
+    announce([]);
     sound = fetched;
     drawActions();
   }
@@ -53,15 +71,9 @@ export function offer(getSound) {
   fetchSound = getSound;
 }
 
-export function say(getSound) {
+export function say(getSound, lines) {
   offer(getSound);
-  return speak();
-}
-
-export function sayReady(blob) {
-  hush();
-  sound = blob;
-  return speak();
+  return speak(lines);
 }
 
 function toggle() {
@@ -77,6 +89,7 @@ function toggle() {
 export function quiet() {
   turn += 1;
   waiting = false;
+  announce([]);
   player.stop();
   drawActions();
 }
