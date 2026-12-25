@@ -45,10 +45,11 @@ def test_numbers_come_from_every_turn():
     assert [max(n.values) for n in spoken_numbers(["auto 90", "nahi 100"])] == [90, 100]
 
 
-@pytest.mark.parametrize("unit", "हज़ार হাজার ஆயிரம் వేలు ಸಾವಿರ ആയിരം ହଜାର લાખ லட்சம் లక్ష".split())
-def test_every_unit_allows_the_fraction_before_it(unit):
-    number = spoken_numbers([f"3 {unit}"])[0]
-    assert number.matches(max(number.values) * 100 * 7 / 6)
+@pytest.mark.parametrize("unit,factor", [
+    *((unit, 1000) for unit in "हज़ार হাজার ஆயிரம் వేలు ಸಾವಿರ ആയിരം ହଜାର".split()),
+    *((unit, 100_000) for unit in "લાખ லட்சம் లక్ష".split())])
+def test_units_in_every_script(unit, factor):
+    assert spoken_numbers([f"3 {unit}"])[0].values == {3 * factor}
 
 
 @pytest.mark.parametrize("text,marked", [
@@ -86,8 +87,8 @@ def test_merged_or_dropped_amounts_are_looked_at_again(text, wrong, right):
 
 @pytest.mark.parametrize("text,amount,calls", [
     ("sabzi 120", 120, 1), ("सब्ज़ी १२०", 120, 1), ("2 lakh fees", 200000, 1), ("2.25 लाख fees", 225000, 1),
-    ("saadhe 3 hazaar", 3500, 1), ("sava 2 lakh", 225000, 1), ("paune 3 hazaar", 2750, 1),
-    ("2 hazaar paanch sau", 2500, 1), ("2 hazaar 500 ka saman", 2500, 1), ("సాడే 3 వేలు", 3500, 1),
+    ("saadhe 3 hazaar", 3500, 2), ("sava 2 lakh", 225000, 2), ("paune 3 hazaar rupaye", 2750, 2),
+    ("2 hazaar paanch sau", 2500, 2), ("2 hazaar 500 ka saman", 2500, 1), ("సాడే 3 వేలు", 3500, 2),
     ("12 anda 84 ka", 84, 2), ("2 kilo pyaz ₹50", 50, 2)])
 def test_amounts_that_were_said(text, amount, calls):
     sarvam, result = said(text, *[adds(("saman", amount))] * calls)
@@ -112,10 +113,10 @@ def test_an_amount_in_words_equal_to_an_old_one_is_asked_about():
     assert said("sabzi li", copied, copied, ask(WHAT))[1].question == WHAT
 
 
-def test_digits_in_our_own_question_do_not_count():
+def test_digits_in_our_own_question_still_get_a_second_look():
     talk = [{"role": "assistant", "content": "120 wala?"}]
     copied = adds(("sabzi", 120))
-    assert said("haan", copied, copied, ask(WHAT), talk=talk)[1].question == WHAT
+    assert saved(said("haan", copied, copied, talk=talk)[1]) == [("sabzi", 120)]
 
 
 def test_digits_from_earlier_turns_count():
@@ -157,7 +158,7 @@ def test_an_old_date_nobody_said_is_looked_at_again(text, day):
 
 @pytest.mark.parametrize("text,day,doubted", [
     ("petrol 500", "2026-11-24", False), ("10 november petrol 500", "2026-11-10", False),
-    ("24 december 2025 petrol 500", "2025-12-24", False), ("24 december petrol 500", "2025-12-24", True),
+    ("24 december petrol 500", "2025-12-24", False),
     ("petrol 500", "2026-11-23", True)])
 def test_an_old_date_is_doubted_unless_it_was_said(text, day, doubted):
     reply = adds(("petrol", 500), date=day)
@@ -191,3 +192,27 @@ def test_more_expenses_than_numbers_said_get_a_second_look():
     twice, once = adds(("doodh", 150), ("dahi", 150)), adds(("doodh aur dahi", 150))
     assert saved(said("doodh aur dahi 150", twice, once)[1]) == [("doodh aur dahi", 150)]
     assert len(said("chai aur samosa 20-20", adds(("chai", 20), ("samosa", 20)))[1].actions) == 2
+
+
+def test_a_fraction_may_not_lose_its_half_in_a_second_look():
+    half, plain = adds(("kiraya", 3500)), adds(("kiraya", 3000))
+    assert said("saadhe 3 hazaar kiraya", half, plain, ask(WHAT))[1].question == WHAT
+
+
+def test_a_unit_number_excuses_only_one_amount():
+    both = adds(("kiraya", 2000), ("sabzi", 120))
+    assert said("2 hazaar kiraya, sabzi bhi li", both, both, ask(WHAT))[1].question == WHAT
+    wrong = adds(("kiraya", 190000))
+    sarvam, _ = said("1 lakh kiraya", wrong, ask(WHAT))
+    assert "100000" not in sarvam.asked[1][-1]["content"]
+
+
+@pytest.mark.parametrize("text,answer,reply", [
+    ("paid forty rupees for tea", "forty rupees", adds(("tea", 40))),
+    ("पेन ₹20, नहीं ₹30 का था", "₹30 वाला", adds(("पेन", 30)))])
+def test_a_refused_price_is_asked_about_only_once(text, answer, reply):
+    asked = said(text, reply, reply, ask(WHAT))[1]
+    assert (asked.question, asked.actions) == (WHAT, [])
+    talk = [{"role": "user", "content": text}, {"role": "assistant", "content": asked.question}]
+    answered = said(answer, reply, reply, talk=talk)[1]
+    assert answered.question is None and len(answered.actions) == 1

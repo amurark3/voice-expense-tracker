@@ -1,5 +1,6 @@
 """Changes and deletes reach only the entry the person meant."""
 import json
+from dataclasses import replace
 from datetime import date
 
 import pytest
@@ -226,11 +227,42 @@ def test_a_new_amount_in_a_conversation_answers_our_question():
     assert result.actions[0].amount_paise == 5000
 
 
-@pytest.mark.parametrize("text,reply", [("kal wali chai hata do", delete(1)), ("kal chai 40 nahi 50", cost(1, 50))])
+@pytest.mark.parametrize("text,reply", [("kal wali chai hata do", delete(1)), ("kal chai 45 thi, 50 nahi", cost(1, 45))])
 def test_an_entry_from_another_day_than_the_one_said_is_asked_about(text, reply):
-    assert said(text, reply, ask("Kaunsa?"))[1].question == "Kaunsa?"
+    fresh = [same("tea")] if "45" in text else []
+    assert said(text, reply, *fresh, ask("Kaunsa?"))[1].question == "Kaunsa?"
 
 
 def test_an_entry_may_be_moved_to_the_day_said():
     _, result = said("chai kal ki thi", done(dict(type="change", entry_id=1, date="2026-12-24")))
     assert result.actions[0].day == YESTERDAY
+
+
+def test_a_different_thing_in_the_sentence_outweighs_the_flag():
+    _, result = said("diesel 500 nahi, 550 ka tha", cost(9, 550), same("diesel", True), ask("Kaunsa?"),
+                     entries=(PETROL,))
+    assert result.question == "Kaunsa?"
+
+
+@pytest.mark.parametrize("text,reply,answer", [
+    ("पेट्रोल 500 नहीं, 550 का था", cost(9, 550), same("petrol", True)),
+    ("चाय और petrol हटा दो", delete(1, 9), same("tea and petrol", True)),
+    ("ಚಹಾ ಖರ್ಚು ತೆಗೆದುಬಿಡಿ", delete(1), same(None, True))])
+def test_a_true_match_in_another_script_is_not_blocked(text, reply, answer):
+    assert said(text, reply, answer, entries=(CHAI, PETROL))[1].actions
+
+
+def test_the_amount_said_picks_an_entry_before_the_day():
+    _, result = said("aaj chai 40 nahi 50", cost(1, 50), entries=(replace(CHAI, day=YESTERDAY),))
+    assert result.actions[0].amount_paise == 5000
+
+
+@pytest.mark.parametrize("question", ["ಎಂಟ್ರಿ 7?", "ಎಂಟ್ರಿ ೭?", "7 number wala?"])
+def test_a_question_may_not_contain_an_entry_id(question):
+    _, result = twins("auto hata do", ask(question), ask(WHICH))
+    assert result.question == WHICH
+
+
+def test_a_number_in_a_question_may_be_an_amount_that_equals_an_id():
+    _, result = said("toffee 7 ki thi", ask("7 wali toffee aaj li?"), entries=(AUTO,))
+    assert result.question

@@ -43,16 +43,10 @@ YESTERDAY_WORDS = _words(
 
 @dataclass(frozen=True)
 class Spoken:
-    """One number said in digits: the ways to read it and, before a unit, the span a fraction allows."""
+    """One number said in digits, with the ways to read it."""
     values: frozenset[float]
     marked: bool = False
-    low: float | None = None
-    high: float | None = None
-
-    def matches(self, paise: float) -> bool:
-        if round(paise) in {round(value * 100) for value in self.values}:
-            return True
-        return self.low is not None and self.low * 100 <= paise < self.high * 100
+    unit: bool = False  # said with a thousand or lakh, so a fraction in words may belong to it
 
 
 @dataclass(frozen=True)
@@ -84,20 +78,12 @@ def entry_line(entry: Entry) -> str:
                        "date": entry.day.isoformat(), "category": entry.category}, ensure_ascii=False)
 
 
-def _number(match: re.Match) -> tuple[Spoken, float, int]:
-    factor = SCALE.get(match["unit"], 1)
-    count = float(match["digits"].replace(",", ""))
-    number = Spoken(frozenset({count * factor}), bool(match["sign"] or match["rupees"]))
-    if match["unit"]:
-        # "saadhe 3 hazaar" is 3500 and "paune 3 hazaar" 2750, with only the 3 in digits.
-        number = replace(number, low=(count - 0.25) * factor, high=(count + 1) * factor)
-    return number, count * factor, factor
-
-
 def _numbers_in(text: str) -> list[Spoken]:
     found, end, scale = [], 0, 1
     for match in NUMBER.finditer(text):
-        number, value, factor = _number(match)
+        factor = SCALE.get(match["unit"], 1)
+        value = float(match["digits"].replace(",", "")) * factor
+        number = Spoken(frozenset({value}), bool(match["sign"] or match["rupees"]), bool(match["unit"]))
         # "2 hazaar 500" is one number.
         if found and value < scale and not match["sign"] and not text[end:match.start()].strip():
             joined = found[-1].values | {value, max(found[-1].values) + value}

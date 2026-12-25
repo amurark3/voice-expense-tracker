@@ -1,6 +1,7 @@
 import base64
 from types import SimpleNamespace as NS
 
+import httpx
 import pytest
 
 from app.sarvam import Sarvam, SarvamUnavailable, connect
@@ -139,7 +140,8 @@ class Refused(Exception):
 
 @pytest.mark.parametrize("error,retryable", [
     (Refused(429), True), (Refused(500), True), (Refused(503), True),
-    (Refused(400), False), (Refused(None), False), (RuntimeError(), False)])
+    (httpx.ReadTimeout("slow"), True), (httpx.ConnectError("no"), True),
+    (httpx.RemoteProtocolError("dropped"), True), (Refused(400), False), (Refused(None), False), (RuntimeError(), False)])
 def test_busy_errors_say_they_can_be_retried(error, retryable):
     with pytest.raises(SarvamUnavailable) as caught:
         Sarvam(Client(error=error)).ask([])

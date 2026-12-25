@@ -7,18 +7,12 @@ from app.rules import Action
 from app.speech import Speech, Spoken, exact, named, spoken_numbers, tokens
 
 OLD_AFTER = timedelta(days=31)
-YEAR = timedelta(days=365)
-
-
-def _new_amounts(actions: list[Action], speech: Speech) -> set[int]:
-    """Amounts this reply would write that are not already on the entry."""
-    return {a.amount_paise for a in actions if a.amount_paise is not None
-            and (a.type == "add" or a.amount_paise != speech.entry(a).amount_paise)}
 
 
 def _unsaid(actions: list[Action], speech: Speech) -> set[int]:
-    numbers = speech.numbers
-    return {paise for paise in _new_amounts(actions, speech) if not any(n.matches(paise) for n in numbers)}
+    """Amounts this reply would write that are neither among the numbers said nor already on the entry."""
+    new = {a.amount_paise for a in actions if a.type == "add" or a.amount_paise != speech.entry(a).amount_paise}
+    return new - {None} - exact(speech.numbers)
 
 
 def unused(actions: list[Action], speech: Speech) -> list[Spoken]:
@@ -26,18 +20,24 @@ def unused(actions: list[Action], speech: Speech) -> list[Spoken]:
     names = [f"{a.item or ''} {a.category or ''}" for a in actions] + [e.item for e in targets]
     used = ({a.amount_paise for a in actions if a.amount_paise is not None}
             | {e.amount_paise for e in targets} | exact(spoken_numbers(names)))
-    return [number for number in speech.numbers if not any(number.matches(paise) for paise in used)]
+    return [number for number in speech.numbers if not exact([number]) & used]
 
 
-def _date_said(day: date, speech: Speech) -> bool:
-    numbers = exact(speech.numbers)
-    return day.day * 100 in numbers and (speech.today - day < YEAR or day.year * 100 in numbers)
+def _unexplained(actions: list[Action], speech: Speech) -> tuple[set[int], list[Spoken]]:
+    """Amounts not said and numbers not used, once each such amount has taken an unused number with a unit.
+
+    "saadhe 3 hazaar" is 3500, with only the 3 in digits.
+    """
+    amounts, numbers = _unsaid(actions, speech), unused(actions, speech)
+    units = [number for number in numbers if number.unit][:len(amounts)]
+    return (amounts if len(amounts) > len(units) else set()), [n for n in numbers if n not in units]
 
 
 def _old_dates(actions: list[Action], speech: Speech) -> list[date]:
     """Days long past that the person did not say, for new expenses."""
+    numbers = exact(speech.numbers)
     return sorted({a.day for a in actions if a.type == "add" and speech.today - a.day > OLD_AFTER
-                   and not _date_said(a.day, speech)})
+                   and a.day.day * 100 not in numbers})
 
 
 def _amount_doubt(actions: list[Action], speech: Speech) -> str:
@@ -47,7 +47,7 @@ def _amount_doubt(actions: list[Action], speech: Speech) -> str:
     if not actions or not (repeated or _unsaid(actions, speech) or unused(actions, speech)):
         return ""
     # A number before a unit may carry a fraction, so quoting its digits would mislead.
-    plain = ", ".join(f"{max(n.values):g}" for n in numbers if n.low is None)
+    plain = ", ".join(f"{max(n.values):g}" for n in numbers if not n.unit)
     quoted = f"The numbers the person said include: {plain}. " if plain else ""
     return (f"{quoted}Every price they said needs its own action, except a price they took back or corrected: "
             "that is not an expense. One price for several things together is one action. Every amount you save "
@@ -58,10 +58,8 @@ def _amount_doubt(actions: list[Action], speech: Speech) -> str:
 
 def _date_doubt(actions: list[Action], speech: Speech) -> str:
     old = ", ".join(day.isoformat() for day in _old_dates(actions, speech))
-    if not old:
-        return ""
-    return (f"You dated an expense long ago: {old}. Today is {speech.today.isoformat()}. Keep that date only if "
-            "the person said it. Otherwise correct it; when they mentioned no day, it is today.")
+    return old and (f"You dated an expense long ago: {old}. Today is {speech.today.isoformat()}. Keep that "
+                    "date only if the person said it. Otherwise correct it; when they mentioned no day, it is today.")
 
 
 def _lookup_doubt(lookup, speech: Speech) -> str:
@@ -95,7 +93,7 @@ def _repriced(first: list[Action], second: list[Action], speech: Speech) -> bool
     after = Counter(a.amount_paise for a in second if a.amount_paise is not None)
     if any(after[paise] > count for paise, count in before.items()):
         return True
-    return not _unsaid(first, speech) and any(
+    return not _unexplained(first, speech)[0] and any(
         a.amount_paise in after.keys() - before.keys() and _alike(a, first, speech) for a in second)
 
 
@@ -109,19 +107,18 @@ def _redated(first: list[Action], second: list[Action], speech: Speech) -> bool:
     return bool(_old_dates(second, speech))
 
 
-def _targets(actions: list[Action]) -> list[tuple[str, int]]:
-    return sorted((a.type, a.entry_id) for a in actions if a.type != "add")
-
-
 def refusal(first: list[Action], second: list[Action], speech: Speech) -> str:
     """Why a second look must not be saved, or nothing."""
-    if _targets(first) != _targets(second) or bool(first) != bool(second):
+    before, after = (sorted((a.type, a.entry_id) for a in some if a.type != "add") for some in (first, second))
+    if before != after or bool(first) != bool(second):
         return "It is not clear what they want saved, changed or removed."
-    # Without any digits the amount may have been said in words, but not if it could be a copy.
-    copied = {e.amount_paise for e in speech.entries} if not speech.numbers else _unsaid(second, speech)
-    if _new_amounts(second, speech) & copied:
+    amounts, numbers = _unexplained(second, speech)
+    # Without any digits the amount may have been said in words, but a copy must be asked about, once.
+    if not speech.numbers:
+        amounts = amounts & {e.amount_paise for e in speech.entries} if not speech.talk else set()
+    if amounts:
         return "They did not clearly say an amount you used."
-    if second and any(number.marked for number in unused(second, speech)):
+    if second and not speech.talk and any(number.marked for number in numbers):
         return "They said a price that no action uses."
     if _repriced(first, second, speech):
         return "It is not clear which prices count, or what each one was for."

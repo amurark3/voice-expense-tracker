@@ -8,13 +8,13 @@ from tests.test_interpret import DELETE, run
 
 
 def test_all_calls_share_one_deadline(monkeypatch):
-    clock = iter([100.0, 101.0, 112.0, 121.0])
+    clock = iter([100.0, 101.0, 116.0, 121.0])
     monkeypatch.setattr("app.interpret.time.monotonic", lambda: next(clock))
     bad = done(dict(type="delete", entry_id=99))
     sarvam = FakeSarvam(replies=["{oops", bad, done(CHAI)])
     with pytest.raises(NotUnderstood):
         run(sarvam)
-    assert sarvam.timeouts == [19.0, 8.0]
+    assert sarvam.timeouts == [6, 4.0]
 
 
 def test_expired_deadline_is_unavailable(monkeypatch):
@@ -40,7 +40,7 @@ def test_a_busy_chat_call_is_retried_once(monkeypatch):
     slept = ticking(monkeypatch, 0, 1, 2, 3)
     sarvam = FakeSarvam(replies=[BUSY, done(CHAI)])
     assert run(sarvam).actions and slept == [1]
-    assert sarvam.timeouts == [19, 17]
+    assert sarvam.timeouts == [6, 6]
 
 
 def test_a_second_busy_reply_is_final(monkeypatch):

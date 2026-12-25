@@ -4,6 +4,7 @@ import os
 from collections.abc import Callable
 from dataclasses import dataclass
 
+import httpx
 from sarvamai import SarvamAI
 
 TIMEOUT_SECONDS = 20
@@ -14,6 +15,7 @@ CHAT_MODEL = "sarvam-105b"
 VOICE_MODEL = "bulbul:v4-flash"
 SPEAKER = "shubh_enhi_ads"
 MAX_TOKENS = 2000
+PASSING = (httpx.TimeoutException, httpx.NetworkError, httpx.RemoteProtocolError)
 AUDIO_TYPES = {"audio/webm": "webm", "audio/mp4": "mp4", "audio/mpeg": "mp3",
                "audio/wav": "wav", "audio/ogg": "ogg", "audio/aac": "aac"}
 
@@ -44,9 +46,9 @@ def _calling(what: str, call: Callable):
     except Exception as error:
         failure = type(error).__name__
         status = getattr(error, "status_code", None)
+        passing = isinstance(error, PASSING) or status is not None and (status == 429 or 500 <= status < 600)
     # Raised out here so that nothing from the SDK, which may hold speech, stays attached.
-    busy = status is not None and (status == 429 or 500 <= status < 600)
-    raise SarvamUnavailable(f"{what}: {failure}", retryable=busy)
+    raise SarvamUnavailable(f"{what}: {failure}", retryable=passing)
 
 
 class Sarvam:
