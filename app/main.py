@@ -27,10 +27,11 @@ def page(request: Request) -> FileResponse:
     return response
 
 
-def create_app(settings: Settings, store, sarvam) -> FastAPI:
+def create_app(settings: Settings, store, sarvam, performer=None) -> FastAPI:
     app = FastAPI(openapi_url=None, telemetry=NO_TELEMETRY)
     app.state.settings, app.state.store = settings, store
     app.state.sarvam = Metered(sarvam, store, settings.sarvam_calls_per_day)
+    app.state.performer = performer
     app.state.supabase = connect(settings)
     app.state.work = Work()
     add_error_handlers(app)

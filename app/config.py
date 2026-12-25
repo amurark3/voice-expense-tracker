@@ -16,10 +16,13 @@ class Settings:
     supabase_publishable_key: str | None = None
     recordings_per_day: int = 40
     summaries_per_day: int = 10
+    stories_per_day: int = 3
+    # Without it, summaries are plain.
+    story_voice_model: str | None = field(default=None, repr=False)
     by_hand_per_day: int = 200
     edits_per_day: int = 300
-    # These two apply separately to recordings, speech and summaries,
-    # so a day can reach three times the number.
+    # These two apply separately to recordings, speech, summaries and stories,
+    # so a day can reach four times the number.
     network_per_day: int = 200
     global_per_day: int = 500
     # Every single request to Sarvam counts here, whatever it was for.
@@ -63,6 +66,8 @@ def load_settings() -> Settings:
         supabase_publishable_key=setting(env, "SUPABASE_PUBLISHABLE_KEY"),
         recordings_per_day=int(env.get("RECORDINGS_PER_DAY", default.recordings_per_day)),
         summaries_per_day=int(env.get("SUMMARIES_PER_DAY", default.summaries_per_day)),
+        stories_per_day=int(env.get("STORIES_PER_DAY", default.stories_per_day)),
+        story_voice_model=setting(env, "STORY_VOICE_MODEL"),
         by_hand_per_day=int(env.get("BY_HAND_PER_DAY", default.by_hand_per_day)),
         edits_per_day=int(env.get("EDITS_PER_DAY", default.edits_per_day)),
         network_per_day=int(env.get("NETWORK_PER_DAY", default.network_per_day)),

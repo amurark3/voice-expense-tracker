@@ -139,6 +139,15 @@ The model only proposes actions. Code decides what is saved. Invalid model outpu
 - `bulbul` speaks it in about 20 seconds. The text is shown too.
 - The audio is reused until the entries change, which saves credits.
 
+### Weekly story
+
+- "Hear my week" is told by the old account-keeper of the red bahi-khata, with feeling: pleased when less was spent, a sigh when chai adds up. Each language has its own figure, such as munim ji in Hindi.
+- Code writes the story too, from the same figures and from lines in `app/stories/`. In order: a greeting, the total, the comparison with last week, one thing he noticed, one piece of advice and a closing. Every part has two or three wordings. The same facts always give the same story, and a new week gives another.
+- He never sighs or jokes about spending on health, family, school, rent, puja or a wedding, or on anything the user named. When such a week costs more than the last one, he is only kind. **(my call)**
+- An expressive voice, the story voice, performs it. It is set by `STORY_VOICE_MODEL`, which has no default. Without it, when it fails, or after 3 stories in a day, the plain summary above is spoken instead. After a refusal it is not tried for an hour.
+- The page may wait up to 40 seconds for a story, so it shows what he is doing meanwhile. The lines for this are in the same files.
+- Names chosen by the user lose their brackets, so they can never act as a tag for the voice.
+
 ## Version 2: sharing
 
 Not built now. Entries belong to a list, and each visitor belongs to a list, so v2 can add members without moving data. Planned: invite links, up to 6 members, anyone can edit any entry, each entry shows who added it, and joining does not merge the old private list.

@@ -5,12 +5,19 @@ import unicodedata
 MAX_CHARS = 350
 # Vowel signs are not letters to Python, so the Indian scripts are listed, without their full stops.
 WORD = re.compile(r"(?:[^\W_]|[\u0900-\u0963\u0966-\u0dff])+")
+# Also in the wide forms, which some software turns into the usual ones.
+BRACKETS = str.maketrans(dict.fromkeys("<>[]＜＞［］", " "))
 JOINERS = str.maketrans("", "", "\u200b\u200c\u200d")
 
 
 def plain(text: str) -> str:
     """One spelling for names that look the same."""
     return unicodedata.normalize("NFC", text.translate(JOINERS)).casefold()
+
+
+def untagged(name: str) -> str:
+    """A name people chose, on one line and without the signs that make a tag for the story voice."""
+    return " ".join(name.translate(BRACKETS).split())
 
 
 def has_words(name: str, wanted: str) -> bool:
@@ -40,11 +47,11 @@ def sentence(template: str, numbers: dict[str, str] | None = None, **names: str)
     return text[:1].upper() + text[1:]
 
 
-def fit(sentences: list[str]) -> str:
+def fit(sentences: list[str], longest: int = MAX_CHARS) -> str:
     """As many whole sentences as the length allows, always including the first."""
     text = sentences[0]
     for extra in sentences[1:]:
-        if len(f"{text} {extra}") > MAX_CHARS:
+        if len(f"{text} {extra}") > longest:
             break
         text = f"{text} {extra}"
     return text

@@ -12,6 +12,8 @@ from app.wording import fit, money, plain, sentence
 FREQUENT = 3
 # Suggesting to cut medicine, school or savings would be bad advice, so only these are considered.
 CAN_CUT = {"chai_snacks", "eating_out", "local_travel", "clothes_shopping", "personal_care", "entertainment"}
+# In a week with anything else, such as medicine, a wedding or a name the user made up, nobody jokes about the total.
+EVERYDAY = CAN_CUT | {"groceries", "vegetables_fruit", "milk_dairy", "fuel", "recharge_internet", "home_items"}
 
 
 @dataclass(frozen=True)
@@ -21,10 +23,12 @@ class Facts:
     change: str | None
     top_category: str
     top_amount: str
+    everyday: bool
     repeat_item: str | None = None
     repeat_count: int = 0
     repeat_total: str | None = None
     repeat_each: str | None = None
+    repeat_category: str | None = None
     tip_category: str | None = None
     tip_amount: str | None = None
 
@@ -50,7 +54,8 @@ def _suggestion(entries: list[Entry]) -> dict:
     # The saving is spoken as "about", so whole rupees are enough.
     each = max(1, round(_paise(often) / len(often) / 100))
     return {"repeat_item": Counter(e.item for e in often).most_common(1)[0][0],
-            "repeat_count": len(often), "repeat_total": money(_paise(often)), "repeat_each": str(each)}
+            "repeat_count": len(often), "repeat_total": money(_paise(often)), "repeat_each": str(each),
+            "repeat_category": often[0].category}
 
 
 def week_facts(entries: list[Entry], today: date) -> Facts | None:
@@ -65,7 +70,8 @@ def week_facts(entries: list[Entry], today: date) -> Facts | None:
         total=money(_paise(current)),
         last_week=money(before) if before else None,
         change=money(abs(_paise(current) - before)) if before else None,
-        top_category=top[0].category, top_amount=money(_paise(top)), **_suggestion(current))
+        top_category=top[0].category, top_amount=money(_paise(top)),
+        everyday=all(e.category in EVERYDAY for e in current), **_suggestion(current))
 
 
 def _change(facts: Facts, words: dict[str, str]) -> list[str]:
