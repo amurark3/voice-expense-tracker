@@ -5,6 +5,8 @@ import sys
 import httpx
 import pytest
 
+from app.config import Settings, load_settings
+from app.database import Postgres
 from app.startup import check_environment
 from tests.calls import code, join, record
 from tests.fakes import CHAI, FakeSarvam, done
@@ -62,3 +64,42 @@ def test_the_real_app_starts_on_postgres_without_supabase(server):
     run = subprocess.run([sys.executable, "-W", "ignore", "-c", script], capture_output=True, text=True,
                          env={"SARVAM_API_KEY": "not-a-key", "DATABASE_URL": server.url})
     assert (run.returncode, run.stderr) == (0, "")
+
+
+@pytest.mark.parametrize("url", ["", "  ", "\n", "postgresql://", "postgresql:///db", "postgresql://u:private@/db",
+                                 "dbname=private", "postgresql://u:private@h,/db", "postgresql:///db?host=%20"])
+def test_an_address_without_a_host_is_refused_before_connecting(monkeypatch, url):
+    """Postgres would otherwise use whatever server runs on this computer."""
+    # Nothing here may reach a real server, even while this check is broken.
+    monkeypatch.setattr("app.database.ConnectionPool", lambda **_: pytest.fail("tried to connect"))
+    with pytest.raises(ValueError, match="DATABASE_URL") as error:
+        Postgres(url)
+    assert "private" not in str(error.value)
+
+
+def test_blank_settings_count_as_missing(monkeypatch):
+    names = ("DATABASE_URL", "EXPENSES_DB", "SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY")
+    for name in names:
+        monkeypatch.setenv(name, " \n")
+    settings = load_settings()
+    assert (settings.database_url, settings.supabase_url, settings.supabase_publishable_key) == (None, None, None)
+    assert settings.db_path == Settings().db_path
+    with pytest.raises(RuntimeError, match="DATABASE_URL"):
+        check_environment({name: " \n" for name in names})
+    with pytest.raises(RuntimeError, match="SUPABASE_URL"):
+        check_environment({**DATABASE, "SUPABASE_URL": " ", "SUPABASE_PUBLISHABLE_KEY": "private"})
+    monkeypatch.setenv("DATABASE_URL", " postgresql://u@h/db\n")
+    assert load_settings().database_url == "postgresql://u@h/db"
+
+
+@pytest.mark.parametrize("name,field", [("TRUST_PROXY", "trust_proxy"), ("SECURE_COOKIE", "secure_cookie")])
+def test_switches_are_on_off_or_refused(monkeypatch, name, field):
+    monkeypatch.delenv(name, raising=False)
+    assert getattr(load_settings(), field) is getattr(Settings(), field)
+    for text, value in (("1", True), ("true", True), (" TRUE ", True), ("0", False), ("False", False)):
+        monkeypatch.setenv(name, text)
+        assert getattr(load_settings(), field) is value
+    for text in ("", "yes", "on", "2", "flase"):
+        monkeypatch.setenv(name, text)
+        with pytest.raises(ValueError, match=f"{name} must be 1, true, 0 or false"):
+            load_settings()

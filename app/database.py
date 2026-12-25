@@ -107,7 +107,9 @@ def connection_options(url: str) -> dict:
     if TRANSACTION_POOLER in ports:
         raise ValueError("DATABASE_URL must use Supabase's session pooler, port 5432."
                          " The transaction pooler on port 6543 forgets the connection's settings")
-    host = options.get("host") or ""
+    host = str(options.get("host") or "")
+    if not all(name.strip() for name in host.split(",")):
+        raise ValueError("DATABASE_URL must name a host. Without one, any Postgres on this computer would be used")
     encrypted = options.get("sslmode") in ("require", "verify-ca", "verify-full")
     if not (encrypted or host in LOCAL or host.startswith("/")):
         options = {**options, "sslmode": "require"}

@@ -1,6 +1,9 @@
 """Settings, read from the environment."""
 import os
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+
+SWITCH = {"1": True, "true": True, "0": False, "false": False}
 
 
 @dataclass(frozen=True)
@@ -34,14 +37,30 @@ class Settings:
     trust_proxy: bool = False
 
 
+def setting(env: Mapping[str, str], name: str) -> str | None:
+    """Blank counts as missing."""
+    return env.get(name, "").strip() or None
+
+
+def _switch(name: str, default: bool) -> bool:
+    """A misspelt value must not quietly mean off."""
+    text = os.environ.get(name)
+    if text is None:
+        return default
+    value = SWITCH.get(text.strip().lower())
+    if value is None:
+        raise ValueError(f"{name} must be 1, true, 0 or false")
+    return value
+
+
 def load_settings() -> Settings:
     env = os.environ
     default = Settings()
     return Settings(
-        db_path=env.get("EXPENSES_DB", default.db_path),
-        database_url=env.get("DATABASE_URL") or None,
-        supabase_url=env.get("SUPABASE_URL"),
-        supabase_publishable_key=env.get("SUPABASE_PUBLISHABLE_KEY"),
+        db_path=setting(env, "EXPENSES_DB") or default.db_path,
+        database_url=setting(env, "DATABASE_URL"),
+        supabase_url=setting(env, "SUPABASE_URL"),
+        supabase_publishable_key=setting(env, "SUPABASE_PUBLISHABLE_KEY"),
         recordings_per_day=int(env.get("RECORDINGS_PER_DAY", default.recordings_per_day)),
         summaries_per_day=int(env.get("SUMMARIES_PER_DAY", default.summaries_per_day)),
         by_hand_per_day=int(env.get("BY_HAND_PER_DAY", default.by_hand_per_day)),
@@ -56,6 +75,6 @@ def load_settings() -> Settings:
         sign_ups_per_network=int(env.get("SIGN_UPS_PER_NETWORK", default.sign_ups_per_network)),
         wrong_passwords_per_email_a_day=int(
             env.get("WRONG_PASSWORDS_PER_EMAIL_A_DAY", default.wrong_passwords_per_email_a_day)),
-        secure_cookie=env.get("SECURE_COOKIE", "1") != "0",
-        trust_proxy=env.get("TRUST_PROXY", "0") == "1",
+        secure_cookie=_switch("SECURE_COOKIE", default.secure_cookie),
+        trust_proxy=_switch("TRUST_PROXY", default.trust_proxy),
     )
