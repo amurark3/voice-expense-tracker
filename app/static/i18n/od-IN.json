@@ -66,6 +66,8 @@
   "all_on": "ସବୁ ଖର୍ଚ୍ଚ {what} ପାଇଁ ହୋଇଛି।",
   "answer_top": "ସବୁଠୁ ବେଶି {item}, {amount} ଟଙ୍କା, ତାପରେ {item2}, {amount2} ଟଙ୍କା।",
   "answer_count": "ମୋଟ {count} ଥର।",
+  "answer_counted": "ଏଥିରେ ମିଶିଛି: {names}।",
+  "answer_counted_more": "ଏଥିରେ ମିଶିଛି: {names}, ଆଉ କିଛି।",
   "nothing_found": "{period} କୌଣସି ଖର୍ଚ୍ଚ ଦେଖାଯାଉନି।",
   "nothing_found_for": "{period} {what} ପାଇଁ କୌଣସି ଖର୍ଚ୍ଚ ଦେଖାଯାଉନି।",
   "summary_more": "ଗତ ସପ୍ତାହରେ ଏହି ଦିନ ଯାଏ ଯାହା ହୋଇଥିଲା, ତା'ଠୁ {amount} ଟଙ୍କା ବେଶି।",

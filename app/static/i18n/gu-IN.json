@@ -66,6 +66,8 @@
   "all_on": "બધો ખર્ચ: {what}.",
   "answer_top": "સૌથી વધારે {item}, {amount} રૂપિયા, પછી {item2}, {amount2} રૂપિયા.",
   "answer_count": "કુલ {count} વાર.",
+  "answer_counted": "આમાં આ ગણ્યું છે: {names}.",
+  "answer_counted_more": "આમાં આ ગણ્યું છે: {names}, અને બીજું પણ.",
   "nothing_found": "{period} કોઈ જ ખર્ચ દેખાતો નથી.",
   "nothing_found_for": "{period} {what}: કોઈ ખર્ચ દેખાતો નથી.",
   "summary_more": "ગયા અઠવાડિયે આ દિવસ સુધી થયા હતા એના કરતાં {amount} રૂપિયા વધારે.",

@@ -66,6 +66,8 @@
   "all_on": "മുഴുവൻ ചെലവും: {what}.",
   "answer_top": "ഏറ്റവും കൂടുതൽ പോയത് {item}, {amount} രൂപ, പിന്നെ {item2}, {amount2} രൂപ.",
   "answer_count": "ആകെ {count} തവണ.",
+  "answer_counted": "ഇതിൽ കൂട്ടിയത്: {names}.",
+  "answer_counted_more": "ഇതിൽ കൂട്ടിയത്: {names}, പിന്നെ വേറെയും.",
   "nothing_found": "{period} ഒരു ചെലവും കാണുന്നില്ല.",
   "nothing_found_for": "{period} {what}: ചെലവൊന്നും കാണുന്നില്ല.",
   "summary_more": "കഴിഞ്ഞ ആഴ്ച ഇതേ ദിവസം വരെ ആയതിനേക്കാൾ {amount} രൂപ കൂടുതൽ.",

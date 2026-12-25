@@ -66,6 +66,8 @@
   "all_on": "எல்லாமே {what} செலவுதான்.",
   "answer_top": "எல்லாத்தையும் விட அதிகம் {item}, {amount} ரூபாய், அடுத்து {item2}, {amount2} ரூபாய்.",
   "answer_count": "மொத்தம் {count} தடவை.",
+  "answer_counted": "இதுல சேர்த்தது: {names}.",
+  "answer_counted_more": "இதுல சேர்த்தது: {names}, இன்னும் சில.",
   "nothing_found": "{period} எந்தச் செலவும் இல்ல.",
   "nothing_found_for": "{period} {what} செலவு எதுவும் இல்ல.",
   "summary_more": "போன வாரம் இதே நாள் வரைக்கும் ஆனதை விட {amount} ரூபாய் அதிகம்.",

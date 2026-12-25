@@ -66,6 +66,8 @@
   "all_on": "ਸਾਰਾ ਖਰਚਾ: {what}।",
   "answer_top": "ਸਭ ਤੋਂ ਵੱਧ {item}, {amount} ਰੁਪਏ, ਫਿਰ {item2}, {amount2} ਰੁਪਏ।",
   "answer_count": "ਕੁੱਲ {count} ਵਾਰ।",
+  "answer_counted": "ਇਸ ਵਿੱਚ ਇਹ ਗਿਣੇ ਹਨ: {names}।",
+  "answer_counted_more": "ਇਸ ਵਿੱਚ ਇਹ ਗਿਣੇ ਹਨ: {names}, ਤੇ ਹੋਰ ਵੀ।",
   "nothing_found": "{period} ਕੋਈ ਵੀ ਖਰਚਾ ਨਹੀਂ ਦਿਸਿਆ।",
   "nothing_found_for": "{period} {what}: ਕੋਈ ਖਰਚਾ ਨਹੀਂ ਦਿਸਿਆ।",
   "summary_more": "ਇਹ ਪਿਛਲੇ ਹਫ਼ਤੇ ਇਸ ਦਿਨ ਤੱਕ ਦੇ ਖਰਚੇ ਨਾਲੋਂ {amount} ਰੁਪਏ ਵੱਧ ਹੈ।",
@@ -124,5 +126,5 @@
   "cat_savings_gold": "ਬੱਚਤ ਤੇ ਸੋਨਾ",
   "cat_personal_care": "ਸੈਲੂਨ ਤੇ ਪਾਰਲਰ",
   "cat_entertainment": "ਫ਼ਿਲਮ ਤੇ ਮਸਤੀ",
-  "cat_other": "ਬਾਕੀ ਖਰਚਾ"
+  "cat_other": "ਹੋਰ ਖਰਚੇ"
 }

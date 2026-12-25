@@ -115,7 +115,7 @@ The same mic button answers questions about the user's own expenses, out loud an
 | "is mahine petrol pe kitna gaya?" | This month's petrol total |
 | "chai pe kitna udaya is hafte?" | This week's total and count for chai |
 
-- The model only turns the question into a filter: a date range, plus an optional category or item. Code adds up the entries and writes the answer from sentence templates in the chosen language, so no number check is needed. An item matches whole words only. The answer always says the period and what was counted.
+- The model only turns the question into a filter: a date range, plus an optional category or item. Code adds up the entries and writes the answer from sentence templates in the chosen language, so no number check is needed. An item matches whole words, and the model picks which of the user's other item names mean the same thing (eggs for egg, चाय for chai). If that call fails, whole words alone are used. The answer always says the period and what was counted, naming the items when they differ from the one asked about.
 - With no matching entries it says so; it never estimates.
 - Questions change nothing, so there is no undo. Questions reach any past date, not just 14 days.
 - One recording can log and ask: "chai 40, aaj total kitna hua?" saves first, then answers.

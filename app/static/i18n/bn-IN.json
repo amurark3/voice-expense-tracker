@@ -66,6 +66,8 @@
   "all_on": "পুরোটাই গেছে {what} বাবদ।",
   "answer_top": "সবচেয়ে বেশি {item}, {amount} টাকা, তারপর {item2}, {amount2} টাকা।",
   "answer_count": "মোট {count} বার।",
+  "answer_counted": "এর মধ্যে আছে: {names}।",
+  "answer_counted_more": "এর মধ্যে আছে: {names}, আরও কিছু।",
   "nothing_found": "{period} কোনো খরচই দেখছি না।",
   "nothing_found_for": "{period} {what} বাবদ কোনো খরচ দেখছি না।",
   "summary_more": "গত সপ্তাহে এই দিন পর্যন্ত যা হয়েছিল, তার চেয়ে {amount} টাকা বেশি।",

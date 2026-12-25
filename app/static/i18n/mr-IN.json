@@ -66,6 +66,8 @@
   "all_on": "सगळा खर्च {what} यावर झाला.",
   "answer_top": "सगळ्यात जास्त {item}, {amount} रुपये, मग {item2}, {amount2} रुपये.",
   "answer_count": "एकूण {count} वेळा.",
+  "answer_counted": "यात हे धरलं आहे: {names}.",
+  "answer_counted_more": "यात हे धरलं आहे: {names}, आणि आणखी काही.",
   "nothing_found": "{period} काहीच खर्च दिसत नाही.",
   "nothing_found_for": "{period} {what} यावर काही खर्च दिसत नाही.",
   "summary_more": "मागच्या आठवड्यात या दिवसापर्यंत झाले त्यापेक्षा {amount} रुपये जास्त.",

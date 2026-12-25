@@ -1,16 +1,24 @@
 """Answers a question about past spending. Code adds up and fills the templates."""
+from collections import Counter
 from datetime import date
 
 from app.i18n import category_label, strings
 from app.interpret import Lookup
+from app.items import names_for
 from app.period import period
 from app.store import Entry
-from app.wording import fit, has_words, money, plain, sentence
+from app.wording import fit, money, plain, sentence
+
+MAX_NAMED = 3
+LONGEST_NAMED = 40
 
 
-def _matches(entry: Entry, lookup: Lookup) -> bool:
-    return (lookup.category in (None, entry.category)
-            and (lookup.item is None or has_words(entry.item, lookup.item)))
+def _asked_about(sarvam, entries: list[Entry], lookup: Lookup) -> list[Entry]:
+    in_category = [e for e in entries if lookup.category in (None, e.category)]
+    if lookup.item is None:
+        return in_category
+    counted = names_for(sarvam, lookup.item, [e.item for e in in_category])
+    return [e for e in in_category if plain(e.item) in counted]
 
 
 def _filters(lookup: Lookup, words: dict[str, str]) -> list[str]:
@@ -25,9 +33,12 @@ def _joined(filters: list[str]) -> str:
 
 def _by_item(entries: list[Entry]) -> list[tuple[str, int]]:
     """Each item with what it cost in all, biggest first."""
-    names = {plain(e.item): e.item for e in entries}
-    sums = {key: sum(e.amount_paise for e in entries if plain(e.item) == key) for key in names}
-    return [(names[key], sums[key]) for key in sorted(sums, key=sums.get, reverse=True)]
+    names, sums = {}, Counter()
+    for entry in entries:
+        key = plain(entry.item)
+        names[key] = entry.item
+        sums[key] += entry.amount_paise
+    return [(names[key], paise) for key, paise in sums.most_common()]
 
 
 def _biggest(entries: list[Entry], words: dict[str, str]) -> str:
@@ -38,23 +49,37 @@ def _biggest(entries: list[Entry], words: dict[str, str]) -> str:
     return sentence(words["answer_top"], {"amount": money(paise), "amount2": money(paise2)}, item=item, item2=item2)
 
 
-def _sentences(entries: list[Entry], when: str, filters: list[str], words: dict[str, str]) -> list[str]:
+def _short(name: str) -> str:
+    return name if len(name) <= LONGEST_NAMED else f"{name[:LONGEST_NAMED - 1].rstrip()}…"
+
+
+def _counted(entries: list[Entry], item: str | None, words: dict[str, str]) -> list[str]:
+    """Names what was added up, so that a missed or a wrongly included item is noticed."""
+    names = [name for name, _ in _by_item(entries)]
+    if item is None or all(plain(name) == plain(item) for name in names):
+        return []
+    key = "answer_counted" if len(names) <= MAX_NAMED else "answer_counted_more"
+    return [sentence(words[key], names=", ".join(map(_short, names[:MAX_NAMED])))]
+
+
+def _sentences(entries: list[Entry], when: str, lookup: Lookup, words: dict[str, str]) -> list[str]:
+    filters = _filters(lookup, words)
     total = {"total": money(sum(e.amount_paise for e in entries))}
     # A filter the model missed must be noticeable, so "everything" is said out loud.
     if not filters:
         return [sentence(words["spent_all"], total, period=when, what=words["everything"]), _biggest(entries, words)]
     first = sentence(words["spent_on"], total, period=when, what=_joined(filters))
     count = [sentence(words["answer_count"], {"count": str(len(entries))})] if len(entries) > 1 else []
-    return [first, *count]
+    return [first, *count, *_counted(entries, lookup.item, words)]
 
 
-def answer(store, list_id: int, lookup: Lookup, language: str, today: date) -> str:
+def answer(sarvam, store, list_id: int, lookup: Lookup, language: str, today: date) -> str:
     words = strings(language)
     when = period(lookup.start, lookup.end, today, words)
-    filters = _filters(lookup, words)
-    entries = [e for e in store.entries_between(list_id, lookup.start, lookup.end) if _matches(e, lookup)]
+    entries = _asked_about(sarvam, store.entries_between(list_id, lookup.start, lookup.end), lookup)
     if not entries:
+        filters = _filters(lookup, words)
         if filters:
             return sentence(words["nothing_found_for"], period=when, what=_joined(filters))
         return sentence(words["nothing_found"], period=when)
-    return fit(_sentences(entries, when, filters, words))
+    return fit(_sentences(entries, when, lookup, words))

@@ -89,13 +89,13 @@ Model instructions must state: never ask about or mention categories; never conf
 **Interfaces, consumes:** Tasks 1 and 2. **Produces:**
 - `LANGUAGES: dict[str, str]`, code to its name in its own script; `strings(code) -> dict[str, str]`
 - `week_facts(entries, today) -> Facts|None`; `write_summary(facts, language) -> str`
-- `answer(store, list_id, lookup, language, today) -> str`
+- `answer(sarvam, store, list_id, lookup, language, today) -> str`; the model only picks which item names mean the asked item
 - Code writes both from templates; the model words neither, so no number check is needed
 
 `en-IN.json` is the source text, containing every label and message the phone page needs (spec screen, six mic states, picker, settings, edit sheet, all error codes, microphone help, typed fallback), `cat_<key>` for all 24 categories, and templates for the summary and answers. `tools/make_translations.py` makes the other ten with `sarvam-105b`, keeping placeholders and preferring everyday words over formal ones.
 
 - [ ] **Step 1:** Write `tests/test_answers.py`:
-  - yesterday's total covers only yesterday; an item match ignores case, matches whole words only, and finds "auto" in "auto to station"
+  - yesterday's total covers only yesterday; an item match ignores case, matches whole words plus the names the model picks, and finds "auto" in "auto to station"
   - category and item filters combine; no matches gives the "nothing found" string
   - every answer says the period and what was counted
   - only the visitor's own entries are counted
