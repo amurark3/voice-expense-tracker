@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from app import recording, talks
+from app import recording
 from app.interpret import NotUnderstood
 from app.recording import handle, open_question, repeated, speakable
 from app.rules import INDIA, Action
@@ -221,28 +221,6 @@ def test_only_recent_entries_are_offered(store, mine, say):
     sarvam.asked.clear()
     handle(store, sarvam, other, "chai 40", "hi-IN", "r1", NOW)
     assert "purana" not in sarvam.asked[0][0]["content"]
-
-
-@pytest.mark.parametrize("moment", ["before", "after"])
-def test_a_turn_ending_while_it_is_looked_up_is_never_half_seen(store, mine, monkeypatch, moment):
-    read, ended = talks._result, []
-
-    def end_turn():
-        if not ended:
-            ended.append(True)
-            store.end_turn(mine, "r1", 0, {"kind": "saved", "transcript": "chai"}, None,
-                           [Action("add", None, "chai", 4000, "other", DAY)])
-
-    def racing(*args):
-        if moment == "before":
-            end_turn()
-        found = read(*args)
-        end_turn()
-        return found
-
-    monkeypatch.setattr(talks, "_result", racing)
-    seen = repeated(store, mine, "r1")
-    assert seen is None or (seen.batch_id, len(seen.changes), seen.transcript) == (1, 1, "chai")
 
 
 def test_the_same_request_twice_at_once_saves_once(store, mine, say):

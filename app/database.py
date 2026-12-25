@@ -21,7 +21,10 @@ for name in ("psycopg", "psycopg.pool"):
 
 LOCAL = ("localhost", "127.0.0.1", "::1")
 CONNECTIONS = 10
-WAIT_SECONDS = 10
+CONNECT_SECONDS = 10
+TRANSACTION_POOLER = 6543
+# A request holds a thread while it waits for a connection, and the page itself needs threads too.
+WAIT_SECONDS = 3
 SETTINGS = ("SET search_path TO expenses; SET statement_timeout TO '10s';"
             " SET idle_in_transaction_session_timeout TO '10s'")
 
@@ -98,14 +101,17 @@ def _configure(connection) -> None:
 def connection_options(url: str) -> dict:
     try:
         options = conninfo_to_dict(url)
-        [int(port) for port in str(options.get("port") or 5432).split(",")]
+        ports = [int(port) for port in str(options.get("port") or 5432).split(",")]
     except (psycopg.Error, ValueError):
         raise ValueError("DATABASE_URL is not a valid Postgres address") from None
+    if TRANSACTION_POOLER in ports:
+        raise ValueError("DATABASE_URL must use Supabase's session pooler, port 5432."
+                         " The transaction pooler on port 6543 forgets the connection's settings")
     host = options.get("host") or ""
     encrypted = options.get("sslmode") in ("require", "verify-ca", "verify-full")
     if not (encrypted or host in LOCAL or host.startswith("/")):
         options = {**options, "sslmode": "require"}
-    return {**options, "connect_timeout": WAIT_SECONDS, "tcp_user_timeout": WAIT_SECONDS * 1000,
+    return {**options, "connect_timeout": CONNECT_SECONDS, "tcp_user_timeout": CONNECT_SECONDS * 1000,
             "keepalives_idle": 30, "keepalives_interval": 10, "keepalives_count": 3}
 
 
@@ -154,7 +160,7 @@ class Postgres:
         # No prepared statements: behind a pooler, another client may already have used their names.
         options = {**connection_options(url), "autocommit": True, "prepare_threshold": None, "row_factory": _rows}
         self._pool = ConnectionPool(kwargs=options, min_size=2, max_size=CONNECTIONS, configure=_configure,
-                                    max_idle=300, reconnect_timeout=WAIT_SECONDS, open=True)
+                                    max_idle=300, reconnect_timeout=CONNECT_SECONDS, open=True)
         self._prepared = False
         try:
             self._prepare()

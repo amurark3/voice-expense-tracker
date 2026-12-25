@@ -1,4 +1,5 @@
 """Who is calling, from their cookie."""
+import re
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Annotated
@@ -11,6 +12,7 @@ from app.limits import client_network
 
 COOKIE = "expenses"
 COOKIE_SECONDS = 400 * 24 * 60 * 60  # the longest browsers allow
+TOKEN = re.compile(r"[\w-]{43}", re.ASCII)
 
 
 @dataclass(frozen=True)
@@ -35,17 +37,27 @@ class Caller:
         return self.now.date()
 
 
-def _cookie(caller: Caller) -> dict:
-    return {"key": COOKIE, "httponly": True, "samesite": "lax", "secure": caller.settings.secure_cookie}
+def _cookie(settings: Settings) -> dict:
+    return {"key": COOKIE, "httponly": True, "samesite": "lax", "secure": settings.secure_cookie}
+
+
+def _set_token(response: Response, settings: Settings, token: str) -> None:
+    response.set_cookie(value=token, max_age=COOKIE_SECONDS, **_cookie(settings))
 
 
 def keep_token(response: Response, caller: Caller, token: str) -> None:
-    """Set again on every visit, so that a list in use never expires."""
-    response.set_cookie(value=token, max_age=COOKIE_SECONDS, **_cookie(caller))
+    _set_token(response, caller.settings, token)
+
+
+def renew_token(request: Request, response: Response) -> None:
+    """Only when the page is opened. A slow reply to a later request could bring back a token that has ended."""
+    token = request.cookies.get(COOKIE, "")
+    if TOKEN.fullmatch(token):
+        _set_token(response, request.app.state.settings, token)
 
 
 def forget_token(response: Response, caller: Caller) -> None:
-    response.delete_cookie(**_cookie(caller))
+    response.delete_cookie(**_cookie(caller.settings))
 
 
 def anyone(request: Request) -> Caller:

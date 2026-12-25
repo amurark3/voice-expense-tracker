@@ -1,4 +1,7 @@
-"""The tables, once for both databases, and who may use them on Postgres."""
+"""The tables, once for both databases, and who may use them on Postgres.
+
+Every table must be created here. That closes it to Supabase's public roles in the same transaction.
+"""
 
 _TABLES = """
 CREATE TABLE IF NOT EXISTS lists (
@@ -6,7 +9,8 @@ CREATE TABLE IF NOT EXISTS lists (
 CREATE TABLE IF NOT EXISTS accounts (
   id TEXT PRIMARY KEY, list_id {int} UNIQUE REFERENCES lists(id));
 CREATE TABLE IF NOT EXISTS visitors (
-  token_hash TEXT PRIMARY KEY, list_id {int} REFERENCES lists(id), account_id TEXT REFERENCES accounts(id));
+  token_hash TEXT PRIMARY KEY, list_id {int} REFERENCES lists(id), account_id TEXT REFERENCES accounts(id),
+  used {day} NOT NULL);
 CREATE TABLE IF NOT EXISTS entries (
   id {id}, list_id {int} NOT NULL REFERENCES lists(id),
   item TEXT NOT NULL, amount_paise {int} NOT NULL, category TEXT NOT NULL,

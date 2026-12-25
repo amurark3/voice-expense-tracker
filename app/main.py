@@ -1,10 +1,11 @@
 """Puts the app together: the API, the page and the checks around both."""
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.caller import renew_token
 from app.config import Settings
 from app.errors import add_error_handlers
 from app.guard import Guard
@@ -20,8 +21,10 @@ STATIC = Path(__file__).parent / "static"
 NO_TELEMETRY = {"tracing": False, "metrics": False, "logs": False, "operation_spans": False, "auto_configure": False}
 
 
-def page() -> FileResponse:
-    return FileResponse(STATIC / "index.html")
+def page(request: Request) -> FileResponse:
+    response = FileResponse(STATIC / "index.html")
+    renew_token(request, response)
+    return response
 
 
 def create_app(settings: Settings, store, sarvam) -> FastAPI:

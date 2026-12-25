@@ -66,10 +66,8 @@ Working = Annotated[Work, Depends(_work)]
 
 
 @router.get("/week")
-def week(caller: Anyone, response: Response):
+def week(caller: Anyone):
     question = None
-    if caller.list_id is not None or caller.signed_in:
-        keep_token(response, caller, caller.token)
     if caller.list_id is not None:
         question = open_question(caller.store, caller.list_id, caller.now)
     shown = week_view(caller.store, caller.list_id, caller.language, question, caller.today)

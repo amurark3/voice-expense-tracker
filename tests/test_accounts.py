@@ -1,6 +1,9 @@
 """Which list a browser opens after signing in, on both databases."""
+from datetime import timedelta
+
 import pytest
 
+from app.rules import today_india
 from app.store import Gone
 from tests.test_postgres import at_once
 from tests.test_store import DAY, add, edit
@@ -197,3 +200,15 @@ def test_a_waiting_account_offered_many_lists_at_once_keeps_everything(store):
         [mine] = {store.visitor(token).list_id for token in new[:4]}
         assert mine == new[4] and items(store, mine) == [f"item{k}" for k in range(4)]
     assert count(store, "lists") == 5
+
+
+def test_browsers_unused_for_400_days_are_signed_out(store, monkeypatch):
+    unused, used = store.sign_in(ANNA, browser(store, "chai")[0]), store.sign_in(ANNA, "")
+    mine, today = store.visitor(used).list_id, today_india()
+    monkeypatch.setattr("app.accounts.today_india", lambda: today + timedelta(1))
+    assert store.visitor(used)
+    store.daily_key(today + timedelta(400))
+    assert count(store, "visitors") == 2
+    store.daily_key(today + timedelta(401))
+    assert store.visitor(unused) is None and store.visitor(used)
+    assert items(store, mine) == ["chai"]

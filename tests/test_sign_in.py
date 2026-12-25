@@ -167,7 +167,8 @@ def test_the_reason_for_an_outage_is_logged(new, supabase, caplog):
 
 
 @pytest.mark.parametrize("fields", [
-    {"email": "x"}, {"email": "a@b"}, {"email": "a b@c.in"}, {"email": "a@b@c.in"}, {"email": "a\0@c.in"},
+    {"email": "x"}, {"email": "a@b"}, {"email": "a b@c.in"}, {"email": "a@b@c.in"}, {"email": "a\0@c.in"}, {"email": "dİvi@mini.in"},
+    {"email": "\u212ami@mini.in"}, {"email": "anna@mini.\u0131n"},
     {"email": f"{'a' * 250}@c.in"}, {"email": None}, {"email": ["private"]}, {"password": "1234567"},
     {"password": "a" * 73}, {"password": "ப" * 25}, {"password": None}, {"password": 12345678}])
 @pytest.mark.parametrize("path", ["/api/sign-up", "/api/sign-in"])
@@ -180,7 +181,7 @@ def test_implausible_input_is_refused_before_calling(new, supabase, caplog, path
 
 @pytest.mark.parametrize("password", ["12345678", "a" * 72, "ப" * 24])
 def test_passwords_arrive_unchanged(new, supabase, password):
-    assert sign_up(new(), f"  {ANNA} ", password).json() == OK
+    assert sign_up(new(), f"  {ANNA.title()} ", password).json() == OK
     assert json.loads(supabase.calls[0].content) == {"email": ANNA, "password": password}
 
 
@@ -223,10 +224,19 @@ def tries(client, count, email=ANNA):
     return [sign_in(client, email, "wrong password").status_code for _ in range(count)]
 
 
-def test_guesses_for_one_email_are_limited(new, supabase, clock):
-    sign_up(new(), ANNA)
-    client = new(logins_per_email=2, logins_per_email_a_day=5)
-    clock[0] += timedelta(minutes=15)
+@pytest.fixture
+def place(new):
+    """A browser on a network of its own."""
+    def build(address, **settings):
+        client = new(trust_proxy=True, **settings)
+        client.headers["X-Forwarded-For"] = address
+        return client
+    return build
+
+
+def test_guesses_for_one_email_from_one_network_are_limited(place, clock):
+    client = place("1.1.1.1", logins_per_email=2, logins_per_email_a_day=5)
+    sign_up(place("2.2.2.2"))
     assert tries(client, 3) == [401, 401, 429]
     assert tries(client, 1, f" {ANNA.upper()}") == [429]
     assert sign_in(client).status_code == 429  # even the right one, or guessing would still work
@@ -234,9 +244,37 @@ def test_guesses_for_one_email_are_limited(new, supabase, clock):
     clock[0] += timedelta(minutes=15)
     assert tries(client, 3) == [401, 401, 429]
     clock[0] += timedelta(minutes=15)
-    assert tries(client, 2) == [429, 429]  # sign-up counts too, so this is the sixth of the day
+    assert tries(client, 2) == [401, 429]  # the fifth of the day was the last
     clock[0] += timedelta(days=1)
     assert sign_in(client).status_code == 200
+
+
+def test_one_network_cannot_lock_the_owner_out(place, clock):
+    sign_up(place("2.2.2.2"))
+    guesser = place("1.1.1.1")
+    for _ in range(4):
+        tries(guesser, 11)
+        clock[0] += timedelta(minutes=15)
+    assert tries(guesser, 1) == [429]
+    assert sign_in(place("2.2.2.2")).status_code == 200
+
+
+def test_wrong_passwords_for_one_email_have_a_limit_across_networks(place, clock):
+    sign_up(place("9.9.9.9"))
+    seen = [tries(place(f"1.1.1.{n}", wrong_passwords_per_email_a_day=3), 1)[0] for n in range(5)]
+    assert seen == [401, 401, 401, 429, 429]
+
+
+def test_only_a_wrong_password_counts_against_the_email(place, supabase, clock):
+    wrong = "login.wrong"
+    client = place("1.1.1.1", wrong_passwords_per_email_a_day=2)
+    sign_up(client)
+    assert [sign_in(client).status_code for _ in range(4)] == [200] * 4 and usage(client, wrong) == 0
+    supabase.answer = httpx.ConnectError("away")
+    assert [sign_in(client).status_code for _ in range(3)] == [503] * 3 and usage(client, wrong) == 0
+    supabase.answer = None
+    assert tries(client, 2) == [401, 401] and usage(client, wrong) == 2
+    assert sign_in(client).status_code == 429
 
 
 def test_guesses_from_one_network_are_limited(new, clock):
@@ -245,6 +283,15 @@ def test_guesses_from_one_network_are_limited(new, clock):
     assert sign_up(client, "new@example.com").status_code == 429
     clock[0] += timedelta(minutes=15)
     assert [tries(client, 1, f"{n}@example.com") for n in range(2)] == [[401], [429]]
+
+
+def test_sign_ups_from_one_network_have_a_lower_limit(place, clock):
+    client = place("1.1.1.1")
+    assert [sign_up(client, f"{n}@example.com").status_code for n in range(6)] == [200] * 5 + [429]
+    assert sign_in(client, "0@example.com").status_code == 200
+    assert sign_up(place("2.2.2.2"), "5@example.com").status_code == 200
+    clock[0] += timedelta(minutes=15)
+    assert sign_up(client, "6@example.com").status_code == 200
 
 
 def test_attempts_on_one_email_run_one_at_a_time(new, supabase):
@@ -294,12 +341,36 @@ def test_signing_out_ends_only_this_browser(new):
     assert items(laptop) == {"chai"}
 
 
-def test_signing_out_without_an_account_loses_nothing(new):
+def test_signing_out_everywhere(new):
+    phone, laptop, ben = new(), new(), new()
+    join(phone)
+    add(phone, "chai")
+    sign_up(phone)
+    sign_in(laptop)
+    join(ben)
+    sign_up(ben, BEN)
+    assert phone.post("/api/sign-out-everywhere").json() == OK
+    assert "expenses" not in phone.cookies
+    assert week(phone)["language"] is None and week(laptop)["signed_in"] is False
+    assert week(ben)["signed_in"] is True
+    sign_in(laptop)
+    assert items(laptop) == {"chai"}
+
+
+@pytest.mark.parametrize("path", ["/api/sign-out", "/api/sign-out-everywhere"])
+def test_signing_out_without_an_account_loses_nothing(new, path):
     client = new()
     join(client)
     add(client, "chai")
-    assert client.post("/api/sign-out").status_code == 200
+    assert client.post(path).status_code == 200
     assert items(client) == {"chai"}
+
+
+def test_a_late_reply_does_not_bring_back_the_old_token(new):
+    client = new()
+    join(client)
+    sign_up(client)
+    assert "set-cookie" not in client.get("/api/week").headers
 
 
 @pytest.mark.parametrize("signed_in", [True, False])
@@ -319,7 +390,8 @@ def test_deleting_everything(new, signed_in):
         assert week(client)["entries"] == [] and week(client)["language"] is None
 
 
-@pytest.mark.parametrize("call", [("DELETE", "/api/me"), ("POST", "/api/sign-out")])
+@pytest.mark.parametrize("call", [("DELETE", "/api/me"), ("POST", "/api/sign-out"),
+                                  ("POST", "/api/sign-out-everywhere")])
 def test_other_sites_cannot_sign_out_or_delete(new, call):
     client = new()
     join(client)

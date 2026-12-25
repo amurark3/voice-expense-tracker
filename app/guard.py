@@ -70,7 +70,7 @@ class Guard:
                 started = True
                 headers = MutableHeaders(scope=message)
                 headers.update(self.headers)
-                headers["Cache-Control"] = "no-store" if scope["path"].startswith("/api/") else "no-cache"
+                headers["Cache-Control"] = "no-store" if scope["path"].startswith("/api/") else "private, no-cache"
             await send(message)
 
         try:

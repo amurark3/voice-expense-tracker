@@ -6,15 +6,20 @@ from app.database import Database
 
 FREE_RETRIES = 2
 KEPT_DAYS = timedelta(days=2)
+BROWSER_DAYS = timedelta(days=400)  # as long as its cookie
 
 
 class _Full(Exception):
     """Undoes the uses already counted."""
 
 
-def _count(db, kind: str, key: str, day: date) -> int:
-    return db.execute("INSERT INTO usage (kind, key, day, count) VALUES (?,?,?,1) ON CONFLICT (kind, key, day)"
-                      " DO UPDATE SET count=usage.count+1 RETURNING count", (kind, key, day.isoformat())).fetchone()[0]
+def _count(db, day: date, *uses: tuple[str, str]) -> list[int]:
+    """Counts one use of every (kind, key) and returns the new numbers."""
+    rows = db.execute(f"INSERT INTO usage (kind, key, day, count) VALUES {','.join(['(?,?,?,1)'] * len(uses))}"
+                      " ON CONFLICT (kind, key, day) DO UPDATE SET count=usage.count+1 RETURNING kind, key, count",
+                      [value for kind, key in uses for value in (kind, key, day.isoformat())]).fetchall()
+    counts = {(row["kind"], row["key"]): row["count"] for row in rows}
+    return [counts[use] for use in uses]
 
 
 def _delete_old(db, today: date) -> None:
@@ -22,9 +27,12 @@ def _delete_old(db, today: date) -> None:
     db.execute("DELETE FROM daily_keys WHERE day<?", ((today - timedelta(1)).isoformat(),))
     for table in ("batches", "results", "usage", "spoken"):
         db.execute(f"DELETE FROM {table} WHERE day<?", ((today - KEPT_DAYS).isoformat(),))
+    db.execute("DELETE FROM visitors WHERE used<?", ((today - BROWSER_DAYS).isoformat(),))
 
 
 class Usage(Database):
+    _latest_key: tuple[date, bytes] | None = None
+
     # Each count is changed and checked in one statement, so that parallel requests cannot pass a limit.
 
     def use(self, kind: str, key: str, day: date, limit: int) -> bool:
@@ -47,7 +55,8 @@ class Usage(Database):
             with self._db(write=True) as db:
                 if request and self._took_free_retry(db, request, day):
                     return True
-                if any(_count(db, kind, key, day) > limit for kind, key, limit in limits):
+                counts = _count(db, day, *((kind, key) for kind, key, _ in limits))
+                if any(count > limit for count, (_, _, limit) in zip(counts, limits)):
                     raise _Full
         except _Full:
             return False
@@ -60,11 +69,24 @@ class Usage(Database):
 
     def allow_retry(self, request: str, day: date) -> None:
         with self._db(write=True) as db:
-            if _count(db, "failed", request, day) <= FREE_RETRIES:
-                _count(db, "free_retry", request, day)
+            if _count(db, day, ("failed", request))[0] <= FREE_RETRIES:
+                _count(db, day, ("free_retry", request))
+
+    def give_back(self, kind: str, key: str, day: date) -> None:
+        """Takes back one use that turned out not to count."""
+        with self._db(write=True) as db:
+            db.execute("UPDATE usage SET count=count-1 WHERE kind=? AND key=? AND day=? AND count>0",
+                       (kind, key, day.isoformat()))
 
     def daily_key(self, day: date) -> bytes:
         """A random key for this day. The first use each day also deletes what is too old."""
+        if self._latest_key and self._latest_key[0] == day:
+            return self._latest_key[1]
+        key = self._find_or_make_key(day)
+        self._latest_key = (day, key)
+        return key
+
+    def _find_or_make_key(self, day: date) -> bytes:
         find = "SELECT key FROM daily_keys WHERE day=?", (day.isoformat(),)
         with self._db() as db:
             row = db.execute(*find).fetchone()

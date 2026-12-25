@@ -22,10 +22,14 @@ class Settings:
     # Every single request to Sarvam counts here, whatever it was for.
     sarvam_calls_per_day: int = 3000
     new_visitors_per_day: int = 2000
-    # Signing up and in together, in each quarter of an hour. Networks also have network_per_day.
+    # In each quarter of an hour. Networks also have network_per_day.
     logins_per_network: int = 30
+    sign_ups_per_network: int = 5
+    # Tries for one email from one network, so that nobody can lock the owner out from elsewhere.
     logins_per_email: int = 10
     logins_per_email_a_day: int = 30
+    # For one email from everywhere.
+    wrong_passwords_per_email_a_day: int = 200
     secure_cookie: bool = True
     trust_proxy: bool = False
 
@@ -49,6 +53,9 @@ def load_settings() -> Settings:
         logins_per_network=int(env.get("LOGINS_PER_NETWORK", default.logins_per_network)),
         logins_per_email=int(env.get("LOGINS_PER_EMAIL", default.logins_per_email)),
         logins_per_email_a_day=int(env.get("LOGINS_PER_EMAIL_A_DAY", default.logins_per_email_a_day)),
+        sign_ups_per_network=int(env.get("SIGN_UPS_PER_NETWORK", default.sign_ups_per_network)),
+        wrong_passwords_per_email_a_day=int(
+            env.get("WRONG_PASSWORDS_PER_EMAIL_A_DAY", default.wrong_passwords_per_email_a_day)),
         secure_cookie=env.get("SECURE_COOKIE", "1") != "0",
         trust_proxy=env.get("TRUST_PROXY", "0") == "1",
     )

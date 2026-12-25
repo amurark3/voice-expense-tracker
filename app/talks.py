@@ -6,6 +6,7 @@ from app.entries import Change, Entries, saved_batch
 from app.rules import Action, today_india
 
 CANCELLED = {"kind": "cancelled"}
+Outcome = tuple[dict | None, tuple[int, list[Change]] | None]  # the result and the batch of a request
 
 
 def _version(db, list_id: int) -> int:
@@ -65,7 +66,7 @@ class Talks(Entries):
         with self._db() as db:
             return _result(db, list_id, request_id)
 
-    def outcome(self, list_id: int, request_id: str) -> tuple[dict | None, tuple[int, list[Change]] | None]:
+    def outcome(self, list_id: int, request_id: str) -> Outcome:
         """The result and the batch of a request, both as they were at one moment."""
         with self._db() as db:
             # One statement, because on Postgres each statement sees its own moment.
@@ -76,22 +77,27 @@ class Talks(Entries):
         return json.loads(row["data"]) if row["data"] else None, saved_batch(row, request_id)
 
     def end_turn(self, list_id: int, request_id: str, version: int, result: dict,
-                 talk: dict | None, actions: list[Action], edits: int | None = None) -> None:
-        """Saves the changes, the result and the conversation together, or a cancelled result
+                 talk: dict | None, actions: list[Action], edits: int | None = None) -> Outcome:
+        """Saves the changes, the result and the conversation together and returns them, or a cancelled result
         when the conversation moved on since the given version. A finished request stays as it is.
         An answer can be spoken later only if the entries are still at the given number of edits.
         """
         with self._change(list_id) as db:
-            if _result(db, list_id, request_id):
-                return
-            current = _version(db, list_id) == version
-            if current and actions:
-                self._apply(db, list_id, actions, request_id)
+            # Read after the lock, not with it: on Postgres a waiting statement still sees what was there before.
+            row = db.execute("SELECT r.data, t.version FROM (SELECT 1 AS one) o"
+                             " LEFT JOIN results r ON r.list_id=? AND r.request_id=?"
+                             " LEFT JOIN talks t ON t.list_id=?", (list_id, request_id, list_id)).fetchone()
+            if row["data"]:
+                return json.loads(row["data"]), self._batch(db, list_id, request_id)
+            current = (row["version"] or 0) == version
+            batch = self._apply(db, list_id, actions, request_id) if current and actions else None
+            kept = result if current else CANCELLED
             if current:
                 up_to_date = edits is not None and _edits(db, list_id) == edits
                 _put_talk(db, list_id, talk, result.get("answer") if up_to_date else None)
             db.execute("INSERT INTO results (list_id, request_id, day, data) VALUES (?,?,?,?)",
-                       (list_id, request_id, today_india().isoformat(), json.dumps(result if current else CANCELLED)))
+                       (list_id, request_id, today_india().isoformat(), json.dumps(kept)))
+        return kept, batch
 
     def add_answer(self, list_id: int, request_id: str, version: int, answer: str, edits: int) -> None:
         """Completes a saved result. It can be spoken only if nothing happened since."""

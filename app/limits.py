@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import ipaddress
+from contextlib import contextmanager
 
 from app.errors import ApiError
 
@@ -72,12 +73,37 @@ def count_new_visitor(caller) -> None:
                   ("visitor.global", "", caller.settings.new_visitors_per_day)])
 
 
-def count_login(caller, email: str) -> None:
+def _count_try(caller, email: str, *more: tuple[str, str, int]) -> None:
     """Slows down guessing, both of one person's password and of many people's from one place."""
-    network, person = _hidden(caller, f"network {caller.network}", f"email {email}")
-    quarter = f"{caller.now.hour}:{caller.now.minute // 15}"
+    network, here = _hidden(caller, f"network {caller.network}", f"email {email} from {caller.network}")
     settings = caller.settings
-    _use(caller, [("login.network", f"{quarter} {network}", settings.logins_per_network),
+    _use(caller, [("login.network", f"{_quarter(caller)} {network}", settings.logins_per_network),
                   ("login.network.day", network, settings.network_per_day),
-                  ("login.email", f"{quarter} {person}", settings.logins_per_email),
-                  ("login.email.day", person, settings.logins_per_email_a_day)])
+                  ("login.email", f"{_quarter(caller)} {here}", settings.logins_per_email),
+                  ("login.email.day", here, settings.logins_per_email_a_day), *more])
+
+
+def _quarter(caller) -> str:
+    return f"{caller.now.hour}:{caller.now.minute // 15}"
+
+
+def count_sign_up(caller, email: str) -> None:
+    """Supabase allows only a few for the whole app, so one network must not use them all."""
+    [network] = _hidden(caller, f"network {caller.network}")
+    _count_try(caller, email, ("sign_up.network", f"{_quarter(caller)} {network}", caller.settings.sign_ups_per_network))
+
+
+@contextmanager
+def counting_wrong_passwords(caller, email: str):
+    """Counted before the check, so that parallel guesses cannot pass, and given back unless the password was wrong."""
+    [person] = _hidden(caller, f"email {email}")
+    _count_try(caller, email, ("login.wrong", person, caller.settings.wrong_passwords_per_email_a_day))
+    wrong = False
+    try:
+        yield
+    except ApiError as error:
+        wrong = error.code == "bad_login"
+        raise
+    finally:
+        if not wrong:
+            caller.store.give_back("login.wrong", person, caller.today)

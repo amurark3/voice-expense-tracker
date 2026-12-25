@@ -1,5 +1,4 @@
 """Signing up, in and out, and deleting everything. The app works without any of it."""
-from collections.abc import Callable
 from typing import Annotated
 
 from fastapi import APIRouter, Request, Response
@@ -7,7 +6,7 @@ from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
 from app.caller import Anyone, Caller, forget_token, keep_token
 from app.errors import ApiError
-from app.limits import count_login
+from app.limits import count_sign_up, counting_wrong_passwords
 from app.views import ok
 
 router = APIRouter(prefix="/api")
@@ -21,37 +20,42 @@ def _password(text: str) -> str:
 
 
 class Login(BaseModel):
-    """Neither field appears when it is printed."""
+    """Neither field appears when it is printed.
+
+    Only ASCII emails, in lower case: other letters could reach the same account under several spellings,
+    each with its own limit.
+    """
     email: Annotated[str, StringConstraints(strip_whitespace=True, max_length=254,
-                                            pattern=r"^[^\s@\x00-\x1f]+@[^\s@\x00-\x1f]+\.[^\s@\x00-\x1f]+$"),
-                     Field(repr=False)]
+                                            pattern=r"^[!-?A-~]+@[!-?A-~]+\.[!-?A-~]+$"),
+                     AfterValidator(str.lower), Field(repr=False)]
     password: Annotated[str, AfterValidator(_password), Field(repr=False)]
 
 
-def _enter(request: Request, caller: Caller, response: Response, login: Login,
-           ask: Callable[[str, str], str]) -> dict:
-    # Waiting for Supabase holds a thread, so it needs one of the places for slow work.
-    with request.app.state.work.one("login", login.email.lower()):
-        count_login(caller, login.email.lower())
-        account = ask(login.email, login.password)
+def _enter(caller: Caller, response: Response, account: str) -> dict:
     keep_token(response, caller, caller.store.sign_in(account, caller.token))
     return ok(None)
 
 
 # Both read JSON only. Another site cannot send that without permission, which this app never gives.
+# Waiting for Supabase holds a thread, so it needs one of the places for slow work.
 
 @router.post("/sign-up")
 def sign_up(request: Request, caller: Anyone, response: Response, login: Login):
     if caller.supabase is None:
         raise ApiError("not_found")
-    return _enter(request, caller, response, login, caller.supabase.sign_up)
+    with request.app.state.work.one("login", login.email):
+        count_sign_up(caller, login.email)
+        account = caller.supabase.sign_up(login.email, login.password)
+    return _enter(caller, response, account)
 
 
 @router.post("/sign-in")
 def sign_in(request: Request, caller: Anyone, response: Response, login: Login):
     if caller.supabase is None:
         raise ApiError("not_found")
-    return _enter(request, caller, response, login, caller.supabase.sign_in)
+    with request.app.state.work.one("login", login.email), counting_wrong_passwords(caller, login.email):
+        account = caller.supabase.sign_in(login.email, login.password)
+    return _enter(caller, response, account)
 
 
 @router.post("/sign-out")
@@ -59,6 +63,15 @@ def sign_out(caller: Anyone, response: Response):
     """Does nothing for a browser without an account, because its list could never be opened again."""
     if caller.signed_in:
         caller.store.sign_out(caller.token)
+        forget_token(response, caller)
+    return ok(None)
+
+
+@router.post("/sign-out-everywhere")
+def sign_out_everywhere(caller: Anyone, response: Response):
+    """For a lost phone. Ends every browser signed in to this account, this one too."""
+    if caller.signed_in:
+        caller.store.sign_out_everywhere(caller.account)
         forget_token(response, caller)
     return ok(None)
 

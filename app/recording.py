@@ -39,7 +39,10 @@ def speakable(store, list_id: int, now: datetime) -> str | None:
 
 def repeated(store, list_id: int, request_id: str) -> Result | None:
     """What this request led to before. Raises Gone when that was undone or cancelled."""
-    result, saved = store.outcome(list_id, request_id)
+    return _read(request_id, *store.outcome(list_id, request_id))
+
+
+def _read(request_id: str, result: dict | None, saved) -> Result | None:
     batch_id, changes = saved or (None, ())
     if result is None:
         return Result("saved", batch_id=batch_id, changes=tuple(changes)) if batch_id else None
@@ -85,9 +88,9 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
     if understood.lookup and not understood.actions:
         text_said, edits = said()
         result = {**result, "answer": text_said}
-    store.end_turn(list_id, request_id, version, result, still_open, understood.actions, edits)
+    ended = store.end_turn(list_id, request_id, version, result, still_open, understood.actions, edits)
     # Raises when the turn was cancelled, before anything is answered.
-    done = repeated(store, list_id, request_id)
+    done = _read(request_id, *ended)
     if understood.lookup and understood.actions:
         # Answered only now, so that it counts what was just saved.
         store.add_answer(list_id, request_id, version + 1, *said())

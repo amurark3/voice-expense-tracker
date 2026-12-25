@@ -138,9 +138,9 @@ Before designing, use the `hallmark:hallmark` skill for direction and the `craft
 
 ### Task 6: Supabase and optional login
 
-Settings: `DATABASE_URL` for Postgres; `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` for sign-in. Without them the app uses SQLite and offers no sign-in. In the Supabase project, confirming the email address must be off.
+Settings: `DATABASE_URL` for Postgres (session pooler, port 5432) or `EXPENSES_DB` for a local file; the real app does not start without one of them. `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` turn on sign-in and must be set together. The first launch leaves both out. In the Supabase project, confirming the email address must be off.
 
-**Interfaces, produces:** `Store(path, url=None)`; `visitor(token) -> Browser(list_id, language, account)|None`, `sign_in(account, token) -> new token`, `start_list`, `sign_out`, `forget`. Routes `POST /api/sign-up`, `/api/sign-in`, `/api/sign-out` and `DELETE /api/me`; `sign_in` and `signed_in` in `GET /api/week`.
+**Interfaces, produces:** `Store(path, url=None)`; `visitor(token) -> Browser(list_id, language, account)|None`, `sign_in(account, token) -> new token`, `start_list`, `sign_out`, `forget`. Routes `POST /api/sign-up`, `/api/sign-in`, `/api/sign-out`, `/api/sign-out-everywhere` and `DELETE /api/me`; `sign_in` and `signed_in` in `GET /api/week`.
 
 - [x] **Step 1:** The store, recording and API tests run on both SQLite and a temporary local Postgres. Parallel tests cover the locks.
 - [x] **Step 2:** Tables are in the schema `expenses`, with row-level security and no rights for `anon` and `authenticated`.

@@ -38,9 +38,6 @@ class Work:
 
 def take_turn(work: Work, caller: Caller, request_id: str, hear: Callable[[], str]) -> Result:
     """Answers a re-sent request from what is stored, so it costs and saves nothing twice."""
-    before = repeated(caller.store, caller.list_id, request_id)
-    if before:
-        return before
     with work.one("turn", caller.list_id):
         # Read before listening, so that a cancel from here on stops this turn.
         version = caller.store.talk_version(caller.list_id)

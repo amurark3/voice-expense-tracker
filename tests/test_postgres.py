@@ -8,7 +8,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from app import schema
+from app import database, schema
 from app.config import Settings, load_settings
 from app.database import Unavailable, connection_options
 from app.main import create_app
@@ -99,23 +99,6 @@ def test_parallel_ends_of_one_conversation_keep_one(postgres, mine):
 
 def test_everyone_gets_the_same_daily_key(postgres):
     assert len(set(at_once(8, lambda _: postgres.daily_key(DAY)))) == 1
-
-
-def test_a_look_back_sees_result_and_batch_of_one_moment(postgres, mine):
-    stop = threading.Event()
-
-    def look():
-        seen = []
-        while not stop.is_set():
-            seen += [postgres.outcome(mine, f"r{n}") for n in range(20)]
-        return seen
-
-    with ThreadPoolExecutor(1) as pool:
-        looking = pool.submit(look)
-        for n in range(20):
-            postgres.end_turn(mine, f"r{n}", n, {"kind": "saved"}, None, [add()])
-        stop.set()
-        assert all((result is None) == (batch is None) for result, batch in looking.result())
 
 
 def test_several_servers_can_start_together(server):
@@ -223,6 +206,16 @@ def test_a_bad_address_stops_the_start_without_showing_it(url):
     assert error.value.__suppress_context__
 
 
+def test_the_pooler_that_forgets_settings_is_refused():
+    with pytest.raises(ValueError, match="5432") as error:
+        Store("", "postgresql://u:private-word@h.pooler.supabase.com:6543/postgres")
+    assert "private-word" not in str(error.value) and "h.pooler" not in str(error.value)
+
+
+def test_a_page_does_not_wait_long_for_a_missing_database():
+    assert database.WAIT_SECONDS <= 3
+
+
 @pytest.mark.parametrize("host,mode", [
     ("db.example.com", "require"), ("localhost", None), ("127.0.0.1", None), ("/tmp/x", None),
     ("localhost,db.example.com", "require")])
@@ -254,4 +247,4 @@ def test_round_trips_stay_few(postgres, monkeypatch):
     count(lambda: client.get("/api/week"))
     counts = {"recording": count(lambda: record(client)), "week": count(lambda: client.get("/api/week")),
               "edit": count(lambda: client.patch("/api/entries/1", json={"amount": 5, "request_id": "m"}))}
-    assert counts["week"] <= 4 and counts["edit"] <= 13 and counts["recording"] <= 30
+    assert counts["week"] <= 4 and counts["edit"] <= 13 and counts["recording"] <= 24

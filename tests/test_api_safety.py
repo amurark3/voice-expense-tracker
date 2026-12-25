@@ -202,9 +202,12 @@ def test_https_is_required_only_when_cookies_are_secure(make, secure):
 
 def test_the_cookie_is_renewed_on_later_visits(make):
     client = make()
-    assert "set-cookie" not in client.get("/api/week").headers
+    client.cookies.set("expenses", "made up")
+    assert "set-cookie" not in client.get("/").headers
+    client.cookies.clear()
+    assert "set-cookie" not in client.get("/").headers
     first = join(client).headers["set-cookie"]
-    assert client.get("/api/week").headers["set-cookie"] == first
+    assert client.get("/").headers["set-cookie"] == first and "private" in client.get("/").headers["cache-control"]
     assert join(client, "ta-IN").headers["set-cookie"] == first
 
 

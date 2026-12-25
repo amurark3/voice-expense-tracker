@@ -285,3 +285,21 @@ def test_kept_audio_is_private_and_matches_its_text(store):
     assert store.saved_summary(other, "a") is store.saved_speech(other, "b") is None
     store.save_speech(mine, "c", b"three")
     assert store.saved_speech(mine, "b") is None
+
+
+def test_a_look_back_sees_result_and_batch_of_one_moment(store):
+    mine = store.create_visitor("hi-IN")[1]
+    stop = threading.Event()
+
+    def look():
+        seen = []
+        while not stop.is_set():
+            seen += [store.outcome(mine, f"r{n}") for n in range(20)]
+        return seen
+
+    with ThreadPoolExecutor(1) as pool:
+        looking = pool.submit(look)
+        for n in range(20):
+            store.end_turn(mine, f"r{n}", n, {"kind": "saved"}, None, [add()])
+        stop.set()
+        assert all((result is None) == (batch is None) for result, batch in looking.result())

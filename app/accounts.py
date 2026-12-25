@@ -7,6 +7,7 @@ import secrets
 from typing import NamedTuple
 
 from app.database import Database, Gone
+from app.rules import today_india
 
 
 class Browser(NamedTuple):
@@ -21,8 +22,8 @@ def _hash(token: str) -> str:
 
 def _add_browser(db, list_id: int | None, account: str | None) -> str:
     token = secrets.token_urlsafe(32)
-    db.execute("INSERT INTO visitors (token_hash, list_id, account_id) VALUES (?,?,?)",
-               (_hash(token), list_id, account))
+    db.execute("INSERT INTO visitors (token_hash, list_id, account_id, used) VALUES (?,?,?,?)",
+               (_hash(token), list_id, account, today_india().isoformat()))
     return token
 
 
@@ -49,10 +50,14 @@ class Accounts(Database):
             return _add_browser(db, list_id, None), list_id
 
     def visitor(self, token: str) -> Browser | None:
+        """Also notes, once a day, that the browser is still in use."""
+        today = today_india().isoformat()
         with self._db() as db:
-            row = db.execute("SELECT v.list_id, l.language, v.account_id FROM visitors v"
+            row = db.execute("SELECT v.list_id, l.language, v.account_id, v.used FROM visitors v"
                              " LEFT JOIN lists l ON l.id=v.list_id WHERE v.token_hash=?", (_hash(token),)).fetchone()
-        return Browser(*row) if row else None
+            if row and row["used"] < today:
+                db.execute("UPDATE visitors SET used=? WHERE token_hash=?", (today, _hash(token)))
+        return Browser(row["list_id"], row["language"], row["account_id"]) if row else None
 
     def sign_in(self, account: str, token: str) -> str:
         """Signs this browser in to the account and returns its new token. The old one stops working.
@@ -107,6 +112,11 @@ class Accounts(Database):
     def sign_out(self, token: str) -> None:
         with self._db(write=True) as db:
             db.execute("DELETE FROM visitors WHERE token_hash=?", (_hash(token),))
+
+    def sign_out_everywhere(self, account: str) -> None:
+        with self._db(write=True) as db:
+            self._list_of(db, account)
+            db.execute("DELETE FROM visitors WHERE account_id=?", (account,))
 
     def forget(self, list_id: int | None, account: str | None) -> None:
         """Deletes the list, the account's link to it and every browser's access."""
