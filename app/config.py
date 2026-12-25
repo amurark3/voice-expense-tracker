@@ -1,11 +1,13 @@
 """Settings, read from the environment."""
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
 class Settings:
     db_path: str = "data/expenses.db"
+    # Holds the password, so it must not appear when the settings are printed.
+    database_url: str | None = field(default=None, repr=False)
     recordings_per_day: int = 40
     summaries_per_day: int = 10
     by_hand_per_day: int = 200
@@ -26,6 +28,7 @@ def load_settings() -> Settings:
     default = Settings()
     return Settings(
         db_path=env.get("EXPENSES_DB", default.db_path),
+        database_url=env.get("DATABASE_URL") or None,
         recordings_per_day=int(env.get("RECORDINGS_PER_DAY", default.recordings_per_day)),
         summaries_per_day=int(env.get("SUMMARIES_PER_DAY", default.summaries_per_day)),
         by_hand_per_day=int(env.get("BY_HAND_PER_DAY", default.by_hand_per_day)),

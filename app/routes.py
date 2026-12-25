@@ -1,4 +1,4 @@
-"""The API. Plain functions, so that Sarvam and SQLite never hold up the event loop."""
+"""The API. Plain functions, so that Sarvam and the database never hold up the event loop."""
 from dataclasses import replace
 from typing import Annotated
 
@@ -28,7 +28,8 @@ def _offered(code: str) -> str:
 
 
 Id = Annotated[int, Path(ge=1, lt=2 ** 63)]
-RequestId = Annotated[str, StringConstraints(min_length=1, max_length=64)]
+# Postgres cannot store a zero character.
+RequestId = Annotated[str, StringConstraints(min_length=1, max_length=64, pattern=r"^[^\x00]+$")]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_TYPED)]
 Amount = Annotated[float, Field(strict=True)]
 
@@ -133,7 +134,8 @@ def _fields(body: NewEntry | Edit) -> dict:
 
 
 def _validated(caller: Caller, raw: dict) -> list[Action]:
-    return validate([raw], {raw.get("entry_id")}, caller.store.customs(caller.list_id), caller.today)
+    customs = caller.store.customs(caller.list_id) if raw.get("category") else []
+    return validate([raw], {raw.get("entry_id")}, customs, caller.today)
 
 
 def _changes_nothing(action: Action, entry: Entry) -> bool:

@@ -3,12 +3,8 @@ import json
 from dataclasses import asdict, dataclass, replace
 from datetime import date
 
-from app.database import Database
+from app.database import Database, Gone
 from app.rules import CATEGORIES, Action, today_india
-
-
-class Gone(KeyError):
-    """Not in this list, or a request whose changes were undone."""
 
 
 class UndoConflict(Exception):
@@ -48,6 +44,12 @@ def _load(text: str) -> list[Change]:
             for c in json.loads(text)]
 
 
+def saved_batch(row, request_id: str) -> tuple[int, list[Change]] | None:
+    if row["undone"]:
+        raise Gone(request_id)
+    return (row["id"], _load(row["changes"])) if row["id"] else None
+
+
 def _net(changes: list[Change]) -> list[Change]:
     """One change per entry: its state before the batch and after it."""
     net: dict[int, Change] = {}
@@ -60,8 +62,10 @@ def _net(changes: list[Change]) -> list[Change]:
 
 def _put(db, entry: Entry) -> None:
     db.execute(
-        "INSERT OR REPLACE INTO entries (id, list_id, item, amount_paise, category, day, by_user, version, chosen)"
-        " VALUES (?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO entries (id, list_id, item, amount_paise, category, day, by_user, version, chosen)"
+        " VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT (id) DO UPDATE SET item=excluded.item,"
+        " amount_paise=excluded.amount_paise, category=excluded.category, day=excluded.day,"
+        " by_user=excluded.by_user, version=excluded.version, chosen=excluded.chosen",
         (entry.id, entry.list_id, entry.item, entry.amount_paise, entry.category,
          entry.day.isoformat(), int(entry.by_user), entry.version, entry.chosen))
 
@@ -113,15 +117,16 @@ class Entries(Database):
             return _find(db, list_id, entry_id)
 
     def apply(self, list_id: int, actions: list[Action], request_id: str) -> tuple[int, list[Change]]:
-        with self._db(write=True) as db:
+        with self._change(list_id) as db:
             return self._apply(db, list_id, actions, request_id)
 
     def _apply(self, db, list_id: int, actions: list[Action], request_id: str) -> tuple[int, list[Change]]:
-        done = self._batch(db, list_id, request_id)
-        if done:
-            return done
-        batch_id = db.execute("INSERT INTO batches (list_id, request_id, changes, day) VALUES (?,?,'[]',?)",
-                              (list_id, request_id, today_india().isoformat())).lastrowid
+        started = db.execute("INSERT INTO batches (list_id, request_id, changes, day) VALUES (?,?,'[]',?)"
+                             " ON CONFLICT (list_id, request_id) DO NOTHING RETURNING id",
+                             (list_id, request_id, today_india().isoformat())).fetchone()
+        if started is None:
+            return self._batch(db, list_id, request_id)
+        batch_id = started[0]
         changes = [self._apply_one(db, list_id, a, batch_id) for a in actions]
         db.execute("UPDATE batches SET changes=? WHERE id=?", (_dump(changes), batch_id))
         _entries_changed(db, list_id)
@@ -130,12 +135,12 @@ class Entries(Database):
     @staticmethod
     def _apply_one(db, list_id: int, action: Action, batch_id: int) -> Change:
         if action.type == "add":
-            new_id = db.execute(
+            row = db.execute(
                 "INSERT INTO entries (list_id, item, amount_paise, category, day, by_user, version, chosen)"
-                " VALUES (?,?,?,?,?,?,1,?)",
+                " VALUES (?,?,?,?,?,?,1,?) RETURNING *",
                 (list_id, action.item, action.amount_paise, action.category,
-                 action.day.isoformat(), int(action.by_user), batch_id if action.by_user else 0)).lastrowid
-            return Change(None, _find(db, list_id, new_id))
+                 action.day.isoformat(), int(action.by_user), batch_id if action.by_user else 0)).fetchone()
+            return Change(None, _entry(row))
         before = _find(db, list_id, action.entry_id)
         if action.type == "delete":
             db.execute("DELETE FROM entries WHERE id=?", (before.id,))
@@ -152,16 +157,14 @@ class Entries(Database):
     def _batch(db, list_id: int, request_id: str):
         row = db.execute("SELECT id, changes, undone FROM batches WHERE list_id=? AND request_id=?",
                          (list_id, request_id)).fetchone()
-        if row and row["undone"]:
-            raise Gone(request_id)
-        return (row["id"], _load(row["changes"])) if row else None
+        return saved_batch(row, request_id) if row else None
 
     def batch(self, list_id: int, request_id: str) -> tuple[int, list[Change]] | None:
         with self._db() as db:
             return self._batch(db, list_id, request_id)
 
     def undo(self, list_id: int, batch_id: int) -> None:
-        with self._db(write=True) as db:
+        with self._change(list_id) as db:
             row = db.execute("SELECT changes, undone FROM batches WHERE id=? AND list_id=?",
                              (batch_id, list_id)).fetchone()
             if row is None:

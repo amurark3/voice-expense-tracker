@@ -15,7 +15,7 @@ def week(client):
     return client.get("/api/week").json()["data"]
 
 
-def test_one_turn_at_a_time(make, tmp_path):
+def test_one_turn_at_a_time(make):
     sarvam = BlockedSarvam("listen", replies=[done(CHAI)])
     client = make(sarvam)
     join(client)
@@ -23,7 +23,7 @@ def test_one_turn_at_a_time(make, tmp_path):
         first = pool.submit(record, client)
         sarvam.wait_for()
         assert code(record(client), 409) == code(write(client), 409) == "busy"
-        assert usage(tmp_path / "t.db", "recording") == 1
+        assert usage(client, "recording") == 1
         sarvam.gate.set()
         assert first.result().json() == record(client).json()
     assert len(sarvam.listened) == 1 and len(week(client)["entries"]) == 1
@@ -57,7 +57,7 @@ def test_cancel_wins_over_a_recording_in_progress(make, kind):
     assert week(client)["entries"] == [] and week(client)["question"] is None
 
 
-def test_slow_sarvam_leaves_room_for_everything_else(make, tmp_path):
+def test_slow_sarvam_leaves_room_for_everything_else(make):
     sarvam = BlockedSarvam("listen", replies=[done(CHAI)] * 20)
     client = make(sarvam)
     visitors = []
@@ -73,7 +73,7 @@ def test_slow_sarvam_leaves_room_for_everything_else(make, tmp_path):
         waiting = [pool.submit(speak, visitor) for visitor in visitors[:20]]
         sarvam.wait_for(20)
         assert code(speak(visitors[20]), 503) == "unavailable"
-        assert usage(tmp_path / "t.db", "recording") == 20
+        assert usage(client, "recording") == 20
         assert client.get("/api/week", headers=visitors[20]).json()["data"]["language"] == "hi-IN"
         by_hand = {"item": "x", "amount": 1, "request_id": "a"}
         assert client.post("/api/entries", json=by_hand, headers=visitors[20]).status_code == 200
@@ -81,7 +81,7 @@ def test_slow_sarvam_leaves_room_for_everything_else(make, tmp_path):
         assert {f.result().status_code for f in waiting} == {200}
 
 
-def test_sarvam_calls_have_a_hard_daily_ceiling(make, tmp_path):
+def test_sarvam_calls_have_a_hard_daily_ceiling(make):
     sarvam = FakeSarvam(replies=[done(CHAI)])
     client = make(sarvam, sarvam_calls_per_day=2)
     join(client)
@@ -130,7 +130,7 @@ def test_the_five_minutes_end_when_the_reply_arrives(make, monkeypatch):
 
 
 @pytest.mark.parametrize("length,status", [(400, 200), (401, 413)])
-def test_a_long_question_is_not_spoken(make, tmp_path, length, status):
+def test_a_long_question_is_not_spoken(make, length, status):
     sarvam = FakeSarvam()
     client = make(sarvam)
     join(client)
@@ -139,7 +139,7 @@ def test_a_long_question_is_not_spoken(make, tmp_path, length, status):
     speech = client.post("/api/speech")
     assert speech.status_code == status and len(sarvam.spoken) == (status == 200)
     if status == 413:
-        assert code(speech, 413) == "too_large" and usage(tmp_path / "t.db", "speech") == 0
+        assert code(speech, 413) == "too_large" and usage(client, "speech") == 0
 
 
 def test_replaying_costs_nothing_until_the_language_changes(make):

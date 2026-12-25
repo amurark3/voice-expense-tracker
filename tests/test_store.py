@@ -1,4 +1,3 @@
-import sqlite3
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
@@ -6,14 +5,9 @@ from datetime import date, timedelta
 import pytest
 
 from app.rules import Action, today_india
-from app.store import Gone, Store, UndoConflict
+from app.store import Gone, UndoConflict
 
 DAY = date(2026, 12, 25)
-
-
-@pytest.fixture
-def store(tmp_path):
-    return Store(str(tmp_path / "t.db"))
 
 
 def add(item="auto", paise=12000, **over):
@@ -32,8 +26,8 @@ def test_visitor_round_trip(store):
     store.set_language(list_id, "ta-IN")
     assert store.visitor(token) == (list_id, "ta-IN")
     assert store.visitor("nope") is None
-    with open(store.path, "rb") as f:
-        assert token.encode() not in f.read()
+    with store._db() as db:
+        assert token not in str(db.execute("SELECT token_hash FROM visitors").fetchall()[0][0])
 
 
 def test_undo_adds(store):
@@ -240,7 +234,7 @@ def test_the_daily_key_survives_a_late_request_for_yesterday(store):
 
 
 def rows(store, table):
-    with sqlite3.connect(store.path) as db:
+    with store._db() as db:
         return db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
 
 

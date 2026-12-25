@@ -1,7 +1,8 @@
 """The open conversation of each list, and what every request led to."""
 import json
 
-from app.entries import Change, Entries
+from app.database import Gone
+from app.entries import Change, Entries, saved_batch
 from app.rules import Action, today_india
 
 CANCELLED = {"kind": "cancelled"}
@@ -13,14 +14,17 @@ def _version(db, list_id: int) -> int:
 
 
 def _edits(db, list_id: int) -> int:
-    return db.execute("SELECT edits FROM lists WHERE id=?", (list_id,)).fetchone()[0]
+    row = db.execute("SELECT edits FROM lists WHERE id=?", (list_id,)).fetchone()
+    if row is None:
+        raise Gone(list_id)
+    return row[0]
 
 
 def _put_talk(db, list_id: int, talk: dict | None, answer: str | None = None) -> None:
     """Every write makes a new version, so that a turn already running notices."""
-    db.execute("INSERT INTO talks (list_id, version, data, answer) VALUES (?,?,?,?) ON CONFLICT (list_id)"
-               " DO UPDATE SET version=excluded.version, data=excluded.data, answer=excluded.answer",
-               (list_id, _version(db, list_id) + 1, json.dumps(talk) if talk else None, answer))
+    db.execute("INSERT INTO talks (list_id, version, data, answer) VALUES (?,1,?,?) ON CONFLICT (list_id)"
+               " DO UPDATE SET version=talks.version+1, data=excluded.data, answer=excluded.answer",
+               (list_id, json.dumps(talk) if talk else None, answer))
 
 
 def _result(db, list_id: int, request_id: str) -> dict | None:
@@ -50,11 +54,11 @@ class Talks(Entries):
         return row[0] if row else None
 
     def set_talk(self, list_id: int, talk: dict) -> None:
-        with self._db(write=True) as db:
+        with self._change(list_id) as db:
             _put_talk(db, list_id, talk)
 
     def clear_talk(self, list_id: int) -> None:
-        with self._db(write=True) as db:
+        with self._change(list_id) as db:
             _put_talk(db, list_id, None)
 
     def result(self, list_id: int, request_id: str) -> dict | None:
@@ -64,8 +68,12 @@ class Talks(Entries):
     def outcome(self, list_id: int, request_id: str) -> tuple[dict | None, tuple[int, list[Change]] | None]:
         """The result and the batch of a request, both as they were at one moment."""
         with self._db() as db:
-            db.execute("BEGIN")
-            return _result(db, list_id, request_id), self._batch(db, list_id, request_id)
+            # One statement, because on Postgres each statement sees its own moment.
+            row = db.execute("SELECT r.data, b.id, b.changes, b.undone FROM (SELECT 1 AS one) o"
+                             " LEFT JOIN results r ON r.list_id=? AND r.request_id=?"
+                             " LEFT JOIN batches b ON b.list_id=? AND b.request_id=?",
+                             (list_id, request_id) * 2).fetchone()
+        return json.loads(row["data"]) if row["data"] else None, saved_batch(row, request_id)
 
     def end_turn(self, list_id: int, request_id: str, version: int, result: dict,
                  talk: dict | None, actions: list[Action], edits: int | None = None) -> None:
@@ -73,20 +81,21 @@ class Talks(Entries):
         when the conversation moved on since the given version. A finished request stays as it is.
         An answer can be spoken later only if the entries are still at the given number of edits.
         """
-        with self._db(write=True) as db:
+        with self._change(list_id) as db:
             if _result(db, list_id, request_id):
                 return
             current = _version(db, list_id) == version
             if current and actions:
                 self._apply(db, list_id, actions, request_id)
             if current:
-                _put_talk(db, list_id, talk, result.get("answer") if _edits(db, list_id) == edits else None)
+                up_to_date = edits is not None and _edits(db, list_id) == edits
+                _put_talk(db, list_id, talk, result.get("answer") if up_to_date else None)
             db.execute("INSERT INTO results (list_id, request_id, day, data) VALUES (?,?,?,?)",
                        (list_id, request_id, today_india().isoformat(), json.dumps(result if current else CANCELLED)))
 
     def add_answer(self, list_id: int, request_id: str, version: int, answer: str, edits: int) -> None:
         """Completes a saved result. It can be spoken only if nothing happened since."""
-        with self._db(write=True) as db:
+        with self._change(list_id) as db:
             result = {**_result(db, list_id, request_id), "answer": answer}
             db.execute("UPDATE results SET data=? WHERE list_id=? AND request_id=?",
                        (json.dumps(result), list_id, request_id))

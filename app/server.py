@@ -10,4 +10,4 @@ from app.store import Store
 logging.getLogger("uvicorn.access").disabled = True
 
 settings = load_settings()
-app = create_app(settings, Store(settings.db_path), connect())
+app = create_app(settings, Store(settings.db_path, settings.database_url), connect())

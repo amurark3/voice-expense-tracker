@@ -1,5 +1,4 @@
 """Requests the API tests make, and a Sarvam that can be held up."""
-import sqlite3
 import threading
 
 from tests.fakes import FakeSarvam
@@ -55,7 +54,7 @@ class BlockedSarvam(FakeSarvam):
         return super().speak(*args)
 
 
-def usage(path, kind):
+def usage(client, kind):
     """How much of a limit is used, over all keys."""
-    with sqlite3.connect(path) as db:
+    with client.app.state.store._db() as db:
         return db.execute("SELECT COALESCE(SUM(count), 0) FROM usage WHERE kind=?", (kind,)).fetchone()[0]

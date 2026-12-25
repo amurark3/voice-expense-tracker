@@ -64,10 +64,11 @@ def _outcome(understood: Understood, text: str, earlier: list[dict], asked: int,
 def handle(store, sarvam, list_id: int, text: str, language: str, request_id: str, now: datetime,
            version: int | None = None) -> Result:
     """One turn. If the conversation is no longer at the given version, the turn was cancelled."""
-    before = repeated(store, list_id, request_id)
-    if before:
-        return before
-    version = store.talk_version(list_id) if version is None else version
+    if version is None:
+        version = store.talk_version(list_id)
+        before = repeated(store, list_id, request_id)
+        if before:
+            return before
     talk = store.get_talk(list_id)
     earlier, asked = (talk["messages"], talk["asked"]) if _is_open(talk, now) else ([], 0)
     today = now.astimezone(INDIA).date()
@@ -86,8 +87,9 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
         result = {**result, "answer": text_said}
     store.end_turn(list_id, request_id, version, result, still_open, understood.actions, edits)
     # Raises when the turn was cancelled, before anything is answered.
-    repeated(store, list_id, request_id)
+    done = repeated(store, list_id, request_id)
     if understood.lookup and understood.actions:
         # Answered only now, so that it counts what was just saved.
         store.add_answer(list_id, request_id, version + 1, *said())
-    return repeated(store, list_id, request_id)
+        return repeated(store, list_id, request_id)
+    return done

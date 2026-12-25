@@ -25,7 +25,7 @@ def test_adds_while_sarvam_is_down(client):
     reply = add(client, amount=40.5)
     assert reply.json() == {"success": True, "error": None, "data": {
         "batch_id": 1, "changes": [{"before": None, "after": entry}]}}
-    assert usage(client.app.state.store.path, "sarvam") == 0
+    assert usage(client, "sarvam") == 0
 
 
 def test_repeats_and_undoes_like_other_changes(client):
@@ -85,3 +85,10 @@ def test_edits_are_limited_and_empty_ones_leave_no_trace(make):
 
 def test_needs_a_visitor(make):
     assert code(add(make()), 401) == "no_visitor"
+
+
+def test_a_zero_character_cannot_reach_the_database(client):
+    """Postgres refuses it in any text."""
+    reply = add(client, item="chai\0patti", category="Goa\0trip").json()["data"]["changes"][0]["after"]
+    assert (reply["item"], reply["category"]) == ("chai patti", "Goa trip")
+    assert code(add(client, "a\0"), 422) == "invalid"

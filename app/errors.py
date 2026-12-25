@@ -10,7 +10,7 @@ from app.interpret import NotUnderstood
 from app.metered import CallsUsedUp
 from app.rules import InvalidAction
 from app.sarvam import SarvamUnavailable
-from app.store import Gone, UndoConflict
+from app.store import Gone, Unavailable, UndoConflict
 
 log = logging.getLogger("expenses")
 
@@ -19,7 +19,8 @@ STATUS = {"no_visitor": 401, "forbidden": 403, "not_found": 404, "undo_conflict"
           "unavailable": 503}
 CODES = {Gone: "not_found", UndoConflict: "undo_conflict", InvalidAction: "invalid",
          RequestValidationError: "invalid", NotUnderstood: "not_understood",
-         CallsUsedUp: "limit", SarvamUnavailable: "unavailable"}
+         CallsUsedUp: "limit", SarvamUnavailable: "unavailable",
+         Unavailable: "unavailable"}
 
 
 class ApiError(HTTPException):
@@ -49,7 +50,7 @@ def _http(request: Request, error: HTTPException) -> JSONResponse:
 
 
 def _known(request: Request, error: Exception) -> JSONResponse:
-    if isinstance(error, SarvamUnavailable):
+    if isinstance(error, (SarvamUnavailable, Unavailable)):
         log_failure(request.scope, error)
     return failure(next(code for kind, code in CODES.items() if isinstance(error, kind)))
 

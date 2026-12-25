@@ -8,17 +8,12 @@ from app.interpret import NotUnderstood
 from app.recording import handle, open_question, repeated, speakable
 from app.rules import INDIA, Action
 from app.sarvam import SarvamUnavailable
-from app.store import Gone, Store
+from app.store import Gone
 from tests.fakes import CHAI, FakeSarvam, ask, done, looking
 
 NOW = datetime(2026, 12, 25, 20, 0, tzinfo=INDIA)
 DAY = NOW.date()
 TODAY = looking(DAY.isoformat(), DAY.isoformat())
-
-
-@pytest.fixture
-def store(tmp_path):
-    return Store(str(tmp_path / "t.db"))
 
 
 @pytest.fixture
@@ -195,12 +190,12 @@ def test_a_crash_while_answering_does_not_lose_or_repeat_the_save(store, mine, s
     assert len(store.entries(mine, DAY)) == 1
 
 
-@pytest.mark.parametrize("sarvam,error", [
-    (FakeSarvam(fail=True), SarvamUnavailable), (FakeSarvam(replies=["bad", "bad"]), NotUnderstood)])
-def test_a_failure_keeps_the_open_question(store, mine, say, sarvam, error):
+@pytest.mark.parametrize("broken,error", [
+    (dict(fail=True), SarvamUnavailable), (dict(replies=["bad", "bad"]), NotUnderstood)])
+def test_a_failure_keeps_the_open_question(store, mine, say, broken, error):
     say(FakeSarvam(replies=[ask("Kitna?")]), "petrol", "r1")
     with pytest.raises(error):
-        say(sarvam, "200", "r2")
+        say(FakeSarvam(**broken), "200", "r2")
     assert open_question(store, mine, NOW) == "Kitna?"
     assert store.entries(mine, DAY) == []
 

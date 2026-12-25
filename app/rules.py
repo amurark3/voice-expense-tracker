@@ -94,7 +94,7 @@ def _day(value, today: date) -> date | None:
 def _text(value) -> str:
     if value is not None and not isinstance(value, str):
         raise InvalidAction("text")
-    return " ".join((value or "").split())
+    return " ".join((value or "").replace("\0", " ").split())
 
 
 def _category(value, named: bool, customs: list[str]) -> str | None:

@@ -1,6 +1,5 @@
 import asyncio
 import logging
-import sqlite3
 import subprocess
 import sys
 
@@ -89,14 +88,13 @@ def test_upload_is_refused_before_it_is_all_read(make):
 
 
 @pytest.mark.parametrize("limit", ["network_per_day", "global_per_day"])
-def test_shared_limits_spare_the_visitors_own(make, tmp_path, limit):
+def test_shared_limits_spare_the_visitors_own(make, limit):
     client = make(FakeSarvam(replies=[done(CHAI)] * 2), **{limit: 1})
     join(client)
     assert record(client, "r1").status_code == 200
     assert code(record(client, "r2"), 429) == "limit"
     assert code(write(client), 429) == "limit"
-    with sqlite3.connect(tmp_path / "t.db") as db:
-        assert db.execute("SELECT count FROM usage WHERE kind='recording'").fetchall() == [(1,)]
+    assert usage(client, "recording") == 1
 
 
 def test_a_retry_after_a_failure_is_counted_once(make):
@@ -133,7 +131,7 @@ def test_speech_has_its_own_limit(make):
 
 
 @pytest.mark.parametrize("trust,statuses", [(True, [200, 429, 200]), (False, [200, 429, 429])])
-def test_proxy_address_counts_only_when_trusted(make, tmp_path, trust, statuses):
+def test_proxy_address_counts_only_when_trusted(make, trust, statuses):
     client = make(FakeSarvam(replies=[done(CHAI)] * 3), network_per_day=1, trust_proxy=trust)
     join(client)
     # Only the last address was added by our proxy. The first can be made up by the sender.
@@ -141,8 +139,8 @@ def test_proxy_address_counts_only_when_trusted(make, tmp_path, trust, statuses)
                         headers={"X-Forwarded-For": sent}).status_code
             for n, sent in enumerate(["1.1.1.1, 203.0.113.7", "2.2.2.2, 203.0.113.7", "2.2.2.2, 203.0.113.8"])]
     assert seen == statuses
-    with sqlite3.connect(tmp_path / "t.db") as db:
-        stored = str(db.execute("SELECT * FROM usage").fetchall())
+    with client.app.state.store._db() as db:
+        stored = str([tuple(row) for row in db.execute("SELECT * FROM usage").fetchall()])
     assert "203.0.113" not in stored and "testclient" not in stored
 
 
@@ -190,11 +188,11 @@ def test_the_network_comes_from_our_proxy(lines, network):
     assert client_network(Request(scope), trust_proxy=False) == "10.0.0.1"
 
 
-def test_a_wrong_audio_type_is_not_counted(make, tmp_path):
+def test_a_wrong_audio_type_is_not_counted(make):
     client = make()
     join(client)
     assert code(record(client, kind="text/html"), 415) == "bad_audio"
-    assert usage(tmp_path / "t.db", "recording") == 0
+    assert usage(client, "recording") == 0
 
 
 @pytest.mark.parametrize("secure", [True, False])

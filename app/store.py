@@ -2,12 +2,13 @@
 import hashlib
 import secrets
 
-from app.entries import Change, Entry, Gone, UndoConflict
+from app.database import Gone, Unavailable
+from app.entries import Change, Entry, UndoConflict
 from app.rules import today_india
 from app.talks import Talks
 from app.usage import Usage
 
-__all__ = ["Change", "Entry", "Gone", "Store", "UndoConflict"]
+__all__ = ["Change", "Entry", "Gone", "Store", "Unavailable", "UndoConflict"]
 
 
 def _hash(token: str) -> str:
@@ -18,8 +19,8 @@ class Store(Talks, Usage):
     def create_visitor(self, language: str) -> tuple[str, int]:
         token = secrets.token_urlsafe(32)
         with self._db(write=True) as db:
-            list_id = db.execute("INSERT INTO lists (language) VALUES (?)", (language,)).lastrowid
-            db.execute("INSERT INTO visitors VALUES (?,?)", (_hash(token), list_id))
+            list_id = db.execute("INSERT INTO lists (language) VALUES (?) RETURNING id", (language,)).fetchone()[0]
+            db.execute("INSERT INTO visitors (token_hash, list_id) VALUES (?,?)", (_hash(token), list_id))
         return token, list_id
 
     def visitor(self, token: str) -> tuple[int, str] | None:
@@ -29,7 +30,7 @@ class Store(Talks, Usage):
         return tuple(row) if row else None
 
     def set_language(self, list_id: int, language: str) -> None:
-        with self._db(write=True) as db:
+        with self._change(list_id) as db:
             db.execute("UPDATE lists SET language=? WHERE id=?", (language, list_id))
 
     # The last audio of each kind, so that hearing it again is free
@@ -54,7 +55,7 @@ class Store(Talks, Usage):
         return tuple(row) if row else None
 
     def _keep_audio(self, list_id: int, kind: str, key: str, text: str, audio: bytes) -> None:
-        with self._db(write=True) as db:
+        with self._change(list_id) as db:
             db.execute("INSERT INTO spoken (list_id, kind, key, day, text, audio) VALUES (?,?,?,?,?,?)"
                        " ON CONFLICT (list_id, kind) DO UPDATE"
                        " SET key=excluded.key, day=excluded.day, text=excluded.text, audio=excluded.audio",
