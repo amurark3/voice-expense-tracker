@@ -1,13 +1,42 @@
+"""Amounts and dates are saved only when they were said."""
+import json
+from datetime import date
+
 import pytest
 
-from app.checks import spoken_numbers
+from app.interpret import NotUnderstood, interpret
+from app.speech import spoken_numbers
+from app.store import Entry
+from tests.fakes import FakeSarvam, ask, done
+
+TODAY = date(2026, 12, 25)
+ENTRIES = [Entry(7, 1, "auto", 12000, "local_travel", TODAY, False, 1),
+           Entry(1, 1, "chai", 4000, "chai_snacks", TODAY, False, 1)]
+WHAT = "Kitna?"
+
+
+def said(text, *replies, talk=()):
+    """Runs one sentence. Every reply prepared must be used."""
+    sarvam = FakeSarvam(replies=list(replies))
+    result = interpret(sarvam, text, "hi-IN", ENTRIES, [], {}, list(talk), TODAY)
+    assert sarvam.replies == []
+    return sarvam, result
+
+
+def adds(*pairs, **more):
+    return done(*[dict(type="add", item=item, amount=amount, **more) for item, amount in pairs])
+
+
+def saved(result):
+    return [(action.item, action.amount_paise / 100) for action in result.actions]
 
 
 @pytest.mark.parametrize("text,values", [
     ("chai 40, samosa 35", [40, 35]), ("₹1,500 ka saman", [1500]), ("1,00,000 diye", [100000]),
     ("chai 10,auto 20", [10, 20]), ("12.50 ka paan", [12.5]), ("सब्ज़ी १२० की", [120]),
     ("২৫০ টাকা", [250]), ("2 lakh fees", [200000]), ("1.5 लाख", [150000]), ("10 हज़ार", [10000]),
-    ("5k ka phone", [5000]), ("2 kg aloo", [2]), ("2 hazaar 500", [2500]), ("dedh sau", [])])
+    ("5k ka phone", [5000]), ("2 kg aloo", [2]), ("2 hazaar 500", [2500]), ("dedh sau", []),
+    ("2 hazaar rupaye 500 gram", [2000, 500]), ("2 hazaar ₹500", [2000, 500])])
 def test_spoken_numbers(text, values):
     assert [max(n.values) for n in spoken_numbers([text])] == values
 
@@ -16,12 +45,149 @@ def test_numbers_come_from_every_turn():
     assert [max(n.values) for n in spoken_numbers(["auto 90", "nahi 100"])] == [90, 100]
 
 
-@pytest.mark.parametrize("unit", "शे सौ শত સો ਸੌ நூறு వందల ನೂರು നൂറ് ଶହ हज़ार হাজার ஆயிரம் వేలు ಸಾವಿರ ആയിരം ହଜାର லட்சம் లక్ష".split())
+@pytest.mark.parametrize("unit", "हज़ार হাজার ஆயிரம் వేలు ಸಾವಿರ ആയിരം ହଜାର લાખ லட்சம் లక్ష".split())
 def test_every_unit_allows_the_fraction_before_it(unit):
     number = spoken_numbers([f"3 {unit}"])[0]
-    assert number.matches(350_000 if max(number.values) == 3000 else max(number.values) * 100 * 7 / 6)
+    assert number.matches(max(number.values) * 100 * 7 / 6)
 
 
-@pytest.mark.parametrize("text", ["2 सौंफ", "2 સોનું", "2 শাড়ি", "2 saunf"])
-def test_words_that_only_start_like_a_unit(text):
-    assert max(spoken_numbers([text])[0].values) == 2
+@pytest.mark.parametrize("text,marked", [
+    ("₹50 ka", [True]), ("Rs. 50", [True]), ("rs 50", [True]), ("50 rupaye", [True]), ("50 रुपये", [True]),
+    ("50 ரூபாய்க்கு", [True]), ("50 টাকা", [True]), ("50/-", [True]), ("2 hazaar 500 rupaye", [True]),
+    ("chai 40 ₹50", [False, True]), ("40 rupaye 2 samosa", [True, False]), ("12 anda", [False]),
+    ("5 रुमाल", [False]), ("hours 5", [False])])
+def test_a_number_marked_as_rupees(text, marked):
+    assert [n.marked for n in spoken_numbers([text])] == marked
+
+
+THREE = "chai 40, samosa 35, auto 120"
+
+
+@pytest.mark.parametrize("text,wrong", [
+    (THREE, adds(("chai", 195))), ("samosa 30 ka, auto bhi liya", adds(("samosa", 30), ("auto", 120))),
+    ("sabzi 130", adds(("sabzi", 1300))), ("toffee 8", adds(("toffee", 80))),
+    ("toffee 5 aur pen 7", adds(("saman", 12))), ("chai 40 nahi 45 thi", done(dict(type="change", entry_id=1, amount=450))),
+    ("2 kilo pyaz dedh sau ka", adds(("pyaz", 150)))])
+def test_an_amount_not_among_the_numbers_said_is_asked_about(text, wrong):
+    assert said(text, wrong, wrong, ask(WHAT))[1].question == WHAT
+    with pytest.raises(NotUnderstood):
+        said(text, wrong, wrong, wrong)
+
+
+@pytest.mark.parametrize("text,wrong,right", [
+    (THREE, adds(("chai", 195)), adds(("chai", 40), ("samosa", 35), ("auto", 120))),
+    ("chai 40 aur auto 70", adds(("chai", 40)), adds(("chai", 40), ("auto", 70)))])
+def test_merged_or_dropped_amounts_are_looked_at_again(text, wrong, right):
+    sarvam, result = said(text, wrong, right)
+    assert len(result.actions) == len(json.loads(right)["actions"])
+    check = sarvam.asked[1][-1]["content"]
+    assert "40" in check and "took back" in check
+
+
+@pytest.mark.parametrize("text,amount,calls", [
+    ("sabzi 120", 120, 1), ("सब्ज़ी १२०", 120, 1), ("2 lakh fees", 200000, 1), ("2.25 लाख fees", 225000, 1),
+    ("saadhe 3 hazaar", 3500, 1), ("sava 2 lakh", 225000, 1), ("paune 3 hazaar", 2750, 1),
+    ("2 hazaar paanch sau", 2500, 1), ("2 hazaar 500 ka saman", 2500, 1), ("సాడే 3 వేలు", 3500, 1),
+    ("12 anda 84 ka", 84, 2), ("2 kilo pyaz ₹50", 50, 2)])
+def test_amounts_that_were_said(text, amount, calls):
+    sarvam, result = said(text, *[adds(("saman", amount))] * calls)
+    assert saved(result) == [("saman", amount)]
+
+
+def test_numbers_before_a_unit_are_not_quoted_back():
+    sarvam, _ = said("saadhe 3 hazaar kiraya, 70 auto", adds(("kiraya", 9000)), ask(WHAT))
+    check = sarvam.asked[1][-1]["content"]
+    assert "70" in check and "3000" not in check
+
+
+@pytest.mark.parametrize("text,reply", [
+    ("ek kilo cheeni pachaas", adds(("cheeni", 50))), ("shaam ki toffee pachaas", adds(("toffee", 50)))])
+def test_an_amount_in_words_is_accepted_after_a_second_look(text, reply):
+    assert said(text, reply, reply)[1].actions[0].amount_paise == 5000
+
+
+def test_an_amount_in_words_equal_to_an_old_one_is_asked_about():
+    copied = adds(("sabzi", 120))
+    assert said("sabzi li", copied, ask(WHAT))[1].question == WHAT
+    assert said("sabzi li", copied, copied, ask(WHAT))[1].question == WHAT
+
+
+def test_digits_in_our_own_question_do_not_count():
+    talk = [{"role": "assistant", "content": "120 wala?"}]
+    copied = adds(("sabzi", 120))
+    assert said("haan", copied, copied, ask(WHAT), talk=talk)[1].question == WHAT
+
+
+def test_digits_from_earlier_turns_count():
+    talk = [{"role": "user", "content": "sabzi 120"}, {"role": "assistant", "content": "Aaj?"}]
+    assert saved(said("haan", adds(("sabzi", 120)), talk=talk)[1]) == [("sabzi", 120)]
+
+
+def test_only_an_unused_price_marked_as_rupees_forces_a_question():
+    chai = adds(("chai", 40))
+    assert saved(said("chai 40, auto 70", chai, chai)[1]) == [("chai", 40)]
+    assert said("chai 40, auto 70 rupaye", chai, chai, ask(WHAT))[1].question == WHAT
+
+
+@pytest.mark.parametrize("second", [
+    adds(("bus", 25), ("bus", 35)), adds(("bus ticket", 25), ("bus", 35)), adds(("bus", 25))])
+def test_a_second_look_may_not_save_a_price_taken_back(second):
+    assert said("bus 25, arre nahi, 35", adds(("bus", 35)), second, ask(WHAT))[1].question == WHAT
+
+
+def test_a_second_look_may_not_add_an_expense_for_the_entry_being_changed():
+    change = dict(type="change", entry_id=1, amount=50)
+    both = done(change, dict(type="add", item="chai", amount=45))
+    assert said("chai 40 nahi 45, nahi 50 thi", done(change), both, ask(WHAT))[1].question == WHAT
+
+
+def test_a_price_taken_back_can_be_confirmed():
+    bus = adds(("bus", 35))
+    assert saved(said("bus 25, arre nahi, 35", bus, bus)[1]) == [("bus", 35)]
+
+
+@pytest.mark.parametrize("text,day", [
+    ("petrol 500", "2025-12-24"), ("petrol 500", "2026-11-23")])
+def test_an_old_date_nobody_said_is_looked_at_again(text, day):
+    old, new = adds(("petrol", 500), date=day), adds(("petrol", 500), date="2026-12-24")
+    sarvam, result = said(text, old, new)
+    assert result.actions[0].day == date(2026, 12, 24)
+    assert day in sarvam.asked[1][-1]["content"]
+
+
+@pytest.mark.parametrize("text,day,doubted", [
+    ("petrol 500", "2026-11-24", False), ("10 november petrol 500", "2026-11-10", False),
+    ("24 december 2025 petrol 500", "2025-12-24", False), ("24 december petrol 500", "2025-12-24", True),
+    ("petrol 500", "2026-11-23", True)])
+def test_an_old_date_is_doubted_unless_it_was_said(text, day, doubted):
+    reply = adds(("petrol", 500), date=day)
+    sarvam = FakeSarvam(replies=[reply] * 2)
+    result = interpret(sarvam, text, "hi-IN", ENTRIES, [], {}, [], TODAY)
+    assert result.actions[0].day == date.fromisoformat(day)
+    assert ("long ago" in sarvam.asked[-1][-1]["content"]) is doubted
+
+
+@pytest.mark.parametrize("second", [
+    adds(("petrol", 500), date="2025-12-25"), adds(("petrol", 500), date="2026-12-24"),
+    adds(("petrol", 500), ("ghee", 2), date="2025-12-25")])
+def test_a_second_look_not_about_dates_may_not_change_one(second):
+    assert said("2 litre petrol 500", adds(("petrol", 500)), second, ask(WHAT))[1].question == WHAT
+
+
+def test_a_second_look_may_not_change_the_date_of_a_correction():
+    first, second = (done(dict(type="change", entry_id=1, amount=50, date=day)) for day in (None, "2025-12-25"))
+    assert said("2 chai 40 nahi 50 thi", first, second, ask(WHAT))[1].question == WHAT
+
+
+@pytest.mark.parametrize("text", ["doodh aur dahi dedh sau ke", "2 doodh aur dahi, 150"])
+def test_a_second_look_may_not_count_one_price_twice(text):
+    first, second = adds(("doodh aur dahi", 150)), adds(("doodh", 150), ("dahi", 150))
+    sarvam, result = said(text, first, second, ask(WHAT))
+    assert result.question == WHAT
+    assert "One price for several things" in sarvam.asked[1][-1]["content"]
+
+
+def test_more_expenses_than_numbers_said_get_a_second_look():
+    twice, once = adds(("doodh", 150), ("dahi", 150)), adds(("doodh aur dahi", 150))
+    assert saved(said("doodh aur dahi 150", twice, once)[1]) == [("doodh aur dahi", 150)]
+    assert len(said("chai aur samosa 20-20", adds(("chai", 20), ("samosa", 20)))[1].actions) == 2

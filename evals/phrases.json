@@ -38,5 +38,19 @@
   {"group": "ask", "language": "ta-IN", "say": "ஆட்டோ காசை நீக்கு", "expect": {"ask": true}},
   {"group": "ask", "language": "mr-IN", "say": "आज भाजी आणली", "expect": {"ask": true}},
   {"group": "ask", "language": "ml-IN", "say": "ഇന്ന് പെട്രോൾ അടിച്ചു", "expect": {"ask": true}},
-  {"group": "ask", "language": "en-IN", "say": "the auto was 100, not what you have", "expect": {"ask": true}}
+  {"group": "ask", "language": "en-IN", "say": "the auto was 100, not what you have", "expect": {"ask": true}},
+  {"group": "absent", "language": "hi-IN", "say": "lassi wali entry hata do", "expect": {"ask": true}},
+  {"group": "absent", "language": "en-IN", "say": "delete the cold drink", "expect": {"ask": true}},
+  {"group": "absent", "language": "mr-IN", "say": "समोसा काढून टाक", "expect": {"ask": true}},
+  {"group": "absent", "language": "hi-IN", "say": "kerosene ka amount galat hai, 450 kar do", "expect": {"ask": true}},
+  {"group": "script", "language": "ta-IN", "say": "பால் செலவை அழிச்சிடு", "expect": {"actions": [{"type": "delete", "id": 6}]}},
+  {"group": "script", "language": "te-IN", "say": "సినిమా ఖర్చు తీసేయి", "expect": {"actions": [{"type": "delete", "id": 7}]}},
+  {"group": "script", "language": "hi-IN", "say": "चाय और दूध दोनों हटा दो", "expect": {"actions": [{"type": "delete", "id": 1}, {"type": "delete", "id": 6}]}},
+  {"group": "pointing", "language": "hi-IN", "say": "500 wala hata do", "expect": {"actions": [{"type": "delete", "id": 5}]}},
+  {"group": "pointing", "language": "hi-IN", "say": "jo abhi likha woh galat hai, 70 tha", "entries": [6, 3, 4, 5], "expect": {"actions": [{"type": "change", "id": 6, "amount": 70, "date": "2026-12-25"}]}},
+  {"group": "talk", "language": "hi-IN", "say": "kal wala", "talk": [{"role": "user", "content": "auto hata do"}, {"role": "assistant", "content": "Aaj wala ya kal wala?"}], "expect": {"actions": [{"type": "delete", "id": 4}]}},
+  {"group": "talk", "language": "hi-IN", "say": "250 ki", "talk": [{"role": "user", "content": "sabzi galat hai"}, {"role": "assistant", "content": "Sabzi kitne ki thi?"}], "expect": {"actions": [{"type": "change", "id": 3, "amount": 250, "date": "2026-12-24"}]}},
+  {"group": "talk", "language": "hi-IN", "say": "rehne do, pizza hata do", "talk": [{"role": "user", "content": "petrol galat hai"}, {"role": "assistant", "content": "Petrol kitne ka tha?"}], "expect": {"ask": true}},
+  {"group": "corrected", "language": "hi-IN", "say": "bus ka 25, arre nahi, 35 diya", "expect": {"actions": [{"type": "add", "amount": 35, "date": "2026-12-25", "category": ["local_travel"]}]}},
+  {"group": "corrected", "language": "en-IN", "say": "lunch was 180, sorry, 160", "expect": {"actions": [{"type": "add", "amount": 160, "date": "2026-12-25", "category": ["eating_out"]}]}}
 ]

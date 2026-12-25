@@ -17,6 +17,11 @@ def ask(question):
     return json.dumps({"status": "ask", "question": question, "actions": [], "lookup": None})
 
 
+def same(thing, *flags, correction=True):
+    """The reply to "what is the sentence about, is it the same thing as this entry, is it a correction?"."""
+    return json.dumps({"thing": thing, "correction": correction, **{f"same_{n}": flag for n, flag in enumerate(flags, 1)}})
+
+
 CHAI = dict(type="add", item="chai", amount=40, category="chai_snacks")
 
 

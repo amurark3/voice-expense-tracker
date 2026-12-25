@@ -10,7 +10,7 @@ from app.sarvam import SarvamUnavailable, connect
 from app.store import Entry
 
 TODAY = date(2026, 12, 25)
-PARALLEL = 4
+PARALLEL = 2
 BUSY_WAITS = (5, 15, 30)
 CUSTOMS = ["Goa trip"]
 ENTRIES = [
@@ -104,8 +104,10 @@ def harmful(result: Understood, want: dict) -> bool:
 
 def _attempt(sarvam, phrase: dict) -> tuple[str | None, bool, int, float]:
     counted, started, wrong, harm = Counting(sarvam), time.monotonic(), None, False
+    entries = [e for e in ENTRIES if e.id in phrase.get("entries", [e.id])]
     try:
-        result = interpret(counted, phrase["say"], phrase["language"], ENTRIES, CUSTOMS, {}, [], TODAY)
+        result = interpret(counted, phrase["say"], phrase["language"], entries, CUSTOMS, {},
+                           phrase.get("talk", []), TODAY)
         if not matches(result, phrase["expect"]):
             wrong, harm = _show(result), harmful(result, phrase["expect"])
     except (NotUnderstood, SarvamUnavailable) as error:

@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from sarvamai import SarvamAI
 
 TIMEOUT_SECONDS = 20
+LISTEN_SECONDS = 20
+SPEAK_SECONDS = 15
 LISTEN_MODEL = "saaras:v4"
 CHAT_MODEL = "sarvam-105b"
 VOICE_MODEL = "bulbul:v4-flash"
@@ -28,6 +30,12 @@ class SarvamUnavailable(Exception):
 class Heard:
     text: str
     language: str
+
+
+def _once(seconds: float | None) -> dict:
+    """No SDK retries: they can sleep past any time limit and drop the fields sent with a recording."""
+    limit = {} if seconds is None else {"timeout_in_seconds": seconds}
+    return {**limit, "max_retries": 0}
 
 
 def _calling(what: str, call: Callable):
@@ -55,17 +63,14 @@ class Sarvam:
         def call() -> Heard:
             reply = self.client.speech_to_text.transcribe(
                 file=(f"audio.{AUDIO_TYPES[mime]}", audio, mime),
-                model=LISTEN_MODEL, mode="codemix", language_code=spoken)
+                model=LISTEN_MODEL, mode="codemix", language_code=spoken,
+                request_options=_once(LISTEN_SECONDS))
             return Heard((reply.transcript or "").strip(), reply.language_code or language)
 
         return _calling("listen", call)
 
     def ask(self, messages: list[dict], schema: dict | None = None, timeout: float | None = None) -> str:
-        # No SDK retries: they would run past the caller's time limit.
-        options = {"max_retries": 0}
-        if timeout is not None:
-            options = {"timeout_in_seconds": timeout, **options}
-        extra = {"request_options": options}
+        extra = {"request_options": _once(timeout)}
         if schema is not None:
             extra["response_format"] = {
                 "type": "json_schema",
@@ -83,7 +88,7 @@ class Sarvam:
         def call() -> bytes:
             reply = self.client.text_to_speech.convert(
                 text=text, language_code=language, model=VOICE_MODEL,
-                speaker=SPEAKER, output_audio_codec="mp3")
+                speaker=SPEAKER, output_audio_codec="mp3", request_options=_once(SPEAK_SECONDS))
             return base64.b64decode(reply.audios[0])
 
         return _calling("speak", call)

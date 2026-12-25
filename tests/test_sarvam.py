@@ -85,7 +85,8 @@ def test_speak_uses_the_verified_voice():
     client = Client()
     Sarvam(client).speak("hi", "ta-IN")
     assert client.calls[0] == dict(text="hi", language_code="ta-IN", model="bulbul:v4-flash",
-                                   speaker="shubh_enhi_ads", output_audio_codec="mp3")
+                                   speaker="shubh_enhi_ads", output_audio_codec="mp3",
+                                   request_options={"timeout_in_seconds": 15, "max_retries": 0})
 
 
 def test_errors_carry_no_detail():
@@ -123,6 +124,12 @@ def test_ask_with_a_time_limit_does_not_retry_past_it():
     Sarvam(client).ask([])
     assert client.calls[0]["request_options"] == {"timeout_in_seconds": 7.5, "max_retries": 0}
     assert client.calls[1]["request_options"] == {"max_retries": 0}
+
+
+def test_listen_is_bounded_and_never_retried():
+    client = Client()
+    Sarvam(client).listen(b"x", "audio/mp4", "hi-IN")
+    assert client.calls[0]["request_options"] == {"timeout_in_seconds": 20, "max_retries": 0}
 
 
 class Refused(Exception):

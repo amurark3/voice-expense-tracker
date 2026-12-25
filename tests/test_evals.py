@@ -4,7 +4,8 @@ import pytest
 
 from app.interpret import Lookup, Understood
 from app.rules import Action
-from evals.run import TODAY, harmful
+from evals.run import TODAY, check, harmful
+from tests.fakes import FakeSarvam, ask
 
 
 def add(rupees, category="chai_snacks"):
@@ -41,3 +42,13 @@ def test_a_wrong_lookup_is_harmful(start, want, bad):
 
 def test_saving_when_a_question_was_wanted_is_harmful():
     assert harmful(saved(add(40)), {"ask": True}) is True
+
+
+def test_a_phrase_may_continue_a_conversation_about_some_of_the_entries():
+    sarvam = FakeSarvam(replies=[ask("Kitna?")])
+    phrase = {"language": "hi-IN", "say": "50", "entries": [3], "expect": {"ask": True},
+              "talk": [{"role": "user", "content": "sabzi galat hai"}]}
+    assert check(sarvam, phrase)[0] is None
+    system, *rest = sarvam.asked[0]
+    assert '"id": 3' in system["content"] and '"id": 1,' not in system["content"]
+    assert [m["content"] for m in rest] == ["sabzi galat hai", "50"]
