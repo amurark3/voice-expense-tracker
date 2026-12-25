@@ -20,19 +20,19 @@ class Work:
         self._busy = set()
 
     @contextmanager
-    def one(self, kind: str, list_id: int):
+    def one(self, kind: str, who: int | str):
         """Refuses at once instead of waiting, because waiting would hold a thread."""
         with self._guard:
-            if (kind, list_id) in self._busy:
+            if (kind, who) in self._busy:
                 raise ApiError("busy")
             if not self._slots.acquire(blocking=False):
                 raise ApiError("unavailable")
-            self._busy.add((kind, list_id))
+            self._busy.add((kind, who))
         try:
             yield
         finally:
             with self._guard:
-                self._busy.discard((kind, list_id))
+                self._busy.discard((kind, who))
                 self._slots.release()
 
 

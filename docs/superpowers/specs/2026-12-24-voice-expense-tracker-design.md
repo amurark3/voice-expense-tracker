@@ -21,7 +21,7 @@ Built for the Sarvam year-end hackathon (Dec 25-30, 2026), Save More Money track
 - Sharing a list with a partner or family (v2, see below)
 - Splitting bills, or tracking who owes whom
 - Bank connections, budgets, receipt scanning, currencies other than rupees
-- Accounts and passwords
+- Requiring an account. Signing in is optional.
 - A desktop layout. On a wide screen the phone layout is simply centred.
 - Offline use, or installing as an app (see Phone constraints)
 
@@ -147,7 +147,7 @@ Not built now. Entries belong to a list, and each visitor belongs to a list, so 
 - **HTTPS is required.** Phone browsers block the microphone on plain HTTP, so testing on a real phone needs a deployed copy or a secure tunnel.
 - **Recording formats differ.** iPhones typically record MP4 and Android phones WebM. Sarvam lists both as accepted; test real clips from both early.
 - **iPhones block audio that starts by itself.** The mic tap also unlocks one reusable audio player, so spoken questions can follow. If the phone still blocks it, the question shows as text with a Play button.
-- **Identity is a secure, server-set cookie.** Clearing browser data or switching phones loses access to a solo list. Accepted for the hackathon.
+- **Identity is a secure, server-set cookie.** Clearing browser data or switching phones loses access to a list, unless the user has signed in.
 - **No installable app.** An installed iPhone web app can have separate cookies, which would look like lost data.
 - Denied microphone access shows how to turn it on, and expenses can still be typed in the same sentence form.
 
@@ -164,11 +164,13 @@ Not built now. Entries belong to a list, and each visitor belongs to a list, so 
 
 - Python with FastAPI, using the existing `.venv` and `sarvamai`
 - Plain HTML, CSS and JavaScript with no build step
-- Supabase Postgres when deployed, with SQLite for local work and tests, behind the same `Store` interface. Money is whole paise.
-- Supabase login is optional: people start without an account, and can sign in later to keep their list on a new phone. **(my call:** a login wall would lose judges in the first ten seconds.)
+- Supabase Postgres when `DATABASE_URL` is set, otherwise SQLite, behind the same `Store` interface and tested on both. The tables are in their own schema, closed to Supabase's public roles. Money is whole paise.
+- Login is optional: people start without an account, and can sign in later to keep their list on a new phone. **(my call:** a login wall would lose judges in the first ten seconds.) It uses an email and password, checked by Supabase Auth from the server. Only the account's id is stored.
+- The first sign-in keeps the current list. If the account already has one, this browser's entries move into it; its open question and undo end.
+- Anyone can delete their list and its link to the account. There is no password reset yet, because it needs an email service.
 - A host with HTTPS and a disk that survives restarts
 
-New dependencies: `fastapi`, `uvicorn`, `python-multipart`, and `pytest` for tests.
+New dependencies: `fastapi`, `uvicorn`, `python-multipart`, `psycopg`, and `pytest` for tests.
 
 ## Testing
 

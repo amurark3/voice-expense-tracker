@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- New dependencies only: `fastapi`, `uvicorn`, `python-multipart`, `pytest`.
+- New dependencies only: `fastapi`, `uvicorn`, `python-multipart`, `psycopg`, `pytest`.
 - Models: `saaras:v4` (mode `codemix`), `sarvam-105b` (`reasoning_effort="none"`), `bulbul:v4-flash` (speaker `shubh_enhi_ads`, mp3).
 - Never read or print `.env`. Run with the key only through `op run`.
 - Money is whole paise (`int`). Valid amount: above 0, at most Rs 10,00,000.
@@ -138,12 +138,15 @@ Before designing, use the `hallmark:hallmark` skill for direction and the `craft
 
 ### Task 6: Supabase and optional login
 
-Needs a Supabase project created by the user. Details are planned once it exists.
+Settings: `DATABASE_URL` for Postgres; `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` for sign-in. Without them the app uses SQLite and offers no sign-in. In the Supabase project, confirming the email address must be off.
 
-- [ ] **Step 1:** Run the store tests against both SQLite and Postgres with the same expectations.
-- [ ] **Step 2:** Block direct table access from the public Supabase key; only this server reads and writes.
-- [ ] **Step 3:** Add optional sign-in from settings. Signing in keeps the current list; signing in on a new phone opens it. Test that one account cannot open another's list.
-- [ ] **Step 4:** Commit `feat: add Supabase storage and optional login`.
+**Interfaces, produces:** `Store(path, url=None)`; `visitor(token) -> Browser(list_id, language, account)|None`, `sign_in(account, token) -> new token`, `start_list`, `sign_out`, `forget`. Routes `POST /api/sign-up`, `/api/sign-in`, `/api/sign-out` and `DELETE /api/me`; `sign_in` and `signed_in` in `GET /api/week`.
+
+- [x] **Step 1:** The store, recording and API tests run on both SQLite and a temporary local Postgres. Parallel tests cover the locks.
+- [x] **Step 2:** Tables are in the schema `expenses`, with row-level security and no rights for `anon` and `authenticated`.
+- [x] **Step 3:** Optional email and password sign-in through Supabase Auth, by the server. The first sign-in keeps the current list, a new browser opens the account's list, and two lists are combined. One account cannot open another's list. Guessing is limited per network and per email.
+- [x] **Step 4:** Commits `feat: store expenses in Supabase Postgres` and `feat: add optional email sign-in`.
+- [ ] **Step 5:** Words for the new error codes on the page, and a check against the real Supabase project.
 
 ### Task 7: Public release
 

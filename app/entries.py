@@ -77,12 +77,6 @@ def _find(db, list_id: int, entry_id: int) -> Entry:
     return _entry(row)
 
 
-def _entries_changed(db, list_id: int) -> None:
-    """Totals worked out before this must not be spoken any more."""
-    db.execute("UPDATE lists SET edits=edits+1 WHERE id=?", (list_id,))
-    db.execute("UPDATE talks SET answer=NULL WHERE list_id=?", (list_id,))
-
-
 class Entries(Database):
     def entries(self, list_id: int, since: date, limit: int = 500) -> list[Entry]:
         with self._db() as db:
@@ -129,7 +123,7 @@ class Entries(Database):
         batch_id = started[0]
         changes = [self._apply_one(db, list_id, a, batch_id) for a in actions]
         db.execute("UPDATE batches SET changes=? WHERE id=?", (_dump(changes), batch_id))
-        _entries_changed(db, list_id)
+        self._entries_changed(db, list_id)
         return batch_id, changes
 
     @staticmethod
@@ -173,7 +167,7 @@ class Entries(Database):
                 return
             for change in _net(_load(row["changes"])):
                 self._undo_one(db, list_id, change)
-            _entries_changed(db, list_id)
+            self._entries_changed(db, list_id)
             db.execute("UPDATE batches SET undone=1 WHERE id=?", (batch_id,))
 
     @staticmethod

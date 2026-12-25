@@ -3,8 +3,10 @@
 _TABLES = """
 CREATE TABLE IF NOT EXISTS lists (
   id {id}, language TEXT NOT NULL, edits {int} NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS accounts (
+  id TEXT PRIMARY KEY, list_id {int} UNIQUE REFERENCES lists(id));
 CREATE TABLE IF NOT EXISTS visitors (
-  token_hash TEXT PRIMARY KEY, list_id {int} NOT NULL REFERENCES lists(id));
+  token_hash TEXT PRIMARY KEY, list_id {int} REFERENCES lists(id), account_id TEXT REFERENCES accounts(id));
 CREATE TABLE IF NOT EXISTS entries (
   id {id}, list_id {int} NOT NULL REFERENCES lists(id),
   item TEXT NOT NULL, amount_paise {int} NOT NULL, category TEXT NOT NULL,

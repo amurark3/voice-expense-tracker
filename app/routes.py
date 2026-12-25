@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Form, Path, Query, Request, Response, UploadFile
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
-from app.caller import COOKIE, Anyone, Caller, Visitor
+from app.caller import Anyone, Caller, Visitor, keep_token
 from app.errors import ApiError
 from app.i18n import LANGUAGES
 from app.limits import count_by_hand, count_new_visitor
@@ -17,7 +17,6 @@ from app.turns import Work, take_turn
 from app.views import changes_view, ok, result_view, week_view
 
 router = APIRouter(prefix="/api")
-COOKIE_SECONDS = 400 * 24 * 60 * 60  # the longest browsers allow
 MAX_TYPED = 500
 
 
@@ -66,19 +65,15 @@ def _work(request: Request) -> Work:
 Working = Annotated[Work, Depends(_work)]
 
 
-def _set_cookie(response: Response, caller: Caller, token: str) -> None:
-    """Set again on every visit, so that a list in use never expires."""
-    response.set_cookie(COOKIE, token, max_age=COOKIE_SECONDS, httponly=True, samesite="lax",
-                        secure=caller.settings.secure_cookie)
-
-
 @router.get("/week")
 def week(caller: Anyone, response: Response):
     question = None
+    if caller.list_id is not None or caller.signed_in:
+        keep_token(response, caller, caller.token)
     if caller.list_id is not None:
-        _set_cookie(response, caller, caller.token)
         question = open_question(caller.store, caller.list_id, caller.now)
-    return ok(week_view(caller.store, caller.list_id, caller.language, question, caller.today))
+    shown = week_view(caller.store, caller.list_id, caller.language, question, caller.today)
+    return ok({**shown, "sign_in": caller.supabase is not None, "signed_in": caller.signed_in})
 
 
 @router.put("/settings")
@@ -86,10 +81,13 @@ def settings(body: Language, caller: Anyone, response: Response):
     token = caller.token
     if caller.list_id is None:
         count_new_visitor(caller)
-        token, _ = caller.store.create_visitor(body.language)
+        if caller.signed_in:
+            caller.store.start_list(caller.account, body.language)
+        else:
+            token, _ = caller.store.create_visitor(body.language)
     else:
         caller.store.set_language(caller.list_id, body.language)
-    _set_cookie(response, caller, token)
+    keep_token(response, caller, token)
     return ok({"language": body.language})
 
 

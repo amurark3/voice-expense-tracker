@@ -8,6 +8,9 @@ class Settings:
     db_path: str = "data/expenses.db"
     # Holds the password, so it must not appear when the settings are printed.
     database_url: str | None = field(default=None, repr=False)
+    # Sign-in is off unless both are set.
+    supabase_url: str | None = None
+    supabase_publishable_key: str | None = None
     recordings_per_day: int = 40
     summaries_per_day: int = 10
     by_hand_per_day: int = 200
@@ -19,6 +22,10 @@ class Settings:
     # Every single request to Sarvam counts here, whatever it was for.
     sarvam_calls_per_day: int = 3000
     new_visitors_per_day: int = 2000
+    # Signing up and in together, in each quarter of an hour. Networks also have network_per_day.
+    logins_per_network: int = 30
+    logins_per_email: int = 10
+    logins_per_email_a_day: int = 30
     secure_cookie: bool = True
     trust_proxy: bool = False
 
@@ -29,6 +36,8 @@ def load_settings() -> Settings:
     return Settings(
         db_path=env.get("EXPENSES_DB", default.db_path),
         database_url=env.get("DATABASE_URL") or None,
+        supabase_url=env.get("SUPABASE_URL"),
+        supabase_publishable_key=env.get("SUPABASE_PUBLISHABLE_KEY"),
         recordings_per_day=int(env.get("RECORDINGS_PER_DAY", default.recordings_per_day)),
         summaries_per_day=int(env.get("SUMMARIES_PER_DAY", default.summaries_per_day)),
         by_hand_per_day=int(env.get("BY_HAND_PER_DAY", default.by_hand_per_day)),
@@ -37,6 +46,9 @@ def load_settings() -> Settings:
         global_per_day=int(env.get("GLOBAL_PER_DAY", default.global_per_day)),
         sarvam_calls_per_day=int(env.get("SARVAM_CALLS_PER_DAY", default.sarvam_calls_per_day)),
         new_visitors_per_day=int(env.get("NEW_VISITORS_PER_DAY", default.new_visitors_per_day)),
+        logins_per_network=int(env.get("LOGINS_PER_NETWORK", default.logins_per_network)),
+        logins_per_email=int(env.get("LOGINS_PER_EMAIL", default.logins_per_email)),
+        logins_per_email_a_day=int(env.get("LOGINS_PER_EMAIL_A_DAY", default.logins_per_email_a_day)),
         secure_cookie=env.get("SECURE_COOKIE", "1") != "0",
         trust_proxy=env.get("TRUST_PROXY", "0") == "1",
     )

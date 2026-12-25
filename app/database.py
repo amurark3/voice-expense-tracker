@@ -200,13 +200,23 @@ class Database:
         with self._engine.session(write) as db:
             yield db
 
+    def _lock_lists(self, db, *list_ids: int) -> None:
+        """Raises Gone when one no longer exists."""
+        # In a fixed order, so that two transactions never wait for each other.
+        found = db.execute(f"SELECT id FROM lists WHERE id IN ({','.join('?' * len(list_ids))})"
+                           f" ORDER BY id{self._engine.row_lock}", list_ids).fetchall()
+        if len(found) < len(list_ids):
+            raise Gone(list_ids)
+
     @contextmanager
-    def _change(self, *list_ids: int):
-        """A transaction that has these lists to itself. Raises Gone when one no longer exists."""
+    def _change(self, list_id: int):
+        """A transaction that has this list to itself."""
         with self._db(write=True) as db:
-            # In a fixed order, so that two transactions never wait for each other.
-            found = db.execute(f"SELECT id FROM lists WHERE id IN ({','.join('?' * len(list_ids))})"
-                               f" ORDER BY id{self._engine.row_lock}", list_ids).fetchall()
-            if len(found) < len(set(list_ids)):
-                raise Gone(list_ids)
+            self._lock_lists(db, list_id)
             yield db
+
+    @staticmethod
+    def _entries_changed(db, list_id: int) -> None:
+        """Totals worked out before this must not be spoken any more."""
+        db.execute("UPDATE lists SET edits=edits+1 WHERE id=?", (list_id,))
+        db.execute("UPDATE talks SET answer=NULL WHERE list_id=?", (list_id,))

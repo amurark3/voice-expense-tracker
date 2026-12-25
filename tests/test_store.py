@@ -22,9 +22,9 @@ def edit(entry_id, **over):
 
 def test_visitor_round_trip(store):
     token, list_id = store.create_visitor("hi-IN")
-    assert store.visitor(token) == (list_id, "hi-IN")
+    assert store.visitor(token) == (list_id, "hi-IN", None)
     store.set_language(list_id, "ta-IN")
-    assert store.visitor(token) == (list_id, "ta-IN")
+    assert store.visitor(token) == (list_id, "ta-IN", None)
     assert store.visitor("nope") is None
     with store._db() as db:
         assert token not in str(db.execute("SELECT token_hash FROM visitors").fetchall()[0][0])

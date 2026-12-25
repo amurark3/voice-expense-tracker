@@ -126,7 +126,7 @@ def test_reply_shapes(make):
     today = today_india().isoformat()
     assert client.get("/api/week").json() == {"success": True, "error": None, "data": {
         "language": None, "today": today, "total": 0, "categories": [], "entries": [], "customs": [],
-        "question": None}}
+        "question": None, "sign_in": False, "signed_in": False}}
     join(client)
     body = record(client).json()
     data = body["data"]

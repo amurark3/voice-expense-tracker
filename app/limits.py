@@ -31,9 +31,14 @@ def client_network(request, trust_proxy: bool) -> str:
     return str(ip) if ip.version == 4 else str(ipaddress.ip_network((int(ip), 64), strict=False))
 
 
-def _network_key(caller) -> str:
+def _hidden(caller, *names: str) -> list[str]:
+    """Hashes that nobody can undo once the key of the day is deleted."""
     key = caller.store.daily_key(caller.today)
-    return hmac.new(key, caller.network.encode(), hashlib.sha256).hexdigest()
+    return [hmac.new(key, name.encode(), hashlib.sha256).hexdigest() for name in names]
+
+
+def _network_key(caller) -> str:
+    return _hidden(caller, caller.network)[0]
 
 
 def _use(caller, limits: list[tuple[str, str, int]], request: str | None = None) -> None:
@@ -65,3 +70,14 @@ def count_by_hand(caller, kind: str, per_day: int) -> None:
 def count_new_visitor(caller) -> None:
     _use(caller, [("visitor.network", _network_key(caller), caller.settings.network_per_day),
                   ("visitor.global", "", caller.settings.new_visitors_per_day)])
+
+
+def count_login(caller, email: str) -> None:
+    """Slows down guessing, both of one person's password and of many people's from one place."""
+    network, person = _hidden(caller, f"network {caller.network}", f"email {email}")
+    quarter = f"{caller.now.hour}:{caller.now.minute // 15}"
+    settings = caller.settings
+    _use(caller, [("login.network", f"{quarter} {network}", settings.logins_per_network),
+                  ("login.network.day", network, settings.network_per_day),
+                  ("login.email", f"{quarter} {person}", settings.logins_per_email),
+                  ("login.email.day", person, settings.logins_per_email_a_day)])

@@ -10,7 +10,9 @@ from app.errors import add_error_handlers
 from app.guard import Guard
 from app.metered import Metered
 from app.routes import router
+from app.signing_in import router as signing_in
 from app.speaking import router as speaking
+from app.supabase import connect
 from app.turns import Work
 
 STATIC = Path(__file__).parent / "static"
@@ -26,11 +28,13 @@ def create_app(settings: Settings, store, sarvam) -> FastAPI:
     app = FastAPI(openapi_url=None, telemetry=NO_TELEMETRY)
     app.state.settings, app.state.store = settings, store
     app.state.sarvam = Metered(sarvam, store, settings.sarvam_calls_per_day)
+    app.state.supabase = connect(settings)
     app.state.work = Work()
     add_error_handlers(app)
     app.add_middleware(Guard, https=settings.secure_cookie)
     app.include_router(router)
     app.include_router(speaking)
+    app.include_router(signing_in)
     app.add_api_route("/", page, methods=["GET"])
     app.mount("/static", StaticFiles(directory=STATIC))
     return app
