@@ -61,7 +61,7 @@
   "keep_list": "ନୂଆ ଫୋନରେ ବି ମୋ ଲିଷ୍ଟ ରଖନ୍ତୁ",
   "spent_total": "{period} ମୋଟ {total} ଟଙ୍କା ଖର୍ଚ୍ଚ ହୋଇଛି।",
   "spent_all": "{period} {what} {total} ଟଙ୍କା ଖର୍ଚ୍ଚ ହୋଇଛି।",
-  "everything": "ସବୁ ମିଶି",
+  "everything": "ସବୁ ମିଶାଇ",
   "spent_on": "{period} {what} ପାଇଁ {total} ଟଙ୍କା ଖର୍ଚ୍ଚ ହୋଇଛି।",
   "all_on": "ସବୁ ଖର୍ଚ୍ଚ {what} ପାଇଁ ହୋଇଛି।",
   "answer_top": "ସବୁଠୁ ବେଶି {item}, {amount} ଟଙ୍କା, ତାପରେ {item2}, {amount2} ଟଙ୍କା।",
@@ -74,6 +74,7 @@
   "summary_top": "ସବୁଠୁ ବେଶି {category} ପାଇଁ ଯାଇଛି, {amount} ଟଙ୍କା।",
   "tip_repeat": "{item} {count} ଥର, ମୋଟ {total} ଟଙ୍କା। ଆସନ୍ତା ସପ୍ତାହରେ ଥରେ କମ୍ କଲେ, ପାଖାପାଖି {amount} ଟଙ୍କା ବଞ୍ଚିବ।",
   "tip_category": "ଟିକେ ବଞ୍ଚାଇବାକୁ ହେଲେ {category} ଖର୍ଚ୍ଚ କମ୍ କରନ୍ତୁ, ସେଥିପାଇଁ {amount} ଟଙ୍କା ଯାଇଛି।",
+  "tip_top": "ଏଥିରେ ଟିକେ କମ୍ ଖର୍ଚ୍ଚ କଲେ ଟଙ୍କା ବଞ୍ଚିବ।",
   "period_today": "ଆଜି",
   "period_yesterday": "ଗତକାଲି",
   "period_this_week": "ଏ ସପ୍ତାହରେ",
@@ -84,6 +85,8 @@
   "period_days": "{first}ରୁ {last} {month} ଯାଏ",
   "period_range": "{start}ରୁ {end} ଯାଏ",
   "period_month": "{month}ରେ",
+  "period_month_year": "{month} {year}ରେ",
+  "period_year": "{year}ରେ",
   "date_short": "{day} {month}",
   "month_year": "{month} {year}",
   "month_1": "ଜାନୁଆରୀ",
@@ -108,8 +111,8 @@
   "cat_trips": "ବୁଲାବୁଲି",
   "cat_recharge_internet": "ରିଚାର୍ଜ ଆଉ ଇଣ୍ଟରନେଟ୍",
   "cat_bijli_gas_water": "କରେଣ୍ଟ, ଗ୍ୟାସ୍, ପାଣି",
-  "cat_rent_society": "ଘରଭଡ଼ା ଆଉ ମରାମତି",
-  "cat_house_help": "ଘରକାମ ଲୋକ",
+  "cat_rent_society": "ଘରଭଡ଼ା ଆଉ ମେଣ୍ଟେନାନ୍ସ",
+  "cat_house_help": "ଘରକାମ",
   "cat_school_tuition": "ସ୍କୁଲ ଆଉ ଟିଉସନ",
   "cat_health": "ଡାକ୍ତର ଆଉ ଔଷଧ",
   "cat_clothes_shopping": "ଲୁଗାପଟା ଆଉ କିଣାକିଣି",
@@ -121,5 +124,5 @@
   "cat_savings_gold": "ସଞ୍ଚୟ ଆଉ ସୁନା",
   "cat_personal_care": "ସେଲୁନ୍ ଆଉ ପାର୍ଲର",
   "cat_entertainment": "ସିନେମା ଆଉ ମଜା",
-  "cat_other": "ଅନ୍ୟ"
+  "cat_other": "ଅନ୍ୟ ଖର୍ଚ୍ଚ"
 }

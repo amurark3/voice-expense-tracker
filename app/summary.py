@@ -1,4 +1,4 @@
-"""The weekly summary: figures from code, wording from the model when it keeps to them."""
+"""The weekly summary: figures from code, put into sentence templates."""
 from collections import Counter
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -7,9 +7,7 @@ from decimal import Decimal
 from app.i18n import category_label, strings
 from app.rules import week_start
 from app.store import Entry
-from app.wording import Draft, Line, fit, line, money, numbers_match, plain, say
-
-__all__ = ["Facts", "numbers_match", "week_facts", "write_summary"]
+from app.wording import fit, money, plain, sentence
 
 FREQUENT = 3
 # Suggesting to cut medicine, school or savings would be bad advice, so only these are considered.
@@ -29,12 +27,6 @@ class Facts:
     repeat_each: str | None = None
     tip_category: str | None = None
     tip_amount: str | None = None
-
-    @property
-    def allowed(self) -> frozenset[str]:
-        numbers = (self.total, self.last_week, self.change, self.top_amount, self.repeat_total,
-                   self.repeat_each, self.tip_amount, str(self.repeat_count) if self.repeat_count else None)
-        return frozenset(number for number in numbers if number is not None)
 
 
 def _paise(entries: list[Entry]) -> int:
@@ -76,35 +68,35 @@ def week_facts(entries: list[Entry], today: date) -> Facts | None:
         top_category=top[0].category, top_amount=money(_paise(top)), **_suggestion(current))
 
 
-def _change(facts: Facts, words: dict[str, str]) -> list[Line]:
+def _change(facts: Facts, words: dict[str, str]) -> list[str]:
     if facts.last_week is None:
         return []
     if facts.change == "0":
-        return [line(words["summary_same"])]
+        return [sentence(words["summary_same"])]
     more = Decimal(facts.total) > Decimal(facts.last_week)
-    return [line(words["summary_more" if more else "summary_less"], {"amount": facts.change})]
+    return [sentence(words["summary_more" if more else "summary_less"], {"amount": facts.change})]
 
 
-def _top(facts: Facts, words: dict[str, str]) -> Line:
+def _top(facts: Facts, words: dict[str, str]) -> str:
     label = category_label(facts.top_category, words)
     if facts.top_amount == facts.total:
-        return line(words["all_on"], what=label)
-    return line(words["summary_top"], {"amount": facts.top_amount}, category=label)
+        return sentence(words["all_on"], what=label)
+    return sentence(words["summary_top"], {"amount": facts.top_amount}, category=label)
 
 
-def _tip(facts: Facts, words: dict[str, str]) -> list[Line]:
+def _tip(facts: Facts, words: dict[str, str]) -> list[str]:
     if facts.repeat_item:
         numbers = {"count": str(facts.repeat_count), "total": facts.repeat_total, "amount": facts.repeat_each}
-        return [line(words["tip_repeat"], numbers, item=facts.repeat_item)]
+        return [sentence(words["tip_repeat"], numbers, item=facts.repeat_item)]
+    if facts.tip_category == facts.top_category:
+        return [words["tip_top"]]
     if facts.tip_category:
         label = category_label(facts.tip_category, words)
-        return [line(words["tip_category"], {"amount": facts.tip_amount}, category=label)]
+        return [sentence(words["tip_category"], {"amount": facts.tip_amount}, category=label)]
     return []
 
 
-def write_summary(sarvam, facts: Facts, language: str) -> str:
+def write_summary(facts: Facts, language: str) -> str:
     words = strings(language)
-    when = words["period_this_week"]
-    lines = [line(words["spent_total"], {"total": facts.total}, period=when),
-             *_change(facts, words), _top(facts, words), *_tip(facts, words)]
-    return say(sarvam, Draft(fit(lines), (when,)), language)
+    total = sentence(words["spent_total"], {"total": facts.total}, period=words["period_this_week"])
+    return fit([total, *_change(facts, words), _top(facts, words), *_tip(facts, words)])

@@ -115,7 +115,7 @@ The same mic button answers questions about the user's own expenses, out loud an
 | "is mahine petrol pe kitna gaya?" | This month's petrol total |
 | "chai pe kitna udaya is hafte?" | This week's total and count for chai |
 
-- The model only turns the question into a filter: a date range, plus an optional category or item. Code adds up the entries, and the same number check used for the summary applies to the spoken answer.
+- The model only turns the question into a filter: a date range, plus an optional category or item. Code adds up the entries and writes the answer from sentence templates in the chosen language, so no number check is needed. An item matches whole words only. The answer always says the period and what was counted.
 - With no matching entries it says so; it never estimates.
 - Questions change nothing, so there is no undo. Questions reach any past date, not just 14 days.
 - One recording can log and ask: "chai 40, aaj total kitna hua?" saves first, then answers.
@@ -134,7 +134,7 @@ The model only proposes actions. Code decides what is saved. Invalid model outpu
 
 - The week runs Monday to today, in India time. **(my call)**
 - Code calculates the total, the biggest category, the change from last week and one saving suggestion taken from the data, such as frequent small purchases.
-- `sarvam-105b` words those facts in the chosen language. If its text contains a number that was not in the facts, a fixed template is used instead.
+- Code writes the sentences from templates in the chosen language. The model does not word them, so no number check is needed.
 - `bulbul` speaks it in about 20 seconds. The text is shown too.
 - The audio is reused until the entries change, which saves credits.
 
@@ -172,7 +172,7 @@ New dependencies: `fastapi`, `uvicorn`, `python-multipart`, and `pytest` for tes
 
 ## Testing
 
-- Unit tests: action validation, dates, totals, undo, limits and the number check on summaries
+- Unit tests: action validation, dates, totals, undo, limits, and the sentences of answers and summaries
 - API tests with Sarvam replaced by a fake, including one visitor trying to reach another's list
 - A set of about 30 real phrases in several language mixes, run against the real model to measure accuracy
 - Manual checks on a real iPhone and a real Android phone

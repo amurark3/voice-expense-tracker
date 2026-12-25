@@ -65,7 +65,7 @@
   "spent_on": "{period} {what} यावर {total} रुपये खर्च झाले.",
   "all_on": "सगळा खर्च {what} यावर झाला.",
   "answer_top": "सगळ्यात जास्त {item}, {amount} रुपये, मग {item2}, {amount2} रुपये.",
-  "answer_count": "असं {count} वेळा झालं.",
+  "answer_count": "एकूण {count} वेळा.",
   "nothing_found": "{period} काहीच खर्च दिसत नाही.",
   "nothing_found_for": "{period} {what} यावर काही खर्च दिसत नाही.",
   "summary_more": "मागच्या आठवड्यात या दिवसापर्यंत झाले त्यापेक्षा {amount} रुपये जास्त.",
@@ -73,7 +73,8 @@
   "summary_same": "मागच्या आठवड्यातही या दिवसापर्यंत एवढेच झाले होते.",
   "summary_top": "सगळ्यात जास्त {category} यावर गेले, {amount} रुपये.",
   "tip_repeat": "{item} {count} वेळा, एकूण {total} रुपये. पुढच्या आठवड्यात एकदा कमी केलं, तर साधारण {amount} रुपये वाचतील.",
-  "tip_category": "थोडी बचत करायची असेल, तर {category} इथून सुरुवात करा, त्यावर {amount} रुपये गेले.",
+  "tip_category": "थोडी बचत करायची असेल, तर हा खर्च कमी करा: {category}. त्यावर {amount} रुपये गेले.",
+  "tip_top": "यावर थोडा कमी खर्च केला, तर पैसे वाचतील.",
   "period_today": "आज",
   "period_yesterday": "काल",
   "period_this_week": "या आठवड्यात",
@@ -84,6 +85,8 @@
   "period_days": "{first} ते {last} {month}पर्यंत",
   "period_range": "{start} ते {end}पर्यंत",
   "period_month": "{month}मध्ये",
+  "period_month_year": "{month} {year}मध्ये",
+  "period_year": "{year}मध्ये",
   "date_short": "{day} {month}",
   "month_year": "{month} {year}",
   "month_1": "जानेवारी",
@@ -108,7 +111,7 @@
   "cat_trips": "फिरणं आणि प्रवास",
   "cat_recharge_internet": "रिचार्ज आणि इंटरनेट",
   "cat_bijli_gas_water": "लाइट, गॅस, पाणी",
-  "cat_rent_society": "भाडं आणि दुरुस्ती",
+  "cat_rent_society": "भाडं आणि मेंटेनन्स",
   "cat_house_help": "घरकामाची मदत",
   "cat_school_tuition": "शाळा आणि क्लास",
   "cat_health": "डॉक्टर आणि औषधं",
@@ -121,5 +124,5 @@
   "cat_savings_gold": "बचत आणि सोनं",
   "cat_personal_care": "सलून आणि पार्लर",
   "cat_entertainment": "सिनेमा आणि मजा",
-  "cat_other": "इतर"
+  "cat_other": "इतर गोष्टी"
 }

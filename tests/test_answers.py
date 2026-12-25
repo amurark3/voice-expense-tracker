@@ -8,7 +8,6 @@ from app.interpret import Lookup
 from app.period import period
 from app.rules import Action
 from app.store import Store
-from tests.fakes import FakeSarvam
 
 TODAY = date(2026, 12, 25)  # a Friday
 YESTERDAY = TODAY - timedelta(1)
@@ -34,10 +33,8 @@ def mine(store):
     return list_id
 
 
-def ask_about(store, list_id, start=YESTERDAY, end=YESTERDAY, category=None, item=None,
-              reply="no numbers", language="en-IN", sarvam=None):
-    sarvam = sarvam or FakeSarvam(replies=[reply])
-    return answer(sarvam, store, list_id, Lookup(start, end, category, item), language, TODAY)
+def ask_about(store, list_id, start=YESTERDAY, end=YESTERDAY, category=None, item=None, language="en-IN"):
+    return answer(store, list_id, Lookup(start, end, category, item), language, TODAY)
 
 
 def test_yesterday_covers_only_yesterday(store, mine):
@@ -52,7 +49,7 @@ def test_one_item_is_not_called_the_biggest(store, mine):
 
 def test_item_match_ignores_case_and_finds_part_of_a_name(store, mine):
     text = ask_about(store, mine, date(2026, 12, 21), TODAY, item="auto")
-    assert text == "This week you spent 740 rupees on auto. That was 3 times."
+    assert text == "This week you spent 740 rupees on auto. That's 3 times in all."
 
 
 def test_category_and_item_combine(store, mine):
@@ -65,12 +62,25 @@ def test_same_letter_typed_two_ways_still_matches(store, mine):
     assert "60 rupees" in ask_about(store, mine, TODAY, TODAY, item="प्या\u095b")
 
 
-def test_nothing_found_does_not_ask_the_model(store, mine):
-    sarvam = FakeSarvam()
-    assert ask_about(store, mine, item="petrol", sarvam=sarvam) == "I see nothing for petrol yesterday."
-    assert ask_about(store, mine, date(2026, 11, 1), date(2026, 11, 30), sarvam=sarvam) == (
-        "I see no expenses at all last month.")
-    assert sarvam.asked == []
+@pytest.mark.parametrize("wanted,name,other", [
+    ("rent", "House rent", "current bill"), ("oil", "Oil", "toilet cleaner"), ("ice", "ice", "rice"),
+    ("दाल", "अरहर दाल", "दालचीनी"), ("चा", "चा", "चाय"), ("பால்", "ஆவின் பால்", "பால்கோவா"),
+    ("Goa trip", "goa  trip, hotel", "goa boat trip"), ("shirt", "t-shirt", "shirting"), ("7up", "7UP", "7upma")])
+def test_an_item_matches_whole_words_only(store, wanted, name, other):
+    mine = store.create_visitor("en-IN")[1]
+    store.apply(mine, [spent(name, 30), spent(other, 500)], "words")
+    assert ask_about(store, mine, TODAY, TODAY, item=wanted) == f"Today you spent 30 rupees on {wanted}."
+
+
+def test_an_item_without_letters_matches_only_itself(store, mine):
+    store.apply(mine, [spent("🍕", 300)], "pizza")
+    assert "300 rupees" in ask_about(store, mine, TODAY, TODAY, item="🍕")
+    assert "nothing" in ask_about(store, mine, TODAY, TODAY, item="?")
+
+
+def test_nothing_found(store, mine):
+    assert ask_about(store, mine, item="petrol") == "I see nothing for petrol yesterday."
+    assert ask_about(store, mine, date(2026, 11, 1), date(2026, 11, 30)) == "I see no expenses at all last month."
 
 
 def test_only_own_entries_count(store, mine):
@@ -85,93 +95,17 @@ def test_more_than_500_entries_are_all_counted(store, mine):
     assert "6000 rupees" in ask_about(store, many, TODAY, TODAY)
 
 
-def test_a_faithful_reply_is_used(store, mine):
-    good = "Yesterday everything came to ₹200, with Auto to station at 150 and samosa at 30."
-    assert ask_about(store, mine, reply=good) == good
-
-
-@pytest.mark.parametrize("reply", [
-    "Yesterday, everything: you spent 9999 rupees.",
-    "Yesterday, everything: you spent 200 rupees, 45 on chai.",
-    "Yesterday, everything: auto was 150 rupees.",  # total missing
-    "Yesterday, everything: you spent 150 rupees, 200 of it on auto.",  # right numbers, swapped
-    "Yesterday, everything: you spent 200 rupees, 30 on auto.",  # someone else's number
-    "Yesterday, everything: you spent about two hundred rupees.",
-    "Yesterday, everything: you spent 200 rupees, one hundred on auto.",
-    "Yesterday, everything: you spent 200 rupees, ಐನೂರು on auto.",
-    "Yesterday, everything: you spent 200 hundred rupees.",
-    "Yesterday, everything: you spent 200% more.",
-    "Everything: you spent 200 rupees.",  # no period
-    "Last week, everything: you spent 200 rupees.",
-    "On 2026-12-24, yesterday, everything: you spent 200 rupees.",
-    "Yesterday you spent 200 rupees.",  # does not say it is everything
-    "**Yesterday** everything: you spent 200 rupees.",
-    "Yesterday, everything: you spent 200 rupees. " + "Well done. " * 40, "", None])
-def test_an_unfaithful_reply_uses_the_template(store, mine, reply):
-    assert ask_about(store, mine, reply=reply).startswith("Yesterday everything came to 200 rupees. The biggest")
-
-
-def test_sarvam_down_uses_the_template(store, mine):
-    assert ask_about(store, mine, sarvam=FakeSarvam(fail=True)).startswith("Yesterday everything came to 200 rupees.")
-
-
-WEEK = dict(start=date(2026, 12, 21), end=TODAY)
-TRAVEL = EN["cat_local_travel"]
-
-
-@pytest.mark.parametrize("filters,reply,expected", [
-    (dict(item="auto"), "This week you spent 740 rupees.", "740 rupees on auto."),
-    (dict(item="auto"), "This week everything came to 740 rupees.", "740 rupees on auto."),
-    (dict(category="local_travel"), "This week you spent 240 rupees.", f"240 rupees on {TRAVEL}."),
-    (dict(category="local_travel", item="auto"), "This week auto was 240 rupees.", f"on auto ({TRAVEL})."),
-    (dict(category="local_travel", item="auto"), f"This week {TRAVEL} was 240 rupees.", f"on auto ({TRAVEL})."),
-    (dict(category="local_travel", item="station"), f"This week {TRAVEL} was 150 rupees.", f"on station ({TRAVEL}).")])
-def test_a_filtered_answer_must_say_what_it_covers(store, mine, filters, reply, expected):
-    assert expected in ask_about(store, mine, **WEEK, **filters, reply=reply)
-
-
-@pytest.mark.parametrize("filters,reply", [
-    (dict(item="auto"), "This week Auto took 740 rupees."),
-    (dict(category="local_travel"), f"This week {TRAVEL} took 240 rupees."),
-    (dict(category="local_travel", item="auto"), f"This week auto took 240 rupees, under {TRAVEL}.")])
-def test_a_filtered_answer_that_says_it_is_used(store, mine, filters, reply):
-    assert ask_about(store, mine, **WEEK, **filters, reply=reply) == reply
-
-
-def test_category_name_is_checked_in_the_chosen_language(store, mine):
-    period_text, label = strings("hi-IN")["period_this_week"], strings("hi-IN")["cat_local_travel"]
-    for name, used in ((label, True), (TRAVEL, False)):
-        reply = f"{period_text} {name} 240"
-        text = ask_about(store, mine, **WEEK, category="local_travel", language="hi-IN", reply=reply)
-        assert (text == reply) is used and label in text
-
-
-def test_day_numbers_are_neither_refused_nor_taken_for_amounts(store, mine):
-    dates = dict(start=date(2026, 12, 2), end=TODAY - timedelta(1), item="samosa")
-    good = "From 2 to 24 December you spent 30 rupees on samosa."
-    assert ask_about(store, mine, **dates) == good
-    assert ask_about(store, mine, **dates, reply=good + " Nice!") == good + " Nice!"
-    for wrong in ("From 2 to 24 December you spent 24 rupees on samosa.",
-                  "From 2 to 24 December you spent 30 rupees on samosa, 2 times."):
-        assert ask_about(store, mine, **dates, reply=wrong) == good
-
-
-def test_item_names_are_data_not_allowed_numbers(store):
+def test_item_names_with_braces_and_digits_are_only_text(store):
     mine = store.create_visitor("en-IN")[1]
     store.apply(mine, [spent("500 {total}", 70), spent("7up", 20)], "odd")
-    sarvam = FakeSarvam(replies=["Today everything came to 90 rupees, 500 of it wasted."])
-    text = ask_about(store, mine, TODAY, TODAY, sarvam=sarvam)
-    assert text == "Today everything came to 90 rupees. The biggest were 500 {total}, 70 rupees, and 7up, 20 rupees."
-    system, user = sarvam.asked[0]
-    assert "7up" not in system["content"] and "7up" in user["content"]
+    assert ask_about(store, mine, TODAY, TODAY) == (
+        "Today everything came to 90 rupees. The biggest were 500 {total}, 70 rupees, and 7up, 20 rupees.")
 
 
 def test_paise_and_large_amounts(store):
     mine = store.create_visitor("en-IN")[1]
     store.apply(mine, [spent("gold", 250000.5, "savings_gold")], "big")
     assert "2,50,000.50 rupees" in ask_about(store, mine, TODAY, TODAY)
-    reply = "Today everything came to ₹250000.5, all on gold."
-    assert ask_about(store, mine, TODAY, TODAY, reply=reply) == reply
 
 
 @pytest.mark.parametrize("start,end,expected", [
@@ -180,6 +114,7 @@ def test_paise_and_large_amounts(store):
     (date(2026, 12, 1), TODAY, "this month"), (date(2026, 11, 1), date(2026, 11, 30), "last month"),
     (date(2026, 10, 1), date(2026, 10, 31), "in October"),
     (date(2025, 12, 1), date(2025, 12, 31), "in December 2025"),
+    (date(2025, 1, 1), date(2025, 12, 31), "in 2025"),
     (date(2026, 12, 3), date(2026, 12, 3), "on 3 December"),
     (date(2026, 12, 1), YESTERDAY, "from 1 to 24 December"),
     (date(2026, 11, 20), date(2026, 12, 3), "from 20 November to 3 December"),
@@ -203,9 +138,11 @@ def test_every_language_states_period_and_total(store, mine, language):
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
-@pytest.mark.parametrize("item", [None, "auto"])
-def test_the_check_accepts_the_app_s_own_sentences(store, mine, language, item):
-    template = ask_about(store, mine, **WEEK, item=item, language=language, sarvam=FakeSarvam(fail=True))
-    reply = template + " !"
-    assert (item or strings(language)["everything"]).casefold() in template.casefold()
-    assert ask_about(store, mine, **WEEK, item=item, language=language, reply=reply) == reply
+def test_every_answer_says_what_was_counted(store, mine, language):
+    words = strings(language)
+    week, label = dict(start=date(2026, 12, 21), end=TODAY, language=language), words["cat_local_travel"]
+    cases = [(dict(), [words["everything"]]), (dict(item="auto"), ["auto"]),
+             (dict(category="local_travel"), [label]), (dict(category="local_travel", item="auto"), ["auto", label])]
+    for filters, named in cases:
+        text = ask_about(store, mine, **week, **filters).casefold()
+        assert all(part.casefold() in text for part in [words["period_this_week"], *named])

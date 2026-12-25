@@ -88,19 +88,19 @@ Model instructions must state: never ask about or mention categories; never conf
 
 **Interfaces, consumes:** Tasks 1 and 2. **Produces:**
 - `LANGUAGES: dict[str, str]`, code to its name in its own script; `strings(code) -> dict[str, str]`
-- `numbers_match(text, facts) -> bool`, shared by both files, where `facts` has `allowed: frozenset[str]` and `total: str`
-- `week_facts(entries, today) -> Facts|None`; `write_summary(sarvam, facts, language) -> str`
-- `answer(sarvam, store, list_id, lookup, language, today) -> str`
+- `week_facts(entries, today) -> Facts|None`; `write_summary(facts, language) -> str`
+- `answer(store, list_id, lookup, language, today) -> str`
+- Code writes both from templates; the model words neither, so no number check is needed
 
 `en-IN.json` is the source text, containing every label and message the phone page needs (spec screen, six mic states, picker, settings, edit sheet, all error codes, microphone help, typed fallback), `cat_<key>` for all 24 categories, and templates for the summary and answers. `tools/make_translations.py` makes the other ten with `sarvam-105b`, keeping placeholders and preferring everyday words over formal ones.
 
 - [ ] **Step 1:** Write `tests/test_answers.py`:
-  - yesterday's total covers only yesterday; an item match ignores case and finds "auto" in "auto to station"
-  - category and item filters combine; no matches gives the "nothing found" string with no model call
-  - an answer with a number not in the facts falls back to the template; so does `SarvamUnavailable`
+  - yesterday's total covers only yesterday; an item match ignores case, matches whole words only, and finds "auto" in "auto to station"
+  - category and item filters combine; no matches gives the "nothing found" string
+  - every answer says the period and what was counted
   - only the visitor's own entries are counted
 - [ ] **Step 2:** Run with `tests/test_summary.py`. Expected: fail.
-- [ ] **Step 3:** Implement. Numbers compare after removing thousands commas and converting Indian-script digits.
+- [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Rerun. Expected: pass.
 - [ ] **Step 5:** Read every translation once for wrong meaning, leftover English and stiff wording. List doubtful strings in the report for a native speaker.
 - [ ] **Step 6:** Commit `feat: add spoken answers, weekly summary and 11 languages`.

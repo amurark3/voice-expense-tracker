@@ -28,11 +28,15 @@ def period(start: date, end: date, today: date, words: dict[str, str]) -> str:
     if key:
         return words[key]
     with_year = not start.year == end.year == today.year
+    if (start.month, start.day, end.month, end.day) == (1, 1, 12, 31) and start.year == end.year:
+        return words["period_year"].format(year=end.year)
     month = _month(end, words, with_year)
     if start == end:
         return words["period_day"].format(day=end.day, month=month)
     if (start.year, start.month) == (end.year, end.month):
         if start.day == 1 and (end + timedelta(1)).day == 1:
+            if with_year:
+                return words["period_month_year"].format(month=words[f"month_{end.month}"], year=end.year)
             return words["period_month"].format(month=month)
         return words["period_days"].format(first=start.day, last=end.day, month=month)
     first = words["date_short"].format(day=start.day, month=_month(start, words, with_year))

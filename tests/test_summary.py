@@ -7,8 +7,7 @@ import pytest
 from app.i18n import LANGUAGES, placeholders, strings
 from app.rules import CATEGORIES
 from app.store import Entry
-from app.summary import numbers_match, week_facts, write_summary
-from tests.fakes import FakeSarvam
+from app.summary import week_facts, write_summary
 
 TODAY = date(2026, 12, 25)
 
@@ -32,26 +31,9 @@ def test_empty_week_has_no_facts():
     assert week_facts([entry("old", 900, ago=7)], TODAY) is None
 
 
-@pytest.mark.parametrize("text,ok", [
-    ("इस हफ्ते १,२४० रुपये", True), ("₹1,240 total, chai 3 times", True), ("total 1240.", True),
-    ("₹1,240, save 500", False), ("you spent a lot", False), ("₹1,24", False)])
-def test_numbers(text, ok):
-    assert numbers_match(text, week_facts(ENTRIES, TODAY)) is ok
-
-
-def test_wrong_numbers_use_template():
+def test_summary_states_every_figure():
     facts = week_facts(ENTRIES, TODAY)
-    text = write_summary(FakeSarvam(replies=["You spent 9999"]), facts, "hi-IN")
-    assert "9999" not in text and "1240" in text
-    good = "You spent 1240 this week."
-    assert write_summary(FakeSarvam(replies=[good]), facts, "en-IN") == good
-
-
-def test_swapped_amounts_use_the_template():
-    facts = week_facts(ENTRIES, TODAY)
-    swapped = "This week you spent 1120 rupees, 1240 of it on petrol."
-    assert "1240 rupees" in write_summary(FakeSarvam(replies=[swapped]), facts, "en-IN")
-    assert write_summary(FakeSarvam(fail=True), facts, "en-IN") == (
+    assert write_summary(facts, "en-IN") == (
         "This week you spent 1240 rupees. That is 340 rupees more than this time last week. "
         "The most went on Petrol and diesel, 1120 rupees. "
         "You logged chai 3 times, 120 rupees in all. One less next week saves about 40 rupees.")
@@ -60,13 +42,13 @@ def test_swapped_amounts_use_the_template():
 @pytest.mark.parametrize("last,words", [(1300, "60 rupees less"), (1240, "same as"), (1200, "40 rupees more")])
 def test_change_from_last_week(last, words):
     facts = week_facts([entry("petrol", 1240, "fuel"), entry("x", last, ago=7)], TODAY)
-    assert words in write_summary(FakeSarvam(fail=True), facts, "en-IN")
+    assert words in write_summary(facts, "en-IN")
 
 
 def test_nothing_last_week_is_not_compared():
     facts = week_facts([entry("petrol", 1240, "fuel")], TODAY)
     assert facts.last_week is None
-    assert write_summary(FakeSarvam(fail=True), facts, "en-IN") == (
+    assert write_summary(facts, "en-IN") == (
         "This week you spent 1240 rupees. It all went on Petrol and diesel.")
 
 
@@ -77,18 +59,16 @@ def test_suggestion_never_targets_needs():
 
 def test_suggestion_without_repeats_names_a_category():
     facts = week_facts([entry("rent", 9000, "rent_society"), entry("dosa", 300, "eating_out")], TODAY)
-    text = write_summary(FakeSarvam(fail=True), facts, "en-IN")
-    assert text.endswith("To save a little, start with Eating out: 300 rupees.")
+    text = write_summary(facts, "en-IN")
+    assert text.endswith("To save a little, spend less on Eating out. It came to 300 rupees.")
 
 
-@pytest.mark.parametrize("text", ["१,२४०", "১,২৪০", "૧,૨૪૦", "੧,੨੪੦", "୧,୨୪୦", "௧,௨௪௦", "౧,౨౪౦", "೧,೨೪೦", "൧,൨൪൦"])
-def test_digits_of_every_script(text):
-    assert numbers_match(text, week_facts(ENTRIES, TODAY))
-
-
-@pytest.mark.parametrize("text", ["12,40", "1240 and ½", "1240 ௰", "12 40", "124"])
-def test_unreadable_numbers_are_refused(text):
-    assert not numbers_match(text, week_facts(ENTRIES, TODAY))
+@pytest.mark.parametrize("language", LANGUAGES)
+@pytest.mark.parametrize("others", [[], [entry("milk", 50, "milk_dairy")]])
+def test_the_same_category_amount_is_not_said_twice(language, others):
+    text = write_summary(week_facts([entry("dosa", 300, "eating_out"), *others], TODAY), language)
+    assert text.count("300") == 1 and text.count(strings(language)["cat_eating_out"]) == 1
+    assert text.endswith(strings(language)["tip_top"])
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
@@ -96,10 +76,8 @@ def test_longest_summary_fits(language):
     name, category = "क" * 60, "ख" * 30
     entries = [entry(name, 99_999, "eating_out", n) for n in range(4)]
     entries += [entry("x", 999_999, category), entry("old", 1, ago=7)]
-    text = write_summary(FakeSarvam(fail=True), week_facts(entries, TODAY), language)
+    text = write_summary(week_facts(entries, TODAY), language)
     assert len(text) <= 350 and "13,99,995" in text
-    too_long = f"{strings(language)['period_this_week']} 13,99,995 " + "a" * 350
-    assert len(write_summary(FakeSarvam(replies=[too_long]), week_facts(entries, TODAY), language)) <= 350
 
 
 def test_every_language_is_complete():
@@ -138,6 +116,13 @@ def test_placeholders_match_english(code):
     english, found = strings("en-IN"), strings(code)
     for key in english:
         assert sorted(placeholders(found[key])) == sorted(placeholders(english[key])), key
+
+
+@pytest.mark.parametrize("code", ["hi-IN", "pa-IN", "gu-IN", "kn-IN", "ml-IN"])
+def test_nothing_attaches_to_a_name_whose_ending_would_change(code):
+    for key, text in strings(code).items():
+        for after in re.findall(r"\{(?:what|category|item2?)\}(.)", text):
+            assert after in ":,।." or key == "spent_all", (key, text)
 
 
 @pytest.mark.parametrize("code", LANGUAGES)

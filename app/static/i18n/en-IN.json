@@ -65,7 +65,7 @@
   "spent_on": "{period} you spent {total} rupees on {what}.",
   "all_on": "It all went on {what}.",
   "answer_top": "The biggest were {item}, {amount} rupees, and {item2}, {amount2} rupees.",
-  "answer_count": "That was {count} times.",
+  "answer_count": "That's {count} times in all.",
   "nothing_found": "I see no expenses at all {period}.",
   "nothing_found_for": "I see nothing for {what} {period}.",
   "summary_more": "That is {amount} rupees more than this time last week.",
@@ -73,7 +73,8 @@
   "summary_same": "That is the same as this time last week.",
   "summary_top": "The most went on {category}, {amount} rupees.",
   "tip_repeat": "You logged {item} {count} times, {total} rupees in all. One less next week saves about {amount} rupees.",
-  "tip_category": "To save a little, start with {category}: {amount} rupees.",
+  "tip_category": "To save a little, spend less on {category}. It came to {amount} rupees.",
+  "tip_top": "Spending a little less on it would help you save.",
   "period_today": "today",
   "period_yesterday": "yesterday",
   "period_this_week": "this week",
@@ -84,6 +85,8 @@
   "period_days": "from {first} to {last} {month}",
   "period_range": "from {start} to {end}",
   "period_month": "in {month}",
+  "period_month_year": "in {month} {year}",
+  "period_year": "in {year}",
   "date_short": "{day} {month}",
   "month_year": "{month} {year}",
   "month_1": "January",
@@ -108,7 +111,7 @@
   "cat_trips": "Trips",
   "cat_recharge_internet": "Recharge and internet",
   "cat_bijli_gas_water": "Electricity, gas, water",
-  "cat_rent_society": "Rent and repairs",
+  "cat_rent_society": "Rent and maintenance",
   "cat_house_help": "House help",
   "cat_school_tuition": "School and tuition",
   "cat_health": "Health",
@@ -121,5 +124,5 @@
   "cat_savings_gold": "Savings and gold",
   "cat_personal_care": "Salon and self-care",
   "cat_entertainment": "Movies and fun",
-  "cat_other": "Other"
+  "cat_other": "Other things"
 }
