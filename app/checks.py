@@ -23,14 +23,20 @@ def unused(actions: list[Action], speech: Speech) -> list[Spoken]:
     return [number for number in speech.numbers if not exact([number]) & used]
 
 
-def _unexplained(actions: list[Action], speech: Speech) -> tuple[set[int], list[Spoken]]:
-    """Amounts not said and numbers not used, once each such amount has taken an unused number with a unit.
+def _near(number: Spoken, paise: int) -> bool:
+    """Whether a fraction in words could turn this number into that amount, as "saadhe" makes 3 hazaar 3500."""
+    whole = max(number.values) * 100
+    return number.unit and 0.75 * whole <= paise < 2 * whole
 
-    "saadhe 3 hazaar" is 3500, with only the 3 in digits.
-    """
+
+def _unexplained(actions: list[Action], speech: Speech) -> tuple[set[int], list[Spoken]]:
+    """Amounts not said and numbers not used, once those a fraction explains are paired off."""
     amounts, numbers = _unsaid(actions, speech), unused(actions, speech)
-    units = [number for number in numbers if number.unit][:len(amounts)]
-    return (amounts if len(amounts) > len(units) else set()), [n for n in numbers if n not in units]
+    for paise in sorted(amounts):
+        said = next((number for number in numbers if _near(number, paise)), None)
+        if said:
+            amounts, numbers = amounts - {paise}, [number for number in numbers if number is not said]
+    return amounts, numbers
 
 
 def _old_dates(actions: list[Action], speech: Speech) -> list[date]:
@@ -118,7 +124,9 @@ def refusal(first: list[Action], second: list[Action], speech: Speech) -> str:
         amounts = amounts & {e.amount_paise for e in speech.entries} if not speech.talk else set()
     if amounts:
         return "They did not clearly say an amount you used."
-    if second and not speech.talk and any(number.marked for number in numbers):
+    # Only the latest message counts, or a price taken back earlier would be asked about for ever.
+    latest = spoken_numbers([speech.text])
+    if second and any(number.marked and number in latest for number in numbers):
         return "They said a price that no action uses."
     if _repriced(first, second, speech):
         return "It is not clear which prices count, or what each one was for."

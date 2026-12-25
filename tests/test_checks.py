@@ -216,3 +216,25 @@ def test_a_refused_price_is_asked_about_only_once(text, answer, reply):
     talk = [{"role": "user", "content": text}, {"role": "assistant", "content": asked.question}]
     answered = said(answer, reply, reply, talk=talk)[1]
     assert answered.question is None and len(answered.actions) == 1
+
+
+@pytest.mark.parametrize("text,wrong", [
+    ("3 hazaar kiraya", 30000), ("3 hazaar kiraya", 300), ("2.25 lakh kiraya", 22500), ("2 hazaar kiraya", 120),
+    ("2 hazaar 500 kiraya", 900)])
+def test_an_amount_far_from_the_one_said_is_asked_about_even_when_repeated(text, wrong):
+    reply = adds(("kiraya", wrong))
+    assert said(text, reply, reply, ask(WHAT))[1].question == WHAT
+
+
+@pytest.mark.parametrize("text,amounts", [
+    ("paune 1 lakh", [75000]), ("1 hazaar nau sau", [1900]), ("saadhe 3 hazaar kiraya, sava 1 lakh gaadi", [3500, 125000])])
+def test_a_fraction_in_words_is_saved_after_a_second_look(text, amounts):
+    reply = adds(*((f"cheez{n}", amount) for n, amount in enumerate(amounts)))
+    assert [amount for _, amount in saved(said(text, reply, reply)[1])] == amounts
+
+
+def test_a_price_in_the_latest_answer_is_never_lost():
+    talk = [{"role": "user", "content": "पेन ₹20, नहीं"}, {"role": "assistant", "content": WHAT}]
+    pen = adds(("पेन", 30))
+    assert said("₹30, aur auto ₹70", pen, pen, ask(WHAT), talk=talk)[1].question == WHAT
+    assert saved(said("₹30 वाला", pen, pen, talk=talk)[1]) == [("पेन", 30)]

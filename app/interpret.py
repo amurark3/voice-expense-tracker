@@ -10,7 +10,7 @@ from app.checks import doubts, refusal
 from app.instructions import LANGUAGE_NAMES, QUESTION_SCHEMA, SCHEMA, instructions, same_thing  # noqa: F401
 from app.rules import CATEGORIES, MAX_ITEM, OTHER, Action, InvalidAction, validate
 from app.sarvam import SarvamUnavailable
-from app.speech import Speech, exact, spoken_numbers
+from app.speech import Speech, shows_entry
 from app.store import Entry
 from app.targets import About, read_about, reprices, unnamed, unsettled
 
@@ -51,17 +51,9 @@ def _name(value) -> str | None:
     return None if name.casefold() in FIELD_NAMES or not name else name
 
 
-def _shows_id(question: str, speech: Speech) -> bool:
-    """Whether a number in it is an entry's id, and neither an amount nor something that was said."""
-    ids = {e.id * 100 for e in speech.entries}
-    known = exact(spoken_numbers([*speech.texts, *(e.item for e in speech.entries)]))
-    amounts = {e.amount_paise for e in speech.entries}
-    return bool(ENTRY_ID.search(question) or exact(spoken_numbers([question])) & ids - known - amounts)
-
-
 def _question(value, speech: Speech) -> str:
     if (not isinstance(value, str) or not value.strip() or len(value.strip()) > MAX_QUESTION
-            or ISO_DATE.search(value) or _shows_id(value, speech)):
+            or ENTRY_ID.search(value) or ISO_DATE.search(value) or shows_entry(value, speech.entries)):
         raise InvalidAction("bad question")
     return value.strip()
 

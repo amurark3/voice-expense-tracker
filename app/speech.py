@@ -40,6 +40,12 @@ YESTERDAY_WORDS = _words(
     "कालचा कालची कालचे कालच्या કાલનો કાલની કાલનું કાલના ગઈકાલનો ગઈકાલની ગઈકાલનું ગઈકાલના "
     "நேற்றைய நேத்தைய నిన్నటి ನಿನ್ನೆಯ ನಿನ್ನಿನ ഇന്നലത്തെ ଗତକାଲିର କାଲିର")
 
+ENTRY_WORDS = _nfc("entry|एंट्री|एन्ट्री|এন্ট্রি|என்ட்ரி|எண்ட்ரி|ఎంట్రీ|ಎಂಟ್ರಿ|എൻട്രി|એન્ટ્રી|ਐਂਟਰੀ|ଏଣ୍ଟ୍ରି|"
+                   "आईडी|আইডি|ஐடி|ఐడి|ಐಡಿ|ഐഡി|આઈડી|ਆਈਡੀ|ଆଇଡି")
+NUMBER_WORDS = _nfc("number|नंबर|नम्बर|নম্বর|நம்பர்|నంబర్|నెంబర్|ನಂಬರ್|നമ്പർ|નંબર|ਨੰਬਰ|ନମ୍ବର")
+ENTRY_NUMBER = re.compile(
+    rf"(?<![a-z])(?:(?:{ENTRY_WORDS})[^\s\d]*|{NUMBER_WORDS}|no\.?|#)[\s:#=(]*(\d+)|(\d+)\s*(?:{NUMBER_WORDS})")
+
 
 @dataclass(frozen=True)
 class Spoken:
@@ -93,6 +99,12 @@ def _numbers_in(text: str) -> list[Spoken]:
         # Nothing joins on after the word for rupees.
         end, scale = match.end(), 1 if match["rupees"] else factor
     return found
+
+
+def shows_entry(text: str, entries: list[Entry]) -> bool:
+    """Whether it presents an entry's id as an entry number, which means nothing to the person."""
+    shown = {int(before or after) for before, after in ENTRY_NUMBER.findall(_nfc(text))}
+    return bool(shown & {e.id for e in entries})
 
 
 def spoken_numbers(texts: list[str]) -> list[Spoken]:

@@ -257,12 +257,16 @@ def test_the_amount_said_picks_an_entry_before_the_day():
     assert result.actions[0].amount_paise == 5000
 
 
-@pytest.mark.parametrize("question", ["ಎಂಟ್ರಿ 7?", "ಎಂಟ್ರಿ ೭?", "7 number wala?"])
-def test_a_question_may_not_contain_an_entry_id(question):
+@pytest.mark.parametrize("question", [
+    "ಎಂಟ್ರಿ 7?", "ಎಂಟ್ರಿ ೭?", "7 number wala?", "Entry 7 hataun?", "entry no. 7?", "Auto #7?", "एंट्री नंबर 7?",
+    "ஐடி 7?", "எண்ட்ரி (7) வேண்டுமா?"])
+def test_a_question_may_not_show_an_entry_id(question):
     _, result = twins("auto hata do", ask(question), ask(WHICH))
     assert result.question == WHICH
 
 
-def test_a_number_in_a_question_may_be_an_amount_that_equals_an_id():
-    _, result = said("toffee 7 ki thi", ask("7 wali toffee aaj li?"), entries=(AUTO,))
-    assert result.question
+@pytest.mark.parametrize("question", [
+    "Aapke 7 auto hain, kaunsa?", "7 December wala?", "₹7 wala?", "7 entries hain, kaunsi?", "November 7 wala?",
+    "எண்ணெய் 7 வாங்கினீர்களா?", "Entry 40 wali?"])
+def test_an_ordinary_number_in_a_question_may_equal_an_id(question):
+    assert twins("auto hata do", ask(question))[1].question == question
