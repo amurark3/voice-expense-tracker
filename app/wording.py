@@ -5,8 +5,8 @@ import unicodedata
 MAX_CHARS = 350
 # Vowel signs are not letters to Python, so the Indian scripts are listed, without their full stops.
 WORD = re.compile(r"(?:[^\W_]|[\u0900-\u0963\u0966-\u0dff])+")
-# Also in the wide forms, which some software turns into the usual ones.
-BRACKETS = str.maketrans(dict.fromkeys("<>[]＜＞［］", " "))
+# Signs that look like brackets. Other forms, such as the wide ones, are found by the bracket they stand for.
+BRACKETS = set("<>[]‹›〈〉⟨⟩❮❯❰❱˂˃ᐸᐳ【】〔〕⟦⟧〚〛❲❳⦋⦌⁅⁆")
 JOINERS = str.maketrans("", "", "\u200b\u200c\u200d")
 
 
@@ -15,9 +15,21 @@ def plain(text: str) -> str:
     return unicodedata.normalize("NFC", text.translate(JOINERS)).casefold()
 
 
+def _unspoken(char: str) -> bool:
+    """Signs that could make a tag for the story voice, and pictures, which it might describe."""
+    return (bool(BRACKETS & set(unicodedata.normalize("NFKD", char)))
+            or unicodedata.category(char) in ("So", "Sk", "Cs") or "\ufe00" <= char <= "\ufe0f")
+
+
 def untagged(name: str) -> str:
-    """A name people chose, on one line and without the signs that make a tag for the story voice."""
-    return " ".join(name.translate(BRACKETS).split())
+    """A name people chose, as the story voice may read it: on one line, or nothing if no word is left."""
+    clean = " ".join("".join(" " if _unspoken(char) else char for char in name).split())
+    return clean if any(map(str.isalnum, clean)) else ""
+
+
+def units(text: str) -> int:
+    """The length as many services count it, where a letter outside the basic plane counts as two."""
+    return len(text.encode("utf-16-le", "surrogatepass")) // 2
 
 
 def has_words(name: str, wanted: str) -> bool:
@@ -51,7 +63,7 @@ def fit(sentences: list[str], longest: int = MAX_CHARS) -> str:
     """As many whole sentences as the length allows, always including the first."""
     text = sentences[0]
     for extra in sentences[1:]:
-        if len(f"{text} {extra}") > longest:
+        if units(f"{text} {extra}") > longest:
             break
         text = f"{text} {extra}"
     return text

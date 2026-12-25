@@ -1,15 +1,17 @@
-"""Hearing the week: munim ji's story first, and the plain summary whenever that does not work."""
-import base64
+"""Hearing the week: the text at once, and its sound in a second request."""
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import pytest
 
-from app import guard
+from app.config import Settings
 from app.main import create_app
 from app.metered import CallsUsedUp
 from app.rules import today_india
 from app.sarvam import SarvamUnavailable
+from app.story import shown
 from tests.calls import code, join, usage
 from tests.fakes import FakeSarvam
 
@@ -25,15 +27,30 @@ class FakePerformer:
         return b"story"
 
 
-def spend(client, amount, item="chai", request=None, day=None):
+class SlowPerformer(FakePerformer):
+    """Holds every story until released."""
+
+    def __init__(self):
+        super().__init__()
+        self.entered, self.gate = threading.Semaphore(0), threading.Event()
+
+    def perform(self, text, language):
+        self.entered.release()
+        assert self.gate.wait(5), "never released"
+        return super().perform(text, language)
+
+
+def spend(client, amount, item="chai", request=None):
     sent = {"item": item, "amount": amount, "category": "chai_snacks", "request_id": request or f"{item}{amount}"}
-    response = client.post("/api/entries", json={**sent, **({"date": day.isoformat()} if day else {})})
-    assert response.status_code == 200
-    return response.json()["data"]["changes"][0]["after"]["id"]
+    assert client.post("/api/entries", json=sent).status_code == 200
 
 
-def hear(client):
+def read(client):
     return client.post("/api/summary").json()["data"]
+
+
+def listen(client):
+    return client.post("/api/summary/audio")
 
 
 @pytest.fixture
@@ -46,108 +63,165 @@ def visit(make):
     return build
 
 
-def sound(data):
-    return base64.b64decode(data["audio"])
+def test_the_text_comes_at_once_and_costs_nothing(visit):
+    performer, sarvam = FakePerformer(), FakeSarvam()
+    client = visit(performer, sarvam, summaries_per_day=0)
+    spend(client, 340)
+    data = read(client)
+    assert data.keys() == {"text", "story"} and data["story"] is True
+    assert "340" in data["text"] and not set("<>[]") & set(data["text"])
+    assert performer.told == sarvam.spoken == [] and usage(client, "summary") == usage(client, "sarvam") == 0
 
 
-def test_the_story_is_told_and_shown_without_its_tags(visit):
+def test_the_sound_is_the_story_on_the_screen(visit):
     performer, sarvam = FakePerformer(), FakeSarvam()
     client = visit(performer, sarvam)
     spend(client, 340)
-    data = hear(client)
-    assert data.keys() == {"text", "audio", "story"}
-    assert (data["story"], sound(data), sarvam.spoken) == (True, b"story", [])
+    text = read(client)["text"]
+    reply = listen(client)
+    assert (reply.content, reply.headers["content-type"], sarvam.spoken) == (b"story", "audio/mpeg", [])
     (told, language), = performer.told
-    assert language == "hi-IN" and "<" in told and "340" in data["text"]
-    assert not set("<>[]") & set(data["text"])
+    assert language == "hi-IN" and "<" in told
+    assert shown(told) == text
 
 
-def test_hearing_it_again_is_free_and_the_same(visit):
+def test_hearing_it_again_is_free(visit):
     performer = FakePerformer()
     client = visit(performer)
     spend(client, 340)
-    assert hear(client) == hear(client) == hear(client)
+    texts = []
+    for _ in range(3):
+        texts.append(read(client))
+        assert listen(client).content == b"story"
+    assert texts[0] == texts[1] == texts[2]
     assert len(performer.told) == 1 == usage(client, "story") == usage(client, "summary")
-    # Still there when the story voice is gone.
-    client.app.state.performer = None
-    assert hear(client)["story"] is True
 
 
-def test_without_the_story_voice_the_plain_summary_is_spoken(visit):
+def test_an_expense_added_later_changes_both(visit):
+    performer = FakePerformer()
+    client = visit(performer)
+    spend(client, 340)
+    read(client), listen(client)
+    spend(client, 500)
+    # The sound still belongs to the text that was last shown.
+    assert listen(client).content == b"story" and len(performer.told) == 1
+    assert "840" in read(client)["text"]
+    listen(client)
+    assert "840" in performer.told[1][0]
+
+
+@pytest.mark.parametrize("performer", [
+    FakePerformer(SarvamUnavailable("slow")), FakePerformer(CallsUsedUp("calls")), FakePerformer(ready=False)])
+def test_when_the_story_voice_fails_the_usual_voice_reads_the_same_story(visit, performer):
+    sarvam = FakeSarvam()
+    client = visit(performer, sarvam)
+    spend(client, 340)
+    data = read(client)
+    assert data["story"] is True and listen(client).content == b"mp3"
+    assert sarvam.spoken == [(data["text"], "hi-IN")]
+    assert listen(client).content == b"mp3" and len(sarvam.spoken) == 1
+    assert usage(client, "story") == performer.ready
+
+
+def test_without_the_setting_the_plain_summary_is_read(visit):
     sarvam = FakeSarvam()
     client = visit(None, sarvam)
     spend(client, 340)
-    data = hear(client)
-    assert (data["story"], sound(data), data["text"]) == (False, b"mp3", sarvam.spoken[0][0])
-    assert usage(client, "story") == 0
+    data = read(client)
+    assert data["story"] is False and listen(client).content == b"mp3"
+    assert sarvam.spoken == [(data["text"], "hi-IN")]
 
 
-@pytest.mark.parametrize("error", [SarvamUnavailable("slow"), CallsUsedUp("calls")])
-def test_any_failure_gives_the_plain_summary(visit, error):
-    performer, sarvam = FakePerformer(error), FakeSarvam()
-    client = visit(performer, sarvam)
-    spend(client, 340)
-    data = hear(client)
-    assert (data["story"], sound(data), len(sarvam.spoken)) == (False, b"mp3", 1)
-    # Heard again at once, without a second wait.
-    assert hear(client) == data
-    assert (len(performer.told), len(sarvam.spoken)) == (1, 1)
-
-
-def test_the_next_day_the_story_is_tried_again(visit, monkeypatch):
-    performer = FakePerformer(SarvamUnavailable("slow"))
-    client = visit(performer)
-    monday = today_india() - timedelta(today_india().weekday())
-    tuesday = guard.arrival().replace(year=monday.year, month=monday.month, day=monday.day) + timedelta(1)
-    monkeypatch.setattr(guard, "arrival", lambda: tuesday)
-    spend(client, 340, day=monday)
-    assert hear(client)["story"] is False
-    performer.error = None
-    monkeypatch.setattr(guard, "arrival", lambda: tuesday + timedelta(1))
-    assert hear(client)["story"] is True
-
-
-def test_nobody_waits_while_the_story_voice_rests(visit):
-    performer = FakePerformer(ready=False)
-    client = visit(performer)
-    spend(client, 340)
-    assert hear(client)["story"] is False
-    assert performer.told == [] and usage(client, "story") == 0
-
-
-def test_a_silent_plain_summary_still_shows_and_is_not_kept(visit):
+def test_when_no_voice_works_the_text_stays_and_the_sound_can_be_asked_for_again(visit):
     sarvam = FakeSarvam(fail=True)
-    performer = FakePerformer(SarvamUnavailable("down"))
-    client = visit(performer, sarvam)
+    client = visit(FakePerformer(SarvamUnavailable("down")), sarvam)
     spend(client, 340)
-    data = hear(client)
-    assert (data["story"], data["audio"]) == (False, None) and "340" in data["text"]
-    performer.error = None
-    assert hear(client)["story"] is True
+    data = read(client)
+    assert code(listen(client), 503) == "unavailable" and read(client) == data
+    sarvam.fail = False
+    assert listen(client).content == b"mp3"
 
 
-def test_stories_have_their_own_limit_a_day(visit):
+def test_there_is_no_sound_before_a_text_or_for_another_language(visit):
+    client = visit(FakePerformer())
+    assert code(listen(client), 404) == "not_found"
+    assert read(client) is None
+    spend(client, 340)
+    read(client)
+    join(client, "ta-IN")
+    assert code(listen(client), 404) == "not_found"
+    read(client)
+    assert listen(client).status_code == 200
+
+
+def test_two_taps_do_not_make_two_clips(visit):
+    performer = SlowPerformer()
+    client = visit(performer)
+    spend(client, 340)
+    text = read(client)
+    with client, ThreadPoolExecutor(1) as pool:
+        first = pool.submit(listen, client)
+        assert performer.entered.acquire(timeout=5)
+        assert code(listen(client), 409) == "busy"
+        # The text never waits for the sound.
+        assert read(client) == text
+        performer.gate.set()
+        assert first.result().content == b"story"
+    assert listen(client).content == b"story" and len(performer.told) == 1
+
+
+def test_a_tap_that_just_missed_the_first_clip_gets_it_too(visit, monkeypatch):
     performer = FakePerformer()
     client = visit(performer)
-    told = []
+    spend(client, 340)
+    read(client)
+    store, looks = client.app.state.store, []
+    saved_summary = store.saved_summary
+
+    def first_look_is_too_early(*args):
+        looks.append(args)
+        found = saved_summary(*args)
+        return (found[0], b"") if len(looks) == 1 else found
+
+    listen(client)
+    monkeypatch.setattr(store, "saved_summary", first_look_is_too_early)
+    assert listen(client).content == b"story" and len(performer.told) == 1
+
+
+def test_a_clip_finished_too_late_does_not_replace_the_new_text(visit):
+    performer = SlowPerformer()
+    client = visit(performer)
+    spend(client, 340)
+    read(client)
+    with client, ThreadPoolExecutor(1) as pool:
+        first = pool.submit(listen, client)
+        assert performer.entered.acquire(timeout=5)
+        spend(client, 500)
+        assert "840" in read(client)["text"]
+        performer.gate.set()
+        assert first.result().status_code == 200
+    listen(client)
+    assert "840" in performer.told[-1][0] and len(performer.told) == 2
+
+
+def test_after_three_stories_in_a_day_the_usual_voice_reads_them(visit):
+    performer, sarvam = FakePerformer(), FakeSarvam()
+    client = visit(performer, sarvam)
+    heard = []
     for amount in (300, 400, 500, 600):
         spend(client, amount)
-        told.append(hear(client)["story"])
-    assert told == [True, True, True, False] and len(performer.told) == 3
+        assert read(client)["story"] is True
+        heard.append(listen(client).content)
+    assert heard == [b"story"] * 3 + [b"mp3"] and len(performer.told) == 3
 
 
-def test_the_limit_on_summaries_holds_for_stories_too(visit):
+def test_the_limit_on_summaries_is_on_the_sound(visit):
     client = visit(FakePerformer(), summaries_per_day=1)
     spend(client, 300)
-    hear(client)
+    read(client), listen(client)
     spend(client, 400)
-    assert code(client.post("/api/summary"), 429) == "limit"
-
-
-def test_an_empty_week_has_no_story(visit):
-    performer = FakePerformer()
-    client = visit(performer)
-    assert hear(client) is None and performer.told == []
+    assert "700" in read(client)["text"]
+    assert code(listen(client), 429) == "limit"
 
 
 def test_names_cannot_add_tags(visit):
@@ -155,13 +229,21 @@ def test_names_cannot_add_tags(visit):
     client = visit(performer)
     for number in range(3):
         spend(client, 100, item="[CRY]<shout>chai", request=f"r{number}")
-    data = hear(client)
+    data = read(client)
+    listen(client)
     told = performer.told[0][0]
     assert "[CRY]" not in told and "<shout>" not in told and "CRY shout chai" in data["text"]
 
 
+def test_someone_back_after_a_gap_is_known(visit):
+    client = visit(FakePerformer())
+    old = {"item": "x", "amount": 5, "category": "fuel", "date": (today_india() - timedelta(30)).isoformat()}
+    assert client.post("/api/entries", json={**old, "request_id": "old"}).status_code == 200
+    spend(client, 340)
+    assert "कोरा है" in read(client)["text"]
+
+
 def test_the_app_starts_with_and_without_a_story_voice(store):
-    from app.config import Settings
     performer = FakePerformer()
     assert create_app(Settings(), store, FakeSarvam(), performer).state.performer is performer
     assert create_app(Settings(), store, FakeSarvam()).state.performer is None
@@ -170,7 +252,7 @@ def test_the_app_starts_with_and_without_a_story_voice(store):
 def test_stories_are_private(visit):
     mine = visit(FakePerformer())
     spend(mine, 340)
-    hear(mine)
+    read(mine), listen(mine)
     theirs = visit(FakePerformer())
-    assert hear(theirs) is None
+    assert read(theirs) is None and code(listen(theirs), 404) == "not_found"
     assert "340" not in json.dumps(theirs.get("/api/week").json())

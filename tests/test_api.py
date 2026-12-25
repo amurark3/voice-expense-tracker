@@ -99,23 +99,26 @@ def test_summary_is_reused_until_entries_change(make):
     entry = record(client).json()["data"]["changes"][0]["after"]
     first = client.post("/api/summary").json()["data"]
     assert client.post("/api/summary").json()["data"] == first
+    assert [client.post("/api/summary/audio").content for _ in range(2)] == [b"mp3"] * 2
     assert len(sarvam.spoken) == 1
     client.patch(f"/api/entries/{entry['id']}", json={"amount": 70, "request_id": "m"})
     assert "70" in client.post("/api/summary").json()["data"]["text"]
+    assert client.post("/api/summary/audio").status_code == 200
     client.patch(f"/api/entries/{entry['id']}", json={"amount": 80, "request_id": "n"})
-    assert client.post("/api/summary").status_code == 429
+    assert "80" in client.post("/api/summary").json()["data"]["text"]
+    assert client.post("/api/summary/audio").status_code == 429
 
 
-def test_summary_without_a_voice_is_shown_but_not_kept(make):
+def test_summary_without_a_voice_is_still_shown(make):
     sarvam = FakeSarvam(replies=[done(CHAI)])
     client = make(sarvam)
     join(client)
     record(client)
     sarvam.fail = True
     silent = client.post("/api/summary").json()["data"]
-    assert "40" in silent["text"] and silent["audio"] is None
+    assert "40" in silent["text"] and client.post("/api/summary/audio").status_code == 503
     sarvam.fail = False
-    assert client.post("/api/summary").json()["data"] == {**silent, "audio": "bXAz"}
+    assert client.post("/api/summary/audio").content == b"mp3"
 
 
 TODAY = looking(today_india().isoformat(), today_india().isoformat())

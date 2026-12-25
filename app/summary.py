@@ -12,7 +12,7 @@ from app.wording import fit, money, plain, sentence
 FREQUENT = 3
 # Suggesting to cut medicine, school or savings would be bad advice, so only these are considered.
 CAN_CUT = {"chai_snacks", "eating_out", "local_travel", "clothes_shopping", "personal_care", "entertainment"}
-# In a week with anything else, such as medicine, a wedding or a name the user made up, nobody jokes about the total.
+# In a week with anything else, such as medicine, a wedding or a name the user made up, he is only kind.
 EVERYDAY = CAN_CUT | {"groceries", "vegetables_fruit", "milk_dairy", "fuel", "recharge_internet", "home_items"}
 
 
@@ -23,7 +23,10 @@ class Facts:
     change: str | None
     top_category: str
     top_amount: str
+    purchases: int
     everyday: bool
+    last_week_everyday: bool = True
+    returning: bool = False  # has older entries than last week's
     repeat_item: str | None = None
     repeat_count: int = 0
     repeat_total: str | None = None
@@ -58,6 +61,10 @@ def _suggestion(entries: list[Entry]) -> dict:
             "repeat_category": often[0].category}
 
 
+def _everyday(entries: list[Entry]) -> bool:
+    return all(e.category in EVERYDAY for e in entries)
+
+
 def week_facts(entries: list[Entry], today: date) -> Facts | None:
     """Monday to today, against the same weekdays of last week."""
     start, week = week_start(today), timedelta(7)
@@ -71,7 +78,9 @@ def week_facts(entries: list[Entry], today: date) -> Facts | None:
         last_week=money(before) if before else None,
         change=money(abs(_paise(current) - before)) if before else None,
         top_category=top[0].category, top_amount=money(_paise(top)),
-        everyday=all(e.category in EVERYDAY for e in current), **_suggestion(current))
+        purchases=len(current), everyday=_everyday(current),
+        last_week_everyday=_everyday([e for e in entries if start - week <= e.day < start]),
+        returning=any(e.day < start - week for e in entries), **_suggestion(current))
 
 
 def _change(facts: Facts, words: dict[str, str]) -> list[str]:

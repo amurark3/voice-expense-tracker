@@ -13,7 +13,7 @@ from sarvamai import SarvamAI
 from app.config import Settings, load_settings
 from app.i18n import LANGUAGES
 from app.metered import CallsUsedUp
-from app.performer import REST_SECONDS, SECONDS, VOICES, Performer, connect
+from app.performer import REST_SECONDS, SECONDS, SLOW_REST_SECONDS, VOICES, Performer, connect
 from app.sarvam import SPEAK_SECONDS, SarvamUnavailable
 from app.store import Store
 
@@ -70,7 +70,7 @@ def test_every_language_has_a_voice():
 
 
 def test_the_page_does_not_give_up_before_the_plain_voice_has_had_its_turn():
-    assert SECONDS + SPEAK_SECONDS < PAGE_WAITS
+    assert SECONDS == 20 and SECONDS + SPEAK_SECONDS < PAGE_WAITS
 
 
 def test_it_counts_against_the_ceiling_of_all_requests(store):
@@ -82,7 +82,7 @@ def test_it_counts_against_the_ceiling_of_all_requests(store):
     assert len(client.calls) == 2
 
 
-@pytest.mark.parametrize("status", [401, 403, 404, 422])
+@pytest.mark.parametrize("status", [401, 403, 404])
 def test_after_a_refusal_it_rests_for_an_hour(store, status):
     client, clock = Client(error=Refused(status)), Clock()
     voice = performer(store, client, clock=clock)
@@ -97,9 +97,42 @@ def test_after_a_refusal_it_rests_for_an_hour(store, status):
     assert voice.ready and voice.perform("a", "hi-IN") == b"mp3"
 
 
-@pytest.mark.parametrize("error", [Refused(400), Refused(429), Refused(503), httpx.ReadTimeout("slow"), KeyError()])
+@pytest.mark.parametrize("error", [Refused(400), Refused(422), Refused(429), Refused(503), httpx.ReadTimeout("slow"), KeyError()])
 def test_other_failures_do_not_stop_the_next_try(store, error):
     voice = performer(store, Client(error=error))
+    with pytest.raises(SarvamUnavailable):
+        voice.perform("a", "hi-IN")
+    assert voice.ready
+
+
+SLOW = (httpx.ReadTimeout("slow"), Refused(504))
+
+
+@pytest.mark.parametrize("errors,ready", [
+    (SLOW[:1], True), (SLOW, False), ((SLOW[0], None, SLOW[1]), True), ((SLOW[0], Refused(400), SLOW[1]), True)])
+def test_two_timeouts_in_a_row_make_it_rest_for_ten_minutes(store, errors, ready):
+    client, clock = Client(), Clock()
+    voice = performer(store, client, clock=clock)
+    for error in errors:
+        client.error = error
+        if error is None:
+            voice.perform("a", "hi-IN")
+            continue
+        with pytest.raises(SarvamUnavailable):
+            voice.perform("a", "hi-IN")
+    assert voice.ready is ready
+    clock.now += SLOW_REST_SECONDS
+    assert SLOW_REST_SECONDS == 600 and voice.ready
+
+
+def test_after_a_rest_one_slow_answer_is_only_one_again(store):
+    clock = Clock()
+    voice = performer(store, Client(error=SLOW[0]), clock=clock)
+    for ready in (True, False):
+        with pytest.raises(SarvamUnavailable):
+            voice.perform("a", "hi-IN")
+        assert voice.ready is ready
+    clock.now += SLOW_REST_SECONDS
     with pytest.raises(SarvamUnavailable):
         voice.perform("a", "hi-IN")
     assert voice.ready
@@ -162,7 +195,7 @@ def test_the_installed_sdk_passes_on_a_model_it_does_not_know(store):
                                          "speaker": VOICES["hi-IN"], "output_audio_codec": "mp3"}, SECONDS)]
 
 
-@pytest.mark.parametrize("status,ready", [(422, False), (403, False), (400, True), (503, True), (429, True)])
+@pytest.mark.parametrize("status,ready", [(401, False), (403, False), (404, False), (422, True), (400, True), (503, True), (429, True)])
 def test_the_installed_sdk_reports_refusals_once_and_does_not_retry(store, status, ready):
     sent = []
 

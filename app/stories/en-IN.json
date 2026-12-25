@@ -10,7 +10,7 @@
     "<happy>Ah, there you are! [LAUGH]</happy> I was just adding up your page.",
     "<happy>Namaste, namaste!</happy> My glasses... ah, yes, here is your page."
   ],
-  "greeting_hard": [
+  "greeting_gentle": [
     "Come, sit with munim ji for a minute. We will look at the book together.",
     "Namaste. Sit comfortably, let me hold the book."
   ],
@@ -20,18 +20,14 @@
     "I added it twice. This week, {total} rupees."
   ],
   "compare_less": [
-    "<happy>{amount} rupees less than by this day last week! [LAUGH] Even my pen got a holiday.</happy>",
-    "<happy>Shabash! {amount} rupees less than by this day last week.</happy>",
-    "<happy>Wah, wah! [LAUGH] {amount} rupees less than by this day last week.</happy> This old heart is pleased."
+    "<happy>{amount} rupees less than this time last week! [LAUGH] Even my pen got a holiday.</happy>",
+    "<happy>Shabash! {amount} rupees less than this time last week.</happy>",
+    "<happy>Wah, wah! [LAUGH] {amount} rupees less than this time last week.</happy> This old heart is pleased."
   ],
   "compare_more": [
-    "[SIGH] {amount} rupees more than by this day last week. Even my pen is tired.",
-    "<confused>Hm? Did I add that wrong?</confused> No, it's right. {amount} rupees more than by this day last week.",
-    "<fear>Arre baap re!</fear> {amount} rupees more than by this day last week. Never mind, this book has seen worse."
-  ],
-  "compare_hard": [
-    "{amount} rupees more than by this day last week. Some weeks are like that. Don't lose heart.",
-    "{amount} rupees more than by this day last week. What had to be done had to be done."
+    "[SIGH] {amount} rupees more than this time last week. Even my pen is tired.",
+    "<confused>Hm? Did I add that wrong?</confused> No, it's right. {amount} rupees more than this time last week.",
+    "<fear>Arre baap re!</fear> {amount} rupees more than this time last week. Never mind, this book has seen worse."
   ],
   "compare_same": [
     "<happy>By this day last week it was about the same.</happy> Steady as a clock.",
@@ -40,15 +36,36 @@
   "compare_first": [
     "<happy>A new book, a new page!</happy> By this day last week nothing was written. We begin today.",
     "<happy>The first ink on a clean page!</happy> By this day last week nothing was written. Next week, we compare.",
-    "By this day last week the page was blank. From now on, munim ji is watching."
+    "By this day last week the page was blank. From now on, you speak and I write."
   ],
   "compare_tiny": [
     "<happy>What a light little page!</happy> The ink is not even dry.",
-    "<happy>My pen has only just woken up.</happy> A small account keeps munim ji young!"
+    "<happy>My pen has only just woken up.</happy> A small account keeps munim ji young!",
+    "<happy>I finished your account before my chai went cold! [LAUGH]</happy>"
+  ],
+  "compare_less_gentle": [
+    "{amount} rupees less than this time last week.",
+    "{amount} rupees less than this time last week. I have written it all down with care."
+  ],
+  "compare_more_gentle": [
+    "{amount} rupees more than this time last week. Some weeks are like that. Don't lose heart.",
+    "{amount} rupees more than this time last week. What had to be done had to be done."
+  ],
+  "compare_same_gentle": [
+    "By this day last week it was about the same.",
+    "By this day last week the total was about the same."
+  ],
+  "compare_first_gentle": [
+    "By this day last week nothing was written.",
+    "By this day last week the page was blank. From now on, you speak and I write."
+  ],
+  "compare_tiny_gentle": [
+    "I have written it all down with care.",
+    "It is all in the book."
   ],
   "notice_repeat": [
     "<sad>[SIGH] And then... {item}.</sad> {count} times in my book, {total} rupees in all.",
-    "One name made me smile: {item}. [SIGH] {count} times! [LAUGH] {total} rupees, just for that.",
+    "One name made me smile: {item}. {count} times! [LAUGH] {total} rupees, just for that.",
     "[SIGH] I turn the page, {item}. Again, {item}! {count} times, {total} rupees in all."
   ],
   "notice_top": [
@@ -59,6 +76,10 @@
     "All of it went to one place: {category}.",
     "There is just one name on the page: {category}."
   ],
+  "notice_all_gentle": [
+    "It was for this: {category}.",
+    "In the book it is under: {category}."
+  ],
   "advice_repeat": [
     "One less next week, and about {amount} rupees stay with you.",
     "<happy>Enjoy it, of course!</happy> But one less next week saves about {amount} rupees."
@@ -68,24 +89,28 @@
     "A little less there, a little more in the piggy bank."
   ],
   "advice_category": [
-    "If you want to save a little, begin here: {category}.",
-    "A small word from an old man. Go a little slower here: {category}."
+    "If you want to save a little, spend less here: {category}.",
+    "A small word from an old man. Spend a little less here: {category}."
   ],
   "advice_kind": [
     "Tell me each expense the same day. Money that is counted stays longer.",
     "Put a little aside first, then spend. Drop by drop, the pot fills.",
     "Just keep telling me like this. A written account never quarrels."
   ],
-  "advice_hard": [
+  "advice_tiny": [
+    "Tell me tomorrow's too. An empty page makes this old man lonely.",
+    "Just keep telling me like this. A written account never quarrels."
+  ],
+  "advice_gentle": [
     "Look after yourself and your people. Munim ji will look after the book.",
-    "Don't count your worries today. Leave the counting to me."
+    "Don't worry about the account today. Leave that to me."
   ],
   "closing": [
     "<whisper>And don't worry, what is in this book stays between us.</whisper>",
     "<happy>Now, a cup of chai for munim ji! [LAUGH]</happy> And yes, write that down too.",
     "<happy>Come again soon!</happy> I will keep the book open."
   ],
-  "closing_hard": [
+  "closing_gentle": [
     "Come whenever you like, I am sitting right here.",
     "Be at ease. Next week we open a new page."
   ]

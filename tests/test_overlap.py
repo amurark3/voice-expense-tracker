@@ -90,7 +90,8 @@ def test_sarvam_calls_have_a_hard_daily_ceiling(make):
     assert (len(sarvam.listened), len(sarvam.asked)) == (1, 1)
     assert client.patch("/api/entries/1", json={"amount": 5, "request_id": "m"}).status_code == 200
     assert week(client)["total"] == 5
-    assert client.post("/api/summary").json()["data"]["audio"] is None
+    assert client.post("/api/summary").status_code == 200
+    assert code(client.post("/api/summary/audio"), 429) == "limit"
 
 
 def test_parallel_requests_cannot_pass_a_limit(make):
@@ -159,13 +160,14 @@ def test_conversations_and_audio_are_private(make):
     mine = make(FakeSarvam(replies=[done(CHAI, lookup=looking(today, today)), ask("Kitna?")]))
     join(mine)
     write(mine)
-    mine.post("/api/summary")
+    mine.post("/api/summary"), mine.post("/api/summary/audio")
     write(mine, "petrol", "t2")
     theirs = make()
     join(theirs)
     assert week(theirs)["question"] is None and week(theirs)["customs"] == []
     assert code(theirs.post("/api/speech"), 404) == "not_found"
     assert theirs.post("/api/summary").json()["data"] is None
+    assert code(theirs.post("/api/summary/audio"), 404) == "not_found"
     theirs.delete("/api/talk")
     assert week(mine)["question"] == "Kitna?"
 

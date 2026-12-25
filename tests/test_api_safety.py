@@ -223,7 +223,8 @@ def test_needs_a_visitor_everywhere(make):
     client = make()
     calls = [write(client), client.patch("/api/entries/1", json={"amount": 1, "request_id": "a"}),
              client.delete("/api/entries/1?request_id=a"), client.post("/api/batches/1/undo"),
-             client.delete("/api/talk"), client.post("/api/speech"), client.post("/api/summary")]
+             client.delete("/api/talk"), client.post("/api/speech"), client.post("/api/summary"),
+             client.post("/api/summary/audio")]
     assert {code(response, 401) for response in calls} == {"no_visitor"}
 
 
