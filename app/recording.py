@@ -57,14 +57,14 @@ def _remember(store, list_id: int, request_id: str, now: datetime, result: Resul
     return result
 
 
-def _finish(store, list_id: int, understood: Understood, language: str, request_id: str, today) -> Result:
+def _finish(store, sarvam, list_id: int, understood: Understood, language: str, request_id: str, today) -> Result:
     result = Result("answered")
     # Saved first, so that the answer counts what was just said.
     if understood.actions:
         batch_id, changes = store.apply(list_id, understood.actions, request_id)
         result = Result("saved", batch_id=batch_id, changes=tuple(changes))
     if understood.lookup:
-        result = replace(result, answer=answer(store, list_id, understood.lookup, language, today))
+        result = replace(result, answer=answer(sarvam, store, list_id, understood.lookup, language, today))
     return result
 
 
@@ -78,7 +78,7 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
     understood = interpret(sarvam, text, language, store.entries(list_id, today - REACH, MAX_ENTRIES),
                            store.customs(list_id), store.learned(list_id), earlier, today)
     if understood.question is None:
-        result = _finish(store, list_id, understood, language, request_id, today)
+        result = _finish(store, sarvam, list_id, understood, language, request_id, today)
         return _remember(store, list_id, request_id, now, replace(result, transcript=text))
     if asked >= MAX_QUESTIONS:
         return _remember(store, list_id, request_id, now, Result("gave_up", transcript=text))
