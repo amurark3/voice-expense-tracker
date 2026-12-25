@@ -152,6 +152,14 @@ class Store:
                               (list_id, since.isoformat(), limit)).fetchall()
         return [_entry(r) for r in rows]
 
+    def entries_between(self, list_id: int, start: date, end: date) -> list[Entry]:
+        """Every entry in the range, both ends included."""
+        with self._db() as db:
+            rows = db.execute("SELECT * FROM entries WHERE list_id=? AND day BETWEEN ? AND ?"
+                              " ORDER BY day DESC, id DESC",
+                              (list_id, start.isoformat(), end.isoformat())).fetchall()
+        return [_entry(r) for r in rows]
+
     def customs(self, list_id: int) -> list[str]:
         with self._db() as db:
             rows = db.execute("SELECT category FROM entries WHERE list_id=? GROUP BY category"

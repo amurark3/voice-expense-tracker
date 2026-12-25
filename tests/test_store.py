@@ -188,3 +188,14 @@ def test_echoed_category_keeps_the_users_choice(store, category):
     after = store.entries(mine, DAY)[0]
     assert (after.by_user, after.chosen) == (True, chosen.chosen)
     assert store.learned(mine) == {"auto": category}
+
+
+def test_range_covers_both_ends_and_one_list_only(store):
+    _, mine = store.create_visitor("hi-IN")
+    _, other = store.create_visitor("hi-IN")
+    days = [DAY.replace(day=d) for d in (1, 2, 5, 6)]
+    store.apply(mine, [add(str(d.day), day=d) for d in days], "r1")
+    store.apply(other, [add("theirs", day=days[1])], "r1")
+    assert [e.item for e in store.entries_between(mine, days[1], days[2])] == ["5", "2"]
+    store.apply(mine, [add(day=days[0]) for _ in range(600)], "r2")
+    assert len(store.entries_between(mine, days[0], days[0])) == 601
