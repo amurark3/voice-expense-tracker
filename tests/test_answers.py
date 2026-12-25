@@ -52,7 +52,7 @@ def test_one_item_is_not_called_the_biggest(store, mine):
 
 def test_item_match_ignores_case_and_finds_part_of_a_name(store, mine):
     text = ask_about(store, mine, date(2026, 12, 21), TODAY, item="auto")
-    assert text == "This week you spent 740 rupees on auto. That's 3 times in all. I counted auto toy, Auto to station."
+    assert text == "This week you spent 740 rupees on auto. That's 3 times in all. That includes auto toy, Auto to station."
 
 
 def test_category_and_item_combine(store, mine):
@@ -176,7 +176,7 @@ def egg_numbers(store, eggs, *names):
 def test_other_forms_of_an_item_are_counted_and_named(store, eggs):
     chosen = egg_numbers(store, eggs, "eggs", "Eggs tray")
     text = ask_about(store, eggs, TODAY, TODAY, item="egg", sarvam=FakeSarvam(replies=[same(*chosen)]))
-    assert text == "Today you spent 220 rupees on egg. That's 3 times in all. I counted Eggs tray, eggs."
+    assert text == "Today you spent 220 rupees on egg. That's 3 times in all. That includes Eggs tray, eggs."
 
 
 def test_packs_of_a_chosen_name_count_without_being_chosen(store, eggs):
@@ -188,7 +188,7 @@ def test_packs_of_a_chosen_name_count_without_being_chosen(store, eggs):
 def test_names_are_said_even_when_the_check_failed(store, eggs):
     store.apply(eggs, [spent("egg roll", 90)], "roll")
     assert ask_about(store, eggs, TODAY, TODAY, item="egg") == (
-        "Today you spent 100 rupees on egg. That's 2 times in all. I counted egg roll.")
+        "Today you spent 100 rupees on egg. That's 2 times in all. That includes egg roll.")
 
 
 def test_the_costliest_three_are_said_and_the_asked_word_is_not(store):
@@ -196,7 +196,7 @@ def test_the_costliest_three_are_said_and_the_asked_word_is_not(store):
     rides = [("auto", 900), ("auto home", 90), ("auto toy", 350), ("auto rent", 200), ("auto wash", 100)]
     store.apply(mine, [spent(name, rupees) for name, rupees in rides], "rides")
     assert ask_about(store, mine, TODAY, TODAY, item="Auto").endswith(
-        "I counted auto toy, auto rent, auto wash and others.")
+        "That includes auto toy, auto rent, auto wash and others.")
 
 
 def test_invented_numbers_are_ignored(store, eggs):
