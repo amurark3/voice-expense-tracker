@@ -1,0 +1,144 @@
+// Draws the month: the cover with its columns, the chosen day, the split between categories and the expenses.
+import { categoryBar, createDayChart } from './chart.js';
+import { button, byId, el } from './dom.js';
+import { categoryName, dayName, rupees } from './format.js';
+import { fill, t } from './i18n.js';
+import { columns, comparison, isCut, shares, shiftDay } from './sums.js';
+import { day as daySection, LONG_AMOUNT, row } from './week.js';
+
+const TOP = 6;
+const inPage = (name) => byId(`month-${name}`);
+
+export function monthName(month) {
+  const [year, number] = month.split('-').map(Number);
+  return fill('month_year', { month: t(`month_${number}`), year });
+}
+
+/** actions: choose({ day, category }), showAll(open), add(day), openEntry(entry), retry() */
+export function createMonthPage(actions) {
+  const drawDays = createDayChart(inPage('days'), (day) => actions.choose({ day }));
+
+  function drawCover(found, { day }) {
+    const total = inPage('total');
+    total.textContent = rupees(found.total);
+    total.style.setProperty('--digits', total.textContent.length);
+    const than = comparison(found);
+    inPage('than').textContent = than ? fill(than.key, { amount: rupees(than.amount) }) : '';
+    drawDays(columns(found), day, found.today);
+  }
+
+  function cutNote(entries, amount) {
+    return isCut(entries, amount) ? el('p', { class: 'month-note' }, t('older_not_listed')) : null;
+  }
+
+  const stepTo = (day, picture, label, possible) => {
+    const node = button({ label: t(label), picture, className: 'icon-button', key: label, hideLabel: true, onClick: () => actions.choose({ day }) });
+    node.disabled = !possible;
+    return node;
+  };
+
+  function drawDay(found, { day }) {
+    if (!day) return [];
+    const entries = found.entries.filter((entry) => entry.date === day);
+    const amount = found.days.find((one) => one.date === day)?.amount ?? 0;
+    const [before, after] = [shiftDay(day, -1), shiftDay(day, 1)];
+    return [
+      el('div', { class: 'day-turn' },
+        stepTo(before, 'left', 'previous_day', before.startsWith(found.month)),
+        el('h2', { 'aria-live': 'polite' }, el('span', {}, dayName(day, found.today)), ' ', el('span', { class: 'amount' }, rupees(amount))),
+        stepTo(after, 'right', 'next_day', after.startsWith(found.month) && after <= found.today)),
+      el('div', { class: 'month-actions' },
+        button({ label: t('add_on_day'), picture: 'plus', className: 'button primary', key: 'add', onClick: () => actions.add(day) }),
+        button({ label: t('whole_month'), key: 'whole', onClick: () => actions.choose({}) })),
+      entries.length ? el('ul', { class: 'pages filled' }, ...entries.map((entry) => row(entry, actions.openEntry)))
+        : amount ? null : el('p', { class: 'month-note' }, t('nothing_on_day')),
+      cutNote(entries, amount),
+    ];
+  }
+
+  function drawSplit(found, { category, all }) {
+    if (!found.categories.length) return [];
+    const every = shares(found.categories, found.total);
+    const isDeep = every.findIndex((share) => share.category === category) >= TOP;
+    const open = all || isDeep;
+    const rows = open ? every : every.slice(0, TOP);
+    const more = every.length > TOP && !isDeep ? button({
+      label: open ? t('show_fewer') : fill('show_all', { count: every.length }),
+      picture: open ? 'fewer' : 'more', className: 'button quiet', key: 'all', onClick: () => actions.showAll(!open),
+    }) : null;
+    more?.setAttribute('aria-expanded', String(open));
+    return [el('h2', {}, t('by_category')),
+      el('ul', { class: 'split' }, ...rows.map((share) => categoryBar(share, category, (one) => actions.choose({ category: one })))), more];
+  }
+
+  function drawList(found, { day, category }) {
+    if (day) return [];
+    if (!found.entries.length) {
+      return [el('p', { class: 'month-note' }, t(found.month === found.last ? 'nothing_this_month' : 'nothing_that_month'))];
+    }
+    const listed = category ? found.entries.filter((entry) => entry.category === category) : found.entries;
+    const amount = category ? found.categories.find((one) => one.category === category).amount : found.total;
+    const daily = new Map(found.days.map((one) => [one.date, one.amount]));
+    const dates = [...new Set(listed.map((entry) => entry.date))];
+    return [
+      el('div', { class: 'list-head' }, el('h2', { tabindex: '-1' }, category ? categoryName(category) : t('all_expenses')),
+        category ? button({ label: t('whole_month'), key: 'whole', onClick: () => actions.choose({}) }) : null),
+      el('div', { class: 'pages filled' }, ...dates.map((date) => daySection(
+        date, listed.filter((entry) => entry.date === date), found.today, actions.openEntry, category ? undefined : daily.get(date)))),
+      cutNote(listed, amount),
+    ];
+  }
+
+  function widen() {
+    const isLong = [...inPage('pages').querySelectorAll('.pages .amount')].some((one) => one.textContent.length > LONG_AMOUNT);
+    for (const list of inPage('pages').querySelectorAll('.pages')) list.classList.toggle('wide', isLong);
+  }
+
+  /** The list is drawn anew, so what had the focus gets it back. */
+  function keepFocus(draw) {
+    const { key, entry } = byId('month').contains(document.activeElement) ? document.activeElement.dataset : {};
+    draw();
+    if (key || entry) focusOn((node) => (key ? node.dataset.key === key : node.dataset.entry === entry));
+  }
+
+  function focusOn(isWanted) {
+    const node = [...byId('month').querySelectorAll('[data-key], [data-entry]')].find(isWanted);
+    (node?.disabled === false ? node : inPage('name')).focus({ preventScroll: true });
+  }
+
+  /** found: the month from the server. chosen: { day, category, all } */
+  function draw(found, chosen) {
+    keepFocus(() => {
+      inPage('name').textContent = monthName(found.month);
+      inPage('before').disabled = found.month <= found.first;
+      inPage('after').disabled = found.month >= found.last;
+      drawCover(found, chosen);
+      for (const [name, parts] of [['day', drawDay], ['split', drawSplit], ['list', drawList]]) {
+        const nodes = parts(found, chosen).filter(Boolean);
+        inPage(name).hidden = !nodes.length;
+        inPage(name).replaceChildren(...nodes);
+      }
+      widen();
+    });
+  }
+
+  /** Before the first month has arrived. */
+  function drawWaiting(month) {
+    inPage('name').textContent = monthName(month);
+    for (const name of ['total', 'than', 'days', 'day', 'split', 'list']) inPage(name).replaceChildren();
+    inPage('days').removeAttribute('aria-label');
+    inPage('before').disabled = true;
+    inPage('after').disabled = true;
+  }
+
+  /** note: a translation key, or null */
+  function setNote(note, canRetry = false) {
+    const words = note ? [el('p', {}, t(note))] : [];
+    inPage('status').replaceChildren(...words, ...(canRetry
+      ? [button({ label: t('retry'), picture: 'retry', onClick: actions.retry })] : []));
+  }
+
+  const setBusy = (busy) => byId('month').setAttribute('aria-busy', String(busy));
+
+  return { draw, drawWaiting, setNote, setBusy, focusEntry: (id) => focusOn((node) => node.dataset.entry === String(id)) };
+}

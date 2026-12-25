@@ -47,6 +47,7 @@ export async function whenFree(job, isWanted = () => true) {
 }
 
 export const getWeek = () => send('/week');
+export const getMonth = (month) => send(`/month?month=${month}`);
 export const setLanguage = (language) => send('/settings', { method: 'PUT', json: { language } });
 export const sendSentence = (text, id) => send('/sentences', { method: 'POST', json: { text, request_id: id } });
 export const addEntry = (fields, id) => send('/entries', { method: 'POST', json: { ...fields, request_id: id } });

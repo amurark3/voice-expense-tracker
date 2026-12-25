@@ -166,3 +166,15 @@ Settings: `DATABASE_URL` for Postgres (session pooler, port 5432) or `EXPENSES_D
 - [ ] **Step 2:** Have someone new use it without help and fix where they hesitate.
 - [ ] **Step 3:** Prepare a 60-second demo: log two expenses, correct one, answer a question, ask about yesterday, hear the week.
 - [ ] **Step 4:** Check Discord for submission details and submit before the deadline on Dec 30.
+
+### Task 11: Month view
+
+**Files:** `app/month.py`, `tests/test_month.py`, `app/static/month.js`, `monthpage.js`, `chart.js`, `sums.js`, `daychoice.js`, `month.css`, `tests/test_month_page.py`
+
+**Interfaces, produces:** `Store.month(list_id, days, before, limit) -> Month`; `GET /api/month?month=YYYY-MM` with `month`, `today`, `total`, `days`, `categories`, `entries`, `more`, `previous`, `first`, `last`.
+
+- [x] **Step 1:** Sums and entries come from one statement, on SQLite and Postgres. Bad and future months are `invalid`; another visitor's entries never appear.
+- [x] **Step 2:** The page's calculations are in `sums.js` and tested in Node.
+- [x] **Step 3:** Days, categories, entries, "Add on this day", quick dates in the form, and the way from a slip to an older month.
+- [x] **Step 4:** Checked in Chrome at 360 and 430 px, light and dark, in all 11 languages.
+- [ ] **Step 5:** A native check of the new words, and a try on real phones.

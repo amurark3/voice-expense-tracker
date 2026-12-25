@@ -1,5 +1,6 @@
 // The sheet to change, delete or add one expense by hand. None of it needs Sarvam.
 import { addEntry, deleteEntry, editEntry } from './api.js';
+import { createDayChoices } from './daychoice.js';
 import { byId, el, newId } from './dom.js';
 import { CATEGORIES, categoryName, readAmount } from './format.js';
 import { t } from './i18n.js';
@@ -13,6 +14,7 @@ export function createEntrySheet({ onDone, onFailed }) {
   let entry = null; // null while adding
   let busy = false;
   let last = { sent: null, id: null };
+  const drawDayChoices = createDayChoices(field('date'), field('days'));
 
   function fillCategories(customs, chosen) {
     const option = (value, label) => el('option', { value }, label);
@@ -23,14 +25,16 @@ export function createEntrySheet({ onDone, onFailed }) {
     field('category').value = chosen;
   }
 
-  function open(one, week) {
+  /** day: filled in for a new expense */
+  function open(one, week, day = week.today) {
     entry = one;
     last = { sent: null, id: null };
     field('title').textContent = t(entry ? 'edit_title' : 'add_title');
     field('item').value = entry?.item ?? '';
     field('amount').value = entry ? String(entry.amount) : '';
-    field('date').value = entry?.date ?? week.today;
+    field('date').value = entry?.date ?? day;
     field('date').max = week.today;
+    drawDayChoices(week.today);
     field('new').value = '';
     field('new-row').hidden = true;
     field('delete').hidden = !entry;

@@ -8,6 +8,7 @@ import { language, loadWords, t, useWords } from './i18n.js';
 import { LANGUAGES } from './languages.js';
 import { recall, remember } from './memory.js';
 import { drawMic, setMic } from './mic.js';
+import { createMonth } from './month.js';
 import { drawLanguages, lockLanguages } from './picker.js';
 import { closeSheet, openHelp, openSheet, setUpSheets } from './sheets.js';
 import { currentSlip, drawActions, drawSlip, setSlip, setToday } from './slip.js';
@@ -25,7 +26,8 @@ let trouble = null; // the slip about a failed start, until a list arrives
 const today = () => indiaDay(Date.now());
 const withoutList = () => ({ today: today(), total: 0, categories: [], entries: [], customs: [], question: null });
 
-const talk = createTalk({ refresh, openAdd, openEntry, onNoVisitor: showPicker });
+const talk = createTalk({ refresh, openAdd, openEntry, onNoVisitor: showPicker, whereItWent: (changes) => month.whereItWent(changes) });
+const month = createMonth({ openForm, openEntry, onNoVisitor: showPicker, today });
 const sheet = createEntrySheet({
   onDone: (result) => {
     talk.savedByHand(result);
@@ -39,24 +41,31 @@ const sheet = createEntrySheet({
   },
 });
 
+function openForm(day) {
+  sheet.open(null, week ?? withoutList(), day);
+}
+
+/** The day chosen in the month is filled in. */
 function openAdd() {
-  sheet.open(null, week ?? withoutList());
+  openForm(month.day() ?? undefined);
 }
 
 function openEntry(entry) {
   // The slip may hold an older version than the list.
   sheet.open(week.entries.find((one) => one.id === entry.id) ?? entry, week);
-  byId('entry-sheet').addEventListener('close', () => focusEntry(entry.id), { once: true });
+  byId('entry-sheet').addEventListener('close', () => (month.isOpen() ? month : { focusEntry }).focusEntry(entry.id), { once: true });
 }
 
 function draw() {
   drawWeek(week, openEntry);
+  month.redraw();
   drawSlip();
   drawMic();
 }
 
 /** Reloads the list. Only the newest reply counts, and the old list stays when there is none. */
 async function refresh() {
+  month.refresh();
   asked += 1;
   const mine = asked;
   let latest;
@@ -81,6 +90,7 @@ async function refresh() {
 function showPicker() {
   for (const open of document.querySelectorAll('dialog[open]')) open.close();
   week = null;
+  month.leave();
   byId('book').hidden = true;
   byId('picker').hidden = false;
   drawLanguages('picker-list', (code) => choose(code, 'picker'));
@@ -184,6 +194,7 @@ async function start() {
   else {
     if (latest.language !== language()) await openBook(latest.language).catch(showPicker);
     if (language()) take(latest);
+    month.restore();
   }
 }
 
@@ -201,6 +212,7 @@ function connect() {
   byId('hear').addEventListener('click', talk.hearWeek);
   byId('open-typed').addEventListener('click', () => openSheet('typed-sheet'));
   byId('open-add').addEventListener('click', openAdd);
+  byId('open-month').addEventListener('click', month.open);
   byId('open-settings').addEventListener('click', () => {
     byId('settings-error').textContent = '';
     drawLanguages('settings-list', (code) => (code === language() ? closeSheet('settings-sheet') : choose(code, 'settings')));

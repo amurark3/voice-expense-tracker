@@ -1,0 +1,174 @@
+/* The month: thread columns sewn into the cloth, and one madder bar for each category on the page. */
+:root { --bar: #a11d26; }
+@media (prefers-color-scheme: dark) {
+  :root { --bar: #e0555a; }
+}
+
+/* The way in, beside the name of the week. */
+.week-line { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.cover .week-line .week-label { margin: 0; }
+.cover .week-line .button { flex: none; max-width: 70%; min-height: 44px; margin: 0; padding-inline: var(--s3); font-size: var(--text-s); }
+
+#month:not([hidden]) ~ .dock .hint { display: none; }
+#month-name:focus, .list-head h2:focus { outline: none; }
+.month-cover { padding-top: calc(env(safe-area-inset-top) + var(--s1)); }
+.month-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 44px;
+  margin-left: calc(-1 * var(--s2));
+  padding: 0 var(--s3) 0 var(--s2);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  font-weight: 600;
+}
+.month-back:active { background: var(--cloth-pressed); }
+.month-turn { display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; align-items: center; margin: 0 -12px; }
+.month-turn h1 { font-size: var(--text-l); font-weight: 700; line-height: 1.35; text-align: center; text-wrap: balance; }
+.month-turn .icon-button:disabled, .day-turn .icon-button:disabled { opacity: 0.35; cursor: not-allowed; }
+.month-cover .total { margin-top: var(--s1); font-variant-numeric: normal; }
+.than { min-height: 1lh; color: var(--thread-soft); font-size: var(--text-s); text-wrap: pretty; }
+#month[aria-busy="true"] :is(.total, .than, .days, .month-pages) { opacity: 0.55; }
+
+/* One stitch lies flat for every day that has come, and stands up as tall as what was spent. */
+.days {
+  --plot: 104px;
+  --cap: 1.625rem;
+  --marks: 1.5rem;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--days, 31), minmax(0, 1fr));
+  min-height: calc(var(--cap) + var(--plot) + var(--marks));
+  margin: var(--s2) calc(-1 * var(--s2)) 0;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.day-slot { position: relative; min-width: 0; padding: 0; border: 0; border-radius: 3px; background: transparent; color: inherit; }
+.day-slot:focus-visible { z-index: 1; outline-offset: 0; }
+.day-slot:not(.future)::before {
+  content: "";
+  position: absolute;
+  bottom: calc(var(--marks) - 2px);
+  left: 50%;
+  width: 6px;
+  height: 2px;
+  background: var(--thread);
+  transform: translateX(-50%);
+}
+.day-column {
+  position: absolute;
+  bottom: var(--marks);
+  left: 50%;
+  width: 6px;
+  height: max(5px, calc(var(--part) * var(--plot)));
+  border-radius: 3px 3px 0 0;
+  background: var(--thread);
+  transform: translateX(-50%);
+}
+.day-mark {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  min-width: 1.375rem;
+  border-radius: 4px;
+  color: var(--thread-soft);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25rem;
+  text-align: center;
+  transform: translateX(-50%);
+}
+.day-slot[aria-pressed="true"] :is(.day-column, .day-mark), .day-slot[aria-pressed="true"]::before { background: var(--haldi); }
+.day-slot[aria-pressed="true"] .day-column { width: 8px; }
+.day-slot[aria-pressed="true"] .day-mark { z-index: 1; color: var(--on-haldi); font-weight: 700; }
+.day-cap {
+  position: absolute;
+  top: 0;
+  left: calc(var(--at) * 100%);
+  font-size: var(--text-s);
+  font-weight: 600;
+  line-height: 1.5rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.day-cap.start { margin-left: -3px; }
+.day-cap.middle { transform: translateX(-50%); }
+.day-cap.end { transform: translateX(calc(-100% + 3px)); }
+
+.month-pages { padding-bottom: calc(var(--dock) + var(--s5)); }
+.month-pages section { padding-top: var(--s4); }
+.month-pages h2 { font-size: var(--text-m); font-weight: 700; }
+.month-pages > section > h2 { padding: 0 var(--edge); }
+.month-pages .pages { padding: 0; }
+.month-note { padding: var(--s3) var(--edge); color: var(--ink-soft); }
+#month-status { padding: 0 var(--edge); }
+#month-status:not(:empty) { padding-block: var(--s4); }
+#month-status p { margin-bottom: var(--s2); }
+#month-list { scroll-margin-top: var(--s2); }
+.list-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 46px; padding: 0 var(--edge); }
+.list-head h2 { min-width: 0; overflow-wrap: anywhere; }
+.list-head .button { flex: none; max-width: 50%; }
+
+/* The chosen day opens right below its column. */
+#month-day { padding-block: var(--s2); border-bottom: 1px solid var(--fold); }
+.day-turn { display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; align-items: center; padding: 0 var(--s2); }
+.day-turn h2 { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--s3); }
+.month-actions { display: flex; gap: var(--s2); padding: var(--s1) var(--edge) var(--s3); }
+.month-actions .button { flex: 1 1 auto; min-width: 0; padding-inline: var(--s2); font-size: 0.9375rem; }
+
+.split { margin-top: var(--s1); }
+.split-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 3.25rem;
+  align-items: baseline;
+  width: 100%;
+  min-height: 52px;
+  padding: var(--s2) var(--edge);
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.split-row:active { background: var(--press); }
+.split-row:focus-visible { outline-offset: -3px; }
+.split-name { min-width: 0; padding-right: var(--s3); line-height: 1.4; overflow-wrap: anywhere; }
+.split-row .amount { font-weight: 600; }
+.split-percent { color: var(--ink-soft); font-size: var(--text-s); font-variant-numeric: tabular-nums; text-align: right; }
+.split-bar {
+  grid-column: 1 / -1;
+  width: max(4px, calc(var(--part) * 100%));
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 0 4px 4px 0;
+  background: var(--bar);
+}
+.split-row[aria-pressed="true"] { background: var(--haldi-tint); box-shadow: inset 5px 0 0 var(--ink); }
+.split-row[aria-pressed="true"] .split-name { font-weight: 700; }
+.button.quiet { margin: var(--s1) var(--edge) 0; border-color: transparent; padding-inline: 0; color: var(--accent-text); }
+@media (hover: hover) {
+  .split-row:not([aria-pressed="true"]):hover { background: var(--press); }
+  .month-back:hover { background: var(--cloth-pressed); }
+  .day-slot:not(.future):hover .day-column { width: 8px; }
+}
+
+/* Quick days below the date field. */
+.day-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); margin-top: var(--s2); }
+.day-choice {
+  min-height: 44px;
+  padding: var(--s1);
+  border: 1.5px solid var(--ink-soft);
+  border-radius: var(--radius);
+  background: transparent;
+  font-size: var(--text-s);
+  line-height: 1.3;
+}
+.day-choice:active { background: var(--press); }
+.day-choice[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--page-raised); font-weight: 700; }
+
+/* High-contrast modes replace backgrounds, and the marks are nothing else. */
+@media (forced-colors: active) {
+  .day-column, .split-bar, .day-slot:not(.future)::before { background: CanvasText; forced-color-adjust: none; }
+  .day-slot[aria-pressed="true"] :is(.day-column, .day-mark) { background: Highlight; color: HighlightText; }
+}

@@ -149,6 +149,16 @@ The model only proposes actions. Code decides what is saved. Invalid model outpu
 - The text is shown at once. The sound is a second request: the story voice gets 20 seconds, then the usual voice takes over. Meanwhile the page shows what he is doing, with lines from the same files.
 - Names chosen by the user lose their brackets, so they can never act as a tag for the voice.
 
+## Month view
+
+- "See my month" on the red cover opens one month: its total, spending per day, the split between categories and the entries. The page's Back and the phone's Back close it. The mic stays, so speaking works there too.
+- The total is compared with the month before, up to the same day; a finished month with the whole month before it. With nothing to compare, nothing is said.
+- **Days** are thread columns in one colour. Every day that has come has a stitch on the baseline, days to come have none. Tapping a day, sliding along the columns, the arrow keys or the arrows beside the date choose one. Its entries and "Add on this day" open right below.
+- **Categories** are bars in one hue, largest first, each with its amount and percent, six at first. Tapping one shows only its entries. No pie: 24 long names in 11 languages cannot be read there.
+- At most 500 entries are listed, and the page says when some are left out. Totals always count everything.
+- One month before the current one can always be opened, further back as far as the first entry. **(my call:** a new user can fill in last month.)
+- The form offers today, yesterday and the day before beside the date. When something is saved on a day the main list does not show, the slip names the day and opens that month.
+
 ## Version 2: sharing
 
 Not built now. Entries belong to a list, and each visitor belongs to a list, so v2 can add members without moving data. Planned: invite links, up to 6 members, anyone can edit any entry, each entry shows who added it, and joining does not merge the old private list.

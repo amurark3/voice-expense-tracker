@@ -17,8 +17,8 @@ const QUESTION_LASTS = 5 * 60 * 1000 + 2000;
 const LOST = ['offline', 'unavailable', 'busy'];
 const BY_HAND = ['offline', 'unavailable', 'limit'];
 
-/** refresh() reloads the list; openEntry(entry) and openAdd() open the form; onNoVisitor() starts over. */
-export function createTalk({ refresh, openAdd, openEntry, onNoVisitor }) {
+/** refresh() reloads the list; openEntry(entry) and openAdd() open the form; onNoVisitor() starts over; whereItWent(changes) says what is out of sight. */
+export function createTalk({ refresh, openAdd, openEntry, onNoVisitor, whereItWent }) {
   let question = null;
   let expiry = 0;
   let settle = 0;
@@ -60,7 +60,7 @@ export function createTalk({ refresh, openAdd, openEntry, onNoVisitor }) {
   function showChanges(result, byHand = false) {
     if (!result.changes.length && !result.answer) return;
     markTouched(result.changes.filter((change) => change.after).map((change) => change.after.id));
-    undoable = changeSlip(result, { byHand, onEdit: openEntry, onUndo: () => undo(result.batch_id), onClose: dismiss });
+    undoable = changeSlip(result, { byHand, went: whereItWent(result.changes), onEdit: openEntry, onUndo: () => undo(result.batch_id), onClose: dismiss });
     setSlip(undoable);
   }
 

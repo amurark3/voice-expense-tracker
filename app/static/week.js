@@ -5,7 +5,7 @@ import { t } from './i18n.js';
 import { teachFrom } from './lessons.js';
 
 const TOP = 3;
-const LONG_AMOUNT = 9; // characters that need the wider amount column
+export const LONG_AMOUNT = 9; // characters that need the wider amount column
 let touched = new Set();
 let reveal = false; // the touched entries still have to be brought into view
 
@@ -45,7 +45,7 @@ function revealTouched() {
   });
 }
 
-function row(entry, onOpen) {
+export function row(entry, onOpen) {
   const node = el('button', {
     type: 'button', class: touched.has(entry.id) ? 'entry touched' : 'entry', 'data-entry': entry.id,
     'aria-haspopup': 'dialog',
@@ -57,11 +57,13 @@ function row(entry, onOpen) {
   return el('li', {}, node);
 }
 
-function day(date, entries, today, onOpen) {
-  const paise = entries.reduce((sum, entry) => sum + Math.round(entry.amount * 100), 0);
+const sumOf = (entries) => entries.reduce((sum, entry) => sum + Math.round(entry.amount * 100), 0) / 100;
+
+/** amount: what the day came to, when the entries are not all of it. */
+export function day(date, entries, today, onOpen, amount = sumOf(entries)) {
   return el('section', { class: 'day' },
     el('div', { class: 'day-head' },
-      el('h3', {}, dayName(date, today)), el('span', { class: 'amount' }, rupees(paise / 100))),
+      el('h3', {}, dayName(date, today)), el('span', { class: 'amount' }, rupees(amount))),
     el('ul', {}, ...entries.map((entry) => row(entry, onOpen))));
 }
 

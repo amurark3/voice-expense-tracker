@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/dock.css">
   <link rel="stylesheet" href="/static/sheets.css">
+  <link rel="stylesheet" href="/static/month.css">
   <script type="module" src="/static/app.js"></script>
 </head>
 <body>
@@ -31,6 +32,13 @@
   <template id="icon-form"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="7" rx="1.5"/><rect x="4" y="14" width="16" height="7" rx="1.5"/><path d="M7.5 6.5h4M7.5 17.5h4"/></svg></template>
   <template id="icon-down"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M6.5 13.5L12 19l5.5-5.5"/></svg></template>
   <template id="icon-edit"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z"/></svg></template>
+  <template id="icon-month"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20.5h16M6.5 17v-4M10.2 17V8M13.8 17v-6.5M17.5 17V4"/></svg></template>
+  <template id="icon-back"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M10.5 6.5L5 12l5.5 5.5"/></svg></template>
+  <template id="icon-left"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></template>
+  <template id="icon-right"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></template>
+  <template id="icon-more"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 9l6.5 6.5L18.5 9"/></svg></template>
+  <template id="icon-fewer"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 15.5L12 9l6.5 6.5"/></svg></template>
+  <template id="icon-plus"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></template>
   <template id="icon-settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h9M18.5 7.5h2M3.5 16.5h2M11.5 16.5h9"/><circle cx="15.5" cy="7.5" r="2.8"/><circle cx="8.5" cy="16.5" r="2.8"/></svg></template>
 
   <div id="picker" class="picker">
@@ -55,12 +63,35 @@
         <h1 data-i18n="app_title"></h1>
         <button type="button" id="open-settings" class="icon-button" data-icon="settings" data-i18n-label="settings"></button>
       </div>
-      <h2 class="week-label" data-i18n="this_week"></h2>
+      <div class="week-line">
+        <h2 class="week-label" data-i18n="this_week"></h2>
+        <button type="button" id="open-month" class="button on-cover" data-icon="month"><span data-i18n="open_month"></span></button>
+      </div>
       <p class="total" id="total"></p>
       <ul id="categories" class="categories"></ul>
       <button type="button" id="hear" class="button on-cover" data-icon="play" hidden><span data-i18n="hear_week"></span></button>
     </header>
     <main id="pages" class="pages"></main>
+
+    <div id="month" hidden>
+      <header class="cover month-cover">
+        <button type="button" id="month-back" class="month-back" data-icon="back"><span data-i18n="back"></span></button>
+        <div class="month-turn">
+          <button type="button" id="month-before" class="icon-button" data-icon="left" data-i18n-label="previous_month"></button>
+          <h1 id="month-name" tabindex="-1" aria-live="polite"></h1>
+          <button type="button" id="month-after" class="icon-button" data-icon="right" data-i18n-label="next_month"></button>
+        </div>
+        <p id="month-total" class="total"></p>
+        <p id="month-than" class="than"></p>
+        <div id="month-days" class="days" role="group"></div>
+      </header>
+      <main id="month-pages" class="month-pages">
+        <div id="month-status" role="status"></div>
+        <section id="month-day" hidden></section>
+        <section id="month-split" hidden></section>
+        <section id="month-list" hidden></section>
+      </main>
+    </div>
 
     <div id="dock" class="dock">
       <section id="slip" class="slip">
@@ -116,6 +147,7 @@
           <input id="entry-date" name="date" type="date">
         </div>
       </div>
+      <div id="entry-days" class="day-choices" role="group" aria-label="" data-i18n-label="field_date"></div>
       <label for="entry-category" data-i18n="field_category"></label>
       <div class="select"><select id="entry-category" name="category"></select></div>
       <div id="entry-new-row" hidden>
