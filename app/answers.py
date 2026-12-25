@@ -10,7 +10,7 @@ from app.store import Entry
 from app.wording import fit, money, plain, sentence
 
 MAX_NAMED = 3
-LONGEST_NAMED = 40
+LONGEST_NAMED = 36
 
 
 def _asked_about(sarvam, entries: list[Entry], lookup: Lookup) -> list[Entry]:
@@ -55,8 +55,8 @@ def _short(name: str) -> str:
 
 def _counted(entries: list[Entry], item: str | None, words: dict[str, str]) -> list[str]:
     """Names what was added up, so that a missed or a wrongly included item is noticed."""
-    names = [name for name, _ in _by_item(entries)]
-    if item is None or all(plain(name) == plain(item) for name in names):
+    names = [name for name, _ in _by_item(entries) if item is not None and plain(name) != plain(item)]
+    if not names:
         return []
     key = "answer_counted" if len(names) <= MAX_NAMED else "answer_counted_more"
     return [sentence(words[key], names=", ".join(map(_short, names[:MAX_NAMED])))]

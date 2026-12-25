@@ -46,4 +46,6 @@ def names_for(sarvam, wanted: str, items: list[str]) -> set[str]:
     unclear = [key for key, _ in Counter(map(plain, items)).most_common() if key not in matching][:MAX_NAMES]
     if not unclear:
         return matching
-    return matching | {plain(name) for name in _ask(sarvam, wanted, [shown[key] for key in unclear])}
+    picked = _ask(sarvam, wanted, [shown[key] for key in unclear])
+    # The model may pick "eggs" and overlook "Eggs tray", so packs of a picked name count too.
+    return matching | {key for key in shown if any(has_words(key, name) for name in picked)}
