@@ -74,6 +74,15 @@ function drawWords() {
   byId('slip-words').replaceChildren(...parts);
 }
 
+/** Ends the list after a whole change, never through the middle of one. */
+function showWhole() {
+  const list = byId('slip-words').querySelector('.changes');
+  if (!list) return;
+  const room = list.clientHeight;
+  const ends = [...list.children].map((one) => one.offsetTop + one.offsetHeight - list.offsetTop).filter((end) => end <= room + 1);
+  if (ends.length && ends.length < list.children.length) list.style.maxHeight = `${ends.at(-1)}px`;
+}
+
 /** Changes that do not fit are announced as "+2", so that none goes unseen. */
 function countBelow() {
   const list = byId('slip-words').querySelector('.changes');
@@ -88,7 +97,8 @@ function moreAction() {
   if (!below) return [];
   return [{ key: 'more', label: `+${below}`, picture: 'down', onClick: () => {
     const list = byId('slip-words').querySelector('.changes');
-    list.scrollTop += list.clientHeight;
+    const next = [...list.children].find((one) => one.getBoundingClientRect().bottom > list.getBoundingClientRect().bottom + 8);
+    if (next) list.scrollTop = next.offsetTop - list.offsetTop;
   } }];
 }
 
@@ -109,6 +119,7 @@ export function drawSlip() {
   slip.classList.toggle('filled', Boolean(shown));
   slip.classList.toggle('loud', Boolean(shown?.loud));
   drawWords();
+  showWhole();
   drawActions();
   countBelow();
 }

@@ -2,7 +2,7 @@
 import { byId, el } from './dom.js';
 import { categoryName, dayName, rupees } from './format.js';
 import { t } from './i18n.js';
-import { startLessons } from './lessons.js';
+import { teachFrom } from './lessons.js';
 
 const TOP = 3;
 const LONG_AMOUNT = 9; // characters that need the wider amount column
@@ -81,7 +81,7 @@ export function drawWeek(week, onOpen) {
   const amounts = [...pages.querySelectorAll('.amount')];
   pages.classList.toggle('wide', amounts.some((amount) => amount.textContent.length > LONG_AMOUNT));
   if (focused) focusEntry(focused);
-  startLessons(dates.length > 0);
+  teachFrom(week.entries, week.today);
   revealTouched();
 }
 

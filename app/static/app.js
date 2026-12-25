@@ -3,6 +3,7 @@ import { getWeek, setLanguage } from './api.js';
 import { copyLink, insideAnotherApp, openElsewhere } from './device.js';
 import { byId, placeIcons } from './dom.js';
 import { createEntrySheet } from './entry.js';
+import { indiaDay } from './format.js';
 import { language, loadWords, t, useWords } from './i18n.js';
 import { LANGUAGES } from './languages.js';
 import { recall, remember } from './memory.js';
@@ -21,7 +22,7 @@ let choosing = false;
 let warned = false;
 let trouble = null; // the slip about a failed start, until a list arrives
 
-const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+const today = () => indiaDay(Date.now());
 const withoutList = () => ({ today: today(), total: 0, categories: [], entries: [], customs: [], question: null });
 
 const talk = createTalk({ refresh, openAdd, openEntry, onNoVisitor: showPicker });

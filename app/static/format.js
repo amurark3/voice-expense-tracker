@@ -29,6 +29,9 @@ export function readAmount(text) {
 
 export const categoryName = (key) => (CATEGORIES.includes(key) ? t(`cat_${key}`) : key);
 
+/** The calendar day in India at a moment, as the server counts it. */
+export const indiaDay = (moment) => new Date(moment).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
 const dayBefore = (day) => new Date(Date.parse(day) - DAY).toISOString().slice(0, 10);
 
 export function dayName(day, today) {

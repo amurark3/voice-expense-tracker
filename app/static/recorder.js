@@ -131,6 +131,10 @@ export function createRecorder({ onLevel, onSecond, onFull, onLost }) {
         clearTimeout(patience);
         resolve({ audio, seconds });
       };
+      recording.giveUp = () => {
+        clearTimeout(patience);
+        resolve(null);
+      };
       recording.media.stop();
     });
   }
@@ -139,6 +143,7 @@ export function createRecorder({ onLevel, onSecond, onFull, onLost }) {
     const recording = active;
     if (!recording) return;
     recording.over = true;
+    recording.giveUp?.();
     release(recording);
     if (recording.media.state !== 'inactive') recording.media.stop();
   }
