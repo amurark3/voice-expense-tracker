@@ -102,6 +102,46 @@ def test_an_older_save_is_still_recognised(store, mine, say):
     assert len(store.entries(mine, DAY)) == 2
 
 
+def test_older_questions_and_answers_are_recognised(store, mine, say):
+    sarvam = FakeSarvam(replies=[ask("Kitna?"), done(CHAI), done(lookup=TODAY)])
+    results = [say(sarvam, text, f"r{n}") for n, text in enumerate(("petrol", "chai 40", "aaj kitna hua"))]
+    sarvam.asked.clear()
+    assert [say(sarvam, "x", f"r{n}") for n in range(3)] == results
+    assert sarvam.asked == [] and open_question(store, mine, NOW) is None
+
+
+def test_a_cancelled_question_stays_closed_when_sent_again(store, mine, say):
+    sarvam = FakeSarvam(replies=[ask("Kitna?")])
+    first = say(sarvam, "petrol")
+    store.clear_talk(mine)
+    assert say(sarvam, "petrol") == first
+    assert open_question(store, mine, NOW) is None
+
+
+@pytest.mark.parametrize("reply", [ask("Kitna?"), done(CHAI), done(lookup=TODAY)])
+def test_cancelling_stops_the_turn_in_progress(store, mine, say, reply):
+    class Cancelled(FakeSarvam):
+        def ask(self, *args):
+            store.clear_talk(mine)
+            return super().ask(*args)
+
+    for _ in range(2):  # sending it again must not bring it back either
+        with pytest.raises(Gone):
+            say(Cancelled(replies=[reply]), "chai 40")
+    assert speakable(store, mine, NOW) is None and store.entries(mine, DAY) == []
+
+
+@pytest.mark.parametrize("change", ["undo", "edit"])
+def test_an_outdated_answer_is_not_spoken(store, mine, say, change):
+    batch = say(FakeSarvam(replies=[done(CHAI, lookup=TODAY)]), "chai 40, aaj kitna hua").batch_id
+    assert speakable(store, mine, NOW)
+    if change == "undo":
+        store.undo(mine, batch)
+    else:
+        store.apply(mine, [Action("change", 1, None, 5000, None, None)], "m1")
+    assert speakable(store, mine, NOW) is None
+
+
 def test_a_lookup_answers_and_saves_nothing(store, mine, say):
     sarvam = FakeSarvam(replies=[done(CHAI), done(lookup=TODAY)])
     say(sarvam, "chai 40", "r1")
@@ -125,10 +165,13 @@ def test_a_crash_while_answering_does_not_lose_or_repeat_the_save(store, mine, s
     def broken(*_):
         raise RuntimeError
     monkeypatch.setattr(recording, "answer", broken)
-    sarvam = FakeSarvam(replies=[done(CHAI, lookup=TODAY)])
+    sarvam = FakeSarvam(replies=[ask("Kitna?"), done(CHAI, lookup=TODAY)])
+    say(sarvam, "chai", "r0")
     with pytest.raises(RuntimeError):
         say(sarvam, "chai 40, aaj kitna hua")
-    assert say(sarvam, "chai 40, aaj kitna hua").kind == "saved"
+    assert open_question(store, mine, NOW) is None
+    again = say(sarvam, "chai 40, aaj kitna hua")
+    assert (again.kind, again.transcript) == ("saved", "chai 40, aaj kitna hua")
     assert len(store.entries(mine, DAY)) == 1
 
 
@@ -169,5 +212,5 @@ def test_the_same_request_twice_at_once_saves_once(store, mine, say):
     sarvam = FakeSarvam(replies=[done(CHAI)] * 2)
     with ThreadPoolExecutor(2) as pool:
         results = list(pool.map(lambda _: say(sarvam, "chai 40"), range(2)))
-    assert {(r.kind, r.batch_id, r.changes) for r in results} == {("saved", results[0].batch_id, results[0].changes)}
+    assert results[0] == results[1] and results[0].kind == "saved"
     assert len(store.entries(mine, DAY)) == 1

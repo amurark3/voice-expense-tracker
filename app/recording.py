@@ -1,11 +1,11 @@
 """One turn of the conversation: what was said becomes saved changes, an answer or a question."""
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from app.answers import answer
 from app.interpret import Understood, interpret
 from app.rules import INDIA
-from app.store import Change
+from app.store import Change, Gone
 
 MAX_QUESTIONS = 3
 QUESTION_LASTS = timedelta(minutes=5)
@@ -34,55 +34,56 @@ def open_question(store, list_id: int, now: datetime) -> str | None:
 
 def speakable(store, list_id: int, now: datetime) -> str | None:
     """The open question, or the latest answer."""
-    talk = store.get_talk(list_id)
-    if _is_open(talk, now):
-        return talk["question"]
-    return talk["answer"] if talk else None
+    return open_question(store, list_id, now) or store.last_answer(list_id)
 
 
 def repeated(store, list_id: int, request_id: str) -> Result | None:
-    """What this request led to before. Raises Gone when that was undone."""
+    """What this request led to before. Raises Gone when that was undone or cancelled."""
     batch_id, changes = store.batch(list_id, request_id) or (None, ())
-    talk = store.get_talk(list_id)
-    if talk and talk["request_id"] == request_id:
-        return Result(talk["kind"], talk["question"], talk["answer"], batch_id, tuple(changes), talk["transcript"])
-    return Result("saved", batch_id=batch_id, changes=tuple(changes)) if batch_id else None
+    result = store.result(list_id, request_id)
+    if result is None:
+        return Result("saved", batch_id=batch_id, changes=tuple(changes)) if batch_id else None
+    if result["kind"] == "cancelled":
+        raise Gone(request_id)
+    return Result(**result, batch_id=batch_id, changes=tuple(changes))
 
 
-def _remember(store, list_id: int, request_id: str, now: datetime, result: Result,
-              messages: tuple = (), asked: int = 0) -> Result:
-    store.set_talk(list_id, {
-        "request_id": request_id, "at": now.isoformat(), "kind": result.kind, "question": result.question,
-        "answer": result.answer, "transcript": result.transcript, "messages": messages, "asked": asked})
-    return result
+def _outcome(understood: Understood, text: str, earlier: list[dict], asked: int, now: datetime):
+    """The result to keep, and the conversation that stays open."""
+    result = {"kind": "saved" if understood.actions else "answered", "transcript": text}
+    if understood.question is None:
+        return result, None
+    if asked >= MAX_QUESTIONS:
+        return {**result, "kind": "gave_up"}, None
+    messages = [*earlier, {"role": "user", "content": text},
+                {"role": "assistant", "content": understood.question}]
+    talk = {"question": understood.question, "at": now.isoformat(), "messages": messages, "asked": asked + 1}
+    return {**result, "kind": "ask", "question": understood.question}, talk
 
 
-def _finish(store, sarvam, list_id: int, understood: Understood, language: str, request_id: str, today) -> Result:
-    result = Result("answered")
-    # Saved first, so that the answer counts what was just said.
-    if understood.actions:
-        batch_id, changes = store.apply(list_id, understood.actions, request_id)
-        result = Result("saved", batch_id=batch_id, changes=tuple(changes))
-    if understood.lookup:
-        result = replace(result, answer=answer(sarvam, store, list_id, understood.lookup, language, today))
-    return result
-
-
-def handle(store, sarvam, list_id: int, text: str, language: str, request_id: str, now: datetime) -> Result:
+def handle(store, sarvam, list_id: int, text: str, language: str, request_id: str, now: datetime,
+           version: int | None = None) -> Result:
+    """One turn. If the conversation is no longer at the given version, the turn was cancelled."""
     before = repeated(store, list_id, request_id)
     if before:
         return before
+    version = store.talk_version(list_id) if version is None else version
     talk = store.get_talk(list_id)
     earlier, asked = (talk["messages"], talk["asked"]) if _is_open(talk, now) else ([], 0)
     today = now.astimezone(INDIA).date()
     understood = interpret(sarvam, text, language, store.entries(list_id, today - REACH, MAX_ENTRIES),
                            store.customs(list_id), store.learned(list_id), earlier, today)
-    if understood.question is None:
-        result = _finish(store, sarvam, list_id, understood, language, request_id, today)
-        return _remember(store, list_id, request_id, now, replace(result, transcript=text))
-    if asked >= MAX_QUESTIONS:
-        return _remember(store, list_id, request_id, now, Result("gave_up", transcript=text))
-    messages = (*earlier, {"role": "user", "content": text},
-                {"role": "assistant", "content": understood.question})
-    result = Result("ask", question=understood.question, transcript=text)
-    return _remember(store, list_id, request_id, now, result, messages, asked + 1)
+    result, still_open = _outcome(understood, text, earlier, asked, now)
+
+    def said() -> str:
+        return answer(sarvam, store, list_id, understood.lookup, language, today)
+
+    if understood.lookup and not understood.actions:
+        result = {**result, "answer": said()}
+    store.end_turn(list_id, request_id, version, result, still_open, understood.actions)
+    # Raises when the turn was cancelled, before anything is answered.
+    repeated(store, list_id, request_id)
+    if understood.lookup and understood.actions:
+        # Answered only now, so that it counts what was just saved.
+        store.add_answer(list_id, request_id, version + 1, said())
+    return repeated(store, list_id, request_id)

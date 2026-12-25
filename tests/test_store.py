@@ -1,10 +1,11 @@
+import sqlite3
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
-from app.rules import Action
+from app.rules import Action, today_india
 from app.store import Gone, Store, UndoConflict
 
 DAY = date(2026, 12, 25)
@@ -219,19 +220,72 @@ def test_a_full_limit_leaves_the_others_untouched(store):
     assert not store.use("mine", "1", DAY, 2)
 
 
-def test_a_repeated_request_is_counted_once_but_not_free_forever(store):
+def test_a_retry_is_free_only_after_a_failure_and_twice_at_most(store):
     limits = [("mine", "1", 1)]
-    assert [store.use_all(limits, DAY, "r1") for _ in range(4)] == [True, True, True, False]
+    assert store.use_all(limits, DAY, "r1")
+    assert not store.use_all(limits, DAY, "r1")
+    for free in (True, True, False):
+        store.allow_retry("r1", DAY)
+        assert store.use_all(limits, DAY, "r1") is free
     assert not store.use_all(limits, DAY, "r2")
 
 
-def test_a_refused_request_is_not_remembered_as_counted(store):
-    assert not store.use_all([("mine", "1", 0)], DAY, "r1")
-    assert not store.use_all([("mine", "1", 0)], DAY, "r1")
+def test_the_daily_key_survives_a_late_request_for_yesterday(store):
+    yesterday, tomorrow = DAY - timedelta(1), DAY + timedelta(1)
+    old, today = store.daily_key(yesterday), store.daily_key(DAY)
+    assert len(today) == 32 and old != today
+    assert store.daily_key(yesterday) == old and store.daily_key(DAY) == today
+    store.daily_key(tomorrow)
+    assert store.daily_key(yesterday) != old
 
 
-def test_the_daily_key_is_kept_for_one_day_only(store):
-    first = store.daily_key(DAY)
-    assert store.daily_key(DAY) == first and len(first) == 32
-    assert store.daily_key(date(2026, 12, 26)) != first
-    assert store.daily_key(DAY) != first
+def rows(store, table):
+    with sqlite3.connect(store.path) as db:
+        return db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+
+
+def test_old_batches_results_and_usage_are_deleted(store):
+    _, mine = store.create_visitor("hi-IN")
+    today = today_india()
+    store.use("rec", "a", today, 5)
+    store.end_turn(mine, "r1", 0, {"kind": "saved"}, None, [add(by_user=True)])
+    batch = store.batch(mine, "r1")[0]
+    store.daily_key(today + timedelta(2))
+    assert [rows(store, t) for t in ("batches", "results", "usage")] == [1, 1, 1]
+    store.daily_key(today + timedelta(3))
+    assert [rows(store, t) for t in ("batches", "results", "usage")] == [0, 0, 0]
+    assert len(store.entries(mine, DAY)) == 1
+    with pytest.raises(Gone):
+        store.undo(mine, batch)
+    # A reused number would let an old undo button undo something new.
+    assert store.apply(mine, [add()], "r2")[0] > batch
+
+
+def test_a_turn_ended_twice_is_kept_once(store):
+    _, mine = store.create_visitor("hi-IN")
+    store.end_turn(mine, "r1", 0, {"kind": "saved"}, None, [add()])
+    store.end_turn(mine, "r1", 0, {"kind": "ask"}, {"question": "?"}, [add()])
+    assert store.result(mine, "r1") == {"kind": "saved"}
+    assert len(store.entries(mine, DAY)) == 1 and store.get_talk(mine) is None
+
+
+def test_a_failed_save_ends_nothing(store):
+    _, mine = store.create_visitor("hi-IN")
+    store.set_talk(mine, {"question": "?"})
+    version = store.talk_version(mine)
+    with pytest.raises(Gone):
+        store.end_turn(mine, "r1", version, {"kind": "saved"}, None, [add(), edit(99, amount_paise=1)])
+    assert store.entries(mine, DAY) == [] and store.result(mine, "r1") is None
+    assert (store.get_talk(mine), store.talk_version(mine)) == ({"question": "?"}, version)
+
+
+def test_kept_audio_is_private_and_matches_its_text(store):
+    _, mine = store.create_visitor("hi-IN")
+    _, other = store.create_visitor("hi-IN")
+    store.save_summary(mine, "a", "text", b"one")
+    store.save_speech(mine, "b", b"two")
+    assert (store.saved_summary(mine, "a"), store.saved_speech(mine, "b")) == (("text", b"one"), b"two")
+    assert store.saved_summary(mine, "x") is store.saved_speech(mine, "x") is None
+    assert store.saved_summary(other, "a") is store.saved_speech(other, "b") is None
+    store.save_speech(mine, "c", b"three")
+    assert store.saved_speech(mine, "b") is None

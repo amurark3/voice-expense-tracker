@@ -9,10 +9,14 @@ class Settings:
     recordings_per_day: int = 40
     summaries_per_day: int = 10
     by_hand_per_day: int = 200
+    edits_per_day: int = 300
     # These two apply separately to recordings, speech and summaries,
     # so a day can reach three times the number.
     network_per_day: int = 200
     global_per_day: int = 500
+    # Every single request to Sarvam counts here, whatever it was for.
+    sarvam_calls_per_day: int = 3000
+    new_visitors_per_day: int = 2000
     secure_cookie: bool = True
     trust_proxy: bool = False
 
@@ -25,8 +29,11 @@ def load_settings() -> Settings:
         recordings_per_day=int(env.get("RECORDINGS_PER_DAY", default.recordings_per_day)),
         summaries_per_day=int(env.get("SUMMARIES_PER_DAY", default.summaries_per_day)),
         by_hand_per_day=int(env.get("BY_HAND_PER_DAY", default.by_hand_per_day)),
+        edits_per_day=int(env.get("EDITS_PER_DAY", default.edits_per_day)),
         network_per_day=int(env.get("NETWORK_PER_DAY", default.network_per_day)),
         global_per_day=int(env.get("GLOBAL_PER_DAY", default.global_per_day)),
+        sarvam_calls_per_day=int(env.get("SARVAM_CALLS_PER_DAY", default.sarvam_calls_per_day)),
+        new_visitors_per_day=int(env.get("NEW_VISITORS_PER_DAY", default.new_visitors_per_day)),
         secure_cookie=env.get("SECURE_COOKIE", "1") != "0",
         trust_proxy=env.get("TRUST_PROXY", "0") == "1",
     )

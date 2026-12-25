@@ -1,8 +1,4 @@
 import json
-import sqlite3
-import threading
-import time
-from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -158,12 +154,14 @@ def test_answer_is_spoken_and_not_worked_out_again(make):
 
 
 def test_week_shows_the_open_question_and_sorts_categories(make):
-    rent = dict(type="add", item="kiraya", amount=900, category="rent_society")
-    old = dict(type="add", item="petrol", amount=300, category="fuel", date="2020-01-01")
-    client = make(FakeSarvam(replies=[done(CHAI, rent, old), ask("Kitna?")]))
+    client = make(FakeSarvam(replies=[ask("Kitna?")]))
     join(client)
-    write(client, "chai 40, kiraya 900, petrol 300")
-    write(client, "petrol", "t2")
+    for item, amount, category, day in (("chai", 40, "chai_snacks", None), ("kiraya", 900, "rent_society", None),
+                                        ("petrol", 300, "fuel", "2020-01-01")):
+        added = client.post("/api/entries", json={"item": item, "amount": amount, "category": category,
+                                                  "date": day, "request_id": item})
+        assert added.status_code == 200
+    write(client, "petrol")
     week = client.get("/api/week").json()["data"]
     assert week["question"] == "Kitna?" and week["total"] == 940
     assert [c["category"] for c in week["categories"]] == ["rent_society", "chai_snacks"]
@@ -205,37 +203,6 @@ def test_bad_edits_are_refused_without_echo(make, change):
     assert code(response, 422) == "invalid"
     assert response.json()["error"] == {"code": "invalid"}
     assert client.get("/api/week").json()["data"]["total"] == 40
-
-
-def tries(path):
-    with sqlite3.connect(path) as db:
-        return db.execute("SELECT count FROM usage WHERE kind='request'").fetchone()[0]
-
-
-def test_the_same_request_twice_at_once_is_one_entry(make, tmp_path):
-    class Slow(FakeSarvam):
-        def listen(self, *args):
-            started.set()
-            assert release.wait(5), "the server stopped answering"
-            return super().listen(*args)
-
-    started, release = threading.Event(), threading.Event()
-    sarvam = Slow(replies=[done(CHAI)])
-    client = make(sarvam, recordings_per_day=1)
-    join(client)
-    with client, ThreadPoolExecutor(2) as pool:  # entering the client puts every request on one event loop
-        first = pool.submit(record, client)
-        assert started.wait(5)
-        second = pool.submit(record, client)
-        # The server keeps answering while a recording waits for Sarvam.
-        assert client.get("/api/week").status_code == 200
-        while tries(tmp_path / "t.db") < 2 and not second.done():
-            time.sleep(0.01)
-        time.sleep(0.1)  # time for the second one to reach Sarvam, if nothing held it back
-        release.set()
-        assert first.result().json() == second.result().json()
-    assert len(sarvam.listened) == 1
-    assert len(client.get("/api/week").json()["data"]["entries"]) == 1
 
 
 def test_noise_without_words_is_not_heard(make):

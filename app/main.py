@@ -8,8 +8,10 @@ from fastapi.staticfiles import StaticFiles
 from app.config import Settings
 from app.errors import add_error_handlers
 from app.guard import Guard
+from app.metered import Metered
 from app.routes import router
-from app.turns import Turns
+from app.speaking import router as speaking
+from app.turns import Work
 
 STATIC = Path(__file__).parent / "static"
 # FastAPI's own telemetry would record error messages and request bodies.
@@ -22,11 +24,13 @@ def page() -> FileResponse:
 
 def create_app(settings: Settings, store, sarvam) -> FastAPI:
     app = FastAPI(openapi_url=None, telemetry=NO_TELEMETRY)
-    app.state.settings, app.state.store, app.state.sarvam = settings, store, sarvam
-    app.state.turns = Turns()
+    app.state.settings, app.state.store = settings, store
+    app.state.sarvam = Metered(sarvam, store, settings.sarvam_calls_per_day)
+    app.state.work = Work()
     add_error_handlers(app)
-    app.add_middleware(Guard)
+    app.add_middleware(Guard, https=settings.secure_cookie)
     app.include_router(router)
+    app.include_router(speaking)
     app.add_api_route("/", page, methods=["GET"])
     app.mount("/static", StaticFiles(directory=STATIC))
     return app

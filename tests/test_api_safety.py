@@ -5,9 +5,11 @@ import subprocess
 import sys
 
 import pytest
+from starlette.requests import Request
 
+from app.limits import client_network
 from app.sarvam import Sarvam
-from tests.calls import BASE, code, join, record, write
+from tests.calls import BASE, code, join, record, usage, write
 from tests.fakes import CHAI, FakeSarvam, ask, done
 
 
@@ -107,12 +109,18 @@ def test_a_retry_after_a_failure_is_counted_once(make):
     assert code(record(client, "r2"), 429) == "limit"
 
 
-def test_one_request_id_cannot_be_used_without_end(make):
+def test_silence_is_counted_every_time(make):
     sarvam = FakeSarvam(heard="")
-    client = make(sarvam)
+    client = make(sarvam, recordings_per_day=2)
     join(client)
-    assert [record(client).status_code for _ in range(5)] == [422, 422, 422, 429, 429]
-    assert len(sarvam.listened) == 3
+    assert [record(client).status_code for _ in range(4)] == [422, 422, 429, 429]
+    assert len(sarvam.listened) == 2
+
+
+def test_only_a_few_retries_are_free(make):
+    client = make(FakeSarvam(fail=True), recordings_per_day=1)
+    join(client)
+    assert [record(client).status_code for _ in range(5)] == [503, 503, 503, 429, 429]
 
 
 def test_speech_has_its_own_limit(make):
@@ -120,6 +128,7 @@ def test_speech_has_its_own_limit(make):
     join(client)
     write(client, "petrol")
     assert client.post("/api/speech").status_code == 200
+    join(client, "ta-IN")  # otherwise the kept audio is played again
     assert code(client.post("/api/speech"), 429) == "limit"
 
 
@@ -152,12 +161,61 @@ def test_unexpected_errors_reveal_nothing(make, caplog):
 
 
 @pytest.mark.parametrize("origin,status", [
-    (BASE, 200), ("null", 403), ("https://testserver.evil.test", 403), ("https://testserver:444", 403)])
+    (BASE, 200), ("null", 403), ("", 403), ("http://[", 403), ("https://", 403), ("https://testserver.evil.test", 403), ("https://testserver:444", 403)])
 def test_origin_must_be_ours(make, origin, status):
     response = make().put("/api/settings", json={"language": "hi-IN"}, headers={"Origin": origin})
     assert response.status_code == status
     if status == 403:
         assert code(response, 403) == "forbidden"
+
+
+def test_a_write_without_an_origin_is_allowed(make):
+    assert make().put("/api/settings", json={"language": "hi-IN"}).status_code == 200
+
+
+def test_an_origin_without_a_host_never_matches(make):
+    headers = {"Origin": "null", "Host": ""}
+    assert code(make().put("/api/settings", json={"language": "hi-IN"}, headers=headers), 403) == "forbidden"
+
+
+@pytest.mark.parametrize("lines,network", [
+    (["1.1.1.1", "203.0.113.7"], "203.0.113.7"), (["9.9.9.9, 203.0.113.7:4431"], "203.0.113.7"),
+    (["[2001:db8::1]:443"], "2001:db8::/64"), (["2001:db8::2"], "2001:db8::/64"),
+    (["::ffff:203.0.113.7"], "203.0.113.7"), (["nonsense"], "10.0.0.1"), (["1.2.3.4, "], "10.0.0.1"),
+    ([], "10.0.0.1")])
+def test_the_network_comes_from_our_proxy(lines, network):
+    scope = {"type": "http", "client": ("10.0.0.1", 1),
+             "headers": [(b"x-forwarded-for", line.encode()) for line in lines]}
+    assert client_network(Request(scope), trust_proxy=True) == network
+    assert client_network(Request(scope), trust_proxy=False) == "10.0.0.1"
+
+
+def test_a_wrong_audio_type_is_not_counted(make, tmp_path):
+    client = make()
+    join(client)
+    assert code(record(client, kind="text/html"), 415) == "bad_audio"
+    assert usage(tmp_path / "t.db", "recording") == 0
+
+
+@pytest.mark.parametrize("secure", [True, False])
+def test_https_is_required_only_when_cookies_are_secure(make, secure):
+    assert ("strict-transport-security" in make(secure_cookie=secure).get("/").headers) is secure
+
+
+def test_the_cookie_is_renewed_on_later_visits(make):
+    client = make()
+    assert "set-cookie" not in client.get("/api/week").headers
+    first = join(client).headers["set-cookie"]
+    assert client.get("/api/week").headers["set-cookie"] == first
+    assert join(client, "ta-IN").headers["set-cookie"] == first
+
+
+def test_the_real_app_starts_and_does_not_log_addresses(tmp_path):
+    script = ("import logging, app.server as s; "
+              "assert logging.getLogger('uvicorn.access').disabled and s.app.openapi_url is None")
+    run = subprocess.run([sys.executable, "-c", script], capture_output=True,
+                         env={"SARVAM_API_KEY": "not-a-key", "EXPENSES_DB": str(tmp_path / "s.db")})
+    assert run.returncode == 0, run.stderr
 
 
 def test_needs_a_visitor_everywhere(make):

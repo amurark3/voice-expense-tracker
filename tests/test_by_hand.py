@@ -1,7 +1,7 @@
 import pytest
 
 from app.rules import today_india
-from tests.calls import code, join
+from tests.calls import code, join, usage
 from tests.fakes import FakeSarvam
 
 
@@ -25,7 +25,7 @@ def test_adds_while_sarvam_is_down(client):
     reply = add(client, amount=40.5)
     assert reply.json() == {"success": True, "error": None, "data": {
         "batch_id": 1, "changes": [{"before": None, "after": entry}]}}
-    assert client.app.state.sarvam.asked == []
+    assert usage(client.app.state.store.path, "sarvam") == 0
 
 
 def test_repeats_and_undoes_like_other_changes(client):
@@ -62,6 +62,25 @@ def test_has_its_own_daily_limit(make):
     assert add(client).status_code == 200
     assert add(client).status_code == 200
     assert code(add(client, "a2"), 429) == "limit"
+
+
+def patch(client, request, **fields):
+    return client.patch("/api/entries/1", json={"request_id": request, **fields})
+
+
+def test_edits_are_limited_and_empty_ones_leave_no_trace(make):
+    client = make(edits_per_day=2)
+    join(client)
+    add(client)
+    for n in range(5):
+        same = patch(client, f"s{n}", amount=40, item="chai", date=today_india().isoformat())
+        assert same.json()["data"] == {"batch_id": None, "changes": []}
+    assert patch(client, "m1", category="other").json()["data"]["batch_id"] == 2  # now it is the user's choice
+    assert patch(client, "m1", category="other").json()["data"]["batch_id"] == 2
+    assert client.delete("/api/entries/1?request_id=d1").json()["data"]["batch_id"] == 3
+    add(client, "a2")
+    assert code(client.delete("/api/entries/2?request_id=d2"), 429) == "limit"
+    assert client.post("/api/batches/3/undo").status_code == 200
 
 
 def test_needs_a_visitor(make):

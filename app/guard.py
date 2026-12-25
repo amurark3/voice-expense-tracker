@@ -1,9 +1,11 @@
 """Checks around every request: who may write, how much may be sent, and what a reply may reveal."""
+from datetime import datetime
 from urllib.parse import urlsplit
 
 from starlette.datastructures import Headers, MutableHeaders
 
 from app.errors import ApiError, failure, log_failure
+from app.rules import INDIA
 
 MAX_BODY = 2 * 1024 * 1024
 READS = {"GET", "HEAD", "OPTIONS"}
@@ -15,6 +17,11 @@ SECURITY_HEADERS = {
     "Permissions-Policy": "microphone=(self), camera=(), geolocation=()",
     "Referrer-Policy": "same-origin",
     "X-Content-Type-Options": "nosniff"}
+HTTPS_ONLY = {"Strict-Transport-Security": "max-age=31536000"}
+
+
+def arrival() -> datetime:
+    return datetime.now(INDIA)
 
 
 def _foreign(scope) -> bool:
@@ -23,7 +30,11 @@ def _foreign(scope) -> bool:
     if scope["method"] in READS or origin is None:
         return False
     # Only the host is compared: behind a proxy the app itself sees plain http.
-    return urlsplit(origin).netloc.lower() != headers.get("host", "").lower()
+    try:
+        host = urlsplit(origin).netloc.lower()
+    except ValueError:
+        return True
+    return not host or host != headers.get("host", "").lower()
 
 
 def _limited(receive):
@@ -42,13 +53,15 @@ def _limited(receive):
 
 
 class Guard:
-    def __init__(self, app):
+    def __init__(self, app, https: bool):
         self.app = app
+        self.headers = {**SECURITY_HEADERS, **(HTTPS_ONLY if https else {})}
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        scope = {**scope, "state": {**scope.get("state", {}), "arrived": arrival()}}
         started = False
 
         async def guarded(message):
@@ -56,14 +69,14 @@ class Guard:
             if message["type"] == "http.response.start":
                 started = True
                 headers = MutableHeaders(scope=message)
-                headers.update(SECURITY_HEADERS)
+                headers.update(self.headers)
                 headers["Cache-Control"] = "no-store" if scope["path"].startswith("/api/") else "no-cache"
             await send(message)
 
-        if _foreign(scope):
-            await failure("forbidden")(scope, receive, guarded)
-            return
         try:
+            if _foreign(scope):
+                await failure("forbidden")(scope, receive, guarded)
+                return
             await self.app(scope, _limited(receive), guarded)
         except Exception as error:
             # Handled here because the framework would log the message as well.

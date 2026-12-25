@@ -1,5 +1,5 @@
 sarvamai==0.1.52
-fastapi
+fastapi==0.162.5
 uvicorn
 python-multipart
 pytest
