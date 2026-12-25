@@ -142,6 +142,8 @@ The model only proposes actions. Code decides what is saved. Invalid model outpu
 
 Not built now. Entries belong to a list, and each visitor belongs to a list, so v2 can add members without moving data. Planned: invite links, up to 6 members, anyone can edit any entry, each entry shows who added it, and joining does not merge the old private list.
 
+Also planned for v2: Google sign-in through Supabase, alongside email and password, and password reset, which needs an email service.
+
 ## Phone constraints
 
 - **HTTPS is required.** Phone browsers block the microphone on plain HTTP, so testing on a real phone needs a deployed copy or a secure tunnel.
