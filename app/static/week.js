@@ -2,15 +2,17 @@
 import { byId, el } from './dom.js';
 import { categoryName, dayName, rupees } from './format.js';
 import { t } from './i18n.js';
+import { startLessons } from './lessons.js';
 
 const TOP = 3;
-const LONG_TOTAL = 11; // characters that no longer fit at full size
 const LONG_AMOUNT = 9; // characters that need the wider amount column
 let touched = new Set();
+let reveal = false; // the touched entries still have to be brought into view
 
 /** Marks the entries the last change touched, in the list as well as on the slip. */
 export function markTouched(ids) {
   touched = new Set(ids);
+  reveal = ids.length > 0;
 }
 
 function share(part) {
@@ -22,12 +24,25 @@ function share(part) {
 function drawCover(week) {
   const total = byId('total');
   total.textContent = rupees(week.total);
-  total.classList.toggle('long', total.textContent.length > LONG_TOTAL);
+  total.style.setProperty('--digits', total.textContent.length);
   const top = week.categories.slice(0, TOP);
   byId('categories').replaceChildren(...top.map(({ category, amount }) => el('li', {},
     el('span', {}, categoryName(category)), share(amount / top[0].amount),
     el('span', { class: 'amount' }, rupees(amount)))));
   byId('hear').hidden = week.categories.length === 0;
+}
+
+/** Scrolls just enough for the first touched entry to be seen above the dock. */
+function revealTouched() {
+  const row = byId('pages').querySelector('.touched');
+  if (!reveal || !row) return;
+  reveal = false;
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // The dock has its new height only after the next layout.
+  requestAnimationFrame(() => {
+    const hidden = row.getBoundingClientRect().bottom - byId('dock').getBoundingClientRect().top;
+    if (hidden > 0) window.scrollBy({ top: hidden + 12, behavior: calm ? 'auto' : 'smooth' });
+  });
 }
 
 function row(entry, onOpen) {
@@ -66,6 +81,13 @@ export function drawWeek(week, onOpen) {
   const amounts = [...pages.querySelectorAll('.amount')];
   pages.classList.toggle('wide', amounts.some((amount) => amount.textContent.length > LONG_AMOUNT));
   if (focused) focusEntry(focused);
+  startLessons(dates.length > 0);
+  revealTouched();
+}
+
+/** Until the list has arrived. */
+export function drawWaiting() {
+  byId('pages').replaceChildren(el('p', { class: 'empty' }, t('mic_working')));
 }
 
 export function focusEntry(id) {

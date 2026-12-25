@@ -63,3 +63,6 @@
 .help-body { margin-bottom: var(--s3); font-size: var(--text-l); }
 .sheet .button.wide { margin-top: var(--s4); }
 .sheet .languages { margin: 0 calc(-1 * var(--edge)); padding-bottom: 0; }
+.link-row { display: flex; gap: var(--s2); margin-bottom: var(--s3); }
+.link-row input { flex: 1; }
+.link-row .button { flex: none; }

@@ -1,34 +1,42 @@
-// The conversation: from a tap on the mic to a saved change, an answer or a question.
-import { cancelTalk, getSpeech, getSummary, sendRecording, sendSentence, undoBatch, whenFree } from './api.js';
+// The conversation: what was said becomes a saved change, an answer or a question.
+import { cancelTalk, getSpeech, sendRecording, sendSentence, undoBatch, whenFree } from './api.js';
 import { newId } from './dom.js';
-import { micState, setMic, showLevel, showSecond } from './mic.js';
-import { createRecorder, NoMicrophone } from './recorder.js';
+import { learnFrom } from './lessons.js';
+import { createListening } from './listening.js';
+import { micState, setMic } from './mic.js';
 import { clearSentence, openHelp, openSheet } from './sheets.js';
-import { allowSound, hush, offer, pauseSound, say, sayReady, soundAction } from './sound.js';
+import { allowSound, hush, offer, quiet, say, sayReady, soundAction } from './sound.js';
 import { currentSlip, setSlip } from './slip.js';
+import { cancelAction, closeAction, formAction, retryAction, typeAction, undoAction } from './slips.js';
+import { createSummary } from './summary.js';
 import { markTouched } from './week.js';
 
-const ACCIDENT_SECONDS = 0.7;
 const DONE_FOR = 2500;
 const QUESTION_LASTS = 5 * 60 * 1000 + 2000;
-const RETRY = ['offline', 'unavailable', 'busy'];
+const LOST = ['offline', 'unavailable', 'busy'];
 const BY_HAND = ['offline', 'unavailable', 'limit'];
 
-/** refresh() reloads the list; openEntry(entry) opens it for changing; openAdd() opens the sheet to add by hand; onNoVisitor() starts over. */
+/** refresh() reloads the list; openEntry(entry) and openAdd() open the form; onNoVisitor() starts over. */
 export function createTalk({ refresh, openAdd, openEntry, onNoVisitor }) {
   let question = null;
   let expiry = 0;
   let settle = 0;
-  let resend = null; // sends the last recording again after its reply was lost
-  let undoable = null; // the last change, kept with its Undo until the next recording
-  let acting = false; // undo, cancel or the summary is on its way
+  let lost = null; // { code, job, slip, tried }: something sent whose reply never came
+  let undoable = null; // the slip of the last change, kept with its Undo until something new is sent
+  let sending = 0; // counts what was sent, so that a cancelled one is recognised when it answers
+  let acting = false; // an undo or a cancel is on its way
 
-  const recorder = createRecorder({
-    onLevel: showLevel, onSecond: showSecond, onFull: finish, onLost: () => failed(null),
+  const listening = createListening({
+    onClip: send, onRest: rest, onFailed: failed, onRefused: openHelp,
   });
-
-  const rest = (hint) => setMic(question ? 'answer' : 'ready', hint);
+  const summary = createSummary({ onSummary: showSummary, onFailed: summaryFailed });
   const idle = () => !['listening', 'working'].includes(micState());
+
+  /** The state between two turns. A lost reply comes first: speaking again could save it twice. */
+  function rest(hint) {
+    if (lost) setMic('failed', 'retry');
+    else setMic(question ? 'answer' : 'ready', hint);
+  }
 
   function done() {
     setMic(question ? 'answer' : 'done');
@@ -42,32 +50,28 @@ export function createTalk({ refresh, openAdd, openEntry, onNoVisitor }) {
     if (text) expiry = setTimeout(refresh, QUESTION_LASTS);
   }
 
-  // Buttons for the slip.
-  const closeAction = { key: 'close', label: 'close', picture: 'close', onClick: dismiss };
-  const typeAction = { key: 'type', label: 'typed_open', picture: 'keyboard', onClick: () => openSheet('typed-sheet') };
-  const addAction = { key: 'add', label: 'add_by_hand', picture: 'plus', onClick: openAdd };
-  const cancelAction = { key: 'cancel', label: 'cancel', onClick: cancel };
-  const retryAction = (onClick) => ({ key: 'retry', label: 'retry', picture: 'retry', onClick });
-  const undoAction = (batch) => ({ key: 'undo', label: 'undo', picture: 'undo', onClick: () => undo(batch) });
-
   function showQuestion(note = null, more = []) {
     offer(getSpeech);
-    setSlip({ note, text: question, loud: true, isQuestion: true, actions: () => [...more, ...soundAction(), cancelAction] });
+    setSlip({
+      note, text: question, loud: true, isQuestion: true,
+      actions: () => [...more, ...soundAction(), cancelAction(cancel)],
+    });
   }
 
   function showNote(note, more = []) {
-    setSlip({ note, actions: () => [...more, closeAction] });
+    setSlip({ note, actions: () => [...more, closeAction(dismiss)] });
   }
 
-  /** Closing what covers the last change brings that change back. */
-  function dismiss() {
-    resend = null;
-    hush();
-    if (currentSlip() === undoable) forgetChange();
-    if (question) showQuestion();
-    else setSlip(undoable);
-    if (idle()) rest();
-    refresh();
+  /** What a recording, a sentence or the form changed. Loud when words alone altered an expense. */
+  function showChanges({ transcript = null, answer = null, batch_id: batch, changes }, byHand = false) {
+    if (!changes.length && !answer) return;
+    markTouched(changes.filter((change) => change.after).map((change) => change.after.id));
+    undoable = {
+      said: transcript, changes, text: answer, onEdit: openEntry,
+      loud: !byHand && changes.some((change) => change.before),
+      actions: () => [undoAction(() => undo(batch)), ...(currentSlip()?.text ? soundAction() : []), closeAction(dismiss)],
+    };
+    setSlip(undoable);
   }
 
   function forgetChange() {
@@ -75,74 +79,105 @@ export function createTalk({ refresh, openAdd, openEntry, onNoVisitor }) {
     markTouched([]);
   }
 
-  /** What a recording, a sentence or the entry sheet changed. Loud when words alone altered an expense. */
-  function showChanges({ transcript = null, answer = null, batch_id: batch, changes }, byHand = false) {
-    if (!changes.length && !answer) return;
-    const edited = !byHand && changes.some((change) => change.before);
-    markTouched(changes.filter((change) => change.after).map((change) => change.after.id));
-    undoable = {
-      said: transcript, changes, text: answer, loud: edited, onEdit: openEntry,
-      actions: () => [undoAction(batch), ...(currentSlip()?.text ? soundAction() : []), closeAction],
-    };
-    setSlip(undoable);
+  /** Closing a slip brings back what it covered, the most important first. */
+  function dismiss() {
+    const closed = currentSlip();
+    hush();
+    if (closed === lost?.slip) lost = null;
+    if (closed === undoable) forgetChange();
+    if (lost) {
+      if (question) offer(getSpeech);
+      setSlip(lost.slip);
+    } else if (question) showQuestion();
+    else setSlip(undoable);
+    if (idle()) rest();
+    refresh();
   }
 
   function show(result) {
     setQuestion(result.kind === 'ask' ? result.question : null);
+    learnFrom(result);
     if (result.kind === 'ask') {
       showQuestion();
       setMic('answer');
     } else if (result.kind === 'gave_up') {
-      showNote('gave_up', [typeAction, addAction]);
+      showNote('gave_up', [typeAction(openTyped), formAction(openAdd)]);
       rest();
     } else {
       if (result.kind === 'saved') showChanges(result);
-      else setSlip({ said: result.transcript, text: result.answer, actions: () => [...soundAction(), closeAction] });
+      else setSlip({ said: result.transcript, text: result.answer, actions: () => [...soundAction(), closeAction(dismiss)] });
       done();
     }
     if (result.question || result.answer) say(getSpeech);
   }
 
-  function failed(code, again = null) {
-    const more = [
-      ...(again && RETRY.includes(code) ? [retryAction(again)] : []),
-      ...(BY_HAND.includes(code) ? [addAction] : []),
-      ...(['bad_audio', 'not_understood'].includes(code) ? [typeAction] : []),
-    ];
+  const openTyped = () => openSheet('typed-sheet');
+
+  function startOver() {
+    lost = null;
+    setQuestion(null);
+    setSlip(null);
+    rest();
+    onNoVisitor();
+  }
+
+  /** The question stays on the slip: a reply that got lost does not end the conversation. */
+  function explain(code, more) {
+    const buttons = [...more, ...(BY_HAND.includes(code) ? [formAction(openAdd)] : []),
+      ...(['bad_audio', 'not_understood'].includes(code) ? [typeAction(openTyped)] : [])];
+    if (question) showQuestion(code && `err_${code}`, buttons);
+    else if (code) showNote(`err_${code}`, buttons);
+  }
+
+  /** A recording or sentence that did not work. */
+  function failed(code, job = null, tried = false) {
     if (code === 'no_visitor') {
-      setQuestion(null);
-      setSlip(null);
-      rest();
-      onNoVisitor();
+      startOver();
       return;
     }
-    // The question stays: a reply that got lost does not end the conversation.
-    if (question) showQuestion(code && `err_${code}`, more);
-    else if (code) showNote(`err_${code}`, more);
-    if (code === 'limit') rest();
+    const again = job && LOST.includes(code);
+    explain(code, again ? [retryAction(resend)] : []);
+    if (again) lost = { code, job, tried, slip: currentSlip() };
+    if (again || code === 'limit') rest();
     else setMic('failed');
   }
 
   /** The same job sent again carries the same request_id, so nothing is saved twice. */
-  async function run(job) {
+  async function run(job, tried = false) {
     if (!idle()) return;
+    sending += 1;
+    const mine = sending;
+    const isWanted = () => mine === sending;
+    summary.drop();
     hush();
+    lost = null;
     forgetChange();
-    resend = null;
     if (!question) setSlip(null);
     setMic('working');
-    let result;
     try {
-      result = await whenFree(job);
+      const result = await whenFree(job, isWanted);
+      if (isWanted()) show(result);
+      // Cancelled too late: it was saved, so the user must see it.
+      else if (result.changes.length) showChanges(result);
     } catch (error) {
-      const code = error.code ?? 'unavailable';
-      if (RETRY.includes(code)) resend = () => run(job);
-      failed(code, resend);
-      refresh();
-      return;
+      if (isWanted()) failed(error.code ?? 'unavailable', job, tried);
     }
-    show(result);
     refresh();
+  }
+
+  function resend() {
+    if (lost) run(lost.job, lost.tried);
+  }
+
+  /** Once by itself when the connection is back. The user can still try as often as they like. */
+  function backOnline() {
+    if (lost?.code === 'offline' && !lost.tried && idle()) run(lost.job, true);
+  }
+
+  function send(audio) {
+    const id = newId();
+    rest();
+    run(() => sendRecording(audio, id));
   }
 
   function sendTyped(text) {
@@ -154,56 +189,40 @@ export function createTalk({ refresh, openAdd, openEntry, onNoVisitor }) {
     });
   }
 
-  async function finish() {
-    if (micState() !== 'listening') return;
-    setMic('working');
-    const clip = await recorder.stop();
-    if (!clip) return;
-    if (clip.seconds < ACCIDENT_SECONDS) {
-      rest('mic_too_short');
-      return;
-    }
-    const id = newId();
-    rest();
-    run(() => sendRecording(clip.audio, id));
-  }
-
-  async function begin() {
-    resend = null;
-    setMic('working');
-    try {
-      await recorder.start();
-      setMic('listening');
-    } catch (error) {
-      if (error instanceof NoMicrophone) {
-        rest();
-        openHelp();
-      } else {
-        setMic('failed');
-      }
-    }
-  }
-
   function tapMic() {
-    pauseSound();
+    quiet();
     allowSound();
-    if (micState() === 'listening') finish();
-    // It may have been saved already, so what was said goes first; saying it again could save it twice.
-    else if (micState() === 'failed' && resend) resend();
-    else if (idle() && !acting) begin();
+    summary.drop();
+    if (micState() === 'listening') listening.finish();
+    else if (lost && idle()) resend();
+    else if (idle()) listening.begin();
   }
 
-  /** One at a time for the smaller actions; failures show on the slip. */
+  /** Cancel beside the mic: throws away a recording, or stops waiting for one that was sent. */
+  function drop() {
+    const isSending = micState() === 'working' && !listening.isOpen();
+    listening.discard();
+    if (isSending) {
+      sending += 1;
+      setQuestion(null);
+      setSlip(null);
+      cancelTalk().catch(() => {}).finally(refresh);
+    }
+    rest();
+  }
+
+  /** One at a time for undo and cancel. They never touch a recording that has begun meanwhile. */
   async function act(job, again) {
-    if (acting || !idle()) return;
+    if (acting) return;
     acting = true;
     try {
       await job();
     } catch (error) {
-      failed(error.code ?? 'unavailable', again);
-      rest();
+      if (error.code === 'no_visitor') startOver();
+      else explain(error.code ?? 'unavailable', LOST.includes(error.code) ? [retryAction(again)] : []);
     } finally {
       acting = false;
+      if (idle()) rest();
       refresh();
     }
   }
@@ -213,51 +232,45 @@ export function createTalk({ refresh, openAdd, openEntry, onNoVisitor }) {
     hush();
     forgetChange();
     showNote('undone');
-    rest();
   }, () => undo(batch));
 
-  function cancel() {
-    act(async () => {
-      await cancelTalk();
-      hush();
-      resend = null;
-      setQuestion(null);
-      setSlip(null);
-      rest();
-    }, cancel);
+  const cancel = () => act(async () => {
+    await cancelTalk();
+    hush();
+    lost = null;
+    setQuestion(null);
+    setSlip(null);
+  }, () => cancel());
+
+  function showSummary(week) {
+    hush();
+    if (week) setSlip({ text: week.text, actions: () => [...soundAction(), closeAction(dismiss)] });
+    else showNote('week_empty');
+    if (week?.sound) sayReady(week.sound);
   }
 
-  function hearWeek() {
-    allowSound();
-    act(async () => {
-      const summary = await whenFree(getSummary);
-      if (!summary) {
-        showNote('week_empty');
-        return;
-      }
-      hush();
-      setSlip({ text: summary.text, actions: () => [...soundAction(), closeAction] });
-      if (summary.audio) sayReady(new Blob([Uint8Array.from(atob(summary.audio), (c) => c.charCodeAt(0))], { type: 'audio/mpeg' }));
-    }, hearWeek);
+  function summaryFailed(code) {
+    if (code === 'no_visitor') startOver();
+    else showNote(`err_${code}`, LOST.includes(code) ? [retryAction(summary.hear)] : []);
   }
 
   /** The server knows whether a question is still open, for example after a reload or five minutes. */
   function syncQuestion(open) {
-    if (!idle() || acting || open === question) return;
+    if (!idle() || acting || lost || open === question) return;
     setQuestion(open);
     if (open) showQuestion();
     else if (currentSlip()?.isQuestion) {
       hush();
-      setSlip(null);
+      setSlip(undoable);
     }
     rest();
   }
 
   function leave() {
-    pauseSound();
+    quiet();
     if (micState() !== 'listening') return;
-    recorder.drop();
-    setMic('failed');
+    listening.discard();
+    failed(null);
   }
 
   function savedByHand(result) {
@@ -275,5 +288,5 @@ export function createTalk({ refresh, openAdd, openEntry, onNoVisitor }) {
     setSlip(slip.changes ? undoable : null);
   }
 
-  return { tapMic, sendTyped, hearWeek, syncQuestion, leave, savedByHand, showNote, forgetAnswer };
+  return { tapMic, drop, sendTyped, hearWeek: summary.hear, syncQuestion, backOnline, leave, savedByHand, showNote, forgetAnswer };
 }

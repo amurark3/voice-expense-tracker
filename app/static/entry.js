@@ -26,7 +26,7 @@ export function createEntrySheet({ onDone, onFailed }) {
   function open(one, week) {
     entry = one;
     last = { sent: null, id: null };
-    field('title').textContent = t(entry ? 'edit_title' : 'add_by_hand');
+    field('title').textContent = t(entry ? 'edit_title' : 'add_title');
     field('item').value = entry?.item ?? '';
     field('amount').value = entry ? String(entry.amount) : '';
     field('date').value = entry?.date ?? week.today;

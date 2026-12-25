@@ -109,13 +109,13 @@ button { cursor: pointer; touch-action: manipulation; }
 .week-label { margin-top: var(--s2); color: var(--thread-soft); font-size: var(--text-m); font-weight: 400; }
 .total {
   min-height: 1.15em;
-  font-size: var(--text-total);
+  /* Never wider than the cover, however long the amount or large the text. */
+  font-size: min(var(--text-total), calc((min(100vw, var(--column)) - 2 * var(--edge)) / (var(--digits, 6) * 0.62)));
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
   line-height: 1.15;
 }
-.total.long { font-size: 2.5rem; }
 .categories { display: grid; gap: var(--s1); margin-top: var(--s2); }
 .categories li {
   display: grid;
@@ -174,30 +174,29 @@ button { cursor: pointer; touch-action: manipulation; }
 .empty blockquote { margin: var(--s1) 0 var(--s4); font-size: 1.625rem; font-weight: 700; line-height: 1.45; text-wrap: balance; }
 .empty p { color: var(--ink-soft); }
 
-/* First visit: every language speaks for itself, so nothing is assumed. */
-.picker-cover { padding-block: calc(env(safe-area-inset-top) + var(--s6)) calc(var(--s6) + var(--s2)); }
-.picker main { padding-bottom: calc(env(safe-area-inset-bottom) + var(--s4)); }
-.voice-to-rupee {
-  display: block;
-  width: 232px;
-  max-width: 100%;
-  margin: 0 auto;
-  fill: none;
-  stroke: var(--thread);
-  stroke-width: 5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+/* First visit: a spoken line turns into a page of the book, so no language is needed to understand it. */
+.picker-cover { isolation: isolate; padding-bottom: 0; }
+.spoken { display: flex; align-items: center; gap: var(--s2); padding-block: var(--s4) var(--s3); font-size: 1.375rem; font-weight: 700; }
+.written {
+  --amounts: 6.75rem;
+  position: relative;
+  z-index: 1;
+  padding: var(--s2) 0 var(--s4);
+  background: var(--page);
+  color: var(--ink);
+  font-weight: 600;
 }
-.voice-to-rupee g { stroke-width: 2.2; }
-.voice-to-rupee .thread { stroke-width: 4; stroke-dasharray: 10 10; }
+.written::before { content: ""; position: absolute; inset: 0 var(--amounts) 0 auto; width: 1px; background: var(--fold); }
+.written li { display: flex; justify-content: space-between; padding: 0 var(--s4); }
+.picker main { padding-bottom: calc(env(safe-area-inset-bottom) + var(--s2)); }
 .picker-error { padding: 0 var(--edge); color: var(--accent-text); font-weight: 600; }
 .picker-error:not(:empty) { padding-top: var(--s4); }
-.languages { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: var(--s3) 0; }
-.languages::before { content: ""; position: absolute; inset: 0 auto 0 50%; width: 1px; background: var(--fold); }
-.languages li { position: relative; display: grid; }
+.languages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: var(--s2) 0; }
+.languages li { display: grid; }
+.languages li:not(:nth-child(3n)) { border-right: 1px solid var(--fold); }
 .language {
-  min-height: 78px;
-  padding: var(--s2) var(--s3) var(--s2) var(--edge);
+  min-height: 76px;
+  padding: var(--s1) var(--s1) var(--s1) var(--s3);
   border: 0;
   background: transparent;
   text-align: left;
@@ -206,9 +205,17 @@ button { cursor: pointer; touch-action: manipulation; }
 .language:focus-visible { outline-offset: -3px; }
 .language:disabled { cursor: progress; }
 .language span { display: block; }
-.language .name { font-size: 1.375rem; font-weight: 700; line-height: 1.5; }
-.language .meaning { color: var(--ink-soft); font-size: var(--text-s); }
+.language .name { font-size: 1.25rem; font-weight: 700; line-height: 1.5; }
+.language .meaning { color: var(--ink-soft); font-size: 0.8125rem; line-height: 1.4; }
 .language:active .meaning, .language[aria-pressed="true"] .meaning { color: inherit; }
+
+@media (min-height: 680px) {
+  .spoken { padding-block: var(--s5) var(--s4); font-size: 1.5rem; }
+  .written { padding-block: var(--s3) var(--s5); }
+  .language { min-height: 104px; }
+  .language .name { font-size: 1.375rem; }
+  .language .meaning { font-size: var(--text-s); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

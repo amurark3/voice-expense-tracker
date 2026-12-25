@@ -4,10 +4,10 @@ import { language } from './i18n.js';
 import { htmlLang, LANGUAGES } from './languages.js';
 
 export function drawLanguages(listId, onPick) {
-  byId(listId).replaceChildren(...LANGUAGES.map(({ code, name, title }) => {
+  byId(listId).replaceChildren(...LANGUAGES.map(({ code, name, tagline }) => {
     const choice = el('button', {
       type: 'button', class: 'language', lang: htmlLang(code), 'aria-pressed': String(code === language()),
-    }, el('span', { class: 'name' }, name), el('span', { class: 'meaning' }, title));
+    }, el('span', { class: 'name' }, name), el('span', { class: 'meaning' }, tagline));
     choice.addEventListener('click', () => onPick(code));
     return el('li', {}, choice);
   }));

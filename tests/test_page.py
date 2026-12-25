@@ -63,7 +63,7 @@ def test_every_label_in_the_html_is_translated():
 
 def test_every_label_in_the_scripts_is_translated():
     used = set(re.findall(r"\bt\(['\"](\w+)['\"]", script_text()))
-    used |= set(re.findall(r"['\"]((?:mic|err|change|field|cat)_\w+)['\"]", script_text()))
+    used |= set(re.findall(r"['\"]((?:mic|err|change|field|cat|try|copy|add|typed)_\w+)['\"]", script_text()))
     assert used and used <= set(words())
 
 
@@ -75,9 +75,12 @@ def test_categories_and_errors_have_words(code):
 
 def test_the_page_offers_the_same_categories_and_languages_as_the_server():
     assert re.findall(r"'(\w+)'", js_list("CATEGORIES")) == list(CATEGORIES)
-    offered = re.findall(r"code: '([\w-]+)', name: '([^']+)', title: '([^']+)'", js_list("LANGUAGES"))
-    assert {code: name for code, name, _ in offered} == LANGUAGES
-    assert all(words(code)["app_title"] == title for code, _, title in offered)
+    text = r"'((?:\\'|[^'])+)'"
+    offered = re.findall(rf"code: {text}, name: {text}, tagline: {text},\s+trouble: {text}", js_list("LANGUAGES"))
+    assert {code: name for code, name, _, _ in offered} == LANGUAGES
+    for code, _, tagline, trouble in offered:
+        assert tagline.replace("\\'", "'") == words(code)["tagline"]
+        assert trouble.replace("\\'", "'") == words(code)["err_start"]
 
 
 def test_the_form_limits_match_the_server():

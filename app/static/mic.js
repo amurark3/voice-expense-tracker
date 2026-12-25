@@ -38,6 +38,8 @@ export function setMic(next, instead = null) {
   byId('mic').setAttribute('aria-disabled', String(next === 'working'));
   byId('mic-icon').replaceChildren(icon(LOOKS[next].picture));
   byId('slip').inert = next === 'listening' || next === 'working';
+  // A sheet opened now would cover the button that stops the recording.
+  for (const part of ['cover', 'pages']) byId(part).inert = next === 'listening';
   byId('mic-time').textContent = next === 'listening' ? '0:00' : '';
   showStitches(next === 'listening' ? 0 : ALL_STITCHES);
   drawMic();

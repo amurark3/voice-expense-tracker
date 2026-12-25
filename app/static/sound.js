@@ -1,5 +1,6 @@
 // Speaking the open question, the latest answer or the week, with a Play button when the phone refuses.
 import { createPlayer } from './player.js';
+import { micState } from './mic.js';
 import { drawActions } from './slip.js';
 
 let sound = null; // what is ready to play
@@ -24,6 +25,9 @@ export function hush() {
   player.stop();
 }
 
+/** While the microphone is open nothing may be heard, or it would end up in the recording. */
+const mayPlay = () => !document.hidden && !['listening', 'working'].includes(micState());
+
 async function speak() {
   const mine = turn;
   if (!sound) {
@@ -40,7 +44,7 @@ async function speak() {
     sound = fetched;
     drawActions();
   }
-  if (sound && !document.hidden) await player.play(sound);
+  if (sound && mayPlay()) await player.play(sound);
 }
 
 /** Only the Play button, for words that should not be spoken by themselves (again). */
@@ -69,7 +73,13 @@ function toggle() {
   speak();
 }
 
-export const pauseSound = () => player.stop();
+/** Stops speech, also what is still on its way. Play stays. */
+export function quiet() {
+  turn += 1;
+  waiting = false;
+  player.stop();
+  drawActions();
+}
 
 /** The Play or Stop button for the slip, or nothing when there is nothing to hear. */
 export function soundAction() {

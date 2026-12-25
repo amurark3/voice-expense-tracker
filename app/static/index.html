@@ -27,19 +27,19 @@
   <template id="icon-close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></template>
   <template id="icon-arrow"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5"/></svg></template>
   <template id="icon-keyboard"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12.5" rx="2"/><path d="M6.5 10h.1M10.2 10h.1M13.8 10h.1M17.4 10h.1M8 14.5h8"/></svg></template>
-  <template id="icon-plus"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></template>
+  <template id="icon-form"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="7" rx="1.5"/><rect x="4" y="14" width="16" height="7" rx="1.5"/><path d="M7.5 6.5h4M7.5 17.5h4"/></svg></template>
   <template id="icon-down"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M6.5 13.5L12 19l5.5-5.5"/></svg></template>
   <template id="icon-edit"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z"/></svg></template>
   <template id="icon-settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h9M18.5 7.5h2M3.5 16.5h2M11.5 16.5h9"/><circle cx="15.5" cy="7.5" r="2.8"/><circle cx="8.5" cy="16.5" r="2.8"/></svg></template>
 
   <div id="picker" class="picker">
     <header class="cover picker-cover">
-      <svg class="voice-to-rupee" viewBox="0 0 232 64" aria-hidden="true">
-        <g transform="translate(4 8) scale(2)"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22M8.5 22h7"/></g>
-        <path class="thread" d="M64 32h100"/>
-        <path d="M186 11h34M186 23h34M186 11h9a12 12 0 0 1 0 24h-9l22 19"/>
-      </svg>
       <h1 class="unseen" id="picker-title">Language / भाषा</h1>
+      <p class="spoken"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22M8.5 22h7"/></svg>“chai 40, auto 120”</p>
+      <ul class="written">
+        <li><span>chai</span><span class="amount">₹40</span></li>
+        <li><span>auto</span><span class="amount">₹120</span></li>
+      </ul>
     </header>
     <main>
       <p id="picker-error" class="picker-error" role="alert"></p>
@@ -48,7 +48,7 @@
   </div>
 
   <div id="book" class="book" hidden>
-    <header class="cover">
+    <header id="cover" class="cover">
       <div class="cover-bar">
         <h1 data-i18n="app_title"></h1>
         <button type="button" id="open-settings" class="icon-button" data-icon="settings" data-i18n-label="settings"></button>
@@ -69,14 +69,16 @@
         <span id="mic-status" role="status"></span>
         <span id="mic-time" class="mic-time" aria-hidden="true"></span>
       </p>
+      <p id="hint" class="hint"></p>
       <div class="dock-row">
+        <button type="button" id="drop" class="side-button" data-icon="close"><span data-i18n="cancel"></span></button>
         <button type="button" id="open-typed" class="side-button" data-icon="keyboard"><span data-i18n="typed_open"></span></button>
         <button type="button" id="mic" class="mic" aria-labelledby="mic-status">
           <span id="mic-level" class="mic-level"></span>
           <svg class="mic-ring" viewBox="0 0 100 100" aria-hidden="true"><circle id="mic-stitches" cx="50" cy="50" r="43" pathLength="280" stroke-dasharray="6 4"/></svg>
           <span id="mic-icon" class="mic-icon"></span>
         </button>
-        <button type="button" id="open-add" class="side-button" data-icon="plus"><span data-i18n="add_by_hand"></span></button>
+        <button type="button" id="open-add" class="side-button" data-icon="form"><span data-i18n="add_by_hand"></span></button>
       </div>
     </div>
   </div>
@@ -141,6 +143,10 @@
       <button type="button" class="icon-button" data-close data-icon="close" data-i18n-label="close"></button>
     </div>
     <p id="help-body" class="help-body"></p>
+    <div id="help-link" class="link-row" hidden>
+      <input id="page-link" type="text" readonly aria-labelledby="copy-link">
+      <button type="button" id="copy-link" class="button"></button>
+    </div>
     <p data-i18n="mic_help_typing"></p>
     <button type="button" id="help-typed" class="button primary wide" data-i18n="typed_open"></button>
   </dialog>

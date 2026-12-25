@@ -1,6 +1,9 @@
 // One recording at a time. The microphone is let go after each, so the phone's light goes off.
+import { soundMode } from './device.js';
+
 export const LONGEST_SECONDS = 28;
 const BITS_PER_SECOND = 64000;
+const STOP_PATIENCE = 3000;
 const LOUD = 0.25; // the loudness that fills the level completely
 // AAC in MP4 and Opus in WebM are the two forms Sarvam was seen to accept.
 const FORMATS = ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
@@ -11,9 +14,11 @@ const REFUSALS = ['NotAllowedError', 'NotFoundError', 'SecurityError'];
 
 async function openMicrophone() {
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new NoMicrophone();
+  soundMode('play-and-record');
   try {
     return await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
   } catch (error) {
+    soundMode('playback');
     throw REFUSALS.includes(error.name) ? new NoMicrophone() : error;
   }
 }
@@ -40,9 +45,11 @@ export function createRecorder({ onLevel, onSecond, onFull, onLost }) {
 
   function release(recording) {
     clearInterval(recording.clock);
+    clearTimeout(recording.deadline);
     recording.stopLevel?.();
     recording.context?.close().catch(() => {});
     recording.stream.getTracks().forEach((track) => track.stop());
+    soundMode('playback');
     if (active === recording) active = null;
   }
 
@@ -73,46 +80,67 @@ export function createRecorder({ onLevel, onSecond, onFull, onLost }) {
     recording.media = media;
     media.addEventListener('dataavailable', (event) => chunks.push(event.data));
     media.addEventListener('stop', () => {
+      if (recording.over) return;
       const wanted = recording.finished;
+      recording.over = true;
       release(recording);
       // The server and Sarvam want the plain type, without "codecs".
       const type = (media.mimeType || mimeType || 'audio/mp4').split(';')[0];
       if (wanted) wanted(new Blob(chunks, { type }));
-      else if (!recording.dropped) onLost();
+      else onLost();
     });
     media.start();
     recording.startedAt = performance.now();
     active = recording;
-    if (context) {
-      context.resume().catch(() => {});
-      recording.stopLevel = watchLevel(context, stream, onLevel);
+    try {
+      context?.resume().catch(() => {});
+      recording.stopLevel = context && watchLevel(context, stream, onLevel);
+    } catch {
+      // The ring of stitches still shows that it is listening.
     }
+    // Two clocks, because the limit must hold even if one is held up.
+    recording.deadline = setTimeout(() => expire(recording), LONGEST_SECONDS * 1000);
     recording.clock = setInterval(() => {
       const seconds = Math.floor((performance.now() - recording.startedAt) / 1000);
       onSecond(Math.min(seconds, LONGEST_SECONDS));
-      if (seconds >= LONGEST_SECONDS) {
-        clearInterval(recording.clock);
-        onFull();
-      }
+      if (seconds >= LONGEST_SECONDS) expire(recording);
     }, 100);
   }
 
-  /** Resolves to { audio, seconds }, or null when nothing is being recorded. */
+  /** The microphone closes at the limit, whatever the screen makes of it. */
+  function expire(recording) {
+    if (recording.over || recording.finished) return;
+    onFull();
+    if (recording.finished) return;
+    drop();
+    onLost();
+  }
+
+  /** Resolves to { audio, seconds }, or null when there is no recording or the browser never hands it over. */
   function stop() {
     const recording = active;
     if (!recording || recording.finished) return Promise.resolve(null);
     const seconds = (performance.now() - recording.startedAt) / 1000;
     return new Promise((resolve) => {
-      recording.finished = (audio) => resolve({ audio, seconds });
+      const patience = setTimeout(() => {
+        recording.over = true;
+        release(recording);
+        resolve(null);
+      }, STOP_PATIENCE);
+      recording.finished = (audio) => {
+        clearTimeout(patience);
+        resolve({ audio, seconds });
+      };
       recording.media.stop();
     });
   }
 
   function drop() {
-    if (!active) return;
-    active.dropped = true;
-    active.media.stop();
-    release(active);
+    const recording = active;
+    if (!recording) return;
+    recording.over = true;
+    release(recording);
+    if (recording.media.state !== 'inactive') recording.media.stop();
   }
 
   return { start, stop, drop };

@@ -1,18 +1,25 @@
 // Starts the page and connects its parts.
 import { getWeek, setLanguage } from './api.js';
-import { byId, icon, placeIcons } from './dom.js';
+import { copyLink, insideAnotherApp, openElsewhere } from './device.js';
+import { byId, placeIcons } from './dom.js';
 import { createEntrySheet } from './entry.js';
 import { language, loadWords, t, useWords } from './i18n.js';
+import { LANGUAGES } from './languages.js';
+import { recall, remember } from './memory.js';
 import { drawMic, setMic } from './mic.js';
 import { drawLanguages, lockLanguages } from './picker.js';
-import { closeSheet, openSheet, setUpSheets } from './sheets.js';
-import { drawSlip, setToday } from './slip.js';
+import { closeSheet, openHelp, openSheet, setUpSheets } from './sheets.js';
+import { currentSlip, drawActions, drawSlip, setSlip, setToday } from './slip.js';
+import { closeAction, copyAction, retryAction } from './slips.js';
 import { createTalk } from './talk.js';
-import { drawWeek, focusEntry } from './week.js';
+import { drawWaiting, drawWeek, focusEntry } from './week.js';
 
 const REMEMBERED = 'language'; // only so that a visit without internet can explain itself
 let week = null;
 let asked = 0;
+let choosing = false;
+let warned = false;
+let trouble = null; // the slip about a failed start, until a list arrives
 
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 const withoutList = () => ({ today: today(), total: 0, categories: [], entries: [], customs: [], question: null });
@@ -65,6 +72,7 @@ async function refresh() {
   week = latest;
   setToday(week.today);
   drawWeek(week, openEntry);
+  if (trouble && currentSlip() === trouble) setSlip(null);
   talk.syncQuestion(week.question);
   return true;
 }
@@ -81,80 +89,114 @@ function showPicker() {
 function showBook() {
   byId('picker').hidden = true;
   byId('book').hidden = false;
+  if (!warned && insideAnotherApp() && !currentSlip()) warnAboutApp();
 }
 
-function remember(code) {
-  try {
-    localStorage.setItem(REMEMBERED, code);
-  } catch {
-    // Private browsing may refuse; nothing depends on it.
-  }
-}
-
-function recall() {
-  try {
-    return localStorage.getItem(REMEMBERED);
-  } catch {
-    return null;
-  }
+/** Said before anything is saved, because the list stays in the browser it was made in. */
+function warnAboutApp() {
+  warned = true;
+  let copied = false;
+  const copy = async () => {
+    copied = await copyLink();
+    if (copied) drawActions();
+    else openHelp();
+  };
+  setSlip({ text: openElsewhere(), actions: () => [copyAction(copy, copied), closeAction(() => setSlip(null))] });
 }
 
 /** where: "picker" on the first visit, "settings" later. */
 async function choose(code, where) {
+  const complain = (text) => { byId(`${where}-error`).textContent = text; };
+  choosing = true;
   lockLanguages(`${where}-list`, true);
-  byId(`${where}-error`).textContent = '';
+  complain('');
   let words = null;
   try {
     words = await loadWords(code);
     await setLanguage(code);
+    const latest = await getWeek();
+    if (!latest.language) {
+      complain(words.err_cookies);
+      return;
+    }
     useWords(code, words);
-    remember(code);
+    remember(REMEMBERED, code);
     talk.forgetAnswer();
     if (where === 'settings') closeSheet('settings-sheet');
-    week ??= withoutList();
-    draw();
-    showBook();
+    take(latest);
     if (where === 'picker') byId('mic').focus();
-    await refresh();
   } catch (error) {
-    // Without the words of this language there is nothing to say yet, only a sign.
-    byId(`${where}-error`).replaceChildren(words ? words[`err_${error.code}`] ?? words.err_unavailable : icon('alert'));
+    complain(words?.[`err_${error.code}`] ?? LANGUAGES.find((one) => one.code === code).trouble);
   } finally {
+    choosing = false;
     lockLanguages(`${where}-list`, false);
   }
 }
 
-async function openBook(latest) {
-  const code = latest?.language ?? recall();
-  try {
-    useWords(code, await loadWords(code));
-  } catch {
-    showPicker();
-    return;
-  }
-  remember(code);
-  week = latest ?? withoutList();
+/** Shows a list that was just loaded. */
+function take(latest) {
+  asked += 1;
+  week = latest;
   setToday(week.today);
   draw();
   showBook();
-  if (latest) talk.syncQuestion(latest.question);
-  else {
-    talk.showNote('err_offline', [{ key: 'retry', label: 'retry', picture: 'retry', onClick: () => window.location.reload() }]);
-  }
+  talk.syncQuestion(week.question);
 }
 
+async function openBook(code) {
+  useWords(code, await loadWords(code));
+  remember(REMEMBERED, code);
+  setToday(today());
+  drawWaiting();
+  drawMic();
+  showBook();
+}
+
+function startFailed(code) {
+  week = withoutList();
+  draw();
+  const reload = retryAction(() => window.location.reload());
+  trouble = { note: code === 'offline' ? 'err_offline' : 'err_start', actions: () => [reload] };
+  setSlip(trouble);
+}
+
+/** Someone who was here before sees the book at once, everyone else the languages. The server has the last word. */
 async function start() {
   placeIcons();
   setMic('ready');
   connect();
-  const latest = await getWeek().catch(() => null);
-  if (latest ? latest.language : recall()) await openBook(latest);
-  else showPicker();
+  const before = recall(REMEMBERED);
+  if (!before) showPicker();
+  const opened = before && openBook(before).catch(showPicker);
+  let latest = null;
+  let code = null;
+  try {
+    latest = await getWeek();
+  } catch (error) {
+    code = error.code;
+  }
+  await opened;
+  if (choosing || week) return;
+  if (!latest) {
+    if (language()) startFailed(code);
+  } else if (!latest.language) showPicker();
+  else {
+    if (latest.language !== language()) await openBook(latest.language).catch(showPicker);
+    if (language()) take(latest);
+  }
+}
+
+/** Back on the page or back online: the list may be old, and something may still wait to be sent. */
+function returned() {
+  if (!week) return;
+  refresh();
+  if (navigator.onLine) talk.backOnline();
 }
 
 function connect() {
   setUpSheets({ onSentence: talk.sendTyped });
   byId('mic').addEventListener('click', talk.tapMic);
+  byId('drop').addEventListener('click', talk.drop);
   byId('hear').addEventListener('click', talk.hearWeek);
   byId('open-typed').addEventListener('click', () => openSheet('typed-sheet'));
   byId('open-add').addEventListener('click', openAdd);
@@ -165,11 +207,11 @@ function connect() {
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) talk.leave();
-    else if (week) refresh();
+    else returned();
   });
-  window.addEventListener('pageshow', (event) => { if (event.persisted && week) refresh(); });
+  window.addEventListener('pageshow', (event) => { if (event.persisted) returned(); });
   window.addEventListener('pagehide', talk.leave);
-  window.addEventListener('online', () => { if (week) refresh(); });
+  window.addEventListener('online', returned);
   new ResizeObserver(([dock]) => {
     document.documentElement.style.setProperty('--dock', `${Math.ceil(dock.target.offsetHeight)}px`);
   }).observe(byId('dock'));

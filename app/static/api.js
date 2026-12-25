@@ -33,14 +33,15 @@ const BUSY_WAIT = 2000;
 const BUSY_LIMIT = 45 * 1000;
 
 /** The server handles one thing at a time for each visitor, so a moment later usually works. */
-export async function whenFree(job) {
+export async function whenFree(job, isWanted = () => true) {
   const until = performance.now() + BUSY_LIMIT;
   for (;;) {
     try {
       return await job();
     } catch (error) {
-      if (error.code !== 'busy' || performance.now() + BUSY_WAIT > until) throw error;
+      if (error.code !== 'busy' || performance.now() + BUSY_WAIT > until || !isWanted()) throw error;
       await new Promise((resolve) => { setTimeout(resolve, BUSY_WAIT); });
+      if (!isWanted()) throw error;
     }
   }
 }

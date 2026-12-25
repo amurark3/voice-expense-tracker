@@ -1,5 +1,6 @@
 // What all bottom sheets share, and the two simple ones: typing a sentence and microphone help.
 import { byId } from './dom.js';
+import { copyLink, insideAnotherApp, microphoneHelp } from './device.js';
 import { t } from './i18n.js';
 
 /** The dialog element itself keeps focus inside, closes on Escape and gives focus back. */
@@ -30,16 +31,19 @@ function followKeyboard() {
   view.addEventListener('scroll', lift);
 }
 
-function helpWords() {
-  const agent = navigator.userAgent;
-  const iphone = /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
-  if (iphone) return 'mic_help_iphone';
-  return /Android/.test(agent) ? 'mic_help_android' : 'mic_help_body';
+export function openHelp() {
+  byId('help-body').textContent = microphoneHelp();
+  byId('help-link').hidden = !insideAnotherApp();
+  byId('page-link').value = window.location.href;
+  byId('copy-link').textContent = t('copy_link');
+  openSheet('help-sheet');
 }
 
-export function openHelp() {
-  byId('help-body').textContent = t(helpWords());
-  openSheet('help-sheet');
+/** Where copying is refused, the address is there to be copied by hand. */
+async function copyFromHelp() {
+  const copied = await copyLink();
+  if (copied) byId('copy-link').textContent = t('copied');
+  else byId('page-link').select();
 }
 
 export function setUpSheets({ onSentence }) {
@@ -48,6 +52,7 @@ export function setUpSheets({ onSentence }) {
     sheet.querySelector('[data-close]').addEventListener('click', () => sheet.close());
   }
   followKeyboard();
+  byId('copy-link').addEventListener('click', copyFromHelp);
   byId('help-typed').addEventListener('click', () => {
     closeSheet('help-sheet');
     openSheet('typed-sheet');

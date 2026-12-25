@@ -10,6 +10,7 @@
   padding-bottom: calc(env(safe-area-inset-bottom) + var(--s3));
   border-top: 1px solid var(--fold);
   background: var(--page-raised);
+  touch-action: manipulation;
   transform: translateX(-50%);
 }
 .mic-line {
@@ -25,6 +26,8 @@
 }
 .mic-time { color: var(--accent-text); font-variant-numeric: tabular-nums; }
 .mic-time:empty { display: none; }
+.hint { padding: 0 var(--edge) var(--s1); color: var(--ink-soft); font-size: var(--text-s); text-align: center; text-wrap: balance; }
+.hint:empty, .dock:not([data-state="ready"], [data-state="done"]) .hint { display: none; }
 .dock-row { display: grid; grid-template-columns: minmax(0, 1fr) 92px minmax(0, 1fr); align-items: center; gap: var(--s2); padding: 0 var(--s3); }
 .side-button {
   display: grid;
@@ -37,12 +40,17 @@
   border-radius: var(--radius);
   background: transparent;
   color: var(--ink-soft);
-  font-size: var(--text-s);
+  font-size: min(var(--text-s), 4.8vw);
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
 .side-button:active { background: var(--press); }
-.dock[data-state="listening"] .side-button, .dock[data-state="working"] .side-button { visibility: hidden; }
+.dock-row > * { grid-row: 1; }
+#drop, #open-typed { grid-column: 1; }
+.dock-row > .mic { grid-column: 2; }
+#open-add { grid-column: 3; }
+.dock:not([data-state="listening"], [data-state="working"]) #drop,
+.dock:is([data-state="listening"], [data-state="working"]) :is(#open-typed, #open-add) { visibility: hidden; }
 
 /* A sewn button: cloth, with a ring of 28 stitches, one for each second it can listen. */
 .mic {
@@ -131,4 +139,18 @@ button.change:focus-visible { outline-offset: -3px; }
 @media (hover: hover) {
   .side-button:hover { background: var(--press); }
   .slip.loud .button:hover { background: var(--haldi-pressed); }
+}
+
+/* Short screens keep room for the list. */
+@media (max-height: 640px) {
+  .mic-line { min-height: 1.75rem; padding-top: var(--s1); }
+  .mic { width: 72px; height: 72px; margin: 2px auto; }
+  .dock { padding-bottom: calc(env(safe-area-inset-bottom) + var(--s1)); }
+  .said { -webkit-line-clamp: 1; }
+  .changes { max-height: 104px; margin-top: 0; }
+  .slip-text { max-height: 24dvh; }
+  .slip.filled ~ .hint { display: none; }
+  #slip-words:not(:empty) { padding-top: var(--s2); }
+  #slip-actions:has(.button) { padding-block: var(--s1) var(--s2); }
+  .slip-close { top: 0; }
 }
