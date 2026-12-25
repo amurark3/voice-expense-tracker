@@ -1,6 +1,6 @@
 """Stops every use of Sarvam once the whole app has made its number of requests for the day."""
 from app.rules import today_india
-from app.sarvam import Heard, SarvamUnavailable
+from app.sarvam import BACKUP_MODEL, Heard, SarvamUnavailable
 
 
 class CallsUsedUp(SarvamUnavailable):
@@ -19,9 +19,14 @@ class Metered:
         self._count()
         return self._sarvam.listen(audio, content_type, language)
 
-    def ask(self, messages: list[dict], schema: dict | None = None, timeout: float | None = None) -> str:
+    def ask(self, messages: list[dict], schema: dict | None = None, timeout: float | None = None,
+            model: str = BACKUP_MODEL) -> str:
         self._count()
-        return self._sarvam.ask(messages, schema, timeout)
+        return self._sarvam.ask(messages, schema, timeout, model)
+
+    def decide(self, state: str | dict, questions: dict[str, str]) -> dict[str, float]:
+        self._count()
+        return self._sarvam.decide(state, questions)
 
     def speak(self, text: str, language: str) -> bytes:
         self._count()

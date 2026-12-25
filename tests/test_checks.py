@@ -209,7 +209,7 @@ def test_a_unit_number_excuses_only_one_amount():
 
 @pytest.mark.parametrize("text,answer,reply", [
     ("paid forty rupees for tea", "forty rupees", adds(("tea", 40))),
-    ("पेन ₹20, नहीं ₹30 का था", "₹30 वाला", adds(("पेन", 30)))])
+    ("pen ₹20, nahi ₹30 ka tha", "₹30 wala", adds(("pen", 30)))])
 def test_a_refused_price_is_asked_about_only_once(text, answer, reply):
     asked = said(text, reply, reply, ask(WHAT))[1]
     assert (asked.question, asked.actions) == (WHAT, [])
@@ -234,7 +234,7 @@ def test_a_fraction_in_words_is_saved_after_a_second_look(text, amounts):
 
 
 def test_a_price_in_the_latest_answer_is_never_lost():
-    talk = [{"role": "user", "content": "पेन ₹20, नहीं"}, {"role": "assistant", "content": WHAT}]
-    pen = adds(("पेन", 30))
+    talk = [{"role": "user", "content": "pen ₹20, nahi"}, {"role": "assistant", "content": WHAT}]
+    pen = adds(("pen", 30))
     assert said("₹30, aur auto ₹70", pen, pen, ask(WHAT), talk=talk)[1].question == WHAT
-    assert saved(said("₹30 वाला", pen, pen, talk=talk)[1]) == [("पेन", 30)]
+    assert saved(said("₹30 wala", pen, pen, talk=talk)[1]) == [("pen", 30)]

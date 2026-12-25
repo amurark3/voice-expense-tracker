@@ -17,36 +17,59 @@ def ask(question):
     return json.dumps({"status": "ask", "question": question, "actions": [], "lookup": None})
 
 
-def same(thing, *flags, correction=True):
-    """The reply to "what is the sentence about, is it the same thing as this entry, is it a correction?"."""
-    return json.dumps({"thing": thing, "correction": correction, **{f"same_{n}": flag for n, flag in enumerate(flags, 1)}})
+def same(*chances, nameless=False, correction=True):
+    """How likely the sentence means each entry not named in it, names nothing, and is a correction."""
+    return {"nameless": nameless, "correction": correction,
+            **{f"same_{n}": chance for n, chance in enumerate(chances, 1)}}
+
+
+def matching(**chances):
+    """How likely each of these item names is the one asked about. Any other name is not."""
+    def reply(questions):
+        return {key: next((chance for name, chance in chances.items() if f'"{name}"' in question), 0)
+                for key, question in questions.items()}
+    return reply
 
 
 CHAI = dict(type="add", item="chai", amount=40, category="chai_snacks")
 
 
 class FakeSarvam:
+    """Gives its replies in order, to ask() and decide() alike."""
+
     def __init__(self, heard="chai 40", replies=(), fail=False):
         self.heard, self.replies, self.fail = heard, list(replies), fail
         self.listened, self.asked, self.spoken, self.timeouts = [], [], [], []
+        self.models, self.decided = [], []
 
     def _check(self):
         if self.fail:
             raise SarvamUnavailable("down")
+
+    def _reply(self):
+        reply = self.replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
 
     def listen(self, audio, content_type, language):
         self._check()
         self.listened.append((audio, content_type, language))
         return Heard(self.heard, language)
 
-    def ask(self, messages, schema=None, timeout=None):
+    def ask(self, messages, schema=None, timeout=None, model=None):
         self._check()
         self.asked.append(messages)
         self.timeouts.append(timeout)
-        reply = self.replies.pop(0)
-        if isinstance(reply, Exception):
-            raise reply
-        return reply
+        self.models.append(model)
+        return self._reply()
+
+    def decide(self, state, questions):
+        self._check()
+        self.decided.append((state, questions))
+        reply = self._reply()
+        chances = reply(questions) if callable(reply) else reply
+        return {key: float(chances[key]) for key in questions}
 
     def speak(self, text, language):
         self._check()

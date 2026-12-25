@@ -8,13 +8,13 @@ from tests.test_interpret import DELETE, run
 
 
 def test_all_calls_share_one_deadline(monkeypatch):
-    clock = iter([100.0, 101.0, 116.0, 121.0])
+    clock = iter([100.0, 101.0, 117.5, 121.0])
     monkeypatch.setattr("app.interpret.time.monotonic", lambda: next(clock))
     bad = done(dict(type="delete", entry_id=99))
     sarvam = FakeSarvam(replies=["{oops", bad, done(CHAI)])
     with pytest.raises(NotUnderstood):
         run(sarvam)
-    assert sarvam.timeouts == [6, 4.0]
+    assert sarvam.timeouts == [3, 2.5]
 
 
 def test_expired_deadline_is_unavailable(monkeypatch):
@@ -30,17 +30,33 @@ BUSY = SarvamUnavailable("ask: busy", retryable=True)
 
 
 def ticking(monkeypatch, *times):
-    clock, slept = iter(times), []
+    clock = iter(times)
     monkeypatch.setattr("app.interpret.time.monotonic", lambda: next(clock))
-    monkeypatch.setattr("app.interpret.time.sleep", slept.append)
-    return slept
 
 
-def test_a_busy_chat_call_is_retried_once(monkeypatch):
-    slept = ticking(monkeypatch, 0, 1, 2, 3)
+def test_the_backup_model_answers_when_the_main_one_does_not(monkeypatch):
+    ticking(monkeypatch, 0, 1, 4, 4)
     sarvam = FakeSarvam(replies=[BUSY, done(CHAI)])
-    assert run(sarvam).actions and slept == [1]
-    assert sarvam.timeouts == [6, 6]
+    assert run(sarvam).actions
+    assert (sarvam.models, sarvam.timeouts) == (["gemma4", "sarvam-105b"], [3, 6])
+    assert sarvam.asked[0] == sarvam.asked[1]
+
+
+def test_an_unusable_reply_goes_back_to_the_main_model():
+    sarvam = FakeSarvam(replies=["{oops", done(CHAI)])
+    assert run(sarvam).actions and sarvam.models == ["gemma4", "gemma4"]
+
+
+def test_the_backup_model_is_checked_as_strictly():
+    wrong = done({**CHAI, "amount": 400})
+    sarvam = FakeSarvam(replies=[BUSY, wrong, BUSY, wrong, ask("Kitna?")])
+    assert run(sarvam).question == "Kitna?"
+
+
+def test_the_check_is_skipped_when_it_could_pass_the_deadline(monkeypatch):
+    ticking(monkeypatch, 0, 1, 16.5, 17)
+    sarvam = FakeSarvam(replies=[DELETE, ask("Kaunsa?")])
+    assert run(sarvam, text="juice hata do").question == "Kaunsa?" and sarvam.decided == []
 
 
 def test_a_second_busy_reply_is_final(monkeypatch):
@@ -61,13 +77,13 @@ def test_no_retry_when_late_or_not_busy(monkeypatch, error, now):
 
 
 def test_a_sentence_never_costs_more_than_three_calls():
-    sarvam = FakeSarvam(replies=["{oops", DELETE, same("juice", False), ask("Kaunsa?")])
+    sarvam = FakeSarvam(replies=["{oops", DELETE, same(False), ask("Kaunsa?")])
     with pytest.raises(NotUnderstood):
         run(sarvam, text="juice hata do")
-    assert len(sarvam.asked) == 3
+    assert (len(sarvam.asked), len(sarvam.decided)) == (2, 1)
 
 
 def test_a_refused_busy_request_does_not_use_up_a_call(monkeypatch):
     ticking(monkeypatch, *range(20))
-    sarvam = FakeSarvam(replies=[DELETE, BUSY, same("juice", False), BUSY, ask("Kaunsa?")])
+    sarvam = FakeSarvam(replies=[BUSY, DELETE, same(False), BUSY, ask("Kaunsa?")])
     assert run(sarvam, text="juice hata do").question == "Kaunsa?"

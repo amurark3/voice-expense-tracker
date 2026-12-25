@@ -1,8 +1,10 @@
 import base64
+import json
 from types import SimpleNamespace as NS
 
 import httpx
 import pytest
+from sarvamai import SarvamAI
 
 from app.sarvam import Sarvam, SarvamUnavailable, connect
 
@@ -14,6 +16,7 @@ class Client:
         self.text_to_speech = NS(convert=self.record(NS(audios=[base64.b64encode(b"mp3").decode()])))
         reply = NS(choices=[NS(message=NS(content="ok"))])
         self.chat = NS(completions_v2=self.record(reply))
+        self.decisions = NS(create=self.record(NS(answers={"a": NS(noul=0.9), "b": NS(noul=0.1)})))
 
     def record(self, result):
         def call(**kwargs):
@@ -48,7 +51,7 @@ def test_speak_returns_bytes():
 
 def test_errors_become_unavailable():
     sarvam = Sarvam(Client(error=RuntimeError("secret detail")))
-    for call in (lambda: sarvam.ask([]), lambda: sarvam.speak("a", "hi-IN"),
+    for call in (lambda: sarvam.ask([]), lambda: sarvam.speak("a", "hi-IN"), lambda: sarvam.decide("a", {"a": "?"}),
                  lambda: sarvam.listen(b"x", "audio/mp4", "hi-IN")):
         with pytest.raises(SarvamUnavailable):
             call()
@@ -76,10 +79,10 @@ def test_ask_sends_a_strict_schema_only_when_given():
     Sarvam(client).ask([])
     first, second = client.calls
     assert (first["model"], first["reasoning_effort"], first["temperature"]) == ("sarvam-105b", "none", 0)
+    assert "response_format" not in second
     assert first["response_format"]["type"] == "json_schema"
     assert first["response_format"]["json_schema"]["strict"] is True
     assert first["response_format"]["json_schema"]["schema"] == schema
-    assert "response_format" not in second
 
 
 def test_speak_uses_the_verified_voice():
@@ -112,7 +115,7 @@ def test_connect_without_a_key_says_so(monkeypatch):
 
 def test_nothing_from_the_sdk_stays_attached():
     sarvam = Sarvam(Client(error=RuntimeError("secret detail")))
-    for call in (lambda: sarvam.ask([]), lambda: sarvam.speak("a", "hi-IN"),
+    for call in (lambda: sarvam.ask([]), lambda: sarvam.speak("a", "hi-IN"), lambda: sarvam.decide("a", {"a": "?"}),
                  lambda: sarvam.listen(b"x", "audio/mp4", "hi-IN")):
         with pytest.raises(SarvamUnavailable) as caught:
             call()
@@ -146,3 +149,42 @@ def test_busy_errors_say_they_can_be_retried(error, retryable):
     with pytest.raises(SarvamUnavailable) as caught:
         Sarvam(Client(error=error)).ask([])
     assert caught.value.retryable is retryable
+
+
+def test_ask_can_name_another_model():
+    client = Client()
+    Sarvam(client).ask([], None, 3, "gemma4")
+    assert (client.calls[0]["model"], client.calls[0]["reasoning_effort"]) == ("gemma4", "none")
+
+
+def test_decide_sends_yes_or_no_questions():
+    client = Client()
+    assert Sarvam(client).decide({"message": "hi"}, {"a": "One?", "b": "Two?"}) == {"a": 0.9, "b": 0.1}
+    assert client.calls == [dict(
+        model="sarvam-prism", state={"message": "hi"},
+        questions={"a": {"type": "noul", "instructions": "One?"}, "b": {"type": "noul", "instructions": "Two?"}},
+        request_options={"timeout_in_seconds": 4, "max_retries": 0})]
+
+
+@pytest.mark.parametrize("answers", [{}, {"a": NS(noul=None)}, {"a": NS(choice="yes")}, None])
+def test_a_missing_decision_is_unavailable(answers):
+    client = Client()
+    client.decisions = NS(create=lambda **_: NS(answers=answers))
+    with pytest.raises(SarvamUnavailable) as caught:
+        Sarvam(client).decide("hi", {"a": "One?"})
+    assert caught.value.retryable is False
+
+
+def test_the_real_client_takes_these_requests():
+    """Guards against a renamed parameter, which the fake would not notice."""
+    sent = []
+
+    def answer(request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"model": "sarvam-prism", "answers": {"a": {"type": "noul", "noul": 0.7}},
+                                         "usage": {"input_tokens": 1, "output_tokens": 0}})
+
+    client = SarvamAI(api_subscription_key="fake", httpx_client=httpx.Client(transport=httpx.MockTransport(answer)))
+    assert Sarvam(client).decide({"message": "चाय"}, {"a": "Tea?"}) == {"a": 0.7}
+    assert sent == [{"model": "sarvam-prism", "state": {"message": "चाय"},
+                     "questions": {"a": {"type": "noul", "instructions": "Tea?"}}}]

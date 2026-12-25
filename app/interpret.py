@@ -1,29 +1,27 @@
 """Turns what was said into proposed actions, a question to ask, or a lookup."""
 import json
-import re
 import time
 from dataclasses import dataclass, replace
 from datetime import date
 from functools import partial
 
 from app.checks import doubts, refusal
-from app.instructions import LANGUAGE_NAMES, QUESTION_SCHEMA, SCHEMA, instructions, same_thing  # noqa: F401
+from app.instructions import LANGUAGE_NAMES, QUESTION_SCHEMA, SCHEMA, about_questions, instructions  # noqa: F401
+from app.questions import clean_question
 from app.rules import CATEGORIES, MAX_ITEM, OTHER, Action, InvalidAction, validate
-from app.sarvam import SarvamUnavailable
-from app.speech import Speech, shows_entry
+from app.sarvam import BACKUP_MODEL, DECIDE_SECONDS, MAIN_MODEL, SarvamUnavailable
+from app.speech import Speech
 from app.store import Entry
 from app.targets import About, read_about, reprices, unnamed, unsettled
 
 ATTEMPTS = 2
 MAX_CALLS = 3
-MAX_QUESTION = 200
 DEADLINE_SECONDS = 20
-CALL_SECONDS = 6
-RETRY_WAIT = 1
-RETRY_NEEDS = 5
+# The main model usually takes about 1 s, so after 3 s the backup is the quicker way to an answer.
+MAIN_SECONDS = 3
+BACKUP_SECONDS = 6
+BACKUP_NEEDS = 5
 FIELD_NAMES = {"amount", "item", "category", "date"}
-ENTRY_ID = re.compile(r"(?<![a-z])ids?\s*[:#=]?\s*\d", re.IGNORECASE)
-ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 class NotUnderstood(Exception):
@@ -49,13 +47,6 @@ def _name(value) -> str | None:
     """A cleaned item name, or None when empty or only a field name."""
     name = " ".join(str(value or "").split())[:MAX_ITEM]
     return None if name.casefold() in FIELD_NAMES or not name else name
-
-
-def _question(value, speech: Speech) -> str:
-    if (not isinstance(value, str) or not value.strip() or len(value.strip()) > MAX_QUESTION
-            or ENTRY_ID.search(value) or ISO_DATE.search(value) or shows_entry(value, speech.entries)):
-        raise InvalidAction("bad question")
-    return value.strip()
 
 
 def _lookup(raw, customs: list[str], today: date) -> Lookup | None:
@@ -117,7 +108,7 @@ def _parse(reply: str, speech: Speech, customs: list[str], learned: dict[str, st
     if not isinstance(data, dict) or data.get("status") not in ("done", "ask"):
         raise InvalidAction("status")
     if data["status"] == "ask":
-        return Understood([], _question(data.get("question"), speech), None)
+        return Understood([], clean_question(data.get("question"), speech), None)
     actions = _actions(data.get("actions"), speech.entries, customs, learned, speech.today)
     lookup = _lookup(data.get("lookup"), customs, speech.today)
     if not actions and lookup is None:
@@ -131,37 +122,45 @@ def _correction(reply: str, reason: Exception) -> list[dict]:
 
 
 class _Model:
-    """Asks the model, with one time limit and one number of calls shared by all that a sentence needs."""
+    """Asks the models, with one time limit and one number of calls shared by all that a sentence needs."""
 
     def __init__(self, sarvam):
         self.sarvam, self.calls_left = sarvam, MAX_CALLS
         self.deadline = time.monotonic() + DEADLINE_SECONDS
 
-    def _call(self, messages: list[dict], schema: dict) -> str:
+    def _time_left(self, needed: float = 0) -> float:
         if not self.calls_left:
             raise NotUnderstood("too many calls")
         left = self.deadline - time.monotonic()
-        if left <= 0:
-            raise SarvamUnavailable("ask: out of time")
-        reply = self.sarvam.ask(messages, schema, min(left, CALL_SECONDS))
+        if left <= needed:
+            raise SarvamUnavailable("out of time")
+        return left
+
+    def _call(self, messages: list[dict], schema: dict, model: str, seconds: float) -> str:
+        reply = self.sarvam.ask(messages, schema, min(self._time_left(), seconds), model)
         # A request that failed does not count.
         self.calls_left -= 1
         return reply
 
     def ask(self, messages: list[dict], schema: dict = SCHEMA) -> str:
         try:
-            return self._call(messages, schema)
+            return self._call(messages, schema, MAIN_MODEL, MAIN_SECONDS)
         except SarvamUnavailable as error:
-            if not error.retryable or self.deadline - time.monotonic() < RETRY_NEEDS:
+            if not error.retryable or self.deadline - time.monotonic() < BACKUP_NEEDS:
                 raise
-        time.sleep(RETRY_WAIT)
-        return self._call(messages, schema)
+        return self._call(messages, schema, BACKUP_MODEL, BACKUP_SECONDS)
+
+    def decide(self, state: dict, questions: dict[str, str]) -> dict[str, float]:
+        self._time_left(DECIDE_SECONDS)
+        chances = self.sarvam.decide(state, questions)
+        self.calls_left -= 1
+        return chances
 
 
-def _valid_reply(model: _Model, messages: list[dict], parse) -> tuple[Understood, list[dict]]:
+def _valid_reply(model: _Model, messages: list[dict], parse, schema: dict = SCHEMA) -> tuple[Understood, list[dict]]:
     """The first usable reply, and the conversation including it."""
     for _ in range(ATTEMPTS):
-        reply = model.ask(messages)
+        reply = model.ask(messages, schema)
         try:
             return parse(reply), [*messages, {"role": "assistant", "content": reply}]
         except (ValueError, TypeError) as error:
@@ -174,30 +173,31 @@ def _ask_user(model: _Model, messages: list[dict], reason: str, speech: Speech) 
     """Nothing proposed is safe to save, so only a question will do."""
     order = (f"That cannot be saved. {reason}\n"
              "Reply with one short question for the person that clears this up, following the rules for questions.")
-    reply = model.ask([*messages, {"role": "user", "content": order}], QUESTION_SCHEMA)
-    try:
-        return Understood([], _question(json.loads(reply)["question"], speech), None)
-    except (ValueError, TypeError, KeyError):
-        pass
-    # Raised out here so that the model's text does not stay attached.
-    raise NotUnderstood("no usable question")
+
+    def parse(reply: str) -> Understood:
+        data = json.loads(reply)
+        return Understood([], clean_question(data.get("question") if isinstance(data, dict) else None, speech), None)
+
+    return _valid_reply(model, [*messages, {"role": "user", "content": order}], parse, QUESTION_SCHEMA)[0]
 
 
 def _wrong_entry(model: _Model, actions: list[Action], speech: Speech) -> str:
     """Why an entry may not be the one meant, or nothing."""
-    names = unnamed(actions, speech)
-    if not names and not any(reprices(action, speech) for action in actions):
-        return unsettled(actions, About(None), speech)
-    system, schema = same_thing(names, bool(speech.talk))
-    # The earlier reply is left out, so that the model does not simply agree with itself.
-    reply = model.ask([{"role": "system", "content": system}, *speech.talk,
-                       {"role": "user", "content": speech.text}], schema)
-    return unsettled(actions, read_about(reply, names), speech)
+    names, repriced = unnamed(actions, speech), any(reprices(action, speech) for action in actions)
+    if not names and not repriced:
+        return unsettled(actions, About(), speech)
+    # The proposed actions are left out, so that they do not sway the answer.
+    state = {**({"earlier": speech.talk} if speech.talk else {}), "message": speech.text}
+    try:
+        chances = model.decide(state, about_questions(names, repriced, bool(speech.talk)))
+    except SarvamUnavailable:
+        chances = {}
+    return unsettled(actions, read_about(chances, names), speech)
 
 
 def interpret(sarvam, text: str, language: str, entries: list[Entry], customs: list[str],
               learned: dict[str, str], talk: list[dict], today: date) -> Understood:
-    speech, model = Speech(text, talk, entries, today), _Model(sarvam)
+    speech, model = Speech(text, talk, entries, today, language), _Model(sarvam)
     messages = [{"role": "system", "content": instructions(language, entries, customs, today)},
                 *talk, {"role": "user", "content": text}]
     parse = partial(_parse, speech=speech, customs=customs, learned=learned)

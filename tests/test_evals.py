@@ -4,8 +4,9 @@ import pytest
 
 from app.interpret import Lookup, Understood
 from app.rules import Action
-from evals.run import TODAY, check, harmful
-from tests.fakes import FakeSarvam, ask
+from app.sarvam import SarvamUnavailable
+from evals.run import TODAY, Counting, check, harmful
+from tests.fakes import FakeSarvam, ask, done, same
 
 
 def add(rupees, category="chai_snacks"):
@@ -52,3 +53,13 @@ def test_a_phrase_may_continue_a_conversation_about_some_of_the_entries():
     system, *rest = sarvam.asked[0]
     assert '"id": 3' in system["content"] and '"id": 1,' not in system["content"]
     assert [m["content"] for m in rest] == ["sabzi galat hai", "50"]
+
+
+def test_every_request_is_counted_with_its_model():
+    busy = SarvamUnavailable("busy", retryable=True)
+    delete = done(dict(type="delete", entry_id=1))
+    sarvam = Counting(FakeSarvam(replies=[busy, delete, same(True)]))
+    phrase = {"language": "hi-IN", "say": "चाय हटा दो", "expect": {"actions": [{"type": "delete", "id": 1}]}}
+    wrong, harm, calls, _ = check(sarvam, phrase)
+    assert (wrong, harm, calls) == (None, False, 3)
+    assert sarvam.used == ["gemma4", "sarvam-105b", "sarvam-prism"]

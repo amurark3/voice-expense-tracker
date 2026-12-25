@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - New dependencies only: `fastapi`, `uvicorn`, `python-multipart`, `psycopg`, `pytest`.
-- Models: `saaras:v4` (mode `codemix`), `sarvam-105b` (`reasoning_effort="none"`), `bulbul:v4-flash` (speaker `shubh_enhi_ads`, mp3).
+- Models: `saaras:v4` (mode `codemix`), `gemma4` for understanding with `sarvam-105b` as its backup (both `reasoning_effort="none"`), `sarvam-prism` for yes/no matches, `bulbul:v4-flash` (speaker `shubh_enhi_ads`, mp3).
 - Never read or print `.env`. Run with the key only through `op run`.
 - Money is whole paise (`int`). Valid amount: above 0, at most Rs 10,00,000.
 - Dates are `Asia/Kolkata`. The week is Monday to today. Future dates are invalid.
@@ -63,7 +63,7 @@
 
 **Interfaces, consumes:** Task 1. **Produces:**
 - `Heard(text, language)`; `SarvamUnavailable`
-- `Sarvam(client)`: `listen(audio, content_type, language) -> Heard`, `ask(messages, schema=None) -> str`, `speak(text, language) -> bytes` (mp3); `connect() -> Sarvam` reads `SARVAM_API_KEY`, timeout 20 s
+- `Sarvam(client)`: `listen(audio, content_type, language) -> Heard`, `ask(messages, schema=None, timeout=None, model="sarvam-105b") -> str`, `decide(state, questions) -> dict[str, float]` (probability of yes, 4 s limit), `speak(text, language) -> bytes` (mp3); `connect() -> Sarvam` reads `SARVAM_API_KEY`, timeout 20 s
 - `Lookup(start: date, end: date, category: str|None, item: str|None)` (frozen)
 - `Understood(actions: list[Action], question: str|None, lookup: Lookup|None)`
 - `interpret(sarvam, text, language, entries, customs, learned, talk, today) -> Understood`, raising `NotUnderstood`
@@ -77,7 +77,7 @@ Model instructions must state: never ask about or mention categories; never conf
   - a lookup with `start > end`, or a bad date, is retried; an `end` after today is cut to today
   - an unknown lookup category becomes `None`; a custom category is accepted case-insensitively
 - [ ] **Step 2:** Run both test files. Expected: fail because the modules are missing.
-- [ ] **Step 3:** Implement. Use `saaras:v4` with mode `codemix`; pass the chosen language, except `unknown` for `en-IN`. Use `bulbul:v4-flash` with speaker `shubh_enhi_ads` (verified in all 11 languages). Use `sarvam-105b` with `reasoning_effort="none"`, `temperature=0`. Errors must not carry transcripts or keys.
+- [ ] **Step 3:** Implement. Use `saaras:v4` with mode `codemix`; pass the chosen language, except `unknown` for `en-IN`. Use `bulbul:v4-flash` with speaker `shubh_enhi_ads` (verified in all 11 languages). Use `gemma4` with `reasoning_effort="none"`, `temperature=0`, and `sarvam-105b` for the one retry after a timeout, drop, 429 or 5xx. Use `sarvam-prism` to check that a differently named entry is the one meant. Errors must not carry transcripts or keys.
 - [ ] **Step 4:** Rerun. Expected: pass.
 - [ ] **Step 5:** Write 40 invented phrases covering all 11 languages and mixed speech: 14 adds, 6 changes, 4 deletes, 8 lookups, 8 that need a question. Include Indian categories, "isko shaadi mein daalo", a new custom category, "dedh sau" (150), "dhai hazaar" (2500) and "2 lakh". `evals/run.py` runs them 8 at a time and prints each miss and the total. Run through `op run` as in `CLAUDE.md`. Expected: at least 36 of 40, and no wrong change or delete. Fix instructions, never expectations.
 - [ ] **Step 6:** Commit `feat: understand spoken expenses and questions`.
@@ -89,13 +89,13 @@ Model instructions must state: never ask about or mention categories; never conf
 **Interfaces, consumes:** Tasks 1 and 2. **Produces:**
 - `LANGUAGES: dict[str, str]`, code to its name in its own script; `strings(code) -> dict[str, str]`
 - `week_facts(entries, today) -> Facts|None`; `write_summary(facts, language) -> str`
-- `answer(sarvam, store, list_id, lookup, language, today) -> str`; the model only picks which item names mean the asked item
+- `answer(sarvam, store, list_id, lookup, language, today) -> str`; `sarvam-prism` only says which item names mean the asked item
 - Code writes both from templates; the model words neither, so no number check is needed
 
 `en-IN.json` is the source text, containing every label and message the phone page needs (spec screen, six mic states, picker, settings, edit sheet, all error codes, microphone help, typed fallback), `cat_<key>` for all 24 categories, and templates for the summary and answers. `tools/make_translations.py` makes the other ten with `sarvam-105b`, keeping placeholders and preferring everyday words over formal ones.
 
 - [ ] **Step 1:** Write `tests/test_answers.py`:
-  - yesterday's total covers only yesterday; an item match ignores case, matches whole words plus the names the model picks, and finds "auto" in "auto to station"
+  - yesterday's total covers only yesterday; an item match ignores case, matches whole words plus the names Prism is sure of, and finds "auto" in "auto to station"
   - category and item filters combine; no matches gives the "nothing found" string
   - every answer says the period and what was counted
   - only the visitor's own entries are counted

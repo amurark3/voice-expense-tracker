@@ -115,7 +115,7 @@ The same mic button answers questions about the user's own expenses, out loud an
 | "is mahine petrol pe kitna gaya?" | This month's petrol total |
 | "chai pe kitna udaya is hafte?" | This week's total and count for chai |
 
-- The model only turns the question into a filter: a date range, plus an optional category or item. Code adds up the entries and writes the answer from sentence templates in the chosen language, so no number check is needed. An item matches whole words, and the model picks which of the user's other item names mean the same thing (eggs for egg, चाय for chai). If that call fails, whole words alone are used. The answer always says the period and what was counted, naming the items when they differ from the one asked about.
+- The model only turns the question into a filter: a date range, plus an optional category or item. Code adds up the entries and writes the answer from sentence templates in the chosen language, so no number check is needed. An item matches whole words, and `sarvam-prism` says for each of the user's other item names (at most 80) how likely it is the same thing (eggs for egg, चाय for chai). Only clear matches count. If that call fails, whole words alone are used. The answer always says the period and what was counted, naming the items when they differ from the one asked about.
 - With no matching entries it says so; it never estimates.
 - Questions change nothing, so there is no undo. Questions reach any past date, not just 14 days.
 - One recording can log and ask: "chai 40, aaj total kitna hua?" saves first, then answers.
@@ -124,11 +124,12 @@ The same mic button answers questions about the user's own expenses, out loud an
 
 1. The phone uploads the recording. The server checks size, type and usage limits.
 2. `saaras:v4` transcribes it in `codemix` mode.
-3. `sarvam-105b` receives the transcript, today's date, recent entries and any open conversation. It returns a list of actions as structured JSON, with reasoning off to reduce the wait.
+3. `gemma4` receives the transcript, today's date, recent entries and any open conversation. It returns a list of actions as structured JSON, with reasoning off to reduce the wait. If it takes over 3 seconds, drops or is refused, `sarvam-105b` is asked once instead.
 4. The server validates every action: the entry belongs to this list, the amount is above zero and at most Rs 10,00,000, and the date and category are valid.
-5. Valid actions are saved together, or not at all.
+5. When a change or delete names its entry in other words than the entry, or gives a new amount without the old one, `sarvam-prism` gives the probability that it is the same thing, or a correction. Only a clear yes goes ahead. Anything else, or no answer from Prism, becomes a question to the user.
+6. Valid actions are saved together, or not at all.
 
-The model only proposes actions. Code decides what is saved. Invalid model output gets one retry, then a "please say that again" message.
+The model only proposes actions. Code decides what is saved. Invalid model output gets one retry, then a "please say that again" message. Of a question only the part up to its question mark is used, and one in English letters is refused unless the user speaks English or wrote in those letters. A sentence takes at most 3 model calls and 20 seconds.
 
 ## Weekly summary
 

@@ -10,8 +10,11 @@ from sarvamai import SarvamAI
 TIMEOUT_SECONDS = 20
 LISTEN_SECONDS = 20
 SPEAK_SECONDS = 15
+DECIDE_SECONDS = 4
 LISTEN_MODEL = "saaras:v4"
-CHAT_MODEL = "sarvam-105b"
+MAIN_MODEL = "gemma4"
+BACKUP_MODEL = "sarvam-105b"
+DECISION_MODEL = "sarvam-prism"
 VOICE_MODEL = "bulbul:v4-flash"
 SPEAKER = "shubh_enhi_ads"
 MAX_TOKENS = 2000
@@ -71,7 +74,9 @@ class Sarvam:
 
         return _calling("listen", call)
 
-    def ask(self, messages: list[dict], schema: dict | None = None, timeout: float | None = None) -> str:
+    # The translation tool relies on the default model, which is made for Indian languages.
+    def ask(self, messages: list[dict], schema: dict | None = None, timeout: float | None = None,
+            model: str = BACKUP_MODEL) -> str:
         extra = {"request_options": _once(timeout)}
         if schema is not None:
             extra["response_format"] = {
@@ -80,11 +85,22 @@ class Sarvam:
 
         def call() -> str:
             reply = self.client.chat.completions_v2(
-                model=CHAT_MODEL, messages=messages, reasoning_effort="none",
+                model=model, messages=messages, reasoning_effort="none",
                 temperature=0, max_tokens=MAX_TOKENS, **extra)
             return reply.choices[0].message.content
 
         return _calling("ask", call)
+
+    def decide(self, state: str | dict, questions: dict[str, str]) -> dict[str, float]:
+        """How likely the answer to each yes/no question about the state is yes, from 0 to 1."""
+        asked = {key: {"type": "noul", "instructions": question} for key, question in questions.items()}
+
+        def call() -> dict[str, float]:
+            reply = self.client.decisions.create(
+                model=DECISION_MODEL, state=state, questions=asked, request_options=_once(DECIDE_SECONDS))
+            return {key: float(reply.answers[key].noul) for key in questions}
+
+        return _calling("decide", call)
 
     def speak(self, text: str, language: str) -> bytes:
         def call() -> bytes:

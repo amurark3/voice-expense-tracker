@@ -1,35 +1,27 @@
 """Which entry the person means when they change or delete one."""
 import json
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import date
 
 from app.checks import unused
+from app.instructions import SURE
 from app.rules import Action
-from app.speech import Speech, days_said, entry_line, exact, named, spoken_numbers, tokens
+from app.speech import Speech, days_said, entry_line, exact, named, spoken_numbers
 from app.store import Entry
 
 
 @dataclass(frozen=True)
 class About:
-    """What a fresh look at the sentence says it is about."""
-    thing: str | None  # None when it names nothing
+    """What a fresh look at the sentence is sure of."""
     same: frozenset[str] = frozenset()  # entry names it matches, in casefold
+    nameless: bool = False
     correction: bool = False
 
 
-UNKNOWN = About("something else")
-
-
-def read_about(reply: str, names: list[str]) -> About:
-    try:
-        answer = json.loads(reply)
-        thing, correction = answer["thing"], answer["correction"] is True
-        same = frozenset(name.casefold() for number, name in enumerate(names, 1) if answer[f"same_{number}"] is True)
-    except (ValueError, TypeError, KeyError):
-        return UNKNOWN
-    if thing is None or isinstance(thing, str) and thing.strip().casefold() in ("", "null", "none"):
-        return About(None, same, correction)
-    return About(thing, same, correction) if isinstance(thing, str) else UNKNOWN
+def read_about(chances: dict[str, float], names: list[str]) -> About:
+    sure = {key for key, chance in chances.items() if chance >= SURE}
+    same = frozenset(name.casefold() for number, name in enumerate(names, 1) if f"same_{number}" in sure)
+    return About(same, "nameless" in sure, "correction" in sure)
 
 
 def _same_name(entry: Entry, others: list[Entry]) -> list[Entry]:
@@ -95,10 +87,9 @@ def _doubt(action: Action, about: About, speech: Speech) -> str:
         if not _which_of_a_name(action, old, speech):
             listed = "\n".join(map(entry_line, [old, *_same_name(old, speech.entries)]))
             return f"It is not clear that they mean one of these:\n{listed}\nAsk which one, by its day or amount."
-    elif about.thing:
-        return (f"They spoke of {json.dumps(about.thing, ensure_ascii=False)}, which is not the entry "
-                f"{json.dumps(old.item, ensure_ascii=False)}. Ask which entry they mean, or whether "
-                "it is a new expense.")
+    elif not about.nameless:
+        return (f"It is not clear that they mean the entry {json.dumps(old.item, ensure_ascii=False)}. "
+                "Ask which entry they mean, or whether it is a new expense.")
     elif not _pointed_at(action, old, speech):
         return "It is not clear which entry they mean. Ask which one."
     if not about.correction and reprices(action, speech):
@@ -108,8 +99,4 @@ def _doubt(action: Action, about: About, speech: Speech) -> str:
 
 def unsettled(actions: list[Action], about: About, speech: Speech) -> str:
     """Why it is unclear which entry is meant, or nothing."""
-    known = tokens([speech.entry(a).item for a in _changing(actions)])
-    if about.thing and tokens([about.thing]) & tokens([speech.text]) - known:
-        # The sentence itself names something else, whatever the model says about it being the same.
-        about = replace(about, same=frozenset())
     return next(filter(None, (_doubt(a, about, speech) for a in _changing(actions))), "")

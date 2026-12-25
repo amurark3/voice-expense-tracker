@@ -62,6 +62,7 @@ class Speech:
     talk: list[dict]
     entries: list[Entry]
     today: date
+    language: str
 
     @property
     def texts(self) -> list[str]:
