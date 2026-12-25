@@ -7,12 +7,13 @@ from functools import partial
 
 from app.checks import doubts, refusal
 from app.instructions import LANGUAGE_NAMES, QUESTION_SCHEMA, SCHEMA, about_questions, instructions  # noqa: F401
+from app.metered import CallsUsedUp
 from app.questions import clean_question
 from app.rules import CATEGORIES, MAX_ITEM, OTHER, Action, InvalidAction, validate
 from app.sarvam import BACKUP_MODEL, DECIDE_SECONDS, MAIN_MODEL, SarvamUnavailable
 from app.speech import Speech
 from app.store import Entry
-from app.targets import About, read_about, reprices, unnamed, unsettled
+from app.targets import any_unnamed, changed_names, read_about, reprices, unsettled
 
 ATTEMPTS = 2
 MAX_CALLS = 3
@@ -118,7 +119,8 @@ def _parse(reply: str, speech: Speech, customs: list[str], learned: dict[str, st
 
 def _correction(reply: str, reason: Exception) -> list[dict]:
     return [{"role": "assistant", "content": reply},
-            {"role": "user", "content": f"That reply was rejected ({reason}). Reply again, following the rules."}]
+            {"role": "user", "content": f"That reply was rejected ({reason}). Reply again, following the rules. "
+                                        "If they mean an expense that is not in the list, ask which expense they mean."}]
 
 
 class _Model:
@@ -126,6 +128,7 @@ class _Model:
 
     def __init__(self, sarvam):
         self.sarvam, self.calls_left = sarvam, MAX_CALLS
+        self.main_failed = False
         self.deadline = time.monotonic() + DEADLINE_SECONDS
 
     def _time_left(self, needed: float = 0) -> float:
@@ -143,11 +146,15 @@ class _Model:
         return reply
 
     def ask(self, messages: list[dict], schema: dict = SCHEMA) -> str:
-        try:
-            return self._call(messages, schema, MAIN_MODEL, MAIN_SECONDS)
-        except SarvamUnavailable as error:
-            if not error.retryable or self.deadline - time.monotonic() < BACKUP_NEEDS:
+        if not self.main_failed:
+            try:
+                return self._call(messages, schema, MAIN_MODEL, MAIN_SECONDS)
+            except CallsUsedUp:
                 raise
+            except SarvamUnavailable:
+                self.main_failed = True
+                if self.deadline - time.monotonic() < BACKUP_NEEDS:
+                    raise
         return self._call(messages, schema, BACKUP_MODEL, BACKUP_SECONDS)
 
     def decide(self, state: dict, questions: dict[str, str]) -> dict[str, float]:
@@ -183,13 +190,14 @@ def _ask_user(model: _Model, messages: list[dict], reason: str, speech: Speech) 
 
 def _wrong_entry(model: _Model, actions: list[Action], speech: Speech) -> str:
     """Why an entry may not be the one meant, or nothing."""
-    names, repriced = unnamed(actions, speech), any(reprices(action, speech) for action in actions)
-    if not names and not repriced:
-        return unsettled(actions, About(), speech)
+    names, repriced = changed_names(actions, speech), any(reprices(action, speech) for action in actions)
+    if not names:
+        return ""
     # The proposed actions are left out, so that they do not sway the answer.
     state = {**({"earlier": speech.talk} if speech.talk else {}), "message": speech.text}
     try:
-        chances = model.decide(state, about_questions(names, repriced, bool(speech.talk)))
+        questions = about_questions(names, any_unnamed(actions, speech), repriced, bool(speech.talk))
+        chances = model.decide(state, questions)
     except SarvamUnavailable:
         chances = {}
     return unsettled(actions, read_about(chances, names), speech)

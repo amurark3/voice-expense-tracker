@@ -171,7 +171,7 @@ def test_conversations_and_audio_are_private(make):
 
 
 def test_a_failed_turn_can_be_sent_again(make):
-    sarvam = FakeSarvam(replies=[SarvamUnavailable("slow"), done(CHAI)])
+    sarvam = FakeSarvam(replies=[SarvamUnavailable("slow"), SarvamUnavailable("slow"), done(CHAI)])
     client = make(sarvam, recordings_per_day=1)
     join(client)
     assert record(client).status_code == 503

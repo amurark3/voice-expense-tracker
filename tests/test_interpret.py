@@ -144,6 +144,13 @@ def test_retry_tells_the_model_why_without_changing_the_first_messages():
     assert second[len(first)] == {"role": "assistant", "content": "{oops"}
 
 
+@pytest.mark.parametrize("empty", [done(), done(dict(type="delete", entry_id=99))])
+def test_a_request_about_something_not_listed_is_asked_about(empty):
+    sarvam = FakeSarvam(replies=[empty, ask("Kaunsa kharcha?")])
+    assert run(sarvam, text="lassi wali entry hata do").question == "Kaunsa kharcha?"
+    assert "not in the list, ask which expense they mean" in sarvam.asked[1][-1]["content"]
+
+
 def test_sarvam_failure_is_not_swallowed():
     with pytest.raises(SarvamUnavailable):
         run(FakeSarvam(fail=True))

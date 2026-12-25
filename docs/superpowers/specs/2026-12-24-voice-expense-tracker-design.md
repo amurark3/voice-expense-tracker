@@ -124,9 +124,9 @@ The same mic button answers questions about the user's own expenses, out loud an
 
 1. The phone uploads the recording. The server checks size, type and usage limits.
 2. `saaras:v4` transcribes it in `codemix` mode.
-3. `gemma4` receives the transcript, today's date, recent entries and any open conversation. It returns a list of actions as structured JSON, with reasoning off to reduce the wait. If it takes over 3 seconds, drops or is refused, `sarvam-105b` is asked once instead.
+3. `gemma4` receives the transcript, today's date, recent entries and any open conversation. It returns a list of actions as structured JSON, with reasoning off to reduce the wait. If it takes over 3 seconds, drops or is refused, `sarvam-105b` is asked once instead, and for the rest of that sentence.
 4. The server validates every action: the entry belongs to this list, the amount is above zero and at most Rs 10,00,000, and the date and category are valid.
-5. When a change or delete names its entry in other words than the entry, or gives a new amount without the old one, `sarvam-prism` gives the probability that it is the same thing, or a correction. Only a clear yes goes ahead. Anything else, or no answer from Prism, becomes a question to the user.
+5. For every change or delete, `sarvam-prism` gives the probability that the user means that entry. If they said its name word for word, only a clear no ("chai patti" for chai) becomes a question, and no answer from Prism goes ahead. If they did not, only a clear yes goes ahead, and anything else becomes a question. A new amount without the old one also needs a clear yes that it is a correction.
 6. Valid actions are saved together, or not at all.
 
 The model only proposes actions. Code decides what is saved. Invalid model output gets one retry, then a "please say that again" message. Of a question only the part up to its question mark is used, and one in English letters is refused unless the user speaks English or wrote in those letters. A sentence takes at most 3 model calls and 20 seconds.

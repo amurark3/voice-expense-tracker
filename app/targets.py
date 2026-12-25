@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from app.checks import unused
-from app.instructions import SURE
+from app.instructions import SURE, SURELY_NOT
 from app.rules import Action
 from app.speech import Speech, days_said, entry_line, exact, named, spoken_numbers
 from app.store import Entry
@@ -13,15 +13,19 @@ from app.store import Entry
 @dataclass(frozen=True)
 class About:
     """What a fresh look at the sentence is sure of."""
-    same: frozenset[str] = frozenset()  # entry names it matches, in casefold
+    # Entry names, in casefold.
+    same: frozenset[str] = frozenset()
+    different: frozenset[str] = frozenset()
     nameless: bool = False
     correction: bool = False
 
 
 def read_about(chances: dict[str, float], names: list[str]) -> About:
     sure = {key for key, chance in chances.items() if chance >= SURE}
-    same = frozenset(name.casefold() for number, name in enumerate(names, 1) if f"same_{number}" in sure)
-    return About(same, "nameless" in sure, "correction" in sure)
+    likely = {name.casefold(): chances.get(f"same_{number}") for number, name in enumerate(names, 1)}
+    same = frozenset(name for name, chance in likely.items() if chance is not None and chance >= SURE)
+    different = frozenset(name for name, chance in likely.items() if chance is not None and chance <= SURELY_NOT)
+    return About(same, different, "nameless" in sure, "correction" in sure)
 
 
 def _same_name(entry: Entry, others: list[Entry]) -> list[Entry]:
@@ -32,10 +36,14 @@ def _changing(actions: list[Action]) -> list[Action]:
     return [a for a in actions if a.type != "add"]
 
 
-def unnamed(actions: list[Action], speech: Speech) -> list[str]:
-    """Names of the entries being changed or deleted that the sentence does not say literally."""
-    entries = [speech.entry(a) for a in _changing(actions)]
-    return list({e.item.casefold(): e.item for e in entries if not named(e, speech.text)}.values())
+def changed_names(actions: list[Action], speech: Speech) -> list[str]:
+    """Names of the entries being changed or deleted, each once."""
+    return list({e.item.casefold(): e.item for e in map(speech.entry, _changing(actions))}.values())
+
+
+def any_unnamed(actions: list[Action], speech: Speech) -> bool:
+    """Whether the sentence leaves out the name of an entry being changed or deleted."""
+    return not all(named(speech.entry(a), speech.text) for a in _changing(actions))
 
 
 def reprices(action: Action, speech: Speech) -> bool:
@@ -82,12 +90,13 @@ def _pointed_at(action: Action, old: Entry, speech: Speech) -> bool:
 
 
 def _doubt(action: Action, about: About, speech: Speech) -> str:
-    old = speech.entry(action)
-    if named(old, speech.text) or old.item.casefold() in about.same:
+    old, name = speech.entry(action), speech.entry(action).item.casefold()
+    literal = named(old, speech.text)
+    if name in about.same or literal and name not in about.different:
         if not _which_of_a_name(action, old, speech):
             listed = "\n".join(map(entry_line, [old, *_same_name(old, speech.entries)]))
             return f"It is not clear that they mean one of these:\n{listed}\nAsk which one, by its day or amount."
-    elif not about.nameless:
+    elif literal or not about.nameless:
         return (f"It is not clear that they mean the entry {json.dumps(old.item, ensure_ascii=False)}. "
                 "Ask which entry they mean, or whether it is a new expense.")
     elif not _pointed_at(action, old, speech):

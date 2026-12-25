@@ -31,12 +31,14 @@ def test_everything_after_the_question_is_cut(reply, kept):
 
 @pytest.mark.parametrize("reply", [
     "Wait, the prompt says to ask in Hindi. कौन सा?", "कौन सा\nऑटो?", "कौन सा\u2028ऑटो?", "Which auto?", "Kaunsa auto?",
-    "कौन सा ऑटो (which auto)?", "कौन सा ऑटो [Which one]?", "?", "? कौन सा?", "120?"])
+    "कौन सा ऑटो (which auto)?", "कौन सा ऑटो [Which one]?", "?", "? कौन सा?", "120?",
+    "कौन सा ऑटो</arg_key>.gt;", "**कौन सा ऑटो**?", "`कौन सा ऑटो`?", '{"question": "कौन सा ऑटो?"}'])
 def test_an_unusable_question_is_asked_for_again(reply):
     assert asked(reply) == ("कौन सा?", True)
 
 
 @pytest.mark.parametrize("reply", [
+    "कौन सा auto (आज वाला) या auto (कल वाला)?", "Auto Uber (कल वाला) या दूसरा कौन सा था?", "ऑटो (Rs 120) या (Rs. 90)?",
     "कौन सा ऑटो (आज वाला या कल वाला)?", "ऑटो (₹120) या (₹90)?", "UPI वाला ऑटो या दूसरा?", "कौन सा बताइए।"])
 def test_an_ordinary_question_is_left_alone(reply):
     assert asked(reply) == (reply, False)

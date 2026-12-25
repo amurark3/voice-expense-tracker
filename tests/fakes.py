@@ -35,7 +35,10 @@ CHAI = dict(type="add", item="chai", amount=40, category="chai_snacks")
 
 
 class FakeSarvam:
-    """Gives its replies in order, to ask() and decide() alike."""
+    """Gives its replies in order, to ask() and decide() alike.
+
+    decide() is unavailable when the next reply is one for ask(), so only tests about it need to prepare any.
+    """
 
     def __init__(self, heard="chai 40", replies=(), fail=False):
         self.heard, self.replies, self.fail = heard, list(replies), fail
@@ -67,6 +70,8 @@ class FakeSarvam:
     def decide(self, state, questions):
         self._check()
         self.decided.append((state, questions))
+        if not self.replies or not (isinstance(self.replies[0], (dict, Exception)) or callable(self.replies[0])):
+            raise SarvamUnavailable("no decision prepared")
         reply = self._reply()
         chances = reply(questions) if callable(reply) else reply
         return {key: float(chances[key]) for key in questions}

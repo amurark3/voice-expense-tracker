@@ -133,10 +133,13 @@ def instructions(language: str, entries: list[Entry], customs: list[str], today:
 
 # How likely a yes must be before the app acts on it. Anything less counts as unsure.
 SURE = 0.8
+# How unlikely it must be before the app doubts an entry whose name was said.
+SURELY_NOT = 0.2
 KINDS = "another spelling, script, language or everyday word for it, its singular or plural, "
 SAME_THING = ("Does the message name, perhaps among other things, the same thing as the expense written down as {name}"
               "{before}? The same thing is " + KINDS + "or a shorter or fuller name for it. "
-              "A different product is not the same thing, even if it is similar or used together with it.")
+              "A different product is not the same thing, even if its name contains this one, it is similar "
+              "or it is used together with it.")
 NAMELESS = ("Does the message leave out what was bought or paid for, and only point to an expense by its order, "
             "amount or day{answers}? An amount, a day or a heading to file an expense under is not a thing bought.")
 CORRECTION = ("Does the person say that an expense already written down is wrong or should be altered or removed, "
@@ -150,12 +153,12 @@ def _quoted(name: str) -> str:
     return json.dumps(name, ensure_ascii=False)
 
 
-def about_questions(names: list[str], repriced: bool, talking: bool) -> dict[str, str]:
+def about_questions(names: list[str], unnamed: bool, repriced: bool, talking: bool) -> dict[str, str]:
     """Yes/no questions on what a sentence is about, for a fresh look at it."""
     before = ", or do the earlier messages when the message itself names nothing" if talking else ""
     asked = {f"same_{number}": SAME_THING.format(name=_quoted(name), before=before)
              for number, name in enumerate(names, 1)}
-    nameless = {"nameless": NAMELESS.format(answers=", or only answer a question" if talking else "")} if names else {}
+    nameless = {"nameless": NAMELESS.format(answers=", or only answer a question" if talking else "")} if unnamed else {}
     return {**asked, **nameless, **({"correction": CORRECTION} if repriced else {})}
 
 

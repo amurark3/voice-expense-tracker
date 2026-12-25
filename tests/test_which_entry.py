@@ -60,9 +60,38 @@ def test_the_same_thing_in_another_script_is_accepted(text, reply):
 
 @pytest.mark.parametrize("text,reply", [
     ("Chai hata do", delete(1)), ("chai 40 nahi, 50 thi", cost(1, 50)), ("chai hata do", delete(1))])
-def test_a_name_in_the_sentence_needs_one_call(text, reply):
-    _, result = said(text, reply)
-    assert result.actions[0].entry_id == 1
+def test_a_name_in_the_sentence_is_enough_while_the_check_is_unavailable(text, reply):
+    sarvam, result = said(text, reply, SarvamUnavailable("down"))
+    assert result.actions[0].entry_id == 1 and len(sarvam.decided) == 1
+
+
+@pytest.mark.parametrize("chance,saved", [(1.0, True), (0.5, True), (0.21, True), (0.2, False), (0.0, False)])
+@pytest.mark.parametrize("text,reply", [
+    ("chai patti hata do", delete(1)), ("chai patti 40 nahi 45", cost(1, 45)),
+    ("chai patti Goa mein daalo", done(dict(type="change", entry_id=1, category="Goa", user_named_category=True)))])
+def test_a_name_in_the_sentence_is_doubted_only_on_a_clear_no(text, reply, chance, saved):
+    rest = [] if saved else [ask("Kaunsa?")]
+    sarvam, result = said(text, reply, same(chance), *rest)
+    assert (bool(result.actions), result.question) == (saved, None if saved else "Kaunsa?")
+    assert sarvam.decided[0][1].keys() == {"same_1"}
+
+
+def test_a_clear_no_about_a_name_said_is_not_excused_by_pointing_at_it():
+    entries = (CHAI, PETROL)
+    replies = delete(9, 1), same(0.0, True, nameless=True), ask(WHICH_ONE)
+    sarvam, result = said("petrol pump snacks और चाय हटा दो", *replies, entries=entries)
+    assert result.question == WHICH_ONE and len(sarvam.decided) == 1
+
+
+def test_all_entries_are_checked_in_one_call_whether_named_or_not():
+    sarvam, result = said("chai aur पेट्रोल hata do", delete(1, 9), same(0.5, 0.9), entries=(CHAI, PETROL))
+    assert len(result.actions) == 2
+    assert sarvam.decided[0][1].keys() == {"same_1", "same_2", "nameless"}
+
+
+def test_new_expenses_are_never_checked():
+    sarvam, _ = said("chai 40", done(dict(type="add", item="chai", amount=40)))
+    assert sarvam.decided == []
 
 
 def test_the_check_sees_the_sentence_and_not_the_reply():
@@ -210,14 +239,14 @@ def test_agreeing_to_a_question_about_the_amount_is_enough():
 
 @pytest.mark.parametrize("text", ["chai 50 ki thi", "chai chalis nahi, 50 thi"])
 def test_a_new_amount_without_the_old_one_must_be_a_correction(text):
-    sarvam, result = said(text, cost(1, 50), same())
+    sarvam, result = said(text, cost(1, 50), same(True))
     assert result.actions[0].amount_paise == 5000
-    assert sarvam.decided[0][1].keys() == {"correction"}
+    assert sarvam.decided[0][1].keys() == {"same_1", "correction"}
 
 
 @pytest.mark.parametrize("text,answer", [
-    ("chai 50 ki pi", same(correction=False)), ("चाय 50 की पी", same(True, correction=False)),
-    ("chai 50 ki pi", same(correction=0.6))])
+    ("chai 50 ki pi", same(True, correction=False)), ("चाय 50 की पी", same(True, correction=False)),
+    ("chai 50 ki pi", same(True, correction=0.6))])
 def test_a_new_purchase_never_changes_an_old_entry(text, answer):
     sarvam, result = said(text, cost(1, 50), answer, ask("नया खर्चा?"))
     assert result.question == "नया खर्चा?"
@@ -231,7 +260,7 @@ def test_a_new_amount_in_a_conversation_answers_our_question():
 
 @pytest.mark.parametrize("text,reply", [("kal wali chai hata do", delete(1)), ("kal chai 45 thi, 50 nahi", cost(1, 45))])
 def test_an_entry_from_another_day_than_the_one_said_is_asked_about(text, reply):
-    fresh = [same()] if "45" in text else []
+    fresh = [same(True)] if "45" in text else []
     assert said(text, reply, *fresh, ask("Kaunsa?"))[1].question == "Kaunsa?"
 
 
@@ -241,7 +270,7 @@ def test_an_entry_may_be_moved_to_the_day_said():
 
 
 @pytest.mark.parametrize("text,reply,answer", [
-    ("पेट्रोल 500 नहीं, 550 का था", cost(9, 550), same(True)), ("चाय और petrol हटा दो", delete(1, 9), same(True)),
+    ("पेट्रोल 500 नहीं, 550 का था", cost(9, 550), same(True)), ("चाय और petrol हटा दो", delete(1, 9), same(True, True)),
     ("ಚಹಾ ಖರ್ಚು ತೆಗೆದುಬಿಡಿ", delete(1), same(True, nameless=True))])
 def test_a_true_match_in_another_script_is_not_blocked(text, reply, answer):
     assert said(text, reply, answer, entries=(CHAI, PETROL))[1].actions
