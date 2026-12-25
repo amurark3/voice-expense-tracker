@@ -1,7 +1,7 @@
 """The open conversation of each list, and what every request led to."""
 import json
 
-from app.entries import Entries
+from app.entries import Change, Entries
 from app.rules import Action, today_india
 
 CANCELLED = {"kind": "cancelled"}
@@ -51,6 +51,12 @@ class Talks(Entries):
     def result(self, list_id: int, request_id: str) -> dict | None:
         with self._db() as db:
             return _result(db, list_id, request_id)
+
+    def outcome(self, list_id: int, request_id: str) -> tuple[dict | None, tuple[int, list[Change]] | None]:
+        """The result and the batch of a request, both as they were at one moment."""
+        with self._db() as db:
+            db.execute("BEGIN")
+            return _result(db, list_id, request_id), self._batch(db, list_id, request_id)
 
     def end_turn(self, list_id: int, request_id: str, version: int, result: dict,
                  talk: dict | None, actions: list[Action]) -> None:

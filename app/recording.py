@@ -39,8 +39,8 @@ def speakable(store, list_id: int, now: datetime) -> str | None:
 
 def repeated(store, list_id: int, request_id: str) -> Result | None:
     """What this request led to before. Raises Gone when that was undone or cancelled."""
-    batch_id, changes = store.batch(list_id, request_id) or (None, ())
-    result = store.result(list_id, request_id)
+    result, saved = store.outcome(list_id, request_id)
+    batch_id, changes = saved or (None, ())
     if result is None:
         return Result("saved", batch_id=batch_id, changes=tuple(changes)) if batch_id else None
     if result["kind"] == "cancelled":
