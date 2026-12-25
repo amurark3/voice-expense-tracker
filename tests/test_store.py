@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 
 from app.rules import Action
-from app.store import Store, UndoConflict
+from app.store import Gone, Store, UndoConflict
 
 DAY = date(2026, 12, 25)
 
@@ -199,3 +199,39 @@ def test_range_covers_both_ends_and_one_list_only(store):
     assert [e.item for e in store.entries_between(mine, days[1], days[2])] == ["5", "2"]
     store.apply(mine, [add(day=days[0]) for _ in range(600)], "r2")
     assert len(store.entries_between(mine, days[0], days[0])) == 601
+
+
+def test_sending_an_undone_request_again_is_refused(store):
+    _, mine = store.create_visitor("hi-IN")
+    batch, _ = store.apply(mine, [add()], "r1")
+    store.undo(mine, batch)
+    with pytest.raises(Gone):
+        store.batch(mine, "r1")
+    with pytest.raises(Gone):
+        store.apply(mine, [add()], "r1")
+    assert store.entries(mine, DAY) == []
+
+
+def test_a_full_limit_leaves_the_others_untouched(store):
+    assert store.use_all([("mine", "1", 2), ("all", "", 1)], DAY)
+    assert not store.use_all([("mine", "1", 2), ("all", "", 1)], DAY)
+    assert store.use("mine", "1", DAY, 2)
+    assert not store.use("mine", "1", DAY, 2)
+
+
+def test_a_repeated_request_is_counted_once_but_not_free_forever(store):
+    limits = [("mine", "1", 1)]
+    assert [store.use_all(limits, DAY, "r1") for _ in range(4)] == [True, True, True, False]
+    assert not store.use_all(limits, DAY, "r2")
+
+
+def test_a_refused_request_is_not_remembered_as_counted(store):
+    assert not store.use_all([("mine", "1", 0)], DAY, "r1")
+    assert not store.use_all([("mine", "1", 0)], DAY, "r1")
+
+
+def test_the_daily_key_is_kept_for_one_day_only(store):
+    first = store.daily_key(DAY)
+    assert store.daily_key(DAY) == first and len(first) == 32
+    assert store.daily_key(date(2026, 12, 26)) != first
+    assert store.daily_key(DAY) != first

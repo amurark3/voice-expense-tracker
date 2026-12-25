@@ -9,26 +9,11 @@ from dataclasses import asdict, dataclass, replace
 from datetime import date
 
 from app.rules import CATEGORIES, Action
+from app.schema import SCHEMA
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS lists (id INTEGER PRIMARY KEY, language TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS visitors (
-  token_hash TEXT PRIMARY KEY, list_id INTEGER NOT NULL REFERENCES lists(id));
-CREATE TABLE IF NOT EXISTS entries (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, list_id INTEGER NOT NULL REFERENCES lists(id),
-  item TEXT NOT NULL, amount_paise INTEGER NOT NULL, category TEXT NOT NULL,
-  day TEXT NOT NULL, by_user INTEGER NOT NULL, version INTEGER NOT NULL,
-  chosen INTEGER NOT NULL DEFAULT 0);
-CREATE INDEX IF NOT EXISTS entries_by_day ON entries(list_id, day);
-CREATE TABLE IF NOT EXISTS batches (
-  id INTEGER PRIMARY KEY, list_id INTEGER NOT NULL, request_id TEXT NOT NULL,
-  changes TEXT NOT NULL, undone INTEGER NOT NULL DEFAULT 0, UNIQUE(list_id, request_id));
-CREATE TABLE IF NOT EXISTS talks (list_id INTEGER PRIMARY KEY, data TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS usage (
-  kind TEXT, key TEXT, day TEXT, count INTEGER NOT NULL, PRIMARY KEY(kind, key, day));
-CREATE TABLE IF NOT EXISTS summaries (
-  list_id INTEGER PRIMARY KEY, facts_hash TEXT NOT NULL, text TEXT NOT NULL, audio BLOB NOT NULL);
-"""
+
+class Gone(KeyError):
+    """Not in this list, or a request whose changes were undone."""
 
 
 class UndoConflict(Exception):
@@ -93,7 +78,7 @@ def _put(db, entry: Entry) -> None:
 def _find(db, list_id: int, entry_id: int) -> Entry:
     row = db.execute("SELECT * FROM entries WHERE id=? AND list_id=?", (entry_id, list_id)).fetchone()
     if row is None:
-        raise KeyError(entry_id)
+        raise Gone(entry_id)
     return _entry(row)
 
 
@@ -207,8 +192,10 @@ class Store:
 
     @staticmethod
     def _batch(db, list_id: int, request_id: str):
-        row = db.execute("SELECT id, changes FROM batches WHERE list_id=? AND request_id=?",
+        row = db.execute("SELECT id, changes, undone FROM batches WHERE list_id=? AND request_id=?",
                          (list_id, request_id)).fetchone()
+        if row and row["undone"]:
+            raise Gone(request_id)
         return (row["id"], _load(row["changes"])) if row else None
 
     def batch(self, list_id: int, request_id: str) -> tuple[int, list[Change]] | None:
@@ -220,7 +207,7 @@ class Store:
             row = db.execute("SELECT changes, undone FROM batches WHERE id=? AND list_id=?",
                              (batch_id, list_id)).fetchone()
             if row is None:
-                raise KeyError(batch_id)
+                raise Gone(batch_id)
             if row["undone"]:
                 return
             for change in _net(_load(row["changes"])):
@@ -236,7 +223,7 @@ class Store:
             return
         try:
             current = _find(db, list_id, change.after.id)
-        except KeyError as error:
+        except Gone as error:
             raise UndoConflict from error
         if current.version != change.after.version:
             raise UndoConflict
@@ -263,14 +250,37 @@ class Store:
     # Limits and saved summaries
 
     def use(self, kind: str, key: str, day: date, limit: int) -> bool:
+        return self.use_all([(kind, key, limit)], day)
+
+    def use_all(self, limits: list[tuple[str, str, int]], day: date,
+                request: str | None = None, tries: int = 3) -> bool:
+        """Counts one use against every (kind, key, limit), or against none when one is full.
+
+        A request already counted is free, but may only be tried a few times.
+        """
         with self._db(write=True) as db:
-            row = db.execute("SELECT count FROM usage WHERE kind=? AND key=? AND day=?",
-                             (kind, key, day.isoformat())).fetchone()
-            if row and row[0] >= limit or limit <= 0:
+            seen = self._used(db, "request", request, day) if request else 0
+            full = any(self._used(db, kind, key, day) >= limit for kind, key, limit in limits)
+            if seen >= tries or (full and not seen):
                 return False
-            db.execute("INSERT INTO usage VALUES (?,?,?,1) ON CONFLICT DO UPDATE SET count=count+1",
-                       (kind, key, day.isoformat()))
+            counted = [] if seen else [(kind, key) for kind, key, _ in limits]
+            for kind, key in [*counted, *([("request", request)] if request else [])]:
+                db.execute("INSERT INTO usage VALUES (?,?,?,1) ON CONFLICT DO UPDATE SET count=count+1",
+                           (kind, key, day.isoformat()))
         return True
+
+    @staticmethod
+    def _used(db, kind: str, key: str, day: date) -> int:
+        row = db.execute("SELECT count FROM usage WHERE kind=? AND key=? AND day=?",
+                         (kind, key, day.isoformat())).fetchone()
+        return row[0] if row else 0
+
+    def daily_key(self, day: date) -> bytes:
+        """A random key for this day. Earlier ones are deleted, so old hashes cannot be traced back."""
+        with self._db(write=True) as db:
+            db.execute("DELETE FROM daily_keys WHERE day<>?", (day.isoformat(),))
+            db.execute("INSERT OR IGNORE INTO daily_keys VALUES (?,?)", (day.isoformat(), secrets.token_bytes(32)))
+            return db.execute("SELECT key FROM daily_keys").fetchone()[0]
 
     def saved_summary(self, list_id: int, facts_hash: str) -> tuple[str, bytes] | None:
         with self._db() as db:

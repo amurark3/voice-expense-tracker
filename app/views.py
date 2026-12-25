@@ -1,0 +1,42 @@
+"""The JSON the page receives."""
+from datetime import date, timedelta
+
+from app.recording import REACH, Result
+from app.rules import week_start
+from app.store import Change, Entry
+
+
+def ok(data) -> dict:
+    return {"success": True, "data": data, "error": None}
+
+
+def _entry(entry: Entry | None) -> dict | None:
+    return entry and {"id": entry.id, "item": entry.item, "amount": entry.amount_paise / 100,
+                      "category": entry.category, "date": entry.day.isoformat()}
+
+
+def changes_view(batch_id: int | None, changes) -> dict:
+    return {"batch_id": batch_id,
+            "changes": [{"before": _entry(c.before), "after": _entry(c.after)} for c in changes]}
+
+
+def result_view(result: Result) -> dict:
+    return {"kind": result.kind, "transcript": result.transcript, "question": result.question,
+            "answer": result.answer, **changes_view(result.batch_id, result.changes)}
+
+
+def _by_category(entries: list[Entry]) -> list[dict]:
+    sums = {c: sum(e.amount_paise for e in entries if e.category == c) for c in {e.category for e in entries}}
+    # Equal amounts go by name, so that the order does not jump about.
+    return [{"category": c, "amount": sums[c] / 100} for c in sorted(sums, key=lambda c: (-sums[c], c))]
+
+
+def week_view(store, list_id: int | None, language: str | None, question: str | None, today: date) -> dict:
+    monday = week_start(today)
+    known = list_id is not None
+    entries = store.entries_between(list_id, min(today - REACH, monday), today) if known else []
+    week = [e for e in entries if e.day >= monday]
+    return {"language": language, "today": today.isoformat(),
+            "total": sum(e.amount_paise for e in week) / 100, "categories": _by_category(week),
+            "entries": [_entry(e) for e in entries],
+            "customs": store.customs(list_id) if known else [], "question": question}

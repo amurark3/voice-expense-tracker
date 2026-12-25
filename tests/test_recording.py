@@ -1,0 +1,167 @@
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
+
+import pytest
+
+from app import recording
+from app.interpret import NotUnderstood
+from app.recording import handle, open_question, speakable
+from app.rules import INDIA, Action
+from app.sarvam import SarvamUnavailable
+from app.store import Gone, Store
+from tests.fakes import CHAI, FakeSarvam, ask, done, looking
+
+NOW = datetime(2026, 12, 25, 20, 0, tzinfo=INDIA)
+DAY = NOW.date()
+TODAY = looking(DAY.isoformat(), DAY.isoformat())
+
+
+@pytest.fixture
+def store(tmp_path):
+    return Store(str(tmp_path / "t.db"))
+
+
+@pytest.fixture
+def mine(store):
+    return store.create_visitor("hi-IN")[1]
+
+
+@pytest.fixture
+def say(store, mine):
+    def run(sarvam, text, request="r1", now=NOW):
+        return handle(store, sarvam, mine, text, "hi-IN", request, now)
+    return run
+
+
+def test_question_then_answer(store, mine, say):
+    autos = [Action("add", None, "auto", p, "local_travel", d) for p, d in
+             ((9000, DAY - timedelta(1)), (12000, DAY))]
+    store.apply(mine, autos, "seed")
+    old = store.entries(mine, DAY - timedelta(1))[-1]
+    sarvam = FakeSarvam(replies=[ask("Aaj wala ya kal wala?"), done(dict(type="delete", entry_id=old.id))])
+    first = say(sarvam, "auto hata do", "r1")
+    assert (first.kind, first.question) == ("ask", "Aaj wala ya kal wala?")
+    assert open_question(store, mine, NOW) == speakable(store, mine, NOW) == "Aaj wala ya kal wala?"
+    assert len(store.entries(mine, old.day)) == 2
+    second = say(sarvam, "kal wala", "r2")
+    assert second.kind == "saved"
+    assert [e.day for e in store.entries(mine, old.day)] == [DAY]
+    assert sarvam.asked[1][1:] == [{"role": "user", "content": "auto hata do"},
+                                   {"role": "assistant", "content": "Aaj wala ya kal wala?"},
+                                   {"role": "user", "content": "kal wala"}]
+    assert speakable(store, mine, NOW) is None
+
+
+def test_gives_up_after_three_questions(store, mine, say):
+    sarvam = FakeSarvam(replies=[ask(f"Kitna {n}?") for n in "abcd"] + [done(CHAI)])
+    kinds = [say(sarvam, "hmm", f"r{n}").kind for n in range(4)]
+    assert kinds == ["ask", "ask", "ask", "gave_up"]
+    assert open_question(store, mine, NOW) is None
+    assert say(sarvam, "hmm", "r3").kind == "gave_up" and len(sarvam.asked) == 4
+    say(sarvam, "chai 40", "r4")
+    assert "hmm" not in str(sarvam.asked[4][1:])
+
+
+@pytest.mark.parametrize("minutes,kept", [(4, True), (5, False)])
+def test_old_question_expires(store, mine, say, minutes, kept):
+    sarvam = FakeSarvam(replies=[ask("Kitna?"), done(CHAI)])
+    say(sarvam, "petrol", "r1")
+    later = NOW + timedelta(minutes=minutes)
+    assert open_question(store, mine, later) == ("Kitna?" if kept else None)
+    say(sarvam, "chai 40", "r2", later)
+    assert ("petrol" in str(sarvam.asked[1][1:])) is kept
+
+
+def test_each_question_restarts_the_five_minutes(store, mine, say):
+    sarvam = FakeSarvam(replies=[ask("Kitna?"), ask("Kya?")])
+    say(sarvam, "petrol", "r1")
+    say(sarvam, "hmm", "r2", NOW + timedelta(minutes=4))
+    assert open_question(store, mine, NOW + timedelta(minutes=8)) == "Kya?"
+
+
+def test_retry_repeats_the_same_result(store, mine, say):
+    sarvam = FakeSarvam(replies=[ask("Kitna?"), done(CHAI)])
+    first, again = say(sarvam, "chai", "r1"), say(sarvam, "chai", "r1")
+    assert first == again and first.kind == "ask"
+    first, again = say(sarvam, "chai 40", "r2"), say(sarvam, "chai 40", "r2")
+    assert first == again and first.kind == "saved" and first.transcript == "chai 40"
+    assert len(sarvam.asked) == 2
+    assert len(store.entries(mine, DAY)) == 1
+
+
+def test_an_older_save_is_still_recognised(store, mine, say):
+    sarvam = FakeSarvam(replies=[done(CHAI), done(CHAI)])
+    first = say(sarvam, "chai 40", "r1")
+    say(sarvam, "chai 40", "r2")
+    again = say(sarvam, "chai 40", "r1")
+    assert (again.kind, again.batch_id, again.changes) == ("saved", first.batch_id, first.changes)
+    assert len(store.entries(mine, DAY)) == 2
+
+
+def test_a_lookup_answers_and_saves_nothing(store, mine, say):
+    sarvam = FakeSarvam(replies=[done(CHAI), done(lookup=TODAY)])
+    say(sarvam, "chai 40", "r1")
+    result = say(sarvam, "aaj kitna hua", "r2")
+    assert (result.kind, result.batch_id, result.changes) == ("answered", None, ())
+    assert "40" in result.answer and speakable(store, mine, NOW) == result.answer
+    assert say(sarvam, "aaj kitna hua", "r2") == result
+    assert len(sarvam.asked) == 2 and len(store.entries(mine, DAY)) == 1
+
+
+def test_saves_first_then_answers(store, mine, say):
+    sarvam = FakeSarvam(replies=[done(CHAI, lookup=TODAY)])
+    result = say(sarvam, "chai 40, aaj kitna hua")
+    assert result.kind == "saved" and len(result.changes) == 1
+    assert "40" in result.answer
+    assert say(sarvam, "chai 40, aaj kitna hua") == result
+
+
+def test_a_crash_while_answering_does_not_lose_or_repeat_the_save(store, mine, say, monkeypatch):
+    def broken(*_):
+        raise RuntimeError
+    monkeypatch.setattr(recording, "answer", broken)
+    sarvam = FakeSarvam(replies=[done(CHAI, lookup=TODAY)])
+    with pytest.raises(RuntimeError):
+        say(sarvam, "chai 40, aaj kitna hua")
+    assert say(sarvam, "chai 40, aaj kitna hua").kind == "saved"
+    assert len(store.entries(mine, DAY)) == 1
+
+
+@pytest.mark.parametrize("sarvam,error", [
+    (FakeSarvam(fail=True), SarvamUnavailable), (FakeSarvam(replies=["bad", "bad"]), NotUnderstood)])
+def test_a_failure_keeps_the_open_question(store, mine, say, sarvam, error):
+    say(FakeSarvam(replies=[ask("Kitna?")]), "petrol", "r1")
+    with pytest.raises(error):
+        say(sarvam, "200", "r2")
+    assert open_question(store, mine, NOW) == "Kitna?"
+    assert store.entries(mine, DAY) == []
+
+
+def test_an_undone_recording_is_not_reported_as_saved(store, mine, say):
+    sarvam = FakeSarvam(replies=[done(CHAI)])
+    store.undo(mine, say(sarvam, "chai 40").batch_id)
+    with pytest.raises(Gone):
+        say(sarvam, "chai 40")
+    assert store.entries(mine, DAY) == []
+
+
+def test_only_recent_entries_are_offered(store, mine, say):
+    adds = [Action("add", None, f"item{n}", 100, "other", DAY) for n in range(51)]
+    old = [Action("add", None, "purana", 100, "other", DAY - timedelta(15))]
+    store.apply(mine, adds, "seed")
+    sarvam = FakeSarvam(replies=[done(CHAI), done(CHAI)])
+    say(sarvam, "chai 40", "r1")
+    listed = sarvam.asked[0][0]["content"]
+    assert "item50" in listed and '"item0"' not in listed
+    other = store.create_visitor("hi-IN")[1]
+    store.apply(other, old, "seed")
+    handle(store, sarvam, other, "chai 40", "hi-IN", "r1", NOW)
+    assert "purana" not in sarvam.asked[1][0]["content"]
+
+
+def test_the_same_request_twice_at_once_saves_once(store, mine, say):
+    sarvam = FakeSarvam(replies=[done(CHAI)] * 2)
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(lambda _: say(sarvam, "chai 40"), range(2)))
+    assert {(r.kind, r.batch_id, r.changes) for r in results} == {("saved", results[0].batch_id, results[0].changes)}
+    assert len(store.entries(mine, DAY)) == 1
