@@ -1,0 +1,40 @@
+// Amounts, dates and categories, the way people here write them.
+import { fill, t } from './i18n.js';
+
+export const CATEGORIES = [
+  'chai_snacks', 'eating_out', 'groceries', 'vegetables_fruit', 'milk_dairy', 'local_travel', 'fuel', 'trips',
+  'recharge_internet', 'bijli_gas_water', 'rent_society', 'house_help', 'school_tuition', 'health',
+  'clothes_shopping', 'home_items', 'puja_festivals', 'gifts_shaadi', 'family_support', 'emi_loans',
+  'savings_gold', 'personal_care', 'entertainment', 'other',
+];
+const MAX_RUPEES = 1000000;
+const DAY = 24 * 60 * 60 * 1000;
+const FIRST_INDIAN_ZERO = 0x966; // Each Indian script keeps its ten digits 0x80 apart from the next one's.
+
+export function rupees(amount) {
+  const digits = Number.isInteger(amount) ? 0 : 2;
+  return `₹${new Intl.NumberFormat('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount)}`;
+}
+
+/** A typed amount as a number, or null. Takes 1,500 and the digits of every Indian script. */
+export function readAmount(text) {
+  const plain = text.replace(/\p{Nd}/gu, (digit) => {
+    const code = digit.codePointAt(0);
+    return code < FIRST_INDIAN_ZERO ? digit : String((code - FIRST_INDIAN_ZERO) % 0x80);
+  }).replace(/[₹,\s]/g, '');
+  if (!/^\d+(\.\d{1,2})?$/.test(plain)) return null;
+  const amount = Number(plain);
+  return amount > 0 && amount <= MAX_RUPEES ? amount : null;
+}
+
+export const categoryName = (key) => (CATEGORIES.includes(key) ? t(`cat_${key}`) : key);
+
+const dayBefore = (day) => new Date(Date.parse(day) - DAY).toISOString().slice(0, 10);
+
+export function dayName(day, today) {
+  if (day === today) return t('today');
+  if (day === dayBefore(today)) return t('yesterday');
+  const [year, month, date] = day.split('-').map(Number);
+  const short = fill('date_short', { day: date, month: t(`month_${month}`) });
+  return day.slice(0, 4) === today.slice(0, 4) ? short : `${short} ${year}`;
+}

@@ -1,0 +1,105 @@
+/* Hallmark · v2.0.0 · shape: app screen · theme: custom · idea: "a shopkeeper's bahi-khata, the red cloth account book, that listens" · vibe: "madder cloth, white thread, turmeric slip" · job: log an expense, the action is the mic in thumb reach · posture: drenched cover (the cloth), quiet pages */
+/* Hallmark · pre-emit critique: P4 H5 E4 S5 R4 V4 · weakest: P, system fonts only by requirement; character comes from colour, thread and scale */
+:root {
+  color-scheme: light dark;
+  /* Three dyes: madder for the cloth, indigo for the ink, turmeric for "please check this". */
+  --cloth: #a11d26;
+  --mic: #a11d26;
+  --cloth-pressed: #841720;
+  --thread: #fdfafa;
+  --thread-soft: #f6dcdd;
+  --page: #f5f6fa;
+  --page-raised: #fcfcfe;
+  --fold: #d3d7e4;
+  --press: #dfe2ec;
+  --ink: #1c2244;
+  --ink-soft: #545b78;
+  --accent-text: #a11d26;
+  --haldi: #f6c12f;
+  --haldi-pressed: #e3ad17;
+  --haldi-tint: #fdedbb;
+  --on-haldi: #1c2244;
+  --around: #e6e8f0;
+  --shade: rgb(18 21 42 / 0.55);
+  --veil: rgb(128 128 128 / 0.2);
+
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --leading: 1.45;
+
+  --text-s: 0.875rem;
+  --text-m: 1rem;
+  --text-l: 1.1875rem;
+  --text-xl: 1.5rem;
+  --text-total: 3.25rem;
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+
+  --edge: 20px;
+  --radius: 8px;
+  --column: 430px;
+  --quick: 140ms;
+  --dock: 180px;
+  --keyboard: 0px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --cloth: #7f1a22;
+    --mic: #b8262f;
+    --cloth-pressed: #651219;
+    --page: #141727;
+    --page-raised: #1c2034;
+    --fold: #333a56;
+    --press: #2a3049;
+    --ink: #eceef7;
+    --ink-soft: #a9afc8;
+    --accent-text: #ff9a98;
+    --haldi: #efb82a;
+    --haldi-tint: #3d3417;
+    --around: #0d0f1b;
+    --shade: rgb(5 6 13 / 0.7);
+  }
+}
+
+/* Each script gets a system face made for it, and room for the marks above and below. */
+:lang(hi), :lang(mr) {
+  --font: system-ui, -apple-system, "Kohinoor Devanagari", "Noto Sans Devanagari", "Nirmala UI", sans-serif;
+  --leading: 1.55;
+}
+:lang(bn) {
+  --font: system-ui, -apple-system, "Kohinoor Bangla", "Noto Sans Bengali", "Nirmala UI", sans-serif;
+  --leading: 1.55;
+}
+:lang(ta) {
+  --font: system-ui, -apple-system, "Tamil Sangam MN", "Noto Sans Tamil", "Nirmala UI", sans-serif;
+  --leading: 1.6;
+}
+:lang(te) {
+  --font: system-ui, -apple-system, "Kohinoor Telugu", "Noto Sans Telugu", "Nirmala UI", sans-serif;
+  --leading: 1.65;
+}
+:lang(gu) {
+  --font: system-ui, -apple-system, "Kohinoor Gujarati", "Gujarati Sangam MN", "Noto Sans Gujarati", "Nirmala UI", sans-serif;
+  --leading: 1.55;
+}
+:lang(kn) {
+  --font: system-ui, -apple-system, "Noto Sans Kannada", "Kannada Sangam MN", "Nirmala UI", sans-serif;
+  --leading: 1.65;
+}
+:lang(ml) {
+  --font: system-ui, -apple-system, "Malayalam Sangam MN", "Noto Sans Malayalam", "Nirmala UI", sans-serif;
+  --leading: 1.7;
+}
+:lang(pa) {
+  --font: system-ui, -apple-system, "Mukta Mahee", "Gurmukhi MN", "Noto Sans Gurmukhi", "Nirmala UI", sans-serif;
+  --leading: 1.6;
+}
+:lang(or) {
+  --font: system-ui, -apple-system, "Noto Sans Oriya", "Oriya Sangam MN", "Noto Sans Odia", "Nirmala UI", sans-serif;
+  --leading: 1.7;
+}

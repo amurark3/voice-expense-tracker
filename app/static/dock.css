@@ -1,0 +1,134 @@
+/* The bottom of the screen: the slip that says what happened, and the mic. */
+.dock {
+  position: fixed;
+  z-index: 1;
+  bottom: 0;
+  left: 50%;
+  isolation: isolate;
+  width: 100%;
+  max-width: var(--column);
+  padding-bottom: calc(env(safe-area-inset-bottom) + var(--s3));
+  border-top: 1px solid var(--fold);
+  background: var(--page-raised);
+  transform: translateX(-50%);
+}
+.mic-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  min-height: 2.25rem;
+  padding: var(--s2) var(--edge) var(--s1);
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+}
+.mic-time { color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.mic-time:empty { display: none; }
+.dock-row { display: grid; grid-template-columns: minmax(0, 1fr) 92px minmax(0, 1fr); align-items: center; gap: var(--s2); padding: 0 var(--s3); }
+.side-button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  min-height: 60px;
+  padding: var(--s1);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: var(--text-s);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.side-button:active { background: var(--press); }
+.dock[data-state="listening"] .side-button, .dock[data-state="working"] .side-button { visibility: hidden; }
+
+/* A sewn button: cloth, with a ring of 28 stitches, one for each second it can listen. */
+.mic {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  margin: var(--s1);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--mic);
+  color: var(--thread);
+  transition: transform var(--quick) ease-out;
+}
+.mic:active { transform: scale(0.95); }
+.mic:focus-visible { outline-offset: 4px; }
+.mic-icon { display: grid; }
+.mic-icon .icon { width: 36px; height: 36px; }
+.mic-ring { position: absolute; inset: 0; transform: rotate(-90deg); }
+.mic-ring circle { fill: none; stroke: currentColor; stroke-width: 2.6; }
+.mic-level { position: absolute; z-index: -2; inset: 0; border-radius: 50%; background: var(--haldi); visibility: hidden; }
+
+/* While listening, turmeric swells out from behind the button as the voice gets louder. */
+.dock[data-state="listening"] .mic { color: var(--page-raised); }
+.dock[data-state="listening"] .mic-level { visibility: visible; }
+.dock[data-state="listening"] .mic::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.dock[data-state="working"] .mic { background: var(--page-raised); color: var(--accent-text); cursor: progress; }
+.dock[data-state="working"] .mic-ring { animation: turn 5s linear infinite; }
+.dock[data-state="working"] .mic-icon { opacity: 0.55; }
+.dock[data-state="done"] .mic { background: var(--ink); color: var(--page-raised); }
+.dock[data-state="answer"] .mic { background: var(--haldi); color: var(--on-haldi); }
+.dock[data-state="failed"] .mic { border: 4px solid; background: var(--page-raised); color: var(--accent-text); }
+.dock[data-state="failed"] .mic-ring { visibility: hidden; }
+@keyframes turn { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
+
+/* The slip. Quiet when something was added; turmeric when it needs a look. */
+.slip { position: relative; }
+.slip.filled { border-bottom: 1px solid var(--fold); }
+#slip-words:not(:empty) { padding: var(--s3) 60px 0 var(--edge); }
+#slip-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: 0 var(--edge); }
+.slip.filled #slip-actions { min-height: var(--s3); }
+#slip-actions:has(.button) { padding-block: var(--s3); }
+.slip.loud { border-color: var(--haldi); background: var(--haldi); color: var(--on-haldi); }
+.slip.loud .button { color: var(--on-haldi); }
+.slip.loud .button:active { background: var(--haldi-pressed); }
+.slip.loud :focus-visible { outline-color: var(--on-haldi); }
+.slip[inert] #slip-actions { opacity: 0.4; }
+.slip-close { position: absolute; top: var(--s1); right: var(--s2); }
+.said { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; }
+.slip-text { max-height: 32dvh; overflow-y: auto; font-size: 1.0625rem; overflow-wrap: anywhere; }
+.slip.loud .slip-text { font-size: var(--text-l); font-weight: 600; }
+.slip-note { margin-bottom: var(--s2); }
+.said + .slip-text, .changes + .slip-text { margin-top: var(--s2); }
+.changes { max-height: 32dvh; margin: var(--s2) calc(var(--edge) - 60px) 0 0; overflow-y: auto; }
+.change { display: block; padding: var(--s1) 0; }
+button.change {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+button.change:focus-visible { outline-offset: -3px; }
+.change-head { display: flex; flex-wrap: wrap; gap: 0 var(--s3); font-size: var(--text-s); }
+.change-head :first-child { font-weight: 700; }
+.change-what { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s2); font-size: var(--text-l); font-weight: 600; overflow-wrap: anywhere; }
+.change-what > * { min-width: 0; }
+.change-what .icon { width: 1.125rem; height: 1.125rem; }
+.money { font-size: var(--text-xl); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.change-what del { font-weight: 400; text-decoration-thickness: 2px; }
+.change-what ins { text-decoration: none; }
+@media (hover: hover) {
+  .side-button:hover { background: var(--press); }
+  .slip.loud .button:hover { background: var(--haldi-pressed); }
+}

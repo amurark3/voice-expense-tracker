@@ -126,5 +126,11 @@
   "cat_savings_gold": "Savings and gold",
   "cat_personal_care": "Salon and self-care",
   "cat_entertainment": "Movies and fun",
-  "cat_other": "Other things"
+  "cat_other": "Other things",
+  "add_by_hand": "Add by hand",
+  "mic_too_short": "That was quick. Tap, speak, then tap again.",
+  "stop": "Stop",
+  "mic_help_iphone": "Tap the icon next to the web address, open Website Settings and allow the microphone. Then open this page again.",
+  "mic_help_android": "Tap the icon next to the web address, open Permissions and turn on the microphone. Then open this page again.",
+  "err_busy": "One moment, still working on the last one."
 }

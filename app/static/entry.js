@@ -1,0 +1,114 @@
+// The sheet to change, delete or add one expense by hand. None of it needs Sarvam.
+import { addEntry, deleteEntry, editEntry } from './api.js';
+import { byId, el, newId } from './dom.js';
+import { CATEGORIES, categoryName, readAmount } from './format.js';
+import { t } from './i18n.js';
+import { closeSheet, openSheet } from './sheets.js';
+
+const NEW = 'new category';
+const field = (name) => byId(`entry-${name}`);
+
+/** onDone(result, id) after a save; onFailed(code) for failures the sheet cannot explain by itself. */
+export function createEntrySheet({ onDone, onFailed }) {
+  let entry = null; // null while adding
+  let busy = false;
+  let last = { sent: null, id: null };
+
+  function fillCategories(customs, chosen) {
+    const option = (value, label) => el('option', { value }, label);
+    field('category').replaceChildren(
+      ...[...customs, ...CATEGORIES.filter((key) => key !== 'other')].map((key) => option(key, categoryName(key))),
+      // Left alone while adding, "other" is not sent, and the server uses what it has learned.
+      option('other', categoryName('other')), option(NEW, `+ ${t('new_category')}`));
+    field('category').value = chosen;
+  }
+
+  function open(one, week) {
+    entry = one;
+    last = { sent: null, id: null };
+    field('title').textContent = t(entry ? 'edit_title' : 'add_by_hand');
+    field('item').value = entry?.item ?? '';
+    field('amount').value = entry ? String(entry.amount) : '';
+    field('date').value = entry?.date ?? week.today;
+    field('date').max = week.today;
+    field('new').value = '';
+    field('new-row').hidden = true;
+    field('delete').hidden = !entry;
+    fillCategories(week.customs, entry?.category ?? 'other');
+    complain(null);
+    openSheet('entry-sheet');
+  }
+
+  function complain(code, ...wrong) {
+    field('error').textContent = code ? t(`err_${code}`) : '';
+    for (const name of ['item', 'amount', 'date', 'new']) {
+      field(name).setAttribute('aria-invalid', String(wrong.includes(name)));
+    }
+    if (wrong.length) field(wrong[0]).focus();
+  }
+
+  function read() {
+    const chosen = field('category').value;
+    const values = {
+      item: field('item').value.trim(),
+      amount: readAmount(field('amount').value),
+      date: field('date').value,
+      category: chosen === NEW ? field('new').value.trim() : chosen,
+    };
+    const wrong = [
+      !values.item && 'item', values.amount === null && 'amount',
+      (!values.date || values.date > field('date').max) && 'date', !values.category && 'new',
+    ].filter(Boolean);
+    return { values, wrong };
+  }
+
+  /** Only what the user changed: a category that is sent counts as their choice. */
+  function changed(values) {
+    const before = entry ?? { category: 'other' };
+    return Object.fromEntries(Object.entries(values).filter(([name, value]) => value !== before[name]));
+  }
+
+  /** The same thing sent again keeps its id, so that a retry never saves twice. */
+  async function run(sent, job) {
+    if (busy) return;
+    if (last.sent !== sent) last = { sent, id: newId() };
+    setBusy(true);
+    try {
+      const result = await job(last.id);
+      closeSheet('entry-sheet');
+      onDone(result);
+    } catch (error) {
+      complain(error.code ?? 'unavailable');
+      onFailed(error.code);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function setBusy(now) {
+    busy = now;
+    field('save').disabled = now;
+    field('delete').disabled = now;
+  }
+
+  field('form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const { values, wrong } = read();
+    complain(wrong.length ? 'invalid' : null, ...wrong);
+    if (wrong.length) return;
+    const fields = changed(values);
+    if (entry && !Object.keys(fields).length) {
+      closeSheet('entry-sheet');
+      return;
+    }
+    run(JSON.stringify(fields), (id) => (entry ? editEntry(entry.id, fields, id) : addEntry(fields, id)));
+  });
+  field('delete').addEventListener('click', () => run('delete', (id) => deleteEntry(entry.id, id)));
+  field('category').addEventListener('change', () => {
+    const wantsNew = field('category').value === NEW;
+    field('new-row').hidden = !wantsNew;
+    if (wantsNew) field('new').focus();
+  });
+
+  return { open };
+}

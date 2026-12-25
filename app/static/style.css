@@ -1,0 +1,215 @@
+/* The page itself: the cloth cover, the pages, the language picker and shared controls. */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { overflow-x: clip; }
+html {
+  background: var(--around);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-m);
+  -webkit-tap-highlight-color: transparent;
+}
+[lang] { font-family: var(--font); line-height: var(--leading); }
+h1, h2, h3, p, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+[hidden] { display: none !important; }
+::selection { background: var(--haldi); color: var(--on-haldi); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.cover :focus-visible { outline-color: var(--haldi); }
+
+.icon {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon .solid { fill: currentColor; }
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  min-height: 46px;
+  padding: var(--s2) var(--s4);
+  border: 1.5px solid currentColor;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.35;
+  transition: background-color var(--quick) ease, transform var(--quick) ease;
+}
+.button:active { transform: scale(0.97); }
+.button:disabled { opacity: 0.55; cursor: not-allowed; }
+.button.primary { border-color: var(--cloth); background: var(--cloth); color: var(--thread); }
+.button.primary:active { background: var(--cloth-pressed); }
+.button.on-cover { color: var(--thread); }
+.button.on-cover:active { background: var(--cloth-pressed); }
+.button.wide { width: 100%; }
+.icon-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+}
+.icon-button:active { background: var(--veil); }
+@media (hover: hover) {
+  .button:hover { background: var(--press); }
+  .button.primary:hover, .button.on-cover:hover { background: var(--cloth-pressed); }
+  .icon-button:hover { background: var(--veil); }
+  .entry:hover, .language:hover { background: var(--press); }
+}
+
+/* The cloth cover, hemmed with one running stitch. */
+.book, .picker {
+  position: relative;
+  max-width: var(--column);
+  min-height: 100dvh;
+  margin: 0 auto;
+  background: var(--page);
+}
+.cover {
+  position: relative;
+  padding: calc(env(safe-area-inset-top) + var(--s2)) var(--edge) var(--s5);
+  background: var(--cloth);
+  color: var(--thread);
+}
+.cover::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 6px;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--thread) 0 7px, transparent 7px 12px);
+}
+.cover-bar { display: flex; align-items: center; justify-content: space-between; margin-right: -12px; }
+.cover-bar h1 { font-size: var(--text-m); font-weight: 600; }
+.week-label { margin-top: var(--s2); color: var(--thread-soft); font-size: var(--text-m); font-weight: 400; }
+.total {
+  min-height: 1.15em;
+  font-size: var(--text-total);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.total.long { font-size: 2.5rem; }
+.categories { display: grid; gap: var(--s1); margin-top: var(--s2); }
+.categories li {
+  display: grid;
+  grid-template-columns: minmax(0, 9.5rem) minmax(24px, 1fr) auto;
+  align-items: center;
+  gap: var(--s3);
+  font-size: var(--text-s);
+}
+.categories .amount { font-weight: 600; }
+/* A line of stitches as long as the share of the biggest category. */
+.share { height: 3px; background: repeating-linear-gradient(90deg, var(--thread) 0 7px, transparent 7px 12px); }
+.cover .button { margin-top: var(--s3); }
+
+/* The pages: no ruled lines, one fold that makes the amount column, as in a bahi. */
+.pages { --amounts: 6.75rem; position: relative; padding: var(--s3) 0 calc(var(--dock) + var(--s5)); }
+.pages.wide { --amounts: 8.25rem; }
+.pages.filled::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--amounts) 0 auto;
+  width: 1px;
+  background: var(--fold);
+}
+.day { position: relative; padding-top: var(--s2); }
+.day-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--amounts);
+  color: var(--ink-soft);
+  font-size: var(--text-s);
+}
+.day-head h3 { padding-left: var(--edge); font-size: inherit; font-weight: 600; }
+.amount { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.day-head .amount, .entry .amount { padding-right: var(--edge); }
+.entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--amounts);
+  align-items: center;
+  width: 100%;
+  min-height: 60px;
+  padding: var(--s2) 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.entry:active { background: var(--press); }
+.entry:focus-visible { outline-offset: -3px; }
+.entry.touched { background: var(--haldi-tint); }
+.entry-words { min-width: 0; padding: 0 var(--s3) 0 var(--edge); }
+.entry-words > span { display: block; overflow-wrap: anywhere; }
+.entry .item { font-size: 1.0625rem; font-weight: 600; line-height: 1.4; }
+.entry .category { color: var(--ink-soft); font-size: var(--text-s); }
+.entry .amount { font-size: 1.0625rem; font-weight: 600; }
+
+.empty { padding: var(--s5) var(--edge); }
+.empty h2 { color: var(--ink-soft); font-size: var(--text-m); font-weight: 400; }
+.empty blockquote { margin: var(--s1) 0 var(--s4); font-size: 1.625rem; font-weight: 700; line-height: 1.45; text-wrap: balance; }
+.empty p { color: var(--ink-soft); }
+
+/* First visit: every language speaks for itself, so nothing is assumed. */
+.picker-cover { padding-block: calc(env(safe-area-inset-top) + var(--s6)) calc(var(--s6) + var(--s2)); }
+.picker main { padding-bottom: calc(env(safe-area-inset-bottom) + var(--s4)); }
+.voice-to-rupee {
+  display: block;
+  width: 232px;
+  max-width: 100%;
+  margin: 0 auto;
+  fill: none;
+  stroke: var(--thread);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.voice-to-rupee g { stroke-width: 2.2; }
+.voice-to-rupee .thread { stroke-width: 4; stroke-dasharray: 10 10; }
+.picker-error { padding: 0 var(--edge); color: var(--accent-text); font-weight: 600; }
+.picker-error:not(:empty) { padding-top: var(--s4); }
+.languages { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: var(--s3) 0; }
+.languages::before { content: ""; position: absolute; inset: 0 auto 0 50%; width: 1px; background: var(--fold); }
+.languages li { position: relative; display: grid; }
+.language {
+  min-height: 78px;
+  padding: var(--s2) var(--s3) var(--s2) var(--edge);
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.language:active, .language[aria-pressed="true"] { background: var(--haldi); color: var(--on-haldi); }
+.language:focus-visible { outline-offset: -3px; }
+.language:disabled { cursor: progress; }
+.language span { display: block; }
+.language .name { font-size: 1.375rem; font-weight: 700; line-height: 1.5; }
+.language .meaning { color: var(--ink-soft); font-size: var(--text-s); }
+.language:active .meaning, .language[aria-pressed="true"] .meaning { color: inherit; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
