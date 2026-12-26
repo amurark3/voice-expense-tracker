@@ -60,6 +60,7 @@ class Understood:
     goal: GoalRequest | None = None
     correcting: bool = False  # the question may be about a change or removal, so its answer may buy nothing unchecked
     doubted: frozenset[int] = frozenset()  # the question is whether these prices, said in words, are right
+    goal_alone: bool = False  # no other use for a number, even before we drop purchases that were only wishes
 
 
 ALTERING = ("Check before they are told that you only do expenses. They seem to ask to change or remove something. If it could "
@@ -157,7 +158,7 @@ def _parse(reply: str, speech: Speech, customs: list[str], learned: dict[str, st
     goal = read_goal(data.get("goal"), customs, speech.shown)
     if goal and not data.get("actions") and not data.get("lookup"):
         # Its missing amounts are asked for by code, whatever status or question the model gave.
-        return Understood([], None, None, goal=goal)
+        return Understood([], None, None, goal=goal, goal_alone=True)
     if data["status"] == "ask":
         return Understood([], clean_question(data.get("question"), speech), None)
     if data["status"] == "off_topic":
@@ -383,7 +384,7 @@ def interpret(sarvam, text: str, language: str, entries: list[Entry], customs: l
     model = _Model(sarvam)
     result = _checked(model, _understood(model, speech, customs, learned, correcting), speech)
     if result.goal:
-        return replace(result, goal=only_said(model.decide, result.goal, speech, waiting))
+        return replace(result, goal=only_said(model.decide, result.goal, speech, waiting, alone=result.goal_alone))
     return replace(result, correcting=True) if correcting and result.question else result
 
 

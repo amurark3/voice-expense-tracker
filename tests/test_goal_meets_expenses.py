@@ -25,6 +25,80 @@ def understood(text, *replies, entries=(TEA,), talk=(), language="hi-IN", **more
     return sarvam, result
 
 
+# Amounts left out of a goal
+
+@pytest.mark.parametrize("text", [
+    "Could I buy a lamp for 675?", "६७५ रुपये का दीपक ले लूँ?", "৬৭৫ টাকায় বাতি কিনতে পারি?"])
+def test_the_price_left_out_of_a_wish(store, mine, say, text):
+    store.apply(mine, [], "g", SET)
+    result = say(FakeSarvam(replies=[wish("afford", item="lamp"), checks(said=0.7)]), text)
+    assert result.kind == "answered" and "325 rupees" in result.answer
+    assert result.batch_id is None and store.entries(mine, DAY) == []
+
+
+@pytest.mark.parametrize("text", [
+    "Of my 8,400 I want to put aside 1700", "I have eighty-four hundred and want to save 1700",
+    "నా దగ్గర ౮౪౦౦ ఉన్నాయి, ౧౭౦౦ దాచాలి", "૧૭૦૦ બચાવવા છે, મારી પાસે ૮૪૦૦ છે"])
+def test_the_saving_left_out_beside_the_money(store, mine, say, text):
+    result = say(FakeSarvam(replies=[wish("set", money=8400), checks(said=0.7)]), text)
+    assert result.kind == "saved" and store.entries(mine, DAY) == []
+    goal, _ = store.goal(mine)
+    assert (goal.money, goal.saving) == (840_000, 170_000)
+
+
+@pytest.mark.parametrize("text,chance", [
+    ("Can I buy 2 shirts for 800?", 1), ("Can I buy 2 shirts?", 0.1), ("Can I buy it on the 28th?", 0.1),
+    ("Can I get an iPhone 15?", 0.1), ("Should I buy a desk?", 1), ("Can I spend 0 on it?", 1),
+    ("Can I spend 99999999 on it?", 1), ("Can I buy it for 2000 no, 3000?", 1)])
+def test_no_clear_price_means_a_question(store, mine, say, text, chance):
+    result = say(FakeSarvam(replies=[wish("afford"), checks(said=chance)]), text)
+    assert result.question == "How much does it cost?" and store.entries(mine, DAY) == []
+
+
+@pytest.mark.parametrize("text", [
+    "I have 3000 and want to save", "I have 2000 no, 3000", "I have 3000 and want to save 500 or 600",
+    "I have 3000 and want to save 3000"])
+def test_no_second_amount_for_the_saving(store, mine, say, text):
+    result = say(FakeSarvam(replies=[wish("set", money=3000), checks()]), text)
+    assert result.kind == "ask" and "save" in result.question
+    assert store.goal(mine) is None and store.entries(mine, DAY) == []
+
+
+@pytest.mark.parametrize("check", [checks(said=0.69), DOWN])
+def test_even_in_an_answer_a_missing_price_needs_a_clear_yes(store, mine, say, check):
+    first = say(FakeSarvam(replies=[wish("afford")]), "Can I buy a fan?")
+    sarvam = FakeSarvam(replies=[wish("afford"), check])
+    result = say(sarvam, "Can I get it for 780?", "r2")
+    assert result.question == first.question and store.entries(mine, DAY) == []
+    state, questions = sarvam.decided[-1]
+    assert state == {"message": "Can I get it for 780?"} and "780" in questions["said_price"]
+
+
+def test_only_the_latest_message_can_supply_a_missing_price():
+    talk = [{"role": "user", "content": "I have 5000"}]
+    result = understood("Should I buy a fan?", wish("afford"), checks(), talk=talk)[1]
+    assert result.goal.price is None and result.actions == []
+
+
+def test_a_price_is_not_taken_from_an_add_even_when_the_add_is_dropped():
+    both = wish("afford", dict(type="add", item="tea", amount=40), item="tea")
+    result = understood("tea 40, can I buy more tea?", both, checks())[1]
+    assert result.goal.price is None and result.actions == []
+
+
+def test_a_second_number_must_be_confirmed_as_savings():
+    result = understood("I have 3000 for 10 days", wish("set", money=3000), checks(said=0.69))[1]
+    assert result.goal.saving is None and result.actions == []
+
+
+@pytest.mark.parametrize("goal,text", [
+    (wish("afford", dict(type="add", item="tea", amount=40)), "tea 40, can I buy a fan?"),
+    (wish("set", dict(type="add", item="tea", amount=40), money=5000), "tea 40, I have 5000 to last me")])
+def test_a_purchase_cannot_supply_a_missing_goal_amount(goal, text):
+    result = understood(text, goal, checks(paid=1), entries=())[1]
+    assert result.goal.price is result.goal.saving is None and [a.item for a in result.actions] == ["tea"]
+
+
 # Amounts only in words
 
 def test_a_goal_in_words_is_checked_as_a_goal_and_not_as_a_price():
