@@ -21,7 +21,7 @@ def _words(listed: str) -> set[str]:
 THOUSANDS = _words("hazaar hazar hajar thousand k हज़ार हजार হাজার હજાર ਹਜ਼ਾਰ ஆயிர వేలు వేల వెయ్యి ಸಾವಿರ ആയിര ହଜାର")
 LAKHS = _words("lakh lakhs lac लाख লাখ লক্ষ લાખ ਲੱਖ லட்ச లక్ష ಲಕ್ಷ ലക്ഷ ଲକ୍ଷ")
 SCALE = {**dict.fromkeys(THOUSANDS, 1000), **dict.fromkeys(LAKHS, 100_000)}
-SEPARATORS = r"""\s,.!?।;:'"()/-"""
+SEPARATORS = r"""\s,.!?।॥|;:'"()/-"""
 UNITS = "|".join(sorted(map(re.escape, SCALE), key=len, reverse=True))
 # Word stems, so that endings such as "rupaye" and "rupees" match too.
 RUPEES = _nfc("rup|taka|रुप|रूप|টাকা|রুপি|ரூபா|రూపా|ರೂಪಾ|രൂപ|રૂપિ|રુપિ|ਰੁਪ|ଟଙ୍କା")

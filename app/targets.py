@@ -75,7 +75,7 @@ def _target(action: Action, speech: Speech) -> Target:
     found = _named_in(action, entry, speech.text, speech)
     # Without a name from the model, one that code finds may only be named in passing, or be one of two.
     alone = found and stands_alone(found.said, speech.text)
-    if found and (action.said or alone and not _listed_in(without([found.said], speech.text), speech)):
+    if found and (action.said or alone and not _listed_beside([found.said], speech)):
         return found
     if found or named(entry, speech.text):
         return Target(action, entry, unfounded=True)
@@ -166,15 +166,16 @@ def is_longer(number: int, target: Target, chances: dict[str, float]) -> bool:
                for count in range(1, len(target.longer) + 1))
 
 
-def _listed_in(text: str, speech: Speech) -> list[str]:
-    """The names of entries that this text has, each as it was said."""
-    return list(dict.fromkeys(filter(None, (find_name(entry.item, text) for entry in speech.entries))))
+def _listed_beside(names: list[str], speech: Speech) -> bool:
+    """Whether the message has an entry's name apart from these names."""
+    parts = without(names, speech.text)
+    return any(find_name(entry.item, part) for entry in speech.entries for part in parts)
 
 
 def listed_beside(found: list[Target], speech: Speech) -> bool:
     """Whether an entry's name was said apart from the names that are not in the list."""
     unlisted = [target.said for target in found if not same_words(target.said, target.entry.item)]
-    return bool(_listed_in(without(unlisted, speech.text), speech))
+    return _listed_beside(unlisted, speech)
 
 
 @dataclass(frozen=True)

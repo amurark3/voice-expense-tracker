@@ -1,10 +1,12 @@
 """Ways in which a name could still lead to the wrong entry, to a denial or to a purchase."""
 import json
+from contextlib import suppress
 from datetime import timedelta
 
 import pytest
 
-from app.names import phrases
+from app.interpret import NotUnderstood, interpret
+from app.names import phrases, stands_alone, without
 from app.recording import handle
 from app.sarvam import SarvamUnavailable
 from app.store import Entry
@@ -341,3 +343,31 @@ def test_a_name_written_as_one_word_or_two_is_the_same(item, given, text):
 def test_a_longer_name_listed_as_one_word_is_seen():
     both = [BREAD, entry("breadknife", 2)]
     assert said("bread knife hatao", delete("bread"), same(1.0), ask(WHICH), entries=both)[1].question == WHICH
+
+
+# A character the person types is never a marker
+
+@pytest.mark.parametrize("text", [
+    "bread hata do |", "bread | hata do", "| bread hata do", "bread| hata do", "bread hata|do", "|bread| hata do",
+    "bread hata do ||| | |", "bread hata do।", "bread hata do ॥", "bread। hata do", "bread hata do {x} | %s"])
+@pytest.mark.parametrize("name", [None, "bread", "ब्रेड"])
+def test_a_bar_or_a_danda_changes_nothing(text, name):
+    reply = delete(name)
+    more = "%s" in text and name is None
+    _, result = said(text, reply, *([reply, ask(WHICH)] if more else [same(1.0, longer=0)]))
+    assert result.question == WHICH if more else result.actions
+
+
+@pytest.mark.parametrize("text", ["juice | bread | 45", "|", "| | bread", "a|b|c hata do"])
+def test_bars_never_break_a_request(text):
+    for replies in ([delete(None)] * 2, [not_found(), same(), not_found()]):
+        sarvam = FakeSarvam(replies=[*replies, ask(WHICH), ask(WHICH)])
+        # Giving up is an answer the app knows. Any other error would reach the person as a crash.
+        with suppress(NotUnderstood):
+            interpret(sarvam, text, "hi-IN", [BREAD, entry("a | b", 2)], [], {}, [], TODAY)
+
+
+def test_a_gap_is_not_a_word_of_a_name():
+    assert without(["bread"], "milk bread powder") == ["milk", "powder"]
+    assert without(["bread"], "bread | bread") == without([], "|") == []
+    assert not stands_alone("bread", "milk bread powder") and stands_alone("bread", "bread hata do |")

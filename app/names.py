@@ -8,7 +8,6 @@ NEARBY = 2
 # In Malayalam a name may end in one of these, which its other forms do not keep.
 CHILLU = "ൺൻർൽൾൿ"
 MIN_STEM = 2
-GAP = "|"
 
 
 def _stem(word: str) -> str:
@@ -96,19 +95,27 @@ def stands_alone(spoken: str, text: str) -> bool:
     """Whether the text says little more than this name: at most the words that phrases() holds, all on one side.
 
     Then the check for a longer name sees every word of it, except numbers and days."""
-    if len(occurrences(spoken, text)) != 1:
+    name, words = in_order(spoken), in_order(text)
+    runs = _runs(words, len(name))
+    if not name or runs.count(name) != 1:
         return False
-    before, after = ([word for word in in_order(part) if _may_belong(word)]
-                     for part in without([spoken], text).split(GAP))
-    beside = max((in_order(phrase) for phrase in phrases(spoken, text)), key=len, default=in_order(spoken))
-    return not (before and after) and len(beside) == len(in_order(spoken)) + len(before) + len(after)
+    start = runs.index(name)
+    before, after = (list(filter(_may_belong, part)) for part in (words[:start], words[start + len(name):]))
+    longest = max((len(in_order(phrase)) for phrase in phrases(spoken, text)), default=len(name))
+    return not (before and after) and longest == len(name) + len(before) + len(after)
 
 
-def without(spoken: list[str], text: str) -> str:
-    """The text with a gap for each of these names, so that words on both sides do not come together."""
-    words = in_order(text)
+def without(spoken: list[str], text: str) -> list[str]:
+    """The parts of the text that are left around these names, so that words on both sides do not come together."""
+    parts = [in_order(text)]
     for name in filter(None, map(in_order, spoken)):
-        while name in (runs := _runs(words, len(name))):
-            start = runs.index(name)
-            words = [*words[:start], GAP, *words[start + len(name):]]
-    return " ".join(words)
+        parts = [part for words in parts for part in _around(name, words)]
+    return [" ".join(part) for part in parts if part]
+
+
+def _around(name: list[str], words: list[str]) -> list[list[str]]:
+    runs = _runs(words, len(name))
+    if name not in runs:
+        return [words]
+    start = runs.index(name)
+    return [words[:start], *_around(name, words[start + len(name):])]
