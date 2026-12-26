@@ -35,7 +35,7 @@ CATEGORIES = {
     "savings_gold": "SIP, FD, RD, PPF, LIC, chit fund, gold bought to save",
     "personal_care": "salon, barber, parlour, cosmetics",
     "entertainment": "movie, OTT, cricket match, games, outing",
-    OTHER: "nothing above fits",
+    OTHER: "alcohol, cigarettes, tobacco, and anything that fits nothing above",
 }
 
 

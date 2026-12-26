@@ -25,7 +25,7 @@ FIGURE, MANY = 5, 70
 LONGEST_TEASED = 30  # letters, because some lines say the name twice
 # His best wordings, which everyone hears on their first day: his chai goes cold, and he asks for another.
 FIRST_DAY = {"compare_tiny": 2, "closing": 1}
-PROVERB = ("closing", 3)  # about saving, which would scold after a hard or costlier week
+PROVERB = ("closing", 3)  # about saving, which would scold after a hard or costlier week, or a joke about a treat
 PAGE_WAS_BLANK = 2  # the only wording of compare_first that is true for someone who was here before
 TAG = re.compile(r"</?[a-z]+>|\[[A-Z]+\]")
 Pick = Callable[[str, int], int]
@@ -133,10 +133,10 @@ def _calmer(told: list[str]) -> list[str]:
     return re.sub(r" ?\[LAUGH\]", "", story, count=extra).split("\n") if extra > 0 else told
 
 
-def _fitting(part: str, lines: list[str], is_calm: bool) -> list[str]:
-    """Without the lines that would hurt in a week that calls for calm."""
+def _fitting(part: str, lines: list[str], is_calm: bool, is_teased: bool) -> list[str]:
+    """Without the laughs in a week that calls for calm, and without a lesson where it would hurt."""
     return [line for number, line in enumerate(lines)
-            if not (is_calm and ("[LAUGH]" in line or (part, number) == PROVERB))]
+            if not (is_calm and "[LAUGH]" in line or (is_calm or is_teased) and (part, number) == PROVERB)]
 
 
 def _effort(line: str) -> int:
@@ -159,10 +159,10 @@ def write_story(facts: Facts, language: str, pick: Pick | None = None) -> str:
 
     parts = [(f"greeting{gentle}", {}, {}), ("total", {"total": facts.total}, {}),
              _notable(facts, words, choose), (f"closing{gentle}", {}, {})]
-    is_long = _is_long(parts)
+    is_long, is_teased = _is_long(parts), parts[2][0].endswith("_repeat")
 
     def line(part: str, numbers: dict[str, str], names: dict[str, str]) -> str:
-        fixed, fitting = _fixed(facts, part), _fitting(part, lines[part], is_calm)
+        fixed, fitting = _fixed(facts, part), _fitting(part, lines[part], is_calm, is_teased)
         if fixed is not None:
             chosen = lines[part][fixed]
         else:

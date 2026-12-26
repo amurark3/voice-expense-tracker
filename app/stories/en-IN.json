@@ -25,11 +25,11 @@
   ],
   "compare_less_repeat": [
     "<happy>Shabash! {amount} rupees less than this time last week.</happy> And still, {item}, {count} times!",
-    "<happy>{amount} rupees less than this time last week! [LAUGH]</happy> Only one took no holiday: {item}, {count} times."
+    "<happy>{amount} rupees less than this time last week! [LAUGH]</happy> But this one took no holiday: {item}, {count} times."
   ],
   "compare_less_top": [
     "<happy>Shabash! {amount} rupees less than this time last week.</happy> The most went here: {category}.",
-    "<happy>{amount} rupees less than this time last week! [LAUGH]</happy> The hand stayed open only here: {category}."
+    "<happy>{amount} rupees less than this time last week! [LAUGH]</happy> At the top of the page: {category}."
   ],
   "compare_more": [
     "[SIGH] {amount} rupees more than this time last week. Never mind, this book has a big heart.",
@@ -40,8 +40,8 @@
     "{amount} rupees more than this time last week. There was {item}, {count} times. A glad heart is also wealth."
   ],
   "compare_more_top": [
-    "{amount} rupees more than this time last week. The most went here: {category}. Never mind, it happens.",
-    "{amount} rupees more than this time last week. The most went here: {category}. Such is life."
+    "{amount} rupees more than this time last week. At the top of the page: {category}. Never mind, it happens.",
+    "{amount} rupees more than this time last week. At the top of the page: {category}. Such is life."
   ],
   "compare_same": [
     "<happy>By this day last week it was about the same.</happy> Steady as a clock.",

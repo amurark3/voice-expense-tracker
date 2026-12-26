@@ -4,7 +4,8 @@ import re
 import pytest
 
 from app.i18n import LANGUAGES
-from app.story import script
+from app.rules import CATEGORIES, OTHER
+from app.story import TREATS, script
 from tests.test_story import every_story, numbers
 from tests.test_summary import entry
 
@@ -102,3 +103,18 @@ def test_nobody_is_told_to_save_after_a_hard_or_costlier_week(language):
     hospital, costlier = entry("bill", 40_000, "health", 7), entry("old", 500, "fuel", 7)
     assert not any(proverb in told for old in (hospital, costlier) for told in every_story([*rice, old], language))
     assert any(proverb in told for told in every_story([*rice, entry("old", 1500, "fuel", 7)], language))
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+@pytest.mark.parametrize("before", [None, 160, 900])
+def test_a_joke_about_a_treat_is_not_turned_into_a_lesson(language, before):
+    proverb = script(language)["closing"][3]
+    samosas = [entry("samosa", 100, ago=n) for n in range(4)]
+    old = [entry("old", before, "fuel", 7)] if before else []
+    assert not [told for told in every_story([*samosas, *old], language) if "samosa" in told and proverb in told]
+
+
+def test_alcohol_and_tobacco_are_never_filed_as_treats():
+    """Such a category is told kindly and without a joke."""
+    assert {"alcohol", "cigarettes", "tobacco"} <= set(re.findall(r"\w+", CATEGORIES[OTHER]))
+    assert OTHER not in TREATS
