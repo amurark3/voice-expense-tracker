@@ -40,10 +40,12 @@ def goal_view(state: State, language: str, today: date) -> dict:
             "again": _numbers(now.goal) if now and now.is_over else None}
 
 
-def planned_change(state: State, saving: float, money: float | None, today: date) -> GoalChange | None:
-    """The change the form asks for. The same money as before means that only the amount to save is new."""
+def planned_change(state: State, saving: float, money: float | None, today: date,
+                   fresh: bool = False) -> GoalChange | None:
+    """The change the form asks for. The same money as before means that only the amount to save is new, unless they
+    start afresh: then the money is what they have now, whatever was spent before."""
     wanted, has, now = paise_of(saving), paise_of(money), running(state, today)
-    if now and has in (None, now.goal.money):
+    if now and not fresh and has in (None, now.goal.money):
         if wanted == now.goal.saving:
             return None
         plan, days, has = with_saving(now.goal, wanted), state[1], None

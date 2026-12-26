@@ -66,6 +66,7 @@ class NewGoal(BaseModel):
     request_id: RequestId
     saving: Amount
     money: Amount | None = None  # may be left out to change only the amount to save
+    fresh: bool = False  # count from now on, also when the money is the same as before
 
 
 class Purchase(BaseModel):
@@ -265,7 +266,7 @@ def _change_goal(caller: Caller, request_id: str, work_out: Callable[[], GoalCha
 def set_goal(caller: Visitor, body: NewGoal):
     """Works without Sarvam, like the form for expenses."""
     return _change_goal(caller, body.request_id, lambda: planned_change(
-        caller.store.goal(caller.list_id), body.saving, body.money, caller.today))
+        caller.store.goal(caller.list_id), body.saving, body.money, caller.today, body.fresh))
 
 
 @router.delete("/goal")

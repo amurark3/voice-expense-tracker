@@ -182,3 +182,25 @@ def test_an_ordinary_expense_after_a_check_costs_what_it_always_does(build):
     assert write(client, "chai 40", "b").json()["data"]["changes"]
     sarvam = client.app.state.sarvam._sarvam
     assert len(sarvam.asked) == 2 and sarvam.decided == []
+
+
+def start(client, request, **more):
+    return client.put("/api/goal", json={"saving": 3000, "money": 6000, "request_id": request, **more})
+
+
+def test_starting_afresh_counts_from_now_even_with_the_same_money(build):
+    client = build(done(CHAI, AUTO))
+    write(client, "chai 40, auto 120", "a")
+    assert start(client, "same").json()["data"]["batch_id"] is None and savings(client) == (340, 2840)
+    batch = start(client, "new", fresh=True).json()["data"]["batch_id"]
+    assert batch and savings(client) == (500, 3000)
+    # A retry starts nothing a second time.
+    assert start(client, "new", fresh=True).json()["data"]["batch_id"] == batch
+    client.post(f"/api/batches/{batch}/undo")
+    assert savings(client) == (340, 2840)
+
+
+def test_starting_afresh_needs_the_money(build):
+    client = build()
+    assert client.put("/api/goal", json={"saving": 2000, "request_id": "x", "fresh": True}).status_code == 422
+    assert savings(client) == (500, 3000)
