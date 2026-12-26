@@ -97,7 +97,7 @@ def test_a_shown_name_that_was_said_is_not_denied():
 
 @pytest.mark.parametrize("given,category,item", [
     ("Alcohol", "Daaru", None), ("daaru", "Daaru", None), ("milk dairy", "milk_dairy", None), ("milk_dairy", "milk_dairy", None),
-    ("cigars", None, "cigars"), ("all", None, None), ("Everything", None, None), ("none", None, None), ("null", None, None),
+    ("all", None, None), ("Everything", None, None), ("none", None, None), ("null", None, None),
     ("", None, None), (None, None, None)])
 def test_the_category_asked_about(given, category, item):
     lookup = said("how much", spent(category=given), *([same(asks=1)] if category or item else []))[1].lookup
@@ -153,3 +153,59 @@ def test_the_answer_is_about_the_category_or_item_that_the_page_shows(store, min
     assert "300 rupees on Alcohol" in handle(store, sarvam, mine, "how much on alcohol", "en-IN", "r1", NOW).answer
     lookup = Lookup(TODAY, TODAY, None, "vegetables")
     assert "80 rupees on vegetables" in answer(FakeSarvam(fail=True), store, mine, lookup, "en-IN", TODAY)
+
+
+# After the review
+
+BREAD = entry(7, "bread", 40)
+
+
+@pytest.mark.parametrize("text,name,latest", [
+    ("delete the bread knife", "bread knife", BREAD), ("delete the bread knife", None, entry(8, "rent", 900)),
+    ("vegetable knife hatao", "vegetable knife", entry(7, "sabzi", 80)), ("bread wala last hatao", "last", BREAD)])
+def test_a_message_with_an_entrys_name_never_only_points(text, name, latest):
+    reply, chances = delete(name, latest.id), same(0.05, other=0.95, named=0.02)
+    entries = [BREAD, latest] if latest is not BREAD else [latest, RASHAN]
+    assert said(text, reply, chances, reply, chances, ask(WHICH), entries=entries)[1].question == WHICH
+
+
+def test_a_short_word_is_no_name_that_starts_with_it():
+    reply = delete("the last one", 7)
+    entries = [entry(7, "theatre", 500), RASHAN]
+    assert said("delete the last one", reply, same(0.05, other=0.95, named=0.02), entries=entries)[1].actions
+
+
+@pytest.mark.parametrize("name,item", [("grocery", "Grocery"), ("the groceries", "the groceries"), ("groceries", "Groceries")])
+def test_what_they_call_an_entry_now_is_not_its_new_name(name, item):
+    result = said(f"{name} was 330, not 300", change(2, name, item=item, amount=330), same(1.0))[1]
+    assert (result.actions[0].item, result.actions[0].amount_paise) == (None, 33000)
+
+
+def test_a_real_new_name_is_still_taken():
+    result = said("book nahi, notebook thi", change(5, "book", item="notebook"), same(), entries=[entry(5, "book", 90)])[1]
+    assert result.actions[0].item == "notebook"
+
+
+@pytest.mark.parametrize("word", ["total", "overall", "expenses", "n/a"])
+def test_a_category_that_does_not_exist_is_asked_about_again(word):
+    sarvam, result = said("how much in total", spent(category=word), same(asks=1), spent())
+    assert (result.lookup.category, result.lookup.item) == (None, None) and f'"{word}"' in sarvam.asked[1][-1]["content"]
+
+
+@pytest.mark.parametrize("again", [spent(category="cigars"), spent(item="cigars")])
+def test_a_thing_given_as_a_category_is_looked_up_as_an_item(again):
+    result = said("how much on cigars", spent(category="cigars"), same(asks=1), again)[1]
+    assert (result.lookup.category, result.lookup.item) == (None, "cigars")
+
+
+@pytest.mark.parametrize("other,denied", [(0.52, False), (0.69, False), (0.7, True)])
+def test_a_denial_needs_a_clearer_answer_than_a_question(other, denied):
+    rest = [] if denied else [not_found(), ask(WHICH)]
+    assert said("sabzi jo dukaan se li hatao", not_found(), same(other=other), *rest)[1].not_found is denied
+
+
+def test_entries_shown_alike_are_asked_about_in_another_script_too():
+    both = (RASHAN, entry(3, "Groceries", 90, YESTERDAY))
+    for picked in (2, 3):
+        assert said("ग्रॉसरी हटा दो", delete("ग्रॉसरी", picked), same(1.0), ask("कौन सा?"), entries=both)[1].question == "कौन सा?"
+    assert said("कल की ग्रॉसरी हटा दो", delete("ग्रॉसरी", 3), same(1.0), entries=both)[1].actions

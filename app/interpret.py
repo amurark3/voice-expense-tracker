@@ -7,8 +7,8 @@ from functools import partial
 
 from app.checks import doubts, not_found_doubt, refusal
 from app.instructions import (  # noqa: F401
-    ABOUT_EXPENSE, ASKS, CLEARLY_CORRECTION, CORRECTION, ELSE, LANGUAGE_NAMES, NAMES_ONLY, NOT_ASKING, NOT_CORRECTION,
-    QUESTION_SCHEMA, SCHEMA, SURELY_NOT, entry_questions, instructions)
+    ABOUT_EXPENSE, ASKS, CLEARLY_CORRECTION, CLEARLY_ELSE, CORRECTION, LANGUAGE_NAMES, NAMES_ONLY, NOT_ASKING,
+    NOT_CORRECTION, QUESTION_SCHEMA, SCHEMA, SURELY_NOT, entry_questions, instructions)
 from app.metered import CallsUsedUp
 from app.names import find_name, only_corrects
 from app.questions import clean_question
@@ -42,6 +42,7 @@ class Lookup:
     end: date
     category: str | None
     item: str | None
+    guessed: bool = False  # the item was given as a category, and there is none of that name
 
 
 @dataclass(frozen=True)
@@ -90,8 +91,9 @@ def _lookup(raw, customs: list[str], shown: dict[str, str], today: date) -> Look
     if start > end:
         raise InvalidAction("lookup range")
     category, unknown = _category_asked(raw.get("category"), customs, shown)
+    item = _name(raw.get("item"))
     # An unknown category must not turn the answer into the total of everything.
-    return Lookup(start, end, category, _name(raw.get("item")) or unknown)
+    return Lookup(start, end, category, item or unknown, guessed=item is None and unknown is not None)
 
 
 def _adjust_add(action: Action, learned: dict[str, str]) -> Action:
@@ -103,8 +105,9 @@ def _adjust_add(action: Action, learned: dict[str, str]) -> Action:
 
 def _adjust_change(action: Action, old: Entry, learned: dict[str, str], shown: dict[str, str]) -> Action:
     """The category moves only when the person named one or the item is now different."""
-    # Naming an entry as the page shows it never replaces the words that were said.
-    if action.item is not None and plain(action.item) == plain(shown.get(old.item, "")) != plain(old.item):
+    # What the page or the person calls an entry now is no new name for it.
+    called = {plain(name) for name in (action.said, shown.get(old.item, "")) if name} - {plain(old.item)}
+    if action.item is not None and plain(action.item) in called:
         action = replace(action, item=None)
     renamed = action.item is not None and action.item.casefold() != old.item.casefold()
     moved = renamed or action.amount_paise not in (None, old.amount_paise) or action.day not in (None, old.day)
@@ -270,7 +273,7 @@ def _names_meant(model: _Model, speech: Speech) -> list[str]:
     asked = {key: question for number, name in enumerate(names, 1)
              for key, question in entry_questions(number, speech.whole, name, None, True).items()}
     chances = model.decide(NAMES_ONLY, asked) if len(asked) <= MAX_QUESTIONS else {}
-    return [name for number, name in enumerate(names, 1) if chances.get(f"other_{number}", 0) < ELSE]
+    return [name for number, name in enumerate(names, 1) if chances.get(f"other_{number}", 0) < CLEARLY_ELSE]
 
 
 def _review(model: _Model, result: Understood, speech: Speech, looked: bool = False) -> Doubt:

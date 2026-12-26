@@ -167,7 +167,8 @@ def instructions(language: str, entries: list[Entry], customs: list[str], today:
 # How likely a yes must be before the app acts on it. Anything between a yes and a no counts as unsure.
 SURE = 0.8  # an item counts in a sum
 SAME = 0.8  # the name said and the name of an entry are for the same thing
-ELSE = 0.5  # something other than the entry itself is meant
+ELSE = 0.5  # something other than the entry itself is meant, so nothing is saved
+CLEARLY_ELSE = 0.7  # the same, so that they may even be told that it is not in the list
 ONLY_POINTS = 0.15  # a thing is named: up to here the message only points at an entry
 CLEARLY_CORRECTION = 0.8  # a new amount is a correction and not a purchase
 # How unlikely, for a clear no.

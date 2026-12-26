@@ -5,7 +5,7 @@ from datetime import date
 
 from app.checks import unused
 from app.instructions import ELSE, ONLY_POINTS, SAME, entry_questions, named_question
-from app.names import closeness, find_name, only_corrects, same_words, says_more
+from app.names import closeness, find_name, is_named, only_corrects, same_words, says_more
 from app.rules import Action
 from app.speech import Speech, days_said, entry_line, exact, spoken_numbers
 from app.store import Entry
@@ -78,9 +78,13 @@ def _closeness(entry: Entry, name: str, speech: Speech) -> int:
 
 
 def _may_point(target: Target, speech: Speech) -> bool:
-    """Whether the name given was said but is no entry's, so that it may be a word such as "the last one"."""
-    return target.alone and bool(find_name(target.action.said, speech.whole)) and not any(
-        _closeness(entry, target.action.said, speech) for entry in speech.entries)
+    """Whether the name given was said but may be a word such as "the last one"."""
+    return target.alone and bool(find_name(target.action.said, speech.whole)) and not _names_an_entry(speech)
+
+
+def _names_an_entry(speech: Speech) -> bool:
+    """Whether they said the name of any entry, in any form. Then the message does more than point."""
+    return any(is_named(name, text) for text in speech.texts for entry in speech.entries for name in speech.names(entry))
 
 
 def _something_else(target: Target, about: str) -> Doubt:
@@ -95,7 +99,8 @@ def _target_doubt(number: int, target: Target, asked: dict[str, str], chances: d
     if any(key not in chances for key in (f"same_{number}", f"other_{number}", "named") if key in asked):
         return Doubt(ask="It is not clear which entry they mean. Ask which one.")
     other = chances.get(f"same_{number}", 1) < SAME or chances.get(f"other_{number}", 0) >= ELSE
-    points = chances.get("named", 1) <= ONLY_POINTS and (not target.heard or _may_point(target, speech))
+    points = (chances.get("named", 1) <= ONLY_POINTS and not _names_an_entry(speech)
+              and (not target.heard or _may_point(target, speech)))
     # Whatever the message seems to name, a doubt about the name given comes first.
     if other and not (points and _may_point(target, speech)) or not points and not target.name:
         return _something_else(target, "They seem to mean something other than the entry")
@@ -122,8 +127,10 @@ def new_or_not(found: list[Target], speech: Speech) -> str:
 
 def _namesakes(target: Target, speech: Speech) -> list[Entry]:
     """The other entries that have the name they used, also if only the page shows them so."""
+    # When it was said in another script, code cannot tell which of the entry's names it was.
+    used = [target.called] if find_name(target.called, speech.whole) else speech.names(target.entry)
     return [entry for entry in speech.entries if entry.id != target.entry.id
-            and any(same_words(name, target.called) for name in speech.names(entry))]
+            and any(same_words(name, one) for name in speech.names(entry) for one in used)]
 
 
 def _reprices(action: Action, speech: Speech) -> bool:

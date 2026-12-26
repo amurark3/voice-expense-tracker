@@ -75,6 +75,9 @@ def _date_doubt(actions: list[Action], speech: Speech) -> str:
 
 
 def _lookup_doubt(lookup, speech: Speech) -> str:
+    if lookup and lookup.guessed:
+        return (f"There is no category {json.dumps(lookup.item, ensure_ascii=False)}. If they asked about a thing, set the lookup "
+                "item to it and the category to null. If they asked about all their spending, set both to null.")
     if lookup is None or lookup.category or lookup.item:
         return ""
     names = sorted({name for e in speech.entries for name in speech.names(e) if named(name, speech.text)})

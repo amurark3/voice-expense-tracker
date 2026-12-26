@@ -104,7 +104,7 @@ def test_lookup_end_is_cut_to_today():
 
 
 @pytest.mark.parametrize("given,expected", [
-    ("fuel", "fuel"), ("goa TRIP", "Goa trip"), ("spaceships", None), (None, None)])
+    ("fuel", "fuel"), ("goa TRIP", "Goa trip"), (None, None)])
 def test_lookup_category(given, expected):
     assert found(category=given).category == expected
 

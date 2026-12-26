@@ -231,7 +231,7 @@ def test_not_found_stands_when_code_finds_no_listed_name(text):
     assert result.not_found and sarvam.decided == [] and len(sarvam.asked) == 1
 
 
-@pytest.mark.parametrize("other,denied", [(0.5, True), (0.49, False)])
+@pytest.mark.parametrize("other,denied", [(0.7, True), (0.69, False)])
 def test_a_listed_name_that_was_said_is_not_denied_unless_something_else_is_meant(other, denied):
     rest = [] if denied else [not_found(), ask(WHICH)]
     sarvam, result = said("bread knife hata do", not_found(), same(other=other), *rest)
