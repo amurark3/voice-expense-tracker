@@ -5,6 +5,7 @@ import { byId, el, newId } from './dom.js';
 import { CATEGORIES, readAmount } from './format.js';
 import { t } from './i18n.js';
 import { categoryNode } from './labels.js';
+import { during } from './loader.js';
 import { askForNames, chooseName, shownName } from './names.js';
 import { closeSheet, openSheet } from './sheets.js';
 
@@ -15,7 +16,7 @@ const field = (name) => byId(`entry-${name}`);
 export function createEntrySheet({ onDone, onFailed }) {
   let entry = null; // null while adding
   let shownItem = ''; // the entry's name in the language of the page, as it was filled in
-  let busy = false;
+  let busy = false; // a second tap while something is sent does nothing
   let last = { sent: null, id: null };
   const drawDayChoices = createDayChoices(field('date'), field('days'));
 
@@ -80,9 +81,8 @@ export function createEntrySheet({ onDone, onFailed }) {
 
   /** The same thing sent again keeps its id, so that a retry never saves twice. */
   async function run(sent, job) {
-    if (busy) return;
     if (last.sent !== sent) last = { sent, id: newId() };
-    setBusy(true);
+    busy = true;
     try {
       const result = await job(last.id);
       closeSheet('entry-sheet');
@@ -91,18 +91,13 @@ export function createEntrySheet({ onDone, onFailed }) {
       complain(error.code ?? 'unavailable');
       onFailed(error.code);
     } finally {
-      setBusy(false);
+      busy = false;
     }
-  }
-
-  function setBusy(now) {
-    busy = now;
-    field('save').disabled = now;
-    field('delete').disabled = now;
   }
 
   field('form').addEventListener('submit', (event) => {
     event.preventDefault();
+    if (busy) return;
     const { values, wrong } = read();
     if (wrong.length) {
       const onlyNames = wrong.every((name) => name === 'item' || name === 'new');
@@ -115,14 +110,16 @@ export function createEntrySheet({ onDone, onFailed }) {
       closeSheet('entry-sheet');
       return;
     }
-    run(JSON.stringify(fields), async (id) => {
+    during(field('save'), run(JSON.stringify(fields), async (id) => {
       const result = await (entry ? editEntry(entry.id, fields, id) : addEntry(fields, id));
       // A corrected name is right for this page, also when a translation says otherwise.
       if (entry && fields.item) chooseName(fields.item);
       return result;
-    });
+    }));
   });
-  field('delete').addEventListener('click', () => run('delete', (id) => deleteEntry(entry.id, id)));
+  field('delete').addEventListener('click', () => {
+    if (!busy) during(field('delete'), run('delete', (id) => deleteEntry(entry.id, id)));
+  });
   field('category').addEventListener('change', () => {
     const wantsNew = field('category').value === NEW;
     field('new-row').hidden = !wantsNew;

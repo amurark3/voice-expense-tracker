@@ -3,6 +3,7 @@ import { button, byId, el, icon } from './dom.js';
 import { dayName, rupees } from './format.js';
 import { t } from './i18n.js';
 import { categoryNode, categoryPair, nameNode, namePair } from './labels.js';
+import { during } from './loader.js';
 import { askForNames } from './names.js';
 import { soundComing } from './sound.js';
 
@@ -111,10 +112,11 @@ export function drawActions() {
   place.replaceChildren(...[...(shown?.actions() ?? []), ...moreAction()].map((action) => button({
     ...action,
     label: t(action.label),
+    onClick: ({ currentTarget }) => during(currentTarget, action.onClick()),
     className: action.key === 'close' ? 'icon-button slip-close' : 'button',
     hideLabel: action.key === 'close',
   })));
-  if (soundComing()) place.append(el('p', { class: 'coming' }, t(soundComing())));
+  if (soundComing()) place.append(el('p', { class: 'coming' }, icon('ring'), t(soundComing())));
   if (focused) (place.querySelector(`[data-key="${focused}"]`) ?? byId('mic')).focus();
 }
 

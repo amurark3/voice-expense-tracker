@@ -10,6 +10,7 @@ let isSpeaking = false;
 let waitingLines = []; // what to say while this sound is made, also when Play is tapped again
 let coming = null; // the words to show meanwhile, as a translation key
 let timers = [];
+let onOver = null; // told once, when the voice begins or will not come
 let turn = 0; // whatever belongs to an earlier turn is dropped when it arrives
 
 const player = createPlayer((speaking) => {
@@ -32,6 +33,12 @@ function announce(lines) {
 
 export const soundComing = () => coming;
 
+function waitOver() {
+  const tell = onOver;
+  onOver = null;
+  tell?.();
+}
+
 export function hush() {
   announce([]);
   turn += 1;
@@ -40,6 +47,7 @@ export function hush() {
   waitingLines = [];
   waiting = false;
   player.stop();
+  waitOver();
 }
 
 /** While the microphone is open nothing may be heard, or it would end up in the recording. */
@@ -65,6 +73,7 @@ async function speak() {
     drawActions();
   }
   if (sound && mayPlay()) await player.play(sound);
+  if (mine === turn) waitOver();
 }
 
 /** Only the Play button, for words that should not be spoken by themselves (again). */
@@ -73,9 +82,11 @@ export function offer(getSound) {
   fetchSound = getSound;
 }
 
-export function say(getSound, lines = []) {
+/** over() is called once: when the voice begins, fails, or gives way to something else. */
+export function say(getSound, lines = [], over = null) {
   offer(getSound);
   waitingLines = lines;
+  onOver = over;
   return speak();
 }
 
@@ -94,12 +105,14 @@ export function quiet() {
   waiting = false;
   announce([]);
   player.stop();
+  waitOver();
   drawActions();
 }
 
-/** The Play or Stop button for the slip, or nothing when there is nothing to hear. */
+/** The Play or Stop button for the slip, a sign while the voice is on its way, or nothing when there is nothing to hear. */
 export function soundAction() {
-  if (waiting || !(sound || fetchSound)) return [];
+  if (waiting) return coming ? [] : [{ key: 'sound', label: 'mic_working', busy: true, onClick() {} }];
+  if (!(sound || fetchSound)) return [];
   return [{
     key: 'sound', label: isSpeaking ? 'stop' : 'play', picture: isSpeaking ? 'stop' : 'play', onClick: toggle,
   }];

@@ -10,7 +10,7 @@ from tests.test_page import STATIC
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="Node is not installed")
 
 BROWSER = """
-const node = () => ({ append() {}, prepend() {}, addEventListener() {}, setAttribute() {}, removeAttribute() {},
+const node = () => ({ closest: () => null, content: { firstElementChild: { cloneNode: () => ({ remove() {} }) } }, append() {}, prepend() {}, addEventListener() {}, setAttribute() {}, removeAttribute() {},
   play: async () => {}, pause() {}, load() {}, classList: { add() {}, remove() {}, toggle() {} }, dataset: {},
   querySelector: () => node(), querySelectorAll: () => [], style: {} });
 globalThis.document = { getElementById: node, createElement: node, querySelector: node, querySelectorAll: () => [],
@@ -73,3 +73,13 @@ def test_play_works_again_after_two_replacements_in_a_row():
         await shown[1].getSound(() => true).catch(() => {}); await settle();
         await shown[1].getSound(() => true).catch(() => {}); await settle();""")
     assert found["shown"] == ["text a1", "text b2", "text c3"]
+
+
+def test_a_second_tap_while_it_is_coming_asks_nothing():
+    found = page("""answers = [text('a1'), text('b2')]; const first = summary.hear(); summary.hear(); await first; summary.hear();""")
+    assert found == {"asked": ["/api/summary"], "shown": ["text a1"]}
+
+
+def test_after_it_was_dropped_it_can_be_asked_for_again():
+    found = page("""answers = [text('a1'), text('b2')]; const first = summary.hear(); summary.drop(); await first; await summary.hear();""")
+    assert found == {"asked": ["/api/summary"] * 2, "shown": ["text b2"]}

@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#a11d26" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#7f1a22" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#841720" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#651219" media="(prefers-color-scheme: dark)">
   <meta name="format-detection" content="telephone=no">
   <meta name="description" content="Speak what you spent, in your own language.">
   <title>Bahi Khata</title>
@@ -16,6 +16,9 @@
   <link rel="stylesheet" href="/static/dock.css">
   <link rel="stylesheet" href="/static/sheets.css">
   <link rel="stylesheet" href="/static/month.css">
+  <link rel="stylesheet" href="/static/menu.css">
+  <link rel="stylesheet" href="/static/loader.css">
+  <link rel="stylesheet" href="/static/desk.css">
   <script type="module" src="/static/app.js"></script>
 </head>
 <body>
@@ -33,13 +36,17 @@
   <template id="icon-down"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M6.5 13.5L12 19l5.5-5.5"/></svg></template>
   <template id="icon-edit"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z"/></svg></template>
   <template id="icon-month"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20.5h16M6.5 17v-4M10.2 17V8M13.8 17v-6.5M17.5 17V4"/></svg></template>
-  <template id="icon-back"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M10.5 6.5L5 12l5.5 5.5"/></svg></template>
   <template id="icon-left"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></template>
   <template id="icon-right"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></template>
   <template id="icon-more"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 9l6.5 6.5L18.5 9"/></svg></template>
   <template id="icon-fewer"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 15.5L12 9l6.5 6.5"/></svg></template>
   <template id="icon-plus"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></template>
-  <template id="icon-settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h9M18.5 7.5h2M3.5 16.5h2M11.5 16.5h9"/><circle cx="15.5" cy="7.5" r="2.8"/><circle cx="8.5" cy="16.5" r="2.8"/></svg></template>
+  <template id="icon-week"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h12.5A1.5 1.5 0 0 1 19 5v14a1.5 1.5 0 0 1-1.5 1.5H5zM8.7 3.5v17M12.2 8.2h3.4M12.2 12h3.4"/></svg></template>
+  <template id="icon-language"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.8 3.2h11.4M10.8 3.2v10.3M3 6c3.4-1.6 5 1.6 1.7 2.4 4.2-.3 3.9 5-1.7 3.9M6.3 8.4h4.5M13.6 20.8l4.2-10.6L22 20.8M15.1 17.2h5.4"/></svg></template>
+  <template id="icon-filter"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6.2 7.4v6.2l-3.6-2v-4.2z"/></svg></template>
+  <template id="icon-ring"><svg class="icon ring" viewBox="0 0 24 24" aria-hidden="true"><circle class="ring-holes" cx="12" cy="12" r="9" pathLength="96" stroke-dasharray="7.5 4.5"/><circle class="ring-thread" cx="12" cy="12" r="9" pathLength="96" stroke-dasharray="7.5 4.5 7.5 4.5 7.5 64.5"/></svg></template>
+
+  <p class="unseen" role="status" data-news></p>
 
   <div id="picker" class="picker">
     <header class="cover picker-cover">
@@ -58,40 +65,12 @@
   </div>
 
   <div id="book" class="book" hidden>
-    <header id="cover" class="cover">
-      <div class="cover-bar">
-        <h1 data-i18n="app_title"></h1>
-        <button type="button" id="open-settings" class="icon-button" data-icon="settings" data-i18n-label="settings"></button>
-      </div>
-      <div class="week-line">
-        <h2 class="week-label" data-i18n="this_week"></h2>
-        <button type="button" id="open-month" class="button on-cover" data-icon="month"><span data-i18n="open_month"></span></button>
-      </div>
-      <p class="total" id="total"></p>
-      <ul id="categories" class="categories"></ul>
-      <button type="button" id="hear" class="button on-cover" data-icon="play" hidden><span data-i18n="hear_week"></span></button>
-    </header>
-    <main id="pages" class="pages"></main>
-
-    <div id="month" hidden>
-      <header class="cover month-cover">
-        <button type="button" id="month-back" class="month-back" data-icon="back"><span data-i18n="back"></span></button>
-        <div class="month-turn">
-          <button type="button" id="month-before" class="icon-button" data-icon="left" data-i18n-label="previous_month"></button>
-          <h1 id="month-name" tabindex="-1" aria-live="polite"></h1>
-          <button type="button" id="month-after" class="icon-button" data-icon="right" data-i18n-label="next_month"></button>
-        </div>
-        <p id="month-total" class="total"></p>
-        <p id="month-than" class="than"></p>
-        <div id="month-days" class="days" role="group"></div>
-      </header>
-      <main id="month-pages" class="month-pages">
-        <div id="month-status" role="status"></div>
-        <section id="month-day" hidden></section>
-        <section id="month-split" hidden></section>
-        <section id="month-list" hidden></section>
-      </main>
-    </div>
+    <nav id="menu" class="menu" data-i18n-label="app_title">
+      <h1 class="menu-title"><img class="lettering" src="/static/lettering.svg" alt="" width="910" height="333"><span class="unseen" data-i18n="app_title"></span></h1>
+      <button type="button" id="menu-week" class="menu-entry" data-icon="week"><span class="menu-words" data-i18n="this_week"></span></button>
+      <button type="button" id="menu-month" class="menu-entry" data-icon="month"><span class="menu-words" data-i18n="menu_month"></span></button>
+      <button type="button" id="menu-language" class="menu-entry" data-icon="language" aria-haspopup="dialog"><span class="menu-words"><span class="menu-about" data-i18n="change_language"></span> <span id="menu-language-name"></span></span></button>
+    </nav>
 
     <div id="dock" class="dock">
       <section id="slip" class="slip">
@@ -108,12 +87,43 @@
         <button type="button" id="open-typed" class="side-button" data-icon="keyboard"><span data-i18n="typed_open"></span></button>
         <button type="button" id="mic" class="mic" aria-labelledby="mic-status">
           <span id="mic-level" class="mic-level"></span>
-          <svg class="mic-ring" viewBox="0 0 100 100" aria-hidden="true"><circle id="mic-stitches" cx="50" cy="50" r="43" pathLength="280" stroke-dasharray="6 4"/></svg>
+          <svg class="mic-ring" viewBox="0 0 100 100" aria-hidden="true"><circle id="mic-stitches" cx="50" cy="50" r="43" pathLength="280" stroke-dasharray="6 4"/><circle class="mic-thread" cx="50" cy="50" r="43" pathLength="280" stroke-dasharray="6 4 6 4 6 4 6 4 6 4 6 4 6 4 6 4 6 204"/></svg>
           <span id="mic-icon" class="mic-icon"></span>
         </button>
         <button type="button" id="open-add" class="side-button" data-icon="form"><span data-i18n="add_by_hand"></span></button>
       </div>
     </div>
+
+    <main id="views" class="views">
+      <header id="cover" class="cover">
+        <div class="week-line">
+          <h2 class="week-label" data-i18n="this_week"></h2>
+          <button type="button" id="hear" class="button on-cover" data-icon="play" hidden><span data-i18n="hear_week"></span></button>
+        </div>
+        <p class="total" id="total"></p>
+        <ul id="categories" class="categories"></ul>
+      </header>
+      <div id="pages" class="pages"></div>
+
+      <div id="month" hidden>
+        <header class="cover month-cover">
+          <div class="month-turn">
+            <button type="button" id="month-before" class="icon-button" data-icon="left" data-i18n-label="previous_month"></button>
+            <h2 id="month-name" tabindex="-1" aria-live="polite"></h2>
+            <button type="button" id="month-after" class="icon-button" data-icon="right" data-i18n-label="next_month"></button>
+          </div>
+          <p id="month-total" class="total"></p>
+          <p id="month-than" class="than"></p>
+          <div id="month-days" class="days" role="group"></div>
+        </header>
+        <div id="month-pages" class="month-pages">
+          <div id="month-status" role="status"></div>
+          <section id="month-day" hidden></section>
+          <section id="month-split" hidden></section>
+          <section id="month-list" hidden></section>
+        </div>
+      </div>
+    </main>
   </div>
 
   <dialog id="typed-sheet" class="sheet" aria-labelledby="typed-title">
@@ -154,6 +164,7 @@
         <label for="entry-new" data-i18n="new_category"></label>
         <input id="entry-new" name="new_category" type="text" maxlength="30" autocomplete="off" enterkeyhint="done">
       </div>
+      <p class="unseen" role="status" data-news></p>
       <p id="entry-error" class="form-error" role="alert"></p>
       <div class="sheet-actions">
         <button type="button" id="entry-delete" class="button" data-i18n="delete"></button>
@@ -167,6 +178,7 @@
       <h2 id="settings-title" tabindex="-1" autofocus data-i18n="change_language"></h2>
       <button type="button" class="icon-button" data-close data-icon="close" data-i18n-label="close"></button>
     </div>
+    <p class="unseen" role="status" data-news></p>
     <p id="settings-error" class="form-error" role="alert"></p>
     <ul id="settings-list" class="languages"></ul>
   </dialog>
