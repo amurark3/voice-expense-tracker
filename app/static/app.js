@@ -14,7 +14,7 @@ import { drawMic, setMic } from './mic.js';
 import { createMonth } from './month.js';
 import { learnNames, onNames } from './names.js';
 import { drawLanguages, lockLanguages } from './picker.js';
-import { closeSheet, openHelp, openSheet, setUpSheets } from './sheets.js';
+import { closeSheet, drawHelp, openHelp, openSheet, setUpSheets } from './sheets.js';
 import { currentSlip, drawActions, drawSlip, refitSlip, setSlip, setToday } from './slip.js';
 import { closeAction, copyAction, retryAction } from './slips.js';
 import { createTalk } from './talk.js';
@@ -70,6 +70,8 @@ function draw() {
   month.redraw();
   drawSlip();
   drawMic();
+  sheet.redraw(week);
+  drawHelp();
 }
 
 function keep(latest) {
@@ -133,20 +135,27 @@ function warnAboutApp() {
 /** where: "picker" on the first visit, "settings" later. tapped: the language in the list, which shows that it is coming. */
 async function choose(code, where, tapped) {
   if (choosing) return;
-  const complain = (text) => { byId(`${where}-error`).textContent = text; };
   let words = null;
+  // In settings the page speaks its own language until the new one is there. On the first visit it has none yet.
+  const complain = (failure) => {
+    const [text, note] = where === 'settings' ? [t(failure ?? 'err_language'), failure ?? 'err_language']
+      : [words?.[failure ?? 'err_start'] ?? LANGUAGES.find((one) => one.code === code).trouble];
+    byId(`${where}-error`).textContent = text;
+    // The sheet was closed before the answer came.
+    if (note && !byId('settings-sheet').open) talk.showNote(note);
+  };
   choosing = true;
   lockLanguages(`${where}-list`, true);
   // On the first visit there are no words yet. The menu shows it too, for when the sheet is closed meanwhile.
   const ends = [waitAt(tapped, { words: () => words?.mic_working ?? (language() && t('mic_working')) }),
     waitAt(byId('menu-language'), { words: () => null })];
-  complain('');
+  byId(`${where}-error`).textContent = '';
   try {
     words = await loadWords(code);
     await setLanguage(code);
     const latest = await getWeek();
     if (!latest.language) {
-      complain(words.err_cookies);
+      complain('err_cookies');
       return;
     }
     useWords(code, words);
@@ -156,9 +165,7 @@ async function choose(code, where, tapped) {
     take(latest);
     if (where === 'picker') byId('mic').focus();
   } catch (error) {
-    complain(words?.[`err_${error.code}`] ?? LANGUAGES.find((one) => one.code === code).trouble);
-    // The sheet was closed before the answer came.
-    if (where === 'settings' && !byId('settings-sheet').open) talk.showNote('err_start');
+    complain(error.code && error.code !== 'unavailable' ? `err_${error.code}` : null);
   } finally {
     choosing = false;
     ends.forEach((end) => end());
@@ -246,7 +253,10 @@ function connect() {
   onNames(() => { drawLesson(); refitSlip(); });
   setUpSheets({ onSentence: talk.sendTyped });
   byId('mic').addEventListener('click', talk.tapMic);
-  byId('drop').addEventListener('click', talk.drop);
+  byId('drop').addEventListener('click', () => {
+    talk.drop();
+    byId('mic').focus({ preventScroll: true }); // the button itself is gone
+  });
   byId('hear').addEventListener('click', talk.hearWeek);
   byId('open-typed').addEventListener('click', () => openSheet('typed-sheet'));
   byId('open-add').addEventListener('click', openAdd);

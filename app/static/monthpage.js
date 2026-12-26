@@ -9,7 +9,9 @@ import { columns, comparison, isCut, shares, shiftDay } from './sums.js';
 import { day as daySection, LONG_AMOUNT, row } from './week.js';
 
 const TOP = 6;
+const TOP_ROOMY = 14; // on a wide screen
 const inPage = (name) => byId(`month-${name}`);
+const amountFor = (found, category) => found.categories.find((one) => one.category === category).amount;
 const amountOn = (found, day) => found.days.find((one) => one.date === day)?.amount ?? 0;
 
 export function monthName(month) {
@@ -17,7 +19,7 @@ export function monthName(month) {
   return fill('month_year', { month: t(`month_${number}`), year });
 }
 
-/** actions: choose({ day, category }), showAll(open), add(day), openEntry(entry), retry() */
+/** actions: isRoomy(), choose({ day, category }), showAll(open), add(day), openEntry(entry), retry() */
 export function createMonthPage(actions) {
   const news = byId('month').appendChild(el('p', { class: 'unseen', role: 'status' })); // stays, or it would not be read out
   const drawDays = createDayChart(inPage('days'), (day) => actions.choose({ day }));
@@ -31,10 +33,11 @@ export function createMonthPage(actions) {
     drawDays(columns(found), day, found.today);
   }
 
-  /** For screen readers: the chosen day or the whole month, with its amount. A new month's name is read out by itself. */
-  function tell(found, { day }, isNewMonth) {
-    const amount = rupees(day ? amountOn(found, day) : found.total);
-    const words = day ? [dayName(day, found.today), amount]
+  /** For screen readers: the chosen day or category or the whole month, with its amount. A new month's name is read out by itself. */
+  function tell(found, { day, category }, isNewMonth) {
+    const amount = rupees(day ? amountOn(found, day) : category ? amountFor(found, category) : found.total);
+    const chosen = day ? dayName(day, found.today) : category && categoryNode('span', category).textContent;
+    const words = chosen ? [chosen, amount]
       : [isNewMonth ? null : monthName(found.month), amount, inPage('than').textContent];
     // The column that has the focus says its day and amount already.
     const isRead = day && document.activeElement?.dataset.key === day;
@@ -76,10 +79,11 @@ export function createMonthPage(actions) {
   function drawSplit(found, { category, all }) {
     if (!found.categories.length) return [];
     const every = shares(found.categories, found.total);
-    const isDeep = every.findIndex((share) => share.category === category) >= TOP;
+    const top = actions.isRoomy() ? TOP_ROOMY : TOP;
+    const isDeep = every.findIndex((share) => share.category === category) >= top;
     const open = all || isDeep;
-    const rows = open ? every : every.slice(0, TOP);
-    const more = every.length > TOP && !isDeep ? button({
+    const rows = open ? every : every.slice(0, top);
+    const more = every.length > top && !isDeep ? button({
       label: open ? t('show_fewer') : fill('show_all', { count: every.length }),
       picture: open ? 'fewer' : 'more', className: 'button quiet', key: 'all', onClick: () => actions.showAll(!open),
     }) : null;
@@ -98,7 +102,7 @@ export function createMonthPage(actions) {
       return [el('p', { class: 'month-note' }, t(found.month === found.last ? 'nothing_this_month' : 'nothing_that_month'))];
     }
     const listed = category ? found.entries.filter((entry) => entry.category === category) : found.entries;
-    const amount = category ? found.categories.find((one) => one.category === category).amount : found.total;
+    const amount = category ? amountFor(found, category) : found.total;
     const daily = new Map(found.days.map((one) => [one.date, one.amount]));
     const dates = [...new Set(listed.map((entry) => entry.date))];
     return [
@@ -116,9 +120,12 @@ export function createMonthPage(actions) {
 
   /** The list is drawn anew, so what had the focus gets it back. */
   function keepFocus(draw) {
-    const { key, entry } = byId('month').contains(document.activeElement) ? document.activeElement.dataset : {};
+    const focused = document.activeElement;
+    const { key, entry } = byId('month').contains(focused) ? focused.dataset : {};
     draw();
-    if (key || entry) focusOn((node) => (key ? node.dataset.key === key : node.dataset.entry === entry));
+    // At the first month and the last, the button that led there is switched off.
+    if ([inPage('before'), inPage('after')].includes(focused) && focused.disabled) inPage('name').focus({ preventScroll: true });
+    else if (key || entry) focusOn((node) => (key ? node.dataset.key === key : node.dataset.entry === entry));
   }
 
   function focusOn(isWanted) {

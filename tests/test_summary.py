@@ -93,14 +93,14 @@ def test_every_language_is_complete():
     assert {f"cat_{c}" for c in CATEGORIES} <= english.keys()
 
 
-SCREEN = """picker_title mic_ready mic_listening mic_working mic_done mic_answer mic_failed undo undone cancel
-play hear_week edit_title field_item field_amount field_category field_date save delete new_category settings
+SCREEN = """mic_ready mic_listening mic_working mic_done mic_answer mic_failed undo undone cancel
+play hear_week edit_title field_item field_amount field_category field_date save delete new_category
 change_language typed_open typed_example mic_help_title mic_help_body first_example empty_list today yesterday
 this_week gave_up err_no_visitor err_not_found err_undo_conflict err_too_large err_bad_audio err_not_heard
 err_not_understood err_invalid err_no_name err_limit err_unavailable err_forbidden err_offline sign_in_google sign_out
 keep_list""".split()
 BUTTONS = """mic_ready mic_working mic_done mic_answer undo undone cancel play hear_week save delete new_category
-settings change_language typed_open typed_send close sign_in_google sign_out retry""".split()
+change_language typed_open typed_send close sign_in_google sign_out retry""".split()
 SCRIPTS = {"hi-IN": "DEVANAGARI", "mr-IN": "DEVANAGARI", "bn-IN": "BENGALI", "ta-IN": "TAMIL", "te-IN": "TELUGU",
            "gu-IN": "GUJARATI", "kn-IN": "KANNADA", "ml-IN": "MALAYALAM", "pa-IN": "GURMUKHI", "od-IN": "ORIYA",
            "en-IN": "LATIN"}

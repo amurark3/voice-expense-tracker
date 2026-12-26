@@ -18,6 +18,7 @@ export function createEntrySheet({ onDone, onFailed }) {
   let shownItem = ''; // the entry's name in the language of the page, as it was filled in
   let busy = false; // a second tap while something is sent does nothing
   let last = { sent: null, id: null };
+  let complaint = null; // the code of what the sheet complains about
   const drawDayChoices = createDayChoices(field('date'), field('days'));
 
   function fillCategories(customs, chosen) {
@@ -29,11 +30,26 @@ export function createEntrySheet({ onDone, onFailed }) {
     field('category').value = chosen;
   }
 
+  const nameSheet = () => { field('title').textContent = t(entry ? 'edit_title' : 'add_title'); };
+
+  /** After a change of language. What was typed and chosen stays; only a name that was left alone changes with the page. */
+  function redraw(week) {
+    if (!byId('entry-sheet').open) return;
+    nameSheet();
+    const isUntouched = entry && field('item').value === shownItem;
+    if (entry) shownItem = shownName(entry.item);
+    if (isUntouched) field('item').value = shownItem;
+    drawDayChoices(week.today);
+    fillCategories(week.customs, field('category').value);
+    sayComplaint();
+    askForNames();
+  }
+
   /** day: filled in for a new expense */
   function open(one, week, day = week.today) {
     entry = one;
     last = { sent: null, id: null };
-    field('title').textContent = t(entry ? 'edit_title' : 'add_title');
+    nameSheet();
     shownItem = entry ? shownName(entry.item) : '';
     field('item').value = shownItem;
     field('amount').value = entry ? String(entry.amount) : '';
@@ -49,8 +65,11 @@ export function createEntrySheet({ onDone, onFailed }) {
     askForNames();
   }
 
+  const sayComplaint = () => { field('error').textContent = complaint ? t(`err_${complaint}`) : ''; };
+
   function complain(code, ...wrong) {
-    field('error').textContent = code ? t(`err_${code}`) : '';
+    complaint = code;
+    sayComplaint();
     for (const name of ['item', 'amount', 'date', 'new']) {
       field(name).setAttribute('aria-invalid', String(wrong.includes(name)));
     }
@@ -126,5 +145,5 @@ export function createEntrySheet({ onDone, onFailed }) {
     if (wantsNew) field('new').focus();
   });
 
-  return { open };
+  return { open, redraw };
 }

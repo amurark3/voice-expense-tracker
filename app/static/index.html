@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="/static/menu.css">
   <link rel="stylesheet" href="/static/loader.css">
   <link rel="stylesheet" href="/static/desk.css">
+  <link rel="stylesheet" href="/static/sideways.css">
   <script type="module" src="/static/app.js"></script>
 </head>
 <body>
@@ -65,7 +66,7 @@
   </div>
 
   <div id="book" class="book" hidden>
-    <nav id="menu" class="menu" data-i18n-label="app_title">
+    <nav id="menu" class="menu" data-i18n-label="menu">
       <h1 class="menu-title"><img class="lettering" src="/static/lettering.svg" alt="" width="910" height="333"><span class="unseen" data-i18n="app_title"></span></h1>
       <button type="button" id="menu-week" class="menu-entry" data-icon="week"><span class="menu-words" data-i18n="this_week"></span></button>
       <button type="button" id="menu-month" class="menu-entry" data-icon="month"><span class="menu-words" data-i18n="menu_month"></span></button>
@@ -97,6 +98,7 @@
     <main id="views" class="views">
       <header id="cover" class="cover">
         <div class="week-line">
+          <img class="lettering cover-name" src="/static/lettering.svg" alt="" width="910" height="333">
           <h2 class="week-label" data-i18n="this_week"></h2>
           <button type="button" id="hear" class="button on-cover" data-icon="play" hidden><span data-i18n="hear_week"></span></button>
         </div>

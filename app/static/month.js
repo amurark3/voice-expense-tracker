@@ -17,7 +17,7 @@ const isMonth = (value) => /^\d{4}-\d{2}$/.test(value ?? '');
 /** openForm(day) adds an expense; openEntry(entry) edits one; today() is the day in India;
  * serverDay() is the same, but null until the server has said it. */
 export function createMonth({ openForm, openEntry, onNoVisitor, today, serverDay }) {
-  const wide = window.matchMedia('(min-width: 47.5em)'); // the same width as in desk.css
+  const wide = window.matchMedia('(min-width: 47.5em) and (min-height: 30em)'); // the same width as in desk.css
   let open = false;
   let hasBook = false; // whether there is a list to show a month of
   let leaving = false; // on the way back, which takes a moment
@@ -29,7 +29,7 @@ export function createMonth({ openForm, openEntry, onNoVisitor, today, serverDay
   let endWait = null;
 
   const page = createMonthPage({
-    choose, add: openForm, openEntry, retry: () => load(wanted.month, wanted.day, { again: true }),
+    isRoomy: () => wide.matches, choose, add: openForm, openEntry, retry: () => load(wanted.month, wanted.day, { again: true }),
     showAll: (all) => { chosen = { ...chosen, all }; page.draw(found, chosen); },
   });
   const isShown = () => open || (hasBook && wide.matches);

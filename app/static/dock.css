@@ -3,11 +3,11 @@
   position: fixed;
   z-index: 2;
   bottom: 0;
-  left: 50%;
+  left: calc(50% + (var(--safe-left) - var(--safe-right)) / 2);
   isolation: isolate;
   display: flex;
   flex-direction: column;
-  width: 100%;
+  width: calc(100% - var(--safe-left) - var(--safe-right));
   max-width: var(--column);
   max-height: calc(100dvh - var(--menu));
   padding-bottom: calc(env(safe-area-inset-bottom) + var(--s3));

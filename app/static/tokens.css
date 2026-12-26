@@ -39,6 +39,8 @@
   --s5: 24px;
   --s6: 32px;
 
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
   --edge: 20px;
   --radius: 8px;
   --column: 35rem;
