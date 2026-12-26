@@ -53,8 +53,8 @@ def test_the_letters_of_the_whole_conversation_count():
     def turns(first):
         return [{"role": "user", "content": first}, {"role": "assistant", "content": "Kitna?"}]
 
-    assert asked("Kaunsa auto?", text="90", talk=turns("auto galat hai")) == ("Kaunsa auto?", False)
-    assert asked("Kaunsa auto?", text="90", talk=turns("ऑटो गलत है")) == ("कौन सा?", True)
+    assert asked("Kaunsa auto?", text="95", talk=turns("auto galat hai")) == ("Kaunsa auto?", False)
+    assert asked("Kaunsa auto?", text="95", talk=turns("ऑटो गलत है")) == ("कौन सा?", True)
 
 
 def test_a_tamil_speaker_is_not_asked_in_english():

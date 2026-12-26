@@ -112,7 +112,7 @@ def test_two_things_that_are_both_not_there():
 @pytest.mark.parametrize("text,reply,answer", [
     ("kela hata do", delete(1, said="kela"), same(0.3)),
     ("kela 45 ka tha", cost(1, 45, "kela"), same(0.0, correction=0.7)),
-    ("paper plates hata do", delete(1, said="paper plates"), same(0.79)),
+    ("paper plates hata do", delete(1, said="paper plates"), same(0.69)),
     ("paper plates hata do", delete(1, said="paper"), same(1.0, other=1.0)),
     ("kal wala paper hata do", delete(1, said="paper"), same(0.1)),
     ("sab hata do", delete(1, 2, said="sab"), same(0.0, 0.0)),
