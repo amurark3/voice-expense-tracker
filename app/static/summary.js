@@ -30,9 +30,10 @@ export function createSummary({ onSummary, onFailed }) {
       again = false;
       return sound;
     } catch (error) {
-      if (error.code === 'not_found' && isWanted() && !again) {
-        again = true;
-        hear();
+      if (error.code === 'not_found' && isWanted()) {
+        // After a second miss it stops, and the next tap on Play may try anew.
+        again = !again;
+        if (again) hear();
       }
       throw error;
     }

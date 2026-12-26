@@ -23,16 +23,32 @@
     "<happy>Shabash! {amount} rupees less than this time last week.</happy>",
     "<happy>Wah, wah! [LAUGH] {amount} rupees less than this time last week.</happy>"
   ],
+  "compare_less_repeat": [
+    "<happy>Shabash! {amount} rupees less than this time last week.</happy> And still, {item}, {count} times!",
+    "<happy>{amount} rupees less than this time last week! [LAUGH]</happy> Only one took no holiday: {item}, {count} times."
+  ],
+  "compare_less_top": [
+    "<happy>Shabash! {amount} rupees less than this time last week.</happy> The most went here: {category}.",
+    "<happy>{amount} rupees less than this time last week! [LAUGH]</happy> The hand stayed open only here: {category}."
+  ],
   "compare_more": [
-    "[SIGH] {amount} rupees more than this time last week. Never mind, it happens.",
-    "{amount} rupees more than this time last week. Next week, let us go a little slower."
+    "[SIGH] {amount} rupees more than this time last week. Never mind, this book has a big heart.",
+    "{amount} rupees more than this time last week. From here we go gently, you and I."
+  ],
+  "compare_more_repeat": [
+    "{amount} rupees more than this time last week. There was {item}, {count} times. Small joys need a place too.",
+    "{amount} rupees more than this time last week. There was {item}, {count} times. A glad heart is also wealth."
+  ],
+  "compare_more_top": [
+    "{amount} rupees more than this time last week. The most went here: {category}. Never mind, it happens.",
+    "{amount} rupees more than this time last week. The most went here: {category}. Such is life."
   ],
   "compare_same": [
     "<happy>By this day last week it was about the same.</happy> Steady as a clock.",
     "By this day last week the total was about the same. A steady hand, I like that."
   ],
   "compare_first": [
-    "<happy>A new book, a new page!</happy> A fine beginning.",
+    "<happy>A new book, a new page!</happy> An auspicious start!",
     "<happy>The first ink on a clean page!</happy> Next week, we compare.",
     "By this day last week the page was blank. From now on, you speak and I write."
   ],
@@ -64,7 +80,7 @@
   "notice_repeat": [
     "<sad>[SIGH] And then... {item}, {count} times.</sad> One less saves about {amount} rupees.",
     "One name made me smile: {item}. {count} times! [LAUGH] {total} rupees, just for that.",
-    "[SIGH] I turn the page, {item}. Again! {count} times, {total} rupees."
+    "[SIGH] I turn the page, {item}. I turn again, the same! {count} times, {total} rupees."
   ],
   "notice_top": [
     "The most went here: {category}, {amount} rupees.",
@@ -75,8 +91,8 @@
     "There is just one name on the page: {category}."
   ],
   "closing": [
-    "<whisper>What is in this book stays between us.</whisper>",
-    "<happy>Now, buy me a chai! [LAUGH]</happy> Write that down too.",
+    "<whisper>Don't worry, this stays between us.</whisper>",
+    "<happy>Now, a chai for munim ji! [LAUGH]</happy> Write that down too.",
     "<happy>Come again soon!</happy> I will keep the book open.",
     "Save a little. Drop by drop, the pot fills."
   ],

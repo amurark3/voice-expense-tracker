@@ -98,7 +98,7 @@ def test_each_part_has_a_choice(code):
 @pytest.mark.parametrize("code", LANGUAGES)
 def test_the_figures_are_the_ones_from_the_facts(code):
     # 1240 in all, 340 more than by this day last week.
-    assert {tuple(numbers(told)) for told in every_story(ENTRIES, code)} == {("1240", "340")}
+    assert {tuple(numbers(told)) for told in every_story(ENTRIES, code)} == {("1240", "340", "3")}
     less = [entry("petrol", 12_345, "fuel"), entry("milk", 50, "milk_dairy"), entry("old", 20_000, "fuel", 7)]
     assert {tuple(numbers(told)) for told in every_story(less, code)} == {("12,395", "7605")}
     same = [*less[:2], entry("old", 12_395, "fuel", 7)]
@@ -138,6 +138,26 @@ def test_repeats_are_teased_only_for_treats():
     treats = [entry("samosa", 100, "chai_snacks", n) for n in range(4)]
     told = every_story(treats, "en-IN")
     assert any("samosa" in one and "[SIGH]" in one for one in told) and any("samosa" not in one for one in told)
+
+
+@pytest.mark.parametrize("code", LANGUAGES)
+@pytest.mark.parametrize("before,part", [(900, "compare_more_repeat"), (3000, "compare_less_repeat")])
+def test_the_repeated_treat_is_always_named_when_spending_rose_or_fell(code, before, part):
+    entries = [*[entry("samosa", 40, ago=n) for n in range(4)], entry("petrol", 1240, "fuel"),
+               entry("old", before, "fuel", 7)]
+    endings = [shown(line.split("{count}")[-1]) for line in script(code)[part]]
+    for told in every_story(entries, code):
+        assert "samosa" in told and any(ending in shown(told) for ending in endings)
+
+
+@pytest.mark.parametrize("code", LANGUAGES)
+@pytest.mark.parametrize("before", [900, 3000])
+def test_other_costlier_and_cheaper_weeks_may_name_the_largest_category(code, before):
+    old, label = entry("old", before, "fuel", 7), strings(code)["cat_fuel"]
+    told = every_story([entry("petrol", 1240, "fuel"), entry("rice", 100, "groceries"), old], code)
+    assert any(label in one for one in told) and any(label not in one for one in told)
+    # With only one category there is no largest one.
+    assert not any(label in one for one in every_story([entry("petrol", 1240, "fuel"), old], code))
 
 
 def test_one_category_is_not_counted_twice():

@@ -64,3 +64,12 @@ def test_after_a_sound_arrived_a_later_replacement_is_told_anew_too():
         await shown[1].getSound(() => true).catch(() => {});
         await new Promise((resolve) => { setTimeout(resolve, 50); });""")
     assert found["shown"] == ["text a1", "text b2", "text c3"]
+
+
+def test_play_works_again_after_two_replacements_in_a_row():
+    found = page("""const settle = () => new Promise((resolve) => { setTimeout(resolve, 50); });
+        answers = [text('a1'), gone, text('b2'), gone, gone, text('c3')]; await summary.hear();
+        await shown[0].getSound(() => true).catch(() => {}); await settle();
+        await shown[1].getSound(() => true).catch(() => {}); await settle();
+        await shown[1].getSound(() => true).catch(() => {}); await settle();""")
+    assert found["shown"] == ["text a1", "text b2", "text c3"]

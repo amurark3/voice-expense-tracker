@@ -20,9 +20,12 @@ ABOUT_THE_SAME = Decimal("0.05")
 # Rides may be to a hospital, and looks are private, so only these repeats are teased.
 TREATS = {"chai_snacks", "eating_out", "clothes_shopping", "entertainment"}
 MOST_LAUGHS = 1
+# A figure takes about as long to say as this many letters. With more than MANY of them he uses his shortest words.
+FIGURE, MANY = 5, 70
 LONGEST_TEASED = 30  # letters, because some lines say the name twice
 # His best wordings, which everyone hears on their first day: his chai goes cold, and he asks for another.
 FIRST_DAY = {"compare_tiny": 2, "closing": 1}
+PROVERB = ("closing", 3)  # about saving, which would scold after a hard or costlier week
 PAGE_WAS_BLANK = 2  # the only wording of compare_first that is true for someone who was here before
 TAG = re.compile(r"</?[a-z]+>|\[[A-Z]+\]")
 Pick = Callable[[str, int], int]
@@ -82,8 +85,13 @@ def _teased(facts: Facts) -> str:
     return item if units(item) <= LONGEST_TEASED else ""
 
 
+def _was_hard(facts: Facts) -> bool:
+    """This week or the one before."""
+    return not (facts.everyday and facts.last_week_everyday)
+
+
 def _compared(facts: Facts, mood: str) -> tuple:
-    hard = not (facts.everyday and facts.last_week_everyday) or (mood == "tiny" and _rose(facts))
+    hard = _was_hard(facts) or (mood == "tiny" and _rose(facts))
     return f"compare_{mood}{'_gentle' if hard else ''}", {"amount": facts.change} if mood in ("less", "more") else {}, {}
 
 
@@ -98,13 +106,24 @@ def _noticed(facts: Facts, words: dict[str, str]) -> tuple:
     return "notice_top", {"amount": facts.top_amount}, {"category": label}
 
 
-def _notable(facts: Facts, words: dict[str, str], is_calm: bool, choose: Pick) -> tuple:
+def _changed(facts: Facts, mood: str, words: dict[str, str], choose: Pick) -> tuple:
+    """How much less or more it was, together with something the person bought."""
+    numbers, item = {"amount": facts.change}, _teased(facts)
+    if item:
+        return f"compare_{mood}_repeat", {**numbers, "count": str(facts.repeat_count)}, {"item": item}
+    if facts.top_amount == facts.total or choose("notable", 2) == 0:
+        return f"compare_{mood}", numbers, {}
+    return f"compare_{mood}_top", numbers, {"category": category_label(facts.top_category, words)}
+
+
+def _notable(facts: Facts, words: dict[str, str], choose: Pick) -> tuple:
     """The one thing told besides the total. More would make the clip too long."""
     mood = mood_of(facts)
-    compared = _compared(facts, mood)
-    if is_calm or mood in ("tiny", "less") or (mood == "first" and facts.returning):
-        return compared
-    return (compared, _noticed(facts, words))[choose("notable", 2)]
+    if mood == "tiny" or (mood == "first" and facts.returning) or _was_hard(facts):
+        return _compared(facts, mood)
+    if mood in ("less", "more"):
+        return _changed(facts, mood, words, choose)
+    return (_compared(facts, mood), _noticed(facts, words))[choose("notable", 2)]
 
 
 def _calmer(told: list[str]) -> list[str]:
@@ -114,21 +133,42 @@ def _calmer(told: list[str]) -> list[str]:
     return re.sub(r" ?\[LAUGH\]", "", story, count=extra).split("\n") if extra > 0 else told
 
 
+def _fitting(part: str, lines: list[str], is_calm: bool) -> list[str]:
+    """Without the lines that would hurt in a week that calls for calm."""
+    return [line for number, line in enumerate(lines)
+            if not (is_calm and ("[LAUGH]" in line or (part, number) == PROVERB))]
+
+
+def _effort(line: str) -> int:
+    """How long a line takes to say, in letters. A laugh or a sigh takes about as long as two figures."""
+    return units(shown(line)) + 2 * FIGURE * line.count("[")
+
+
+def _is_long(parts: list[tuple]) -> bool:
+    """Whether the sums and names alone take long to say."""
+    figures = sum(FIGURE * sum(map(str.isdigit, text)) for _, numbers, _ in parts for text in numbers.values())
+    return figures + sum(units(name) for _, _, names in parts for name in names.values()) > MANY
+
+
 def write_story(facts: Facts, language: str, pick: Pick | None = None) -> str:
     """The story with its tags: a greeting, the total, one notable thing and a goodbye."""
     choose, lines, words = pick or _steady(facts), script(language), strings(language)
     gentle = "" if facts.everyday else "_gentle"
     # Nobody laughs about a week that cost more, or right after a hard one.
-    is_calm = _rose(facts) or not (facts.everyday and facts.last_week_everyday)
-
-    def line(part: str, numbers: dict[str, str], names: dict[str, str]) -> str:
-        fixed = _fixed(facts, part)
-        fitting = [text for text in lines[part] if not (is_calm and "[LAUGH]" in text)]
-        chosen = fitting[choose(part, len(fitting))] if fixed is None else lines[part][fixed]
-        return sentence(chosen, numbers, **names)
+    is_calm = _rose(facts) or _was_hard(facts)
 
     parts = [(f"greeting{gentle}", {}, {}), ("total", {"total": facts.total}, {}),
-             _notable(facts, words, is_calm, choose), (f"closing{gentle}", {}, {})]
+             _notable(facts, words, choose), (f"closing{gentle}", {}, {})]
+    is_long = _is_long(parts)
+
+    def line(part: str, numbers: dict[str, str], names: dict[str, str]) -> str:
+        fixed, fitting = _fixed(facts, part), _fitting(part, lines[part], is_calm)
+        if fixed is not None:
+            chosen = lines[part][fixed]
+        else:
+            chosen = min(fitting, key=_effort) if is_long else fitting[choose(part, len(fitting))]
+        return sentence(chosen, numbers, **names)
+
     *body, closing = _calmer([line(*part) for part in parts])
     return f"{fit(body, LONGEST - units(closing) - 1)} {closing}"
 

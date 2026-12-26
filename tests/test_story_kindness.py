@@ -28,6 +28,14 @@ def pieces(line):
     return [part.strip() for part in re.split(r"\{\w+\}", line) if len(part.strip()) > 3]
 
 
+def teasing(language):
+    """The words that only the teasing lines say."""
+    kind = " ".join(line for part in ("compare_more", "compare_more_repeat") for line in script(language)[part])
+    found = [piece.strip(" .!।:,") for part in ("notice_repeat", "compare_less_repeat") for line in script(language)[part]
+             for piece in re.split(r"\{\w+\}|</?\w+>|\[\w+\]", line)]
+    return [piece for piece in found if len(piece) > 5 and piece not in kind]
+
+
 def playful(language):
     gentle = " ".join(line for part in GENTLE for line in script(language)[part])
     return [piece for part, lines in script(language).items() if part not in (*GENTLE, "figure", "waiting")
@@ -75,11 +83,22 @@ def test_being_glad_of_less_is_plain_when_last_week_was_hard(language):
 def test_nobody_laughs_or_teases_when_more_was_spent(language, amount, before):
     entries = [entry("samosa", amount, ago=n) for n in range(4)] + [entry("old", before, "fuel", 7)]
     for told in every_story(entries, language):
-        assert "[LAUGH]" not in told and "samosa" not in told
+        assert "[LAUGH]" not in told
+        assert not [piece for piece in teasing(language) if piece in told], told
         assert not any(tag in told for tag in ("<confused>", "<fear>", "<sad>"))
         assert not any(line in told for line in script(language)["compare_tiny"])
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_the_lines_for_a_costlier_week_are_not_jokes(language):
-    assert not [line for line in script(language)["compare_more"] if re.search(r"\[LAUGH\]|<|!", line)]
+    parts = ("compare_more", "compare_more_repeat", "compare_more_top")
+    assert not [line for part in parts for line in script(language)[part] if re.search(r"\[LAUGH\]|<|!", line)]
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_nobody_is_told_to_save_after_a_hard_or_costlier_week(language):
+    proverb = script(language)["closing"][3]
+    rice = [entry("rice", 450, "groceries", n) for n in range(2)]
+    hospital, costlier = entry("bill", 40_000, "health", 7), entry("old", 500, "fuel", 7)
+    assert not any(proverb in told for old in (hospital, costlier) for told in every_story([*rice, old], language))
+    assert any(proverb in told for told in every_story([*rice, entry("old", 1500, "fuel", 7)], language))
