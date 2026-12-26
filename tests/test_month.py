@@ -33,6 +33,11 @@ def spend(client, *expenses):
     client.app.state.store.apply(list_id, actions, f"spend {len(actions)} {actions[0].day}")
 
 
+def one_a_week(month, rupees=1):
+    """One expense in each part of a month, so that it counts as kept throughout."""
+    return [(f"{month}-{day}", rupees) for day in ("02", "10", "17", "24")]
+
+
 def month(client, asked=None):
     reply = client.get("/api/month", params={} if asked is None else {"month": asked})
     assert reply.status_code == 200, reply.text
@@ -58,13 +63,13 @@ def test_equal_categories_go_by_name(client):
 
 
 def test_this_month_is_compared_up_to_the_same_day(client):
-    spend(client, ("2026-11-25", 10), ("2026-11-26", 1000), ("2026-10-31", 1), ("2026-12-02", 3))
-    assert month(client)["previous"] == 10
+    spend(client, *one_a_week("2026-11"), ("2026-11-25", 10), ("2026-11-26", 1000), ("2026-10-31", 1), ("2026-12-02", 3))
+    assert month(client)["previous"] == 14
 
 
 def test_a_finished_month_is_compared_with_the_whole_month_before(client):
-    spend(client, ("2026-10-01", 1), ("2026-10-31", 2), ("2026-11-30", 5))
-    assert month(client, "2026-11")["previous"] == 3
+    spend(client, *one_a_week("2026-10"), ("2026-10-01", 1), ("2026-10-31", 2), ("2026-11-30", 5))
+    assert month(client, "2026-11")["previous"] == 7
 
 
 def test_someone_who_started_part_way_through_last_month_gets_no_comparison(client):
@@ -84,25 +89,52 @@ def test_one_forgotten_expense_of_last_month_brings_no_comparison(client):
 
 @pytest.mark.parametrize("day,compared", [(1, 200), (STARTED_BY, 200), (STARTED_BY + 1, None)])
 def test_the_first_days_of_last_month_are_early_enough(client, day, compared):
-    spend(client, (f"2026-11-{day:02}", 150), ("2026-11-20", 50), ("2026-12-02", 3))
+    spend(client, (f"2026-11-{day:02}", 170), *[(f"2026-11-{later:02}", 10) for later in (9, 15, 22)],
+          ("2026-12-02", 3))
     assert month(client)["previous"] == compared
 
 
 def test_an_older_first_expense_keeps_the_comparison(client):
-    spend(client, ("2026-09-15", 1), ("2026-11-12", 70), ("2026-12-02", 3))
-    assert month(client)["previous"] == 70
+    spend(client, ("2026-09-15", 1), ("2026-11-07", 70), ("2026-11-14", 1), ("2026-11-21", 1), ("2026-11-30", 9))
+    assert month(client)["previous"] == 72
 
 
-def test_nothing_before_is_not_zero(client):
-    spend(client, ("2026-11-26", 1000), ("2026-12-02", 3))
+@pytest.mark.parametrize("before", [
+    [("2026-11-01", 15000)],
+    [("2026-10-01", 15000), ("2026-11-01", 15000)],
+    [("2026-11-01", 15000), *[(f"2026-11-{day}", 200) for day in range(20, 31)]],
+    [("2026-10-05", 90), *[(f"2026-11-{day}", 200) for day in range(20, 31)]]],
+    ids=["only rent", "two rents", "rent and a late start", "an older one and a late start"])
+def test_a_month_that_was_not_kept_throughout_is_not_compared(client, before):
+    spend(client, *before, *one_a_week("2026-12", 500))
     assert month(client)["previous"] is None
 
 
-@pytest.mark.parametrize("now,compared", [("2027-03-31", 6), ("2027-03-28", 6), ("2027-03-27", 2)])
+@pytest.mark.parametrize("missing", range(4))
+def test_a_week_without_expenses_leaves_the_month_uncompared(client, missing):
+    spend(client, ("2026-10-01", 1), *[e for n, e in enumerate(one_a_week("2026-11")) if n != missing])
+    assert month(client)["previous"] is None
+
+
+def test_the_comparison_does_not_wait_for_the_later_weeks(client, monkeypatch):
+    monkeypatch.setattr(app.guard, "arrival", lambda: datetime(2026, 12, 4, tzinfo=INDIA))
+    spend(client, *one_a_week("2026-11", 5))
+    assert month(client)["previous"] == 5
+
+
+def test_nothing_before_is_not_zero(client, monkeypatch):
+    monkeypatch.setattr(app.guard, "arrival", lambda: datetime(2026, 12, 1, tzinfo=INDIA))
+    spend(client, ("2026-10-31", 1), *one_a_week("2026-11"))
+    assert month(client)["previous"] is None
+
+
+@pytest.mark.parametrize("now,compared", [("2027-03-31", 10), ("2027-03-28", 10), ("2027-03-27", 6)])
 def test_a_shorter_month_before(client, monkeypatch, now, compared):
     monkeypatch.setattr(app.guard, "arrival", lambda: datetime.fromisoformat(now).replace(tzinfo=INDIA))
-    spend(client, ("2026-12-01", 1), ("2026-12-02", 1), ("2026-12-03", 1))
+    spend(client, ("2026-12-01", 1), ("2026-12-02", 1), ("2026-12-03", 1), *one_a_week("2026-12"))
     with client.app.state.store._db() as db:
+        for number, (day, _) in enumerate(one_a_week("2027-02"), 4):
+            db.execute(f"UPDATE entries SET day='{day}' WHERE item='thing {number}'")
         db.execute("UPDATE entries SET day='2027-02-27', amount_paise=200 WHERE item='thing 1'")
         db.execute("UPDATE entries SET day='2027-02-28', amount_paise=400 WHERE item='thing 2'")
     assert month(client)["previous"] == compared
@@ -110,7 +142,7 @@ def test_a_shorter_month_before(client, monkeypatch, now, compared):
 
 def test_january_follows_december(client, monkeypatch):
     monkeypatch.setattr(app.guard, "arrival", lambda: datetime(2027, 1, 5, tzinfo=INDIA))
-    spend(client, ("2026-12-03", 8), ("2026-12-06", 9))
+    spend(client, *one_a_week("2026-12"), ("2026-12-03", 7), ("2026-12-06", 9))
     found = month(client)
     assert (found["month"], found["previous"], found["total"], found["entries"]) == ("2027-01", 8, 0, [])
 

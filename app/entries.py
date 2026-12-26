@@ -35,7 +35,7 @@ class Month:
     entries: list[Entry]  # the latest first, no more than asked for
     days: dict[str, int]  # paise
     categories: dict[str, int]
-    before: int | None  # None when nothing was spent in the range compared with
+    before: dict[str, int]  # paise by day, in the range compared with
     earliest: date | None  # of the whole list
 
 
@@ -49,8 +49,8 @@ UNION ALL SELECT 'day', 0, 0, '', CAST(SUM(amount_paise) AS BIGINT), '', CAST(da
   FROM chosen GROUP BY day
 UNION ALL SELECT 'category', 0, 0, '', CAST(SUM(amount_paise) AS BIGINT), category, '', 0, 0, 0
   FROM chosen GROUP BY category
-UNION ALL SELECT 'before', 0, 0, '', CAST(SUM(amount_paise) AS BIGINT), '', '', 0, 0, 0
-  FROM entries WHERE list_id=? AND day BETWEEN ? AND ?
+UNION ALL SELECT 'before', 0, 0, '', CAST(SUM(amount_paise) AS BIGINT), '', CAST(day AS TEXT), 0, 0, 0
+  FROM entries WHERE list_id=? AND day BETWEEN ? AND ? GROUP BY day
 UNION ALL SELECT 'earliest', 0, 0, '', 0, '', CAST(MIN(day) AS TEXT), 0, 0, 0
   FROM entries WHERE list_id=?
 """
@@ -120,7 +120,7 @@ class Entries(Database):
         return [_entry(r) for r in rows]
 
     def month(self, list_id: int, days: tuple[date, date], before: tuple[date, date], limit: int) -> Month:
-        """Entries and sums for the days, and the sum for the days they are compared with."""
+        """Entries and sums for the days, and a sum for each day of the range they are compared with."""
         start, end, before_start, before_end = (day.isoformat() for day in (*days, *before))
         with self._db() as db:
             rows = db.execute(_MONTH, (list_id, start, end, limit, list_id, before_start, before_end,
@@ -130,10 +130,11 @@ class Entries(Database):
             data = dict(row)
             parts.setdefault(data.pop("part"), []).append(data)
         entries = sorted(map(_entry, parts.get("entry", [])), key=lambda e: (e.day, e.id), reverse=True)
-        [compared], [oldest] = parts["before"], parts["earliest"]
-        return Month(entries, {r["day"]: r["amount_paise"] for r in parts.get("day", [])},
+        by_day, before_by_day = ({r["day"]: r["amount_paise"] for r in parts.get(part, [])} for part in ("day", "before"))
+        [oldest] = parts["earliest"]
+        return Month(entries, by_day,
                      {r["category"]: r["amount_paise"] for r in parts.get("category", [])},
-                     compared["amount_paise"], oldest["day"] and date.fromisoformat(oldest["day"]))
+                     before_by_day, oldest["day"] and date.fromisoformat(oldest["day"]))
 
     def customs(self, list_id: int) -> list[str]:
         with self._db() as db:

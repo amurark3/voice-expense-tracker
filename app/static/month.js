@@ -100,7 +100,8 @@ export function createMonth({ openForm, openEntry, onNoVisitor, today, serverDay
   }
 
   function openMonth(month = thisMonth(), day = null) {
-    if (!open) window.history.pushState({ month }, '');
+    // After a reload the step of the open month is still there, and a second one would need a second Back.
+    if (!open) window.history[isMonth(window.history.state?.month) ? 'replaceState' : 'pushState']({ month }, '');
     show(month, day);
   }
 

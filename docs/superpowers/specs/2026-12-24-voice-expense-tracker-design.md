@@ -154,7 +154,7 @@ The model only proposes actions. Code decides what is saved. Invalid model outpu
 ## Month view
 
 - "See my month" on the red cover opens one month: its total, spending per day, the split between categories and the entries. The page's Back and the phone's Back close it. The mic stays, so speaking works there too.
-- The total is compared with the month before, up to the same day; a finished month with the whole month before it. With nothing to compare, nothing is said. The same holds when the person's first expense is later than the 3rd of the month compared with, because that month is then only a part.
+- The total is compared with the month before, up to the same day; a finished month with the whole month before it. With nothing to compare, nothing is said. The same holds when the month compared with was not kept throughout: the person's first expense came after its 3rd, or one of its four parts (days 1 to 7, 8 to 14, 15 to 21, and the rest) has none.
 - **Days** are thread columns in one colour. Every day that has come has a stitch on the baseline, days to come have none. Tapping a day, sliding along the columns, the arrow keys or the arrows beside the date choose one. Its entries and "Add on this day" open right below.
 - **Categories** are bars in one hue, largest first, each with its amount and percent, six at first. Tapping one shows only its entries. No pie: 24 long names in 11 languages cannot be read there.
 - At most 500 entries are listed, and the page says when some are left out. Totals always count everything.

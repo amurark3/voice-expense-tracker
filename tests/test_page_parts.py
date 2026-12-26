@@ -81,3 +81,24 @@ def test_a_mouse_without_a_pressed_button_chooses_no_days(tmp_path, buttons, cho
       on.pointermove({{ clientX: 145, pointerId: 1, buttons: {buttons} }});
       report(chosen);
     """) == chosen
+
+
+MONTH_AROUND = {
+    "api.js": "export const getMonth = () => new Promise(() => {}); export const getWeek = getMonth;",
+    "dom.js": "export const byId = () => ({ addEventListener() {}, focus() {} });",
+    "format.js": FORMAT, "i18n.js": WORDS, "sums.js": "export const beyondList = null, shiftMonth = null;",
+    "monthpage.js": """export const createMonthPage = () => ({
+      draw() {}, drawWaiting() {}, setBusy() {}, setNote() {} });""",
+}
+
+
+@pytest.mark.parametrize("state,step", [("null", "pushState"), ("{ month: '2026-12' }", "replaceState")])
+def test_one_back_closes_the_month_also_after_a_reload(tmp_path, state, step):
+    """state is what the phone kept from before the page was loaded."""
+    assert run(tmp_path, "month.js", MONTH_AROUND, f"""
+      const steps = [];
+      globalThis.window = {{ addEventListener() {{}}, scrollTo() {{}}, scrollY: 0, history: {{ state: {state},
+        pushState: () => steps.push('pushState'), replaceState: () => steps.push('replaceState') }} }};
+      part.createMonth({{ serverDay: () => '2026-12-25' }}).open();
+      report(steps);
+    """) == [step]
