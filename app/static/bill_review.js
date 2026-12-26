@@ -1,5 +1,5 @@
 import { byId, el } from './dom.js';
-import { readAmount, rupees } from './format.js';
+import { CATEGORIES, categoryName, readAmount, rupees } from './format.js';
 import { fill, t } from './i18n.js';
 
 const at = name => byId('bill-' + name);
@@ -29,27 +29,52 @@ function sharing() {
     el('div', { id: 'bill-part', hidden: true }, price('share', t('bill_mine'), null, false)));
 }
 
-function items(rows) {
-  if (!rows.length) return null;
-  return el('section', { class: 'bill-items' }, el('h3', {}, t('bill_items')),
-    ...rows.map((item, i) => el('div', { class: 'pair' },
-      field('name-' + i, t('field_item') + ' ' + (i + 1), item.name, item.check),
-      price('amount-' + i, t('field_amount'), item.amount, item.check))));
+function category(draft, check) {
+  const options = new Set([...(draft.customs ?? []), ...CATEGORIES, draft.category]);
+  const select = el('select', { id: 'bill-category', 'aria-describedby': check && 'bill-check' },
+    ...Array.from(options, value => el('option', { value }, categoryName(value))));
+  select.value = draft.category;
+  return el('label', { class: check && 'bill-uncertain' }, t('field_category'), el('div', { class: 'select' }, select));
+}
+
+function differs(draft, rows, total) {
+  if (!total || draft.incomplete || !rows.length || rows.includes(null)) return false;
+  const difference = total - rows.reduce((a, b) => a + b, 0);
+  return Math.abs(difference) > 100 && Math.abs(difference - (draft.extras ?? 0)) > 100;
+}
+
+function items(draft) {
+  const count = draft.items.length;
+  if (!count) return null;
+  const details = el('details', { id: 'bill-details', class: 'bill-items' },
+    el('summary', {}, fill(count === 1 ? 'bill_item' : 'bill_items', { count })),
+    el('div', { class: 'pair' },
+      el('span', { id: 'bill-name-heading' }, t('field_item')),
+      el('span', { id: 'bill-amount-heading' }, t('field_amount'))),
+    ...draft.items.map((item, i) => el('div', { class: 'pair' },
+      field('name-' + i, null, item.name, item.check,
+        { 'aria-labelledby': 'bill-name-heading', 'aria-describedby': null }),
+      field('amount-' + i, null, money(item.amount), item.check, { inputmode: 'decimal', maxlength: 14,
+        'aria-labelledby': 'bill-amount-heading bill-name-' + i, 'aria-describedby': null }))));
+  details.open = differs(draft, draft.items.map(item => item.amount), draft.total);
+  return details;
 }
 
 export function review(draft) {
   const uncertain = name => draft.check.includes(name);
-  const check = draft.check.length || draft.items.some(item => item.check);
+  const check = draft.check.length;
   const form = el('form', { id: 'bill-form', novalidate: true },
     check ? el('p', { id: 'bill-check', class: 'bill-note' }, t('bill_check')) : null,
     field('shop', t('bill_shop'), draft.shop, uncertain('shop')),
     el('div', { class: 'pair' },
       field('date', t('field_date'), draft.date, uncertain('date'), { type: 'date', max: draft.today }),
       price('total', t('bill_total'), draft.total, uncertain('total'))),
-    items(draft.items), sharing(),
+    draft.has_extras ? el('p', { class: 'bill-extras' }, fill('bill_extras', { amount: rupees(draft.extras / 100) })) : null,
+    category(draft, uncertain('category')), sharing(),
     el('p', { id: 'bill-warning', role: 'status', class: 'bill-note', tabindex: -1 }),
     el('p', { id: 'bill-error', role: 'alert', class: 'form-error' }),
-    el('button', { id: 'bill-save', class: 'button primary wide', type: 'submit' }));
+    el('button', { id: 'bill-save', class: 'button primary wide', type: 'submit' }),
+    items(draft));
   at('review').replaceChildren(form);
   return form;
 }
@@ -62,8 +87,9 @@ function portion(total, mode) {
     ? Math.floor((total + Math.floor(people / 2)) / people) : null;
 }
 
-export function warning(duplicate, mismatch) {
-  at('warning').textContent = [duplicate && t('bill_duplicate'), mismatch && t('bill_mismatch')].filter(Boolean).join(' ');
+export function warning(duplicate, mismatch, tapped = false) {
+  at('warning').textContent = [duplicate && t('bill_duplicate'), mismatch && t('bill_mismatch'),
+    tapped && mismatch && t('bill_confirm')].filter(Boolean).join(' ');
 }
 
 export function values(draft) {
@@ -73,7 +99,7 @@ export function values(draft) {
   const total = paise('total');
   const share = portion(total, mode);
   const rows = draft.items.map((_, index) => paise('amount-' + index));
-  const mismatch = rows.length && (rows.includes(null) || rows.reduce((a, b) => a + b, 0) !== total);
+  const mismatch = differs(draft, rows, total);
   at('count').hidden = mode !== 'equal';
   at('part').hidden = mode !== 'mine';
   at('save').textContent = share ? fill('bill_save', { amount: rupees(share / 100) }) : t('save');
@@ -81,7 +107,9 @@ export function values(draft) {
   const wrong = !shop ? 'shop' : !date || date > draft.today ? 'date' : !total ? 'total'
     : !share ? (mode === 'mine' ? 'share' : 'people') : null;
   return { wrong, fields: {
-    shop, date, total, mode, items: rows,
+    shop, date, total, mode, items: rows, extras: draft.extras, incomplete: draft.incomplete,
+    suggested: draft.suggested,
+    category: at('category').value === draft.category ? undefined : at('category').value,
     people: mode === 'equal' ? readAmount(at('people').value) : null,
     share: mode === 'mine' ? share : null,
   } };

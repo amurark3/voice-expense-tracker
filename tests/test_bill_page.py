@@ -20,6 +20,9 @@ def test_bill_control_is_in_the_book_and_every_language_has_the_same_words():
         assert set(list(labels)[-len(keys):]) == keys
         assert all(labels[k].strip() for k in keys)
         assert "{amount}" in labels["bill_save"]
+        assert "{count}" in labels["bill_items"] and "{count}" in labels["bill_item"]
+        assert "{amount}" in labels["bill_extras"] and labels["bill_still"]
+        assert "?" not in labels["bill_mismatch"] and labels["bill_confirm"].endswith("?")
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node is not installed")

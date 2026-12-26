@@ -30,7 +30,7 @@ async function record(form, state, fields, onDone) {
       if (at('form') === form) close();
       onDone(result);
     } else if (at('form') === form) {
-      warning(result.duplicate, result.mismatch);
+      warning(result.duplicate, result.mismatch, true);
       state.confirmed = true;
       at('save').textContent = t('bill_anyway');
       form.inert = false;

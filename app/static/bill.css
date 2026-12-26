@@ -23,10 +23,12 @@
 .bill-progress { display: flex; align-items: center; gap: var(--s2); }
 #bill-ring { display: inline-flex; color: var(--accent-text); }
 #bill-form label { min-width: 0; }
-#bill-form input, #bill-mode { margin-top: var(--s1); }
+#bill-form input, #bill-form select { margin-top: var(--s1); }
 #bill-form .pair { gap: var(--s2); }
 .bill-items, .bill-share { margin-top: var(--s4); padding-top: var(--s3); border-top: 1px dashed var(--fold); }
-.bill-items h3 { font-size: var(--text-m); }
+.bill-items summary { cursor: pointer; padding-block: var(--s2); font-weight: 600; }
+.bill-items .pair, .bill-extras { font-size: var(--text-s); color: var(--ink-soft); }
+#bill-form .bill-items label { margin-top: 0; }
 .bill-share > label { margin-top: 0; color: var(--ink); font-size: var(--text-m); font-weight: 600; }
 .bill-note:not(:empty) {
   margin-top: var(--s3);
@@ -36,7 +38,7 @@
   color: var(--on-haldi);
   font-size: var(--text-s);
 }
-#bill-form .bill-uncertain input { background: var(--haldi-tint); border: 2px solid var(--haldi); }
+#bill-form .bill-uncertain :is(input, select) { background: var(--haldi-tint); border: 2px solid var(--haldi); }
 #bill-error:empty { display: none; }
 #bill-sheet #bill-cancel { margin-top: var(--s2); border-color: transparent; color: var(--ink-soft); }
 @media (max-width: 24rem) {

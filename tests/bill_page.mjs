@@ -29,10 +29,11 @@ globalThis.document = {
   createElement: tag => new Node(tag), querySelectorAll: () => [],
 };
 byId('icon-ring').content = { firstElementChild: { cloneNode: () => new Node('ring') } };
-useWords('en-IN', { bill_save: 'Save {amount}' });
+useWords('en-IN', { bill_save: 'Save {amount}', bill_items: '{count} items', bill_item: '{count} item',
+  bill_extras: 'Adjustments {amount}', cat_fuel: 'Fuel' });
 const draft = {
   today: '2026-12-26', shop: '<img onerror=x>', date: '2026-12-26', total: 120000, check: ['date'],
-  items: [{ name: 'Tea', amount: 120000, check: true }],
+  category: 'fuel', suggested: 'fuel', items: [{ name: 'Tea', amount: 120000, check: true }],
 };
 let saved, manual = 0, failure, pending, cancelled = 0, polls = 0;
 const writes = [];
@@ -76,6 +77,11 @@ await new Promise(resolve => setTimeout(resolve, 3400));
 assert.equal(at('shop').value, draft.shop);
 assert.equal(at('date')['aria-describedby'], 'bill-check');
 assert.equal(at('save').textContent, 'Save ₹1,200');
+assert.equal(at('category').tag, 'select');
+assert.equal(at('category').value, 'fuel');
+assert.ok(at('category').children.some(option => option.children[0] === 'Fuel'));
+assert.equal(at('details').children[0].children[0], '1 item');
+assert.ok(!at('details').open);
 assert.equal(writes.length, 0);
 edit('mode', 'equal');
 edit('people', '४');
@@ -90,10 +96,18 @@ await submit();
 assert.equal(writes.length, 0);
 edit('date', '2026-12-25');
 edit('shop', 'Asha');
+edit('category', 'groceries');
+edit('amount-0', '1199');
+assert.equal(at('warning').textContent, '');
+edit('amount-0', '');
+assert.equal(at('warning').textContent, '');
 edit('amount-0', '300');
+assert.equal(at('warning').textContent, 'bill_mismatch');
 await submit();
 assert.match(at('warning').textContent, /bill_duplicate/);
 assert.match(at('warning').textContent, /bill_mismatch/);
+assert.match(at('warning').textContent, /bill_confirm/);
+assert.equal(writes[0].category, 'groceries');
 assert.ok(!saved);
 await submit();
 assert.ok(at('sheet').open);
@@ -124,6 +138,28 @@ await pick();
 assert.equal(at('status').textContent, 'bill_unpaid');
 assert.ok(at('manual').hidden);
 assert.equal(at('review').children.length, 0);
+
+const { review, values } = await import('./bill_review.js');
+const five = { ...draft, total: 52500, check: [], extras: 2500, has_extras: true,
+  items: [15238, 20000, 7619, 2381, 4762].map(amount => ({ name: 'Food', amount, check: true })) };
+const descendants = node => [node, ...(node.children ?? []).flatMap(descendants)];
+const tree = descendants(review(five));
+assert.ok(tree.indexOf(at('save')) < tree.indexOf(at('details')));
+assert.equal(at('details').tag, 'details');
+assert.equal(at('details').children[0].children[0], '5 items');
+assert.ok(!tree.includes(at('check')));
+assert.equal(tree.filter(x => x === 'field_item').length, 1);
+assert.ok(at('name-2')['aria-label'] || at('name-2')['aria-labelledby']);
+assert.ok(!at('name-2')['aria-describedby']);
+assert.ok(tree.includes('Adjustments ₹25'));
+assert.equal(values(five).fields.extras, 2500);
+assert.equal(values(five).fields.category, undefined);
+assert.equal(at('warning').textContent, '');
+assert.ok(!at('details').open);
+review({ ...five, total: 53000 });
+assert.ok(at('details').open);
+review({ ...five, total: 53000, incomplete: true });
+assert.ok(!at('details').open);
 
 const { readBill } = await import('./bill_api.js');
 const large = { size: 3 * 1024 * 1024, type: 'image/jpeg' };
