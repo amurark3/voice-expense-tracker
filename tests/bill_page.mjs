@@ -140,10 +140,12 @@ assert.ok(at('manual').hidden);
 assert.equal(at('review').children.length, 0);
 
 const { review, values } = await import('./bill_review.js');
-const five = { ...draft, total: 52500, check: [], extras: 2500, has_extras: true,
+const five = { ...draft, customs: ['School rides'], total: 52500, check: [], extras: 2500, has_extras: true,
   items: [15238, 20000, 7619, 2381, 4762].map(amount => ({ name: 'Food', amount, check: true })) };
 const descendants = node => [node, ...(node.children ?? []).flatMap(descendants)];
 const tree = descendants(review(five));
+assert.ok(globalThis.askedForNames);
+assert.equal(at('category').children[0]['data-name'], 'School rides');
 assert.ok(tree.indexOf(at('save')) < tree.indexOf(at('details')));
 assert.equal(at('details').tag, 'details');
 assert.equal(at('details').children[0].children[0], '5 items');

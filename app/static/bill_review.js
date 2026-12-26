@@ -1,6 +1,8 @@
 import { byId, el } from './dom.js';
-import { CATEGORIES, categoryName, readAmount, rupees } from './format.js';
+import { CATEGORIES, readAmount, rupees } from './format.js';
 import { fill, t } from './i18n.js';
+import { categoryNode } from './labels.js';
+import { askForNames } from './names.js';
 
 const at = name => byId('bill-' + name);
 const money = amount => amount ? String(amount / 100) : '';
@@ -32,7 +34,7 @@ function sharing() {
 function category(draft, check) {
   const options = new Set([...(draft.customs ?? []), ...CATEGORIES, draft.category]);
   const select = el('select', { id: 'bill-category', 'aria-describedby': check && 'bill-check' },
-    ...Array.from(options, value => el('option', { value }, categoryName(value))));
+    ...Array.from(options, value => categoryNode('option', value, { value })));
   select.value = draft.category;
   return el('label', { class: check && 'bill-uncertain' }, t('field_category'), el('div', { class: 'select' }, select));
 }
@@ -76,6 +78,7 @@ export function review(draft) {
     el('button', { id: 'bill-save', class: 'button primary wide', type: 'submit' }),
     items(draft));
   at('review').replaceChildren(form);
+  if (draft.customs?.length) askForNames();
   return form;
 }
 

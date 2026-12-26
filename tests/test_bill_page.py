@@ -27,10 +27,14 @@ def test_bill_control_is_in_the_book_and_every_language_has_the_same_words():
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node is not installed")
 def test_bill_sheet_with_fake_browser_and_server(tmp_path):
-    for name in ("bill.js", "bill_api.js", "bill_review.js", "dom.js", "format.js", "i18n.js", "languages.js"):
+    for name in ("bill.js", "bill_api.js", "bill_review.js", "dom.js", "format.js", "i18n.js",
+                 "labels.js", "languages.js"):
         shutil.copy(STATIC / name, tmp_path / name)
     (tmp_path / "package.json").write_text(json.dumps({"type": "module"}))
-    (tmp_path / "names.js").write_text("export const shownName = String;")
+    (tmp_path / "names.js").write_text("""
+        export const shownName = String, shownBeside = String;
+        export const askForNames = () => { globalThis.askedForNames = true; };
+    """)
     (tmp_path / "loader.js").write_text("export const during = (node, work) => work;")
     (tmp_path / "sheets.js").write_text("""
         import { byId } from './dom.js';
