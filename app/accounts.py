@@ -7,6 +7,7 @@ import secrets
 from typing import NamedTuple
 
 from app.database import Database, Gone
+from app.goals import move_goal
 from app.rules import today_india
 
 
@@ -38,7 +39,7 @@ def _link(db, account: str, list_id: int) -> None:
 
 
 def _delete_list(db, list_id: int) -> None:
-    for table in ("entries", "batches", "talks", "results", "spoken", "shown_names"):
+    for table in ("entries", "batches", "talks", "results", "spoken", "shown_names", "goals"):
         db.execute(f"DELETE FROM {table} WHERE list_id=?", (list_id,))
     db.execute("DELETE FROM lists WHERE id=?", (list_id,))
 
@@ -94,7 +95,7 @@ class Accounts(Database):
         """Batch numbers rise across all lists, so the latest choice of a category still wins."""
         self._lock_lists(db, source, target)
         moved = db.execute("UPDATE entries SET list_id=? WHERE list_id=?", (target, source)).rowcount
-        if moved:
+        if move_goal(db, source, target) or moved:
             self._entries_changed(db, target)
         db.execute("INSERT INTO shown_names (list_id, name, language, shown, tries, tried, by_user)"
                    " SELECT ?, name, language, shown, tries, tried, by_user FROM shown_names WHERE list_id=?"
