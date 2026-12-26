@@ -7,11 +7,13 @@ import { CATEGORIES, indiaDay } from './format.js';
 import { language, loadWords, t, useWords } from './i18n.js';
 import { LANGUAGES } from './languages.js';
 import { recall, remember } from './memory.js';
+import { drawLesson } from './lessons.js';
 import { drawMic, setMic } from './mic.js';
 import { createMonth } from './month.js';
+import { learnNames, onNames } from './names.js';
 import { drawLanguages, lockLanguages } from './picker.js';
 import { closeSheet, openHelp, openSheet, setUpSheets } from './sheets.js';
-import { currentSlip, drawActions, drawSlip, setSlip, setToday } from './slip.js';
+import { currentSlip, drawActions, drawSlip, refitSlip, setSlip, setToday } from './slip.js';
 import { closeAction, copyAction, retryAction } from './slips.js';
 import { createTalk } from './talk.js';
 import { drawWaiting, drawWeek, focusEntry } from './week.js';
@@ -68,6 +70,7 @@ function draw() {
 
 function keep(latest) {
   week = latest;
+  learnNames(week.names);
   serverDay = week.today;
   setToday(serverDay);
 }
@@ -213,6 +216,7 @@ function returned() {
 }
 
 function connect() {
+  onNames(() => { drawLesson(); refitSlip(); });
   setUpSheets({ onSentence: talk.sendTyped });
   byId('mic').addEventListener('click', talk.tapMic);
   byId('drop').addEventListener('click', talk.drop);

@@ -1,7 +1,9 @@
 // The slip above the mic: what was heard, exactly what changed, and what can be done about it.
 import { button, byId, el, icon } from './dom.js';
-import { categoryName, dayName, rupees } from './format.js';
+import { dayName, rupees } from './format.js';
 import { t } from './i18n.js';
+import { categoryNode, nameNode } from './labels.js';
+import { askForNames } from './names.js';
 import { soundComing } from './sound.js';
 
 /*
@@ -17,23 +19,23 @@ export const currentSlip = () => shown;
 const was = (...children) => el('del', {}, ...children);
 const now = (...children) => el('ins', {}, ...children);
 
-function fromTo(before, after, className) {
-  return [was(el('span', { class: className }, before)), icon('arrow'), now(el('span', { class: className }, after))];
-}
+const words = (text, className) => el('span', { class: className }, text);
+
+const fromTo = (before, after) => [was(before), icon('arrow'), now(after)];
 
 function changedLines({ before, after }) {
   const lines = [];
   if (before.amount !== after.amount) {
-    lines.push([el('bdi', {}, after.item), ...fromTo(rupees(before.amount), rupees(after.amount), 'money')]);
+    lines.push([nameNode('bdi', after.item), ...fromTo(words(rupees(before.amount), 'money'), words(rupees(after.amount), 'money'))]);
   }
-  if (before.item !== after.item) lines.push(fromTo(before.item, after.item));
+  if (before.item !== after.item) lines.push(fromTo(nameNode('span', before.item), nameNode('span', after.item)));
   if (before.category !== after.category) {
-    lines.push([before.amount === after.amount ? el('bdi', {}, after.item) : null,
-      ...fromTo(categoryName(before.category), categoryName(after.category))]);
+    lines.push([before.amount === after.amount ? nameNode('bdi', after.item) : null,
+      ...fromTo(categoryNode('span', before.category), categoryNode('span', after.category))]);
   }
   if (before.date !== after.date) {
-    lines.push([before.amount === after.amount ? el('bdi', {}, after.item) : null,
-      ...fromTo(dayName(before.date, today), dayName(after.date, today))]);
+    lines.push([before.amount === after.amount ? nameNode('bdi', after.item) : null,
+      ...fromTo(words(dayName(before.date, today)), words(dayName(after.date, today)))]);
   }
   return lines;
 }
@@ -41,7 +43,7 @@ function changedLines({ before, after }) {
 function wholeLine({ before, after }) {
   const entry = after ?? before;
   const amount = el('span', { class: 'money' }, rupees(entry.amount));
-  return [[el('bdi', {}, entry.item), after ? amount : was(amount)]];
+  return [[nameNode('bdi', entry.item), after ? amount : was(amount)]];
 }
 
 function change(one) {
@@ -49,15 +51,15 @@ function change(one) {
   const both = one.before && one.after;
   const word = both ? 'change_changed' : one.after ? 'change_added' : 'change_deleted';
   const when = both || entry.date === today ? null : dayName(entry.date, today);
-  const head = [t(word), both ? null : categoryName(entry.category), when].filter(Boolean);
-  const words = [
-    el('span', { class: 'change-head' }, ...head.map((part) => el('span', {}, part))),
+  const head = [words(t(word)), both ? null : categoryNode('span', entry.category), when && words(when)];
+  const parts = [
+    el('span', { class: 'change-head' }, ...head),
     ...(both ? changedLines(one) : wholeLine(one)).map((line) => el('span', { class: 'change-what' }, ...line)),
   ];
-  if (!one.after) return el('li', { class: 'change' }, ...words);
+  if (!one.after) return el('li', { class: 'change' }, ...parts);
   // What was saved is one tap from being put right.
   const open = el('button', { type: 'button', class: 'change', 'aria-haspopup': 'dialog' },
-    el('span', {}, ...words), icon('edit'));
+    el('span', {}, ...parts), icon('edit'));
   open.addEventListener('click', () => shown.onEdit(one.after));
   return el('li', {}, open);
 }
@@ -123,6 +125,14 @@ export function drawSlip() {
   drawWords();
   showWhole();
   drawActions();
+  countBelow();
+  askForNames();
+}
+
+/** After names in it have changed, and with them perhaps the number of lines. */
+export function refitSlip() {
+  byId('slip-words').querySelector('.changes')?.style.removeProperty('max-height');
+  showWhole();
   countBelow();
 }
 

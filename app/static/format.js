@@ -1,5 +1,6 @@
 // Amounts, dates and categories, the way people here write them.
 import { fill, t } from './i18n.js';
+import { shownName } from './names.js';
 
 export const CATEGORIES = [
   'chai_snacks', 'eating_out', 'groceries', 'vegetables_fruit', 'milk_dairy', 'local_travel', 'fuel', 'trips',
@@ -27,7 +28,10 @@ export function readAmount(text) {
   return amount > 0 && amount <= MAX_RUPEES ? amount : null;
 }
 
-export const categoryName = (key) => (CATEGORIES.includes(key) ? t(`cat_${key}`) : key);
+/** The name of a category the user made up, or null for one of the app's own. */
+export const customName = (key) => (CATEGORIES.includes(key) ? null : key);
+
+export const categoryName = (key) => (customName(key) === null ? t(`cat_${key}`) : shownName(key));
 
 /** The calendar day in India at a moment, as the server counts it. */
 export const indiaDay = (moment) => new Date(moment).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });

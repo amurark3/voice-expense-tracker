@@ -11,7 +11,9 @@ pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="Node is not in
 
 DOM = "export const el = () => ({ style: { setProperty() {} } });"
 WORDS = "export const t = (key) => key; export const fill = (key) => key;"
-FORMAT = "export const categoryName = String, dayName = String, rupees = String;"
+FORMAT = "export const dayName = String, rupees = String;"
+LABELS = "export const categoryNode = () => ({}), nameNode = categoryNode;"
+NAMES = "export const shownName = String, askForNames = () => {}, learnNames = askForNames;"
 SOUND_AROUND = {
     "player.js": """export const createPlayer = () => ({
       unlock() {}, stop() {}, play: async (sound) => { globalThis.played = sound; } });""",
@@ -65,7 +67,8 @@ def test_waiting_words_never_pass_to_another_sound(tmp_path):
 @pytest.mark.parametrize("buttons,chosen", [(1, ["2026-12-15"]), (0, [])])
 def test_a_mouse_without_a_pressed_button_chooses_no_days(tmp_path, buttons, chosen):
     """buttons is what the mouse holds when it comes back after a press that began on the chart."""
-    around = {"dom.js": DOM, "i18n.js": WORDS, "format.js": FORMAT, "sums.js": "export const marks = () => [];"}
+    around = {"dom.js": DOM, "i18n.js": WORDS, "format.js": FORMAT, "labels.js": LABELS,
+              "sums.js": "export const marks = () => [];"}
     assert run(tmp_path, "chart.js", around, f"""
       const on = {{}};
       const place = {{
@@ -86,7 +89,7 @@ def test_a_mouse_without_a_pressed_button_chooses_no_days(tmp_path, buttons, cho
 MONTH_AROUND = {
     "api.js": "export const getMonth = () => new Promise(() => {}); export const getWeek = getMonth;",
     "dom.js": "export const byId = () => ({ addEventListener() {}, focus() {} });",
-    "format.js": FORMAT, "i18n.js": WORDS, "sums.js": "export const beyondList = null, shiftMonth = null;",
+    "format.js": FORMAT, "names.js": NAMES, "i18n.js": WORDS, "sums.js": "export const beyondList = null, shiftMonth = null;",
     "monthpage.js": """export const createMonthPage = () => ({
       draw() {}, drawWaiting() {}, setBusy() {}, setNote() {} });""",
 }
@@ -111,8 +114,8 @@ ENTRY_AROUND = {
       export const byId = (id) => (fields[id] ??= { value: '', on: {}, setAttribute() {}, focus() {}, replaceChildren() {},
         addEventListener(name, job) { this.on[name] = job; } });
       export const el = () => ({}), newId = () => 'id';""",
-    "format.js": "export const CATEGORIES = [], categoryName = String, readAmount = (text) => Number(text) || null;",
-    "i18n.js": WORDS, "sheets.js": "export const closeSheet = () => {}, openSheet = () => {};",
+    "format.js": "export const CATEGORIES = [], readAmount = (text) => Number(text) || null;",
+    "labels.js": LABELS, "names.js": NAMES, "i18n.js": WORDS, "sheets.js": "export const closeSheet = () => {}, openSheet = () => {};",
 }
 
 

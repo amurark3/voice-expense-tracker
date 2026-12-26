@@ -1,8 +1,10 @@
 // The cover (this week) and the pages (every entry of the last two weeks).
 import { byId, el } from './dom.js';
-import { categoryName, dayName, rupees } from './format.js';
+import { dayName, rupees } from './format.js';
 import { t } from './i18n.js';
+import { categoryNode, nameNode } from './labels.js';
 import { teachFrom } from './lessons.js';
+import { askForNames } from './names.js';
 
 const TOP = 3;
 export const LONG_AMOUNT = 9; // characters that need the wider amount column
@@ -27,7 +29,7 @@ function drawCover(week) {
   total.style.setProperty('--digits', total.textContent.length);
   const top = week.categories.slice(0, TOP);
   byId('categories').replaceChildren(...top.map(({ category, amount }) => el('li', {},
-    el('span', {}, categoryName(category)), share(amount / top[0].amount),
+    categoryNode('span', category), share(amount / top[0].amount),
     el('span', { class: 'amount' }, rupees(amount)))));
   byId('hear').hidden = week.categories.length === 0;
 }
@@ -51,7 +53,7 @@ export function row(entry, onOpen) {
     'aria-haspopup': 'dialog',
   },
   el('span', { class: 'entry-words' },
-    el('span', { class: 'item' }, entry.item), el('span', { class: 'category' }, categoryName(entry.category))),
+    nameNode('span', entry.item, { class: 'item' }), categoryNode('span', entry.category, { class: 'category' })),
   el('span', { class: 'amount' }, rupees(entry.amount)));
   node.addEventListener('click', () => onOpen(entry));
   return el('li', {}, node);
@@ -85,6 +87,7 @@ export function drawWeek(week, onOpen) {
   if (focused) focusEntry(focused);
   teachFrom(week.entries, week.today);
   revealTouched();
+  askForNames();
 }
 
 /** Until the list has arrived. */

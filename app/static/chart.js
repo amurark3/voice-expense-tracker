@@ -1,7 +1,8 @@
 // The two charts of the month: a column for every day, and a bar for every category.
 import { el } from './dom.js';
-import { categoryName, dayName, rupees } from './format.js';
+import { dayName, rupees } from './format.js';
 import { fill, t } from './i18n.js';
+import { categoryNode } from './labels.js';
 import { marks } from './sums.js';
 
 const SCRUB = 8; // px sideways before a finger is choosing days rather than tapping
@@ -95,7 +96,7 @@ export function categoryBar(share, chosen, onChoose) {
     type: 'button', class: 'split-row', 'data-key': `category ${share.category}`,
     'aria-pressed': String(share.category === chosen),
   },
-  el('span', { class: 'split-name' }, categoryName(share.category)),
+  categoryNode('span', share.category, { class: 'split-name' }),
   el('span', { class: 'amount' }, rupees(share.amount)),
   el('span', { class: 'split-percent' }, share.percent), bar);
   row.addEventListener('click', () => onChoose(share.category === chosen ? null : share.category));

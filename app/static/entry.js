@@ -2,8 +2,10 @@
 import { addEntry, deleteEntry, editEntry } from './api.js';
 import { createDayChoices } from './daychoice.js';
 import { byId, el, newId } from './dom.js';
-import { CATEGORIES, categoryName, readAmount } from './format.js';
+import { CATEGORIES, readAmount } from './format.js';
 import { t } from './i18n.js';
+import { categoryNode } from './labels.js';
+import { askForNames, shownName } from './names.js';
 import { closeSheet, openSheet } from './sheets.js';
 
 const NEW = 'new category';
@@ -12,16 +14,17 @@ const field = (name) => byId(`entry-${name}`);
 /** onDone(result, id) after a save; onFailed(code) for failures the sheet cannot explain by itself. */
 export function createEntrySheet({ onDone, onFailed }) {
   let entry = null; // null while adding
+  let shownItem = ''; // the entry's name in the language of the page, as it was filled in
   let busy = false;
   let last = { sent: null, id: null };
   const drawDayChoices = createDayChoices(field('date'), field('days'));
 
   function fillCategories(customs, chosen) {
-    const option = (value, label) => el('option', { value }, label);
+    const option = (key) => categoryNode('option', key, { value: key });
     field('category').replaceChildren(
-      ...[...customs, ...CATEGORIES.filter((key) => key !== 'other')].map((key) => option(key, categoryName(key))),
+      ...[...customs, ...CATEGORIES.filter((key) => key !== 'other')].map(option),
       // Left alone while adding, "other" is not sent, and the server uses what it has learned.
-      option('other', categoryName('other')), option(NEW, `+ ${t('new_category')}`));
+      option('other'), el('option', { value: NEW }, `+ ${t('new_category')}`));
     field('category').value = chosen;
   }
 
@@ -30,7 +33,8 @@ export function createEntrySheet({ onDone, onFailed }) {
     entry = one;
     last = { sent: null, id: null };
     field('title').textContent = t(entry ? 'edit_title' : 'add_title');
-    field('item').value = entry?.item ?? '';
+    shownItem = entry ? shownName(entry.item) : '';
+    field('item').value = shownItem;
     field('amount').value = entry ? String(entry.amount) : '';
     field('date').value = entry?.date ?? day;
     field('date').max = week.today;
@@ -41,6 +45,7 @@ export function createEntrySheet({ onDone, onFailed }) {
     fillCategories(week.customs, entry?.category ?? 'other');
     complain(null);
     openSheet('entry-sheet');
+    askForNames();
   }
 
   function complain(code, ...wrong) {
@@ -66,9 +71,10 @@ export function createEntrySheet({ onDone, onFailed }) {
     return { values, wrong };
   }
 
-  /** Only what the user changed: a category that is sent counts as their choice. */
+  /** Only what the user changed: a category that is sent counts as their choice, and a name in another
+   * language that was left alone must not replace the words that were said. */
   function changed(values) {
-    const before = entry ?? { category: 'other' };
+    const before = entry ? { ...entry, item: shownItem } : { category: 'other' };
     return Object.fromEntries(Object.entries(values).filter(([name, value]) => value !== before[name]));
   }
 

@@ -1,8 +1,10 @@
 // Draws the month: the cover with its columns, the chosen day, the split between categories and the expenses.
 import { categoryBar, createDayChart } from './chart.js';
 import { button, byId, el } from './dom.js';
-import { categoryName, dayName, rupees } from './format.js';
+import { dayName, rupees } from './format.js';
 import { fill, t } from './i18n.js';
+import { categoryNode } from './labels.js';
+import { askForNames } from './names.js';
 import { columns, comparison, isCut, shares, shiftDay } from './sums.js';
 import { day as daySection, LONG_AMOUNT, row } from './week.js';
 
@@ -94,7 +96,7 @@ export function createMonthPage(actions) {
     const daily = new Map(found.days.map((one) => [one.date, one.amount]));
     const dates = [...new Set(listed.map((entry) => entry.date))];
     return [
-      el('div', { class: 'list-head' }, el('h2', { tabindex: '-1' }, category ? categoryName(category) : t('all_expenses')),
+      el('div', { class: 'list-head' }, category ? categoryNode('h2', category, { tabindex: '-1' }) : el('h2', { tabindex: '-1' }, t('all_expenses')),
         category ? button({ label: t('whole_month'), key: 'whole', onClick: () => actions.choose({}) }) : null),
       el('div', { class: 'pages filled' }, ...dates.map((date) => daySection(
         date, listed.filter((entry) => entry.date === date), found.today, actions.openEntry, category ? undefined : daily.get(date)))),
@@ -135,6 +137,7 @@ export function createMonthPage(actions) {
       widen();
     });
     tell(found, chosen, isNewMonth);
+    askForNames();
   }
 
   /** Before the first month has arrived. month: null when it is not known yet. */

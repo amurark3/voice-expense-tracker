@@ -4,6 +4,7 @@ import { byId } from './dom.js';
 import { dayName } from './format.js';
 import { fill } from './i18n.js';
 import { createMonthPage } from './monthpage.js';
+import { learnNames } from './names.js';
 import { beyondList, shiftMonth } from './sums.js';
 
 const NOTHING = { day: null, category: null, all: false };
@@ -63,6 +64,7 @@ export function createMonth({ openForm, openEntry, onNoVisitor, today, serverDay
   }
 
   function take(latest, day) {
+    learnNames(latest.names);
     const isSame = latest.month === found?.month;
     const kept = isSame ? chosen : NOTHING;
     const stillThere = latest.categories.some((one) => one.category === kept.category);

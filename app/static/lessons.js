@@ -3,6 +3,7 @@
 import { byId } from './dom.js';
 import { fill, t } from './i18n.js';
 import { recall, remember } from './memory.js';
+import { shownName } from './names.js';
 
 const LESSONS = ['change', 'ask'];
 const LONGEST_NAME = 20;
@@ -10,7 +11,9 @@ const learned = new Set(LESSONS.filter((name) => recall(`learned_${name}`)));
 let added = []; // what is in the list for today
 let all = [];
 
-const sameName = (one, other) => one.item.toLowerCase() === other.item.toLowerCase();
+/** Also when two names only look the same on this page. */
+const sameName = (one, other) => [(name) => name, shownName]
+  .some((form) => form(one.item).toLowerCase() === form(other.item).toLowerCase());
 
 /** A near amount that could have been misheard. */
 function nearby(amount) {
@@ -21,9 +24,9 @@ function nearby(amount) {
 /** Corrects the newest expense, if its name is easy to say and means only one entry. */
 function changeExample() {
   const newest = added.reduce((best, one) => (best && best.id > one.id ? best : one), null);
-  if (!newest || newest.item.length > LONGEST_NAME || !Number.isInteger(newest.amount)) return null;
+  if (!newest || shownName(newest.item).length > LONGEST_NAME || !Number.isInteger(newest.amount)) return null;
   if (all.filter((one) => sameName(one, newest)).length > 1) return null;
-  return fill('try_change', { item: newest.item, old: newest.amount, new: nearby(newest.amount) });
+  return fill('try_change', { item: shownName(newest.item), old: newest.amount, new: nearby(newest.amount) });
 }
 
 const EXAMPLES = { change: changeExample, ask: () => (added.length ? t('try_ask') : null) };
