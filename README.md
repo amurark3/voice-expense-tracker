@@ -2,7 +2,7 @@
 
 Bahi Khata lets you log and correct expenses by voice in 11 languages. You can hear a weekly spending summary or explore a month of expenses by day and category.
 
-**[Watch the 60-second demo on YouTube](https://www.youtube.com/watch?v=uYnQXx8Ur-Y)** · [Read the launch post on X](https://x.com/adimurarka14/status/2136713949852905730)
+**[Try Bahi Khata](https://bahi-khata-fjir.onrender.com/)** · [Watch the 60-second demo on YouTube](https://www.youtube.com/watch?v=uYnQXx8Ur-Y) · [Read the launch post on X](https://x.com/adimurarka14/status/2136713949852905730)
 
 In the demo, one sentence in Hindi logs ₹40 for chai and ₹120 for an auto ride. A second voice command corrects the fare to ₹100, bringing the total to ₹140.
 
