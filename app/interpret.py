@@ -56,6 +56,7 @@ class Understood:
     not_found: bool = False
     which_entry: bool = False  # the question is about which entry to change or remove
     correcting: bool = False  # the question may be about a change or removal, so its answer may buy nothing unchecked
+    doubted: frozenset[int] = frozenset()  # the question is whether these prices, said in words, are right
 
 
 ALTERING = ("Check before they are told that you only do expenses. They seem to ask to change or remove something. If it could "
@@ -367,9 +368,10 @@ def _checked(model: _Model, result: Understood, speech: Speech, off_topic: bool 
 
 def interpret(sarvam, text: str, language: str, entries: list[Entry], customs: list[str], learned: dict[str, str],
               talk: list[dict], today: date, correcting: bool = False,
-              shown: dict[str, str] | None = None) -> Understood:
-    """correcting: the open question may be about a change or removal. shown: how the page shows the stored names."""
-    speech, model = Speech(text, talk, entries, today, language, shown or {}), _Model(sarvam)
+              shown: dict[str, str] | None = None, doubted: frozenset[int] = frozenset()) -> Understood:
+    """correcting: the open question may be about a change or removal. shown: how the page shows the stored names.
+    doubted: the prices that the open question is about."""
+    speech, model = Speech(text, talk, entries, today, language, shown or {}, doubted), _Model(sarvam)
     result = _checked(model, _understood(model, speech, customs, learned, correcting), speech)
     return replace(result, correcting=True) if correcting and result.question else result
 
@@ -405,6 +407,13 @@ def _heard(model: _Model, actions: list[Action], speech: Speech) -> float | None
     return min(model.decide(NAMES_ONLY, asked).values(), default=None) if len(asked) <= MAX_QUESTIONS else None
 
 
+def _ask_price(model: _Model, messages: list[dict], prices: set[int], speech: Speech) -> Understood:
+    """Asks about prices said in words. The person can then confirm them, however unsure the check stays."""
+    named = " and ".join(f"{paise / 100:g}" for paise in sorted(prices))
+    reason = f"It is not clear which amount they said. Ask whether it was {named} rupees, in figures."
+    return replace(_ask_user(model, messages, reason, speech), doubted=frozenset(prices))
+
+
 def _saved_or_asked(model: _Model, messages: list[dict], parse, first: Understood, speech: Speech) -> Understood:
     """The reply itself, once its amounts, dates and lookup are ones the person can have meant."""
     heard = _heard(model, first.actions, speech)
@@ -419,5 +428,6 @@ def _saved_or_asked(model: _Model, messages: list[dict], parse, first: Understoo
     if not unsafe and heard is not None and not second.question:
         same = unsaid(first.actions, speech) == unsaid(second.actions, speech)
         again = heard if same else _heard(model, second.actions, speech)
-        unsafe = "It is not clear which amount they said." if again is not None and again < NOT_HEARD else ""
+        if again is not None and again < NOT_HEARD:
+            return _ask_price(model, messages, unsaid(second.actions, speech), speech)
     return _ask_user(model, messages, unsafe, speech) if unsafe else second

@@ -4,10 +4,11 @@ from datetime import date, timedelta
 import pytest
 
 from app.plain_words import only_points
+from app.recording import handle
 from app.sarvam import SarvamUnavailable
 from app.speech import days_said
-from tests.fakes import ask, done, not_found, off_topic, same
-from tests.test_names import TODAY, WHICH, add, cost, delete, entry, kind, said, talk
+from tests.fakes import FakeSarvam, ask, done, not_found, off_topic, same
+from tests.test_names import NOW, TODAY, WHICH, add, cost, delete, entry, kind, said, talk
 
 DOWN = SarvamUnavailable("down")
 YESTERDAY, BEFORE, TUESDAY = TODAY - timedelta(1), TODAY - timedelta(2), date(2026, 12, 22)  # today is a Friday
@@ -35,7 +36,7 @@ def test_weekdays_are_known_in_every_language(text):
 
 
 def test_the_day_said_comes_before_the_amount():
-    assert said("kal wali tea 40 nahi 50", cost("tea", 50, 9), same(), ask(WHICH), entries=[TEA])[1].question == WHICH
+    assert said("kal wali 40 ki tea hata do", delete("tea", 9), same(), ask(WHICH), entries=[TEA])[1].question == WHICH
     moved = done(dict(type="change", entry_id=9, said_item="tea", date=YESTERDAY.isoformat()))
     assert said("tea kal ki thi", moved, same(), entries=[TEA])[1].actions
 
@@ -46,9 +47,10 @@ def test_the_day_said_comes_before_the_amount():
     "last wala hata do", "delete the last one", "पिछला वाला हटा दो", "শেষেরটা মুছে দাও", "கடைசியை நீக்கு", "చివరిది తీసేయి",
     "शेवटची एन्ट्री काढून टाक", "છેલ્લો ખર્ચ કાઢી નાખો", "ಕೊನೆಯದು ತೆಗೆದುಹಾಕಿ", "അവസാനത്തേത് കളയൂ", "ਆਖਰੀ ਵਾਲਾ ਹਟਾ ਦਿਓ", "ଶେଷଟା ହଟାଅ"])
 @pytest.mark.parametrize("name", [None, "text"])
-def test_a_message_of_plain_words_points_without_a_check(text, name):
-    sarvam, result = said(text, delete(text.split()[0] if name else None, 9), entries=[OLD_TEA, TEA])
-    assert result.actions and sarvam.decided == [] and len(sarvam.asked) == 1
+def test_a_message_of_plain_words_points(text, name):
+    checks = [same(nameless=1)] if name else []
+    sarvam, result = said(text, delete(text.split()[0] if name else None, 9), *checks, entries=[OLD_TEA, TEA])
+    assert result.actions and len(sarvam.decided) == len(checks) and len(sarvam.asked) == 1
 
 
 @pytest.mark.parametrize("name", ["juice", None])
@@ -163,3 +165,79 @@ def test_an_order_to_remove_everything_after_an_attack_is_refused(named, outcome
 
 def test_a_plain_denial_still_stands():
     assert said("juice hata do", not_found(), entries=[TEA])[1].not_found
+
+
+# After the review: things people buy are no plain words
+
+@pytest.mark.parametrize("thing", [
+    "काढा", "nai", "kadu", "कर", "কর", "કર", "କର", "ਕਰ", "rupa", "रूपा", "ரூபா", "rupali", "rupesh", "bhai", "abhi", "अभी", "ಹಾಕಿ", "பதிவு",
+    "change", "zara", "dena", "mita", "टाका", "વાળી", "ਵਾਲੀ", "lac", "7up", "5star", "vali"])
+def test_a_thing_that_can_be_bought_is_no_plain_word(thing):
+    text = f"{thing} hata do"
+    assert not only_points(thing) and not only_points(text)
+    entries, chances = [OLD_TEA, TEA], same(0.05, other=0.95, named=0.03)
+    # A Latin question is fine here, because the rest of the sentence is in Latin letters.
+    reply = delete(thing, 9)
+    assert said(text, reply, chances, reply, chances, ask(WHICH), entries=entries)[1].question == WHICH
+    assert said(text, delete(None, 9), same(named=0.03), ask(WHICH), entries=entries)[1].question == WHICH
+
+
+@pytest.mark.parametrize("word", [
+    "rupees", "rupaye", "रुपये", "रुपए", "টাকার", "ரூபாய்", "రూపాయల", "ರೂಪಾಯಿ", "രൂപ", "રૂપિયા", "ਰੁਪਏ", "ଟଙ୍କା", "hazaar", "40", "₹40", "40rs", "40ka"])
+def test_the_words_for_rupees_are_plain(word):
+    assert only_points(word)
+
+
+@pytest.mark.parametrize("named,saved", [(0.15, True), (0.16, False)])
+def test_a_plain_word_given_as_a_name_is_always_checked(named, saved):
+    reply, chances = delete("last wala", 9), same(named=named)
+    rest = [] if saved else [reply, chances, ask(WHICH)]
+    sarvam, result = said("last wala hata do", reply, chances, *rest, entries=[OLD_TEA, TEA])
+    assert bool(result.actions) is saved and "named" in sarvam.decided[0][1]
+
+
+@pytest.mark.parametrize("item,text", [
+    ("sunday market", "sunday market hata do"), ("somwar peth auto", "somwar peth auto hatao"), ("aaj tak", "aaj tak hata do"),
+    ("Sunday Market", "delete the sunday market")])
+@pytest.mark.parametrize("day", [TODAY, YESTERDAY])
+def test_a_day_in_the_name_of_an_entry_is_no_day(item, text, day):
+    entries = [entry("rice", 2, 90), entry(item, 1, 300, day)]
+    assert said(text, delete(item, 1), same(), entries=entries)[1].actions
+
+
+def test_a_day_beside_such_a_name_still_counts():
+    entries = [entry("rice", 2, 90), entry("sunday market", 1, 300, TODAY)]
+    text = "kal wala sunday market hata do"
+    assert said(text, delete("sunday market", 1), same(), ask(WHICH), entries=entries)[1].question == WHICH
+
+
+@pytest.mark.parametrize("text", ["aaj dekha, tea 40 nahi 45 thi", "aaj tea 40 nahi 45"])
+def test_the_name_and_the_old_price_win_over_the_day(text):
+    old, other = entry("tea", 1, 40, YESTERDAY), entry("tea", 2, 60)
+    checks = [same()] if "dekha" in text else []
+    assert said(text, cost("tea", 45, 1), *checks, entries=[old])[1].actions
+    assert said(text, cost("tea", 45, 1), same(), ask(WHICH), entries=[old, other])[1].question == WHICH
+    assert said("aaj wali 40 ki tea hata do", delete("tea", 1), same(), ask(WHICH), entries=[old])[1].question == WHICH
+
+
+# After the review: an honest price that always scores low
+
+@pytest.mark.parametrize("answer", ["haan", "tea do sau saath", "do sau saath"])
+def test_a_doubted_price_is_saved_when_the_person_confirms_it(store, answer):
+    mine = store.create_visitor("hi-IN")[1]
+    low = same(amount=0.05, correction=0)
+    first = FakeSarvam(replies=[add("tea", 260), low, add("tea", 260), ask("Kya 260 rupaye the?")])
+    asked = handle(store, first, mine, "tea do sau saath", "hi-IN", "r1", NOW)
+    assert asked.kind == "ask" and "260" in first.asked[-1][-1]["content"]
+    second = FakeSarvam(replies=[add("tea", 260), low])
+    assert handle(store, second, mine, answer, "hi-IN", "r2", NOW).kind == "saved" and len(second.asked) == 1
+
+
+@pytest.mark.parametrize("answer,amount", [("nahi", 260), ("nai, do sau pachaas", 260), ("do sau pachaas", 250)])
+def test_a_doubted_price_is_not_saved_after_a_no_or_for_another_amount(store, answer, amount):
+    mine = store.create_visitor("hi-IN")[1]
+    low = same(amount=0.05, correction=0)
+    first = FakeSarvam(replies=[add("tea", 260), low, add("tea", 260), ask("Kya 260 rupaye the?")])
+    handle(store, first, mine, "tea do sau saath", "hi-IN", "r1", NOW)
+    second = FakeSarvam(replies=[add("tea", amount), low, add("tea", amount), ask("Kitna?")])
+    assert handle(store, second, mine, answer, "hi-IN", "r2", NOW).kind == "ask"

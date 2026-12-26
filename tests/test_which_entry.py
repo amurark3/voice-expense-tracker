@@ -312,8 +312,9 @@ def test_a_true_match_in_another_script_is_not_blocked(text, reply, answer):
 
 def test_an_entry_of_another_day_is_not_picked_by_its_amount():
     reply = cost(1, 50, "chai")
-    _, result = said("aaj chai 40 nahi 50", reply, ask("Kaunsi?"), entries=(replace(CHAI, day=YESTERDAY),))
-    assert result.question == "Kaunsi?"
+    entries = (replace(CHAI, day=YESTERDAY), replace(CHAI, id=2, amount_paise=9000))
+    assert said("aaj chai 40 nahi 50", reply, ask("Kaunsi?"), entries=entries)[1].question == "Kaunsi?"
+    assert said("aaj chai 40 nahi 50", reply, entries=entries[:1])[1].actions
 
 
 @pytest.mark.parametrize("question", [

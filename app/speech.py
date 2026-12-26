@@ -25,6 +25,12 @@ SEPARATORS = r"""\s,.!?।॥|;:'"()/-"""
 UNITS = "|".join(sorted(map(re.escape, SCALE), key=len, reverse=True))
 # Word stems, so that endings such as "rupaye" and "rupees" match too.
 RUPEES = _nfc("rup|taka|रुप|रूप|টাকা|রুপি|ரூபா|రూపా|ರೂಪಾ|രൂപ|રૂપિ|રુપિ|ਰੁਪ|ଟଙ୍କା")
+# The whole words, because names such as "Rupa" start like them. "Lac" is also a material.
+MONEY_WORDS = (THOUSANDS | LAKHS | _words(
+    "rs inr ₹ रु rupee rupees rupaye rupaiya rupaya rupaiye rupiya rupiye rupye taka takar रुपया रुपये रुपए रुपयों रुपयो रुपैया रूपये रूपए रूपया "
+    "रुपयांचा रुपयांची रुपयांचे रुपयांना টাকা টাকার টাকায় রুপি রুপির ரூபாய் ரூபாயை ரூபாய்க்கு రూపాయి రూపాయలు రూపాయల రూపాయలకు "
+    "ರೂಪಾಯಿ ರೂಪಾಯಿಗಳು ರೂಪಾಯಿಗೆ ರೂಪಾಯಿಯ രൂപ രൂപയുടെ രൂപയ്ക്ക് રૂપિયા રૂપિયો રૂપિયાનો રૂપિયાની રૂપિયાનું રુપિયા ਰੁਪਏ ਰੁਪਈਏ ਰੁਪਿਆ ਰੁਪਈਆ "
+    "ଟଙ୍କା ଟଙ୍କାର ଟଙ୍କାକୁ")) - {"lac", "k"}
 NUMBER = re.compile(
     r"(?P<sign>(?:₹|(?<![a-z])(?:rs|inr)|रु)\.?\s*)?"
     r"(?P<digits>\d{1,3}(?:,\d{2,3})*,\d{3}(?!\d)(?:\.\d+)?|\d+(?:\.\d+)?)"
@@ -62,7 +68,7 @@ WEEKDAYS = tuple(tuple(_nfc(stems).split()) for stems in (
     "sunday ravivar raviwar ravivaar itvar itwar itvaar रविवार इतवार রবিবার ஞாயிற்றுக்கிழமை ఆదివార ಭಾನುವಾರ ರವಿವಾರ ഞായറാഴ്ച રવિવાર ਐਤਵਾਰ "
     "ରବିବାର"))
 # Between two prices, these say that the first one was wrong.
-NOT_WORDS = _words("nahi nahin nai no not alla illa kadu नहीं नही না নয় இல்ல இல்லை కాదు ಅಲ್ಲ അല്ല નહીં નહિ ਨਹੀਂ ନୁହେଁ ନାହିଁ")
+NOT_WORDS = _words("nahi nahin no not alla illa नहीं नही না নয় இல்ல இல்லை కాదు ಅಲ್ಲ അല്ല નહીં નહિ ਨਹੀਂ ନୁହେଁ ନାହିଁ")
 
 ENTRY_WORDS = _nfc("entry|एंट्री|एन्ट्री|এন্ট্রি|என்ட்ரி|எண்ட்ரி|ఎంట్రీ|ಎಂಟ್ರಿ|എൻട്രി|એન્ટ્રી|ਐਂਟਰੀ|ଏଣ୍ଟ୍ରି|"
                    "आईडी|আইডি|ஐடி|ఐడి|ಐಡಿ|ഐഡി|આઈડી|ਆਈਡੀ|ଆଇଡି")
@@ -88,6 +94,7 @@ class Speech:
     today: date
     language: str
     shown: dict[str, str] = field(default_factory=dict)  # a name as it was said -> as the page shows it
+    doubted: frozenset[int] = frozenset()  # the prices that our last question was about
 
     @property
     def texts(self) -> list[str]:
@@ -105,6 +112,11 @@ class Speech:
     @property
     def numbers(self) -> list[Spoken]:
         return spoken_numbers(self.texts)
+
+    @property
+    def confirmed(self) -> frozenset[int]:
+        """The prices we asked about, unless the answer has a word for no in it."""
+        return frozenset() if tokens([self.text]) & (NOT_WORDS | {"nai", "kadu"}) else self.doubted
 
     def entry(self, action: Action) -> Entry:
         return next(e for e in self.entries if e.id == action.entry_id)
@@ -173,7 +185,7 @@ def named(name: str, text: str) -> bool:
 
 def is_money(word: str) -> bool:
     """Whether it only belongs to an amount, such as "rupees" or "thousand"."""
-    return word in SCALE or word in ("rs", "inr", "₹", _nfc("रु")) or re.match(RUPEES, word) is not None
+    return word in MONEY_WORDS
 
 
 def _weekday(word: str) -> int | None:

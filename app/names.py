@@ -76,6 +76,16 @@ def _other_words(name: str, text: str) -> set[str]:
     return {word for word in rest if not is_day(word) and not next(filter(str.isalnum, word), "").isdigit()}
 
 
+def without(names: list[str], text: str) -> str:
+    """The text without these names, so that a day in the name of a thing is not taken for a day."""
+    words = in_order(text)
+    for name in filter(None, (in_order(find_name(name, text)) for name in names)):
+        while name in (runs := _runs(words, len(name))):
+            start = runs.index(name)
+            words = [*words[:start], *words[start + len(name):]]
+    return " ".join(words)
+
+
 def says_more(name: str, text: str) -> bool:
     """Whether the text has another word than this name, numbers and days, which could make it another thing."""
     return bool(_other_words(name, text))

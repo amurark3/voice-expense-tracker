@@ -6,7 +6,7 @@ from datetime import date
 from app.checks import unused
 from app.instructions import (
     ALSO, ELSE, ONLY_POINTS, SAME, THIS_ONE, also_question, entry_questions, named_question, this_question)
-from app.names import closeness, find_name, is_named, only_corrects, same_words, says_more
+from app.names import closeness, find_name, is_named, only_corrects, same_words, says_more, without
 from app.plain_words import only_points, says_and
 from app.rules import Action
 from app.speech import Speech, days_said, entry_line, exact, spoken_numbers
@@ -67,7 +67,7 @@ def questions(found: list[Target], speech: Speech) -> dict[str, str]:
                 asked |= this_question(number, speech.whole, target.entry, speech.today)
             asked |= entry_questions(number, speech.whole, target.called, None if same else target.name,
                                      says_more(target.called, speech.whole) and not _corrects_plainly(target, speech))
-    if any(not target.heard and (target.name or not only_points(speech.text)) for target in found):
+    if any(not target.heard and (target.action.said or not only_points(speech.text)) for target in found):
         asked |= named_question(speech.whole)
     if found and all(target.name for target in found) and says_and(speech.text):
         asked |= also_question(speech.whole, [target.called for target in found])
@@ -77,7 +77,7 @@ def questions(found: list[Target], speech: Speech) -> dict[str, str]:
 def _kept(target: Target, speech: Speech) -> bool:
     """Whether they also give the amount or day of another entry of that name, which they may want to keep."""
     rivals, old = _namesakes(target, speech), target.entry
-    amounts, days = exact(speech.numbers) - {target.action.amount_paise}, days_said(speech.texts, speech.today)
+    amounts, days = exact(speech.numbers) - {target.action.amount_paise}, _days(speech.texts, target.entry, speech)
     return any(e.amount_paise in amounts - {old.amount_paise} or e.day in days - {old.day} for e in rivals)
 
 
@@ -164,11 +164,16 @@ def _reprices(action: Action, speech: Speech) -> bool:
     return speech.entry(action).amount_paise not in {action.amount_paise, *exact(speech.numbers)}
 
 
-def _picked(action: Action, old: Entry, rivals: list[Entry], texts: list[str], today: date) -> bool | None:
+def _days(texts: list[str], entry: Entry, speech: Speech) -> set[date]:
+    """The days that were said, apart from one in the entry's own name, such as "sunday market"."""
+    return days_said([without(speech.names(entry), text) for text in texts], speech.today)
+
+
+def _picked(action: Action, old: Entry, rivals: list[Entry], texts: list[str], speech: Speech) -> bool | None:
     """Whether the amount or day said picks this entry from its rivals, or None when neither tells."""
     amounts = exact(spoken_numbers(texts)) - {action.amount_paise}
     # A day said while moving an entry to another day may be the new one.
-    days = days_said(texts, today) if action.day in (None, old.day) else set()
+    days = _days(texts, old, speech) if action.day in (None, old.day) else set()
     # Only an entry of the day that was said, whatever else fits.
     if days and old.day not in days:
         return False
@@ -181,21 +186,24 @@ def _picked(action: Action, old: Entry, rivals: list[Entry], texts: list[str], t
 
 def _which_of_a_name(target: Target, speech: Speech) -> bool:
     action, old, rivals = target.action, target.entry, _namesakes(target, speech)
-    picked = _picked(action, old, rivals, speech.texts, speech.today)
+    # "Saw it today: tea was 45, not 40" is about the tea for 40, whenever that was.
+    if not rivals and action.amount_paise is not None and old.amount_paise in exact(speech.numbers):
+        return True
+    picked = _picked(action, old, rivals, speech.texts, speech)
     if picked is not None:
         return picked
     return (not rivals or old.amount_paise in exact(spoken_numbers([speech.question]))
-            or old.day in days_said([speech.question], speech.today))
+            or old.day in _days([speech.question], old, speech))
 
 
 def _pointed_at(action: Action, old: Entry, speech: Speech) -> bool:
     """For a sentence that names nothing: whether what it does say, or our question, leads to this entry."""
     rivals = [e for e in speech.entries if e.id != old.id]
-    picked = _picked(action, old, rivals, [speech.text], speech.today)
+    picked = _picked(action, old, rivals, [speech.text], speech)
     if picked is not None:
         return picked
     if speech.talk:
-        return bool(_picked(action, old, rivals, [speech.question], speech.today))
+        return bool(_picked(action, old, rivals, [speech.question], speech))
     # A word that code does not know could say which one, such as "the first".
     latest = old.id == max(e.id for e in speech.entries) and only_points(speech.text)
     return latest and not days_said([speech.text], speech.today) and not unused([action], speech)
@@ -204,8 +212,9 @@ def _pointed_at(action: Action, old: Entry, speech: Speech) -> bool:
 def answered(speech: Speech) -> Entry | None:
     """The one entry that the amount or day said picks from several of a name, so that nobody need ask which one."""
     named = [e for e in speech.entries if any(find_name(name, text) for name in speech.names(e) for text in speech.texts)]
-    amounts, days = exact(speech.numbers), days_said(speech.texts, speech.today)
+    amounts = exact(speech.numbers)
     alike = [e for e in named if any(e.id != one.id and plain(e.item) == plain(one.item) for one in named)]
+    days = set().union(*(_days(speech.texts, e, speech) for e in alike))
     picked = [e for e in alike if (e.amount_paise in amounts or not amounts) and (e.day in days or not days)]
     return picked[0] if len(picked) == 1 and (amounts or days) else None
 

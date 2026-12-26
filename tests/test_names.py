@@ -177,10 +177,10 @@ def test_a_message_that_names_something_does_not_point(named, saved):
 
 
 def test_a_pointer_given_as_a_name_points_at_once():
-    sarvam, result = said("last wala hata do", delete("last wala", 9))
-    assert result.actions and len(sarvam.asked) == 1 and sarvam.decided == []
+    sarvam, result = said("last wala hata do", delete("last wala", 9), same(nameless=1))
+    assert result.actions and len(sarvam.asked) == len(sarvam.decided) == 1
     # But only to the entry that the order or an amount picks, and only while nothing is named.
-    assert said("last wala hata do", delete("last wala", 1), ask(WHICH))[1].question == WHICH
+    assert said("last wala hata do", delete("last wala", 1), same(nameless=1), ask(WHICH))[1].question == WHICH
     unsure = same(0.1, other=0.9, named=0.1)
     text = "last vaali cheez hata do"
     sarvam, result = said(text, delete("last vaali cheez", 9), unsure, ask(WHICH))

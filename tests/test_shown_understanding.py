@@ -172,7 +172,7 @@ def test_a_message_with_an_entrys_name_never_only_points(text, name, latest):
 def test_a_short_word_is_no_name_that_starts_with_it():
     reply = delete("the last one", 7)
     entries = [entry(7, "theatre", 500), RASHAN]
-    assert said("delete the last one", reply, entries=entries)[1].actions
+    assert said("delete the last one", reply, same(nameless=1), entries=entries)[1].actions
 
 
 @pytest.mark.parametrize("name,item", [("grocery", "Grocery"), ("the groceries", "the groceries"), ("groceries", "Groceries")])

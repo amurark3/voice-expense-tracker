@@ -15,7 +15,7 @@ YEAR = timedelta(days=365)
 def unsaid(actions: list[Action], speech: Speech) -> set[int]:
     """Amounts this reply would write that are neither among the numbers said nor already on the entry."""
     new = {a.amount_paise for a in actions if a.type == "add" or a.amount_paise != speech.entry(a).amount_paise}
-    return new - {None} - exact(speech.numbers)
+    return new - {None} - exact(speech.numbers) - speech.confirmed
 
 
 def unused(actions: list[Action], speech: Speech) -> list[Spoken]:
@@ -61,7 +61,8 @@ def _amount_doubt(actions: list[Action], speech: Speech, heard: float | None) ->
     numbers, in_words = speech.numbers, unsaid(actions, speech)
     sure = heard is not None and heard >= HEARD
     # More expenses than prices: one was probably counted for each of several things.
-    repeated = sum(a.type == "add" for a in actions) > len(numbers) + (len(in_words) if sure else 0)
+    repeated = sum(a.type == "add" for a in actions) > len(numbers) + (len(in_words) if sure else 0) + len(
+        speech.confirmed)
     if not actions or not (repeated or in_words and not sure or unused(actions, speech)):
         return ""
     if heard is not None and in_words and not sure and not unused(actions, speech):
