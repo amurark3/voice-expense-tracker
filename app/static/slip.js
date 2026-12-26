@@ -7,8 +7,8 @@ import { askForNames } from './names.js';
 import { soundComing } from './sound.js';
 
 /*
- * A slip has: said, changes, text, note (all optional), loud (needs a look),
- * onEdit(entry) for the changes, and actions: [{ key, label, picture, onClick }]. Words are translation keys, except said and text.
+ * A slip has: said, changes, text, note, left (what the goal leaves for today; all optional), loud (needs a look),
+ * onEdit(entry) for the changes, and actions: [{ key, label, picture, onClick }]. Words are translation keys, except said, text and left.
  */
 let shown = null;
 let today = null;
@@ -73,6 +73,7 @@ function drawWords() {
     parts.push(list);
   }
   if (shown?.note) parts.push(el('p', { class: shown.text ? 'slip-note' : 'slip-text' }, t(shown.note)));
+  if (shown?.left) parts.push(el('p', { class: 'slip-text' }, shown.left));
   if (shown?.text) parts.push(el('p', { class: 'slip-text' }, shown.text));
   byId('slip-words').replaceChildren(...parts);
 }

@@ -131,3 +131,11 @@ def test_the_form_says_what_is_missing(tmp_path, item, amount, category, said):
       byId('entry-form').on.submit({{ preventDefault() {{}} }});
       report(byId('entry-error').textContent);
     """) == said
+
+
+def test_the_slip_carries_what_the_goal_leaves_for_today(tmp_path):
+    around = {"slip.js": "export const currentSlip = () => null;", "sound.js": "export const soundAction = () => [];"}
+    assert run(tmp_path, "slips.js", around, """
+      const { left, text, changes } = part.changeSlip({ changes: [{}], goal_note: '310 left' }, { byHand: true });
+      report([left, text, changes.length, part.changeSlip({ changes: [] }, {}).left]);
+    """) == ["310 left", None, 1, None]
