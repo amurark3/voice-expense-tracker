@@ -10,10 +10,10 @@ from app.interpret import NotUnderstood, interpret
 from app.recording import handle, open_question, speakable
 from app.rules import INDIA
 from app.sarvam import SarvamUnavailable
-from app.speech import words_around
 from app.store import Entry
 from tests.calls import join
 from tests.fakes import CHAI, FakeSarvam, ask, done, looking, not_found, same
+from tests.test_which_entry import cost, delete
 
 NOW = datetime(2026, 12, 25, 20, 0, tzinfo=INDIA)
 TODAY = NOW.date()
@@ -28,14 +28,6 @@ def said(text, *replies, entries=(PAPER, MILK), talk=()):
     result = interpret(sarvam, text, "hi-IN", list(entries), [], {}, list(talk), TODAY)
     assert sarvam.replies == []
     return sarvam, result
-
-
-def delete(*entry_ids):
-    return done(*[dict(type="delete", entry_id=entry_id) for entry_id in entry_ids])
-
-
-def cost(entry_id, amount):
-    return done(dict(type="change", entry_id=entry_id, amount=amount))
 
 
 def test_the_model_can_say_that_it_is_not_there():
@@ -68,19 +60,20 @@ BUS = dict(type="add", item="bus", amount=25, category="local_travel")
 
 
 def test_a_price_makes_the_model_look_again_so_that_a_purchase_is_not_lost():
-    sarvam, result = said("bus 20, nahi 25", not_found(), done(BUS), done(BUS))
+    sarvam, result = said("bus 20, nahi 25", not_found(), done(BUS), {"correction": 0.1}, done(BUS))
     assert [a.amount_paise for a in result.actions] == [2500]
     assert "settled on" in sarvam.asked[1][-1]["content"] and len(sarvam.asked) == 3
 
 
 def test_a_listed_name_makes_the_model_look_again():
-    sarvam, result = said("paper hata do", not_found(), delete(1), same(1.0))
+    sarvam, result = said("paper hata do", not_found(), delete(1, said="paper"), same(1.0))
     assert result.actions[0].entry_id == 1 and '["paper"]' in sarvam.asked[1][-1]["content"]
 
 
 def test_the_second_look_is_checked_like_any_other_reply():
-    assert said("paper plates hata do", not_found(), delete(1), same(0.5, longer=0.9))[1].not_found
-    assert said("paper plates hata do", not_found(), delete(1), same(0.5, longer=0.5), ask(ANSWER))[1].question == ANSWER
+    wrong = delete(1, said="paper plates")
+    assert said("paper plates hata do", not_found(), wrong, same(0.1))[1].not_found
+    assert said("paper plates hata do", not_found(), wrong, same(0.5), ask(ANSWER))[1].question == ANSWER
     sarvam, result = said("paper plates hata do", not_found(), not_found())
     assert result.not_found and (len(sarvam.asked), len(sarvam.decided)) == (2, 0)
 
@@ -97,11 +90,11 @@ def test_the_model_is_told_what_is_not_there(told):
 
 
 @pytest.mark.parametrize("text,reply,answer", [
-    ("kela hata do", delete(1), same(0.1)),
-    ("kela 40 nahi, 45 tha", cost(1, 45), same(0.0)),
-    ("kela 45 ka tha", cost(1, 45), same(0.0)),
-    ("paper plates hata do", delete(1), same(0.6, longer=0.8)),
-    ("the paper plates were 45, not 40", cost(1, 45), same(0.6, longer=0.9))])
+    ("kela hata do", delete(1, said="kela"), same(0.1)),
+    ("kela 40 nahi, 45 tha", cost(1, 45, "kela"), same(0.0)),
+    ("kela 45 ka tha", cost(1, 45, "kela"), same(0.0)),
+    ("paper plates hata do", delete(1, said="paper plates"), same(0.2, longer=0.8)),
+    ("the paper plates were 45, not 40", cost(1, 45, "paper plates"), same(0.0, longer=0.9))])
 def test_a_different_product_with_nothing_else_that_fits_is_not_found(text, reply, answer):
     sarvam, result = said(text, reply, answer)
     assert result.not_found and len(sarvam.asked) == 1
@@ -109,64 +102,53 @@ def test_a_different_product_with_nothing_else_that_fits_is_not_found(text, repl
 
 def test_two_things_that_are_both_not_there():
     rent = Entry(3, 1, "rent", 900000, "rent_society", TODAY, False, 1)
-    answer = same(0.6, 0.6, longer=0.9)
-    _, result = said("the paper plates and milk powder must go", delete(1, 2), answer, entries=(PAPER, MILK, rent))
+    reply = delete(1, 2, said=("paper plates", "milk powder"))
+    _, result = said("the paper plates and milk powder must go", reply, same(0.1, 0.1), entries=(PAPER, MILK, rent))
     assert result.not_found
 
 
 @pytest.mark.parametrize("text,reply,answer", [
-    ("kela hata do", delete(1), same(0.1, other=0.3)),
-    ("kela hata do", delete(1), same(0.1, nameless=0.3)),
-    ("kela hata do", delete(1), same(0.3)),
-    ("kela 45 ka tha", cost(1, 45), same(0.0, correction=0.7)),
-    ("paper plates hata do", delete(1), same(0.6, longer=0.79)),
-    ("paper plates hata do", delete(1), same(1.0, longer=1.0)),
-    ("kal wala paper hata do", delete(1), same(0.1)),
+    ("kela hata do", delete(1, said="kela"), same(0.1, other=0.3)),
+    ("kela hata do", delete(1, said="kela"), same(0.3)),
+    ("kela 45 ka tha", cost(1, 45, "kela"), same(0.0, correction=0.7)),
+    ("paper plates hata do", delete(1, said="paper plates"), same(0.21)),
+    ("paper plates hata do", delete(1, said="paper"), same(1.0, longer=1.0)),
+    ("kal wala paper hata do", delete(1, said="paper"), same(0.1)),
+    ("sab hata do", delete(1, 2, said="sab"), same(0.0, 0.0)),
     ("sab hata do", delete(1, 2), same(0.0, 0.0)),
-    ("kela aur milk hata do", delete(1, 2), same(0.0, 1.0)),
-    ("kela 50, aur kela hata do", done(dict(type="add", item="kela", amount=50), dict(type="delete", entry_id=1)),
-     same(0.0)),
-    ("kela hata do", delete(1), SarvamUnavailable("down"))])
+    ("kela aur milk hata do", delete(1, 2, said=("kela", "milk")), same(0.0, 1.0)),
+    ("kela 50, aur kela hata do", done(dict(type="add", item="kela", amount=50),
+                                       dict(type="delete", entry_id=1, said_item="kela")), same(0.0)),
+    ("kela hata do", delete(1, said="kela"), SarvamUnavailable("down"))])
 def test_any_doubt_about_that_becomes_a_question(text, reply, answer):
     _, result = said(text, reply, answer, ask(ANSWER))
     assert (result.question, result.not_found, result.actions) == (ANSWER, False, [])
 
 
-@pytest.mark.parametrize("longer,saved", [(0.0, True), (0.2, True), (0.21, False), (0.5, False), (0.79, False)])
+@pytest.mark.parametrize("longer,saved", [(0.0, True), (0.49, True), (0.5, False), (0.79, False)])
 def test_a_name_with_another_word_beside_it_must_clearly_stand_alone(longer, saved):
-    _, result = said("paper wala hata do", delete(1), same(1.0, longer=longer), *([] if saved else [ask(ANSWER)]))
+    _, result = said("paper wala hata do", delete(1, said="paper"), same(1.0, longer=longer), *([] if saved else [ask(ANSWER)]))
     assert bool(result.actions) is saved
 
 
 def test_a_name_with_another_word_beside_it_is_not_enough_while_the_check_is_unavailable():
-    assert said("paper plates hata do", delete(1), SarvamUnavailable("down"), ask(ANSWER))[1].question == ANSWER
+    assert said("paper plates hata do", delete(1, said="paper"), SarvamUnavailable("down"),
+                ask(ANSWER))[1].question == ANSWER
 
 
 @pytest.mark.parametrize("text", ["paper 40 nahi 45", "Paper, 40 nahi, 45", "kal paper 40 nahi 45", "paper ₹40 nahi ₹45"])
 def test_a_name_beside_only_numbers_and_days_needs_no_check(text):
-    _, result = said(text, cost(1, 45), SarvamUnavailable("down"),
-                     entries=[Entry(1, 1, "paper", 4000, "home_items", date(2026, 12, 24), False, 1)])
+    _, result = said(text, cost(1, 45, "paper"), entries=[Entry(1, 1, "paper", 4000, "home_items", date(2026, 12, 24), False, 1)])
     assert result.actions[0].entry_id == 1
 
 
 def test_the_questions_show_the_words_and_the_other_entries():
-    sarvam, _ = said("yaar paper wala hata do", delete(1), same(1.0))
+    sarvam, _ = said("yaar kagaz wala hata do", delete(1, said="kagaz"), same(1.0))
     questions = sarvam.decided[0][1]
-    assert questions.keys() == {"same_1", "longer_1", "other"}
-    assert '"yaar paper wala hata"' in questions["longer_1"] and '["milk"]' in questions["other"]
-    assert said("कागज़ हटा दो", delete(1), same(1.0), entries=[PAPER])[0].decided[0][1].keys() == {"same_1", "nameless"}
-
-
-@pytest.mark.parametrize("item,text,words", [
-    ("paper", "paper", ""), ("paper", "kela hata do", ""), ("paper", "paper 40", ""), ("paper", "40 paper aaj", ""),
-    ("paper", "delete. Paper!", ""), ("paper", "remove the old paper plates please now", "the old paper plates please"),
-    ("paper", "paper 40, paper plates 20", "paper plates"),
-    ("paper", "paper, plates hata do", "paper plates hata"), ("paper", "milk 20, paper, 40", ""), ("paper", "பழைய paper", "பழைய paper"),
-    ("7up", "7up 20", ""), ("milk bread", "milk bread 40", ""), ("milk bread", "milk aur bread", "milk aur bread"),
-    ("दूध", "दूध पाउडर हटाओ", "दूध पाउडर हटाओ")])
-def test_words_that_could_make_a_name_longer(item, text, words):
-    entry = Entry(1, 1, item, 4000, "other", TODAY, False, 1)
-    assert words_around(entry, text) == words
+    assert questions.keys() == {"same_1", "other_1", "longer_1_1", "longer_1_2", "longer_1_3"}
+    assert '"yaar kagaz"' in questions["longer_1_1"] and '["milk"]' in questions["other_1"]
+    assert said("कागज़ हटाओ", delete(1, said="कागज़"), same(1.0), entries=[PAPER])[0].decided[0][1].keys() == {
+        "same_1", "longer_1_1"}
 
 
 @pytest.fixture
@@ -220,8 +202,8 @@ def test_a_question_does_not_come_back_for_ever(store, mine, say):
 def test_it_ends_our_own_question_about_which_entry_is_meant(store, mine, say):
     say(FakeSarvam(replies=[done(CHAI)]), "chai 40", "r0")
     [chai] = store.entries(mine, TODAY)
-    unsure = [delete(chai.id), same(0.6, longer=0.5), ask(ANSWER)]
-    sarvam = FakeSarvam(replies=[*unsure, delete(chai.id), same(0.6, longer=0.9)])
+    reply = delete(chai.id, said="chai patti")
+    sarvam = FakeSarvam(replies=[reply, same(0.6), ask(ANSWER), reply, same(0.1)])
     assert say(sarvam, "chai patti hata do", "r1").question == ANSWER
     result = say(sarvam, "chai patti wala", "r2")
     assert (result.kind, result.question, store.get_talk(mine)) == ("not_found", None, None)

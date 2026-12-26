@@ -25,12 +25,16 @@ def not_found():
     return json.dumps({"status": "not_found", "question": None, "actions": [], "lookup": None})
 
 
-def same(*chances, nameless=False, correction=True, longer=False, other=False):
-    """How likely the sentence means each entry, only has its name inside a longer one, means another entry,
-    names nothing, and is a correction."""
-    return {"nameless": nameless, "correction": correction, "other": other,
-            **{f"same_{n}": chance for n, chance in enumerate(chances, 1)},
-            **{f"longer_{n}": longer for n in range(1, len(chances) + 1)}}
+def same(*chances, nameless=False, correction=True, longer=False, other=False, naming=None):
+    """How likely each name said is its entry's, has a longer name around it or is another entry's, and
+    the sentence names nothing, is a correction and names something (by default, when it does not name nothing)."""
+    return {"nameless": nameless, "correction": correction, "naming": 1 - nameless if naming is None else naming,
+            "other": other, "longer": longer, **{f"same_{n}": chance for n, chance in enumerate(chances, 1)}}
+
+
+def _chance(chances, key):
+    """The one for this question, or for its kind."""
+    return float(chances[key] if key in chances else chances[key.split("_")[0]])
 
 
 def matching(**chances):
@@ -48,12 +52,13 @@ class FakeSarvam:
     """Gives its replies in order, to ask() and decide() alike.
 
     decide() is unavailable when the next reply is one for ask(), so only tests about it need to prepare any.
+    Chances from same() answer every check until the next ask().
     """
 
     def __init__(self, heard="chai 40", replies=(), fail=False):
         self.heard, self.replies, self.fail = heard, list(replies), fail
         self.listened, self.asked, self.spoken, self.timeouts = [], [], [], []
-        self.models, self.decided = [], []
+        self.models, self.decided, self.chances = [], [], {}
 
     def _check(self):
         if self.fail:
@@ -75,16 +80,18 @@ class FakeSarvam:
         self.asked.append(messages)
         self.timeouts.append(timeout)
         self.models.append(model)
+        self.chances = {}
         return self._reply()
 
     def decide(self, state, questions):
         self._check()
         self.decided.append((state, questions))
-        if not self.replies or not (isinstance(self.replies[0], (dict, Exception)) or callable(self.replies[0])):
+        if self.replies and (isinstance(self.replies[0], (dict, Exception)) or callable(self.replies[0])):
+            reply = self._reply()
+            self.chances = reply(questions) if callable(reply) else reply
+        elif "nameless" not in self.chances:
             raise SarvamUnavailable("no decision prepared")
-        reply = self._reply()
-        chances = reply(questions) if callable(reply) else reply
-        return {key: float(chances[key]) for key in questions}
+        return {key: _chance(self.chances, key) for key in questions}
 
     def speak(self, text, language):
         self._check()

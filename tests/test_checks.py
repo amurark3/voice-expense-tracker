@@ -67,7 +67,7 @@ THREE = "chai 40, samosa 35, auto 120"
 @pytest.mark.parametrize("text,wrong", [
     (THREE, adds(("chai", 195))), ("samosa 30 ka, auto bhi liya", adds(("samosa", 30), ("auto", 120))),
     ("sabzi 130", adds(("sabzi", 1300))), ("toffee 8", adds(("toffee", 80))),
-    ("toffee 5 aur pen 7", adds(("saman", 12))), ("chai 40 nahi 45 thi", done(dict(type="change", entry_id=1, amount=450))),
+    ("toffee 5 aur pen 7", adds(("saman", 12))), ("chai 40 nahi 45 thi", done(dict(type="change", entry_id=1, amount=450, said_item="chai"))),
     ("2 kilo pyaz dedh sau ka", adds(("pyaz", 150)))])
 def test_an_amount_not_among_the_numbers_said_is_asked_about(text, wrong):
     assert said(text, wrong, wrong, ask(WHAT))[1].question == WHAT
@@ -137,7 +137,7 @@ def test_a_second_look_may_not_save_a_price_taken_back(second):
 
 
 def test_a_second_look_may_not_add_an_expense_for_the_entry_being_changed():
-    change = dict(type="change", entry_id=1, amount=50)
+    change = dict(type="change", entry_id=1, amount=50, said_item="chai")
     both = done(change, dict(type="add", item="chai", amount=45))
     assert said("chai 40 nahi 45, nahi 50 thi", done(change), both, ask(WHAT))[1].question == WHAT
 
@@ -176,7 +176,7 @@ def test_a_second_look_not_about_dates_may_not_change_one(second):
 
 
 def test_a_second_look_may_not_change_the_date_of_a_correction():
-    first, second = (done(dict(type="change", entry_id=1, amount=50, date=day)) for day in (None, "2025-12-25"))
+    first, second = (done(dict(type="change", entry_id=1, amount=50, date=day, said_item="chai")) for day in (None, "2025-12-25"))
     assert said("2 chai 40 nahi 50 thi", first, second, ask(WHAT))[1].question == WHAT
 
 

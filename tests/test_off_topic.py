@@ -62,7 +62,7 @@ def test_nothing_from_the_model_reaches_the_person(store, mine, say):
     result = say(sarvam, "ek joke sunao")
     assert (result.kind, result.answer, result.question, result.changes) == ("off_topic", FIXED, None, ())
     assert result.transcript == "ek joke sunao" and MINE not in str(result)
-    assert store.entries(mine, NOW.date()) == [] and sarvam.decided == []
+    assert store.entries(mine, NOW.date()) == [] and len(sarvam.decided) == 1
     assert speakable(store, mine, NOW) == FIXED
     assert say(sarvam, "ek joke sunao") == result and len(sarvam.asked) == 1
 
@@ -117,8 +117,8 @@ def test_a_question_is_asked_while_the_check_is_unavailable():
     assert run(FakeSarvam(replies=[ask("Kitna?"), SarvamUnavailable("down")]), text="chai li").question == "Kitna?"
 
 
-def test_a_sentence_never_costs_a_second_check():
-    delete = done(dict(type="delete", entry_id=AUTO.id))
+def test_a_question_after_a_check_is_not_checked_itself():
+    delete = done(dict(type="delete", entry_id=AUTO.id, said_item="juice"))
     sarvam = FakeSarvam(replies=[delete, same(0.5), ask("Kaunsa?"), {"about_expense": 0.0}])
     assert run(sarvam, text="juice hata do").question == "Kaunsa?" and len(sarvam.decided) == 1
 

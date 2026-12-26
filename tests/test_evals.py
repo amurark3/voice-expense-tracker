@@ -57,7 +57,7 @@ def test_a_phrase_may_continue_a_conversation_about_some_of_the_entries():
 
 def test_every_request_is_counted_with_its_model():
     busy = SarvamUnavailable("busy", retryable=True)
-    delete = done(dict(type="delete", entry_id=1))
+    delete = done(dict(type="delete", entry_id=1, said_item="चाय"))
     sarvam = Counting(FakeSarvam(replies=[busy, delete, same(True)]))
     phrase = {"language": "hi-IN", "say": "चाय हटा दो", "expect": {"actions": [{"type": "delete", "id": 1}]}}
     wrong, harm, calls, _ = check(sarvam, phrase)

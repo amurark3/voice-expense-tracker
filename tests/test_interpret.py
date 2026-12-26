@@ -47,7 +47,7 @@ def test_no_actions_is_not_done():
 
 
 def changed(change, text="auto 120 nahi 150 tha"):
-    return run(FakeSarvam(replies=[done(change), same(True)]), text=text).actions[0]
+    return run(FakeSarvam(replies=[done({**change, "said_item": "auto"}), same(True)]), text=text).actions[0]
 
 
 def test_field_name_as_item_is_dropped():
@@ -193,11 +193,12 @@ def test_giving_up_says_why_without_the_words():
 
 def test_reply_shape_requires_the_top_fields_but_lets_actions_be_short():
     assert SCHEMA["required"] == ["status", "question", "lookup", "actions"]
-    assert SCHEMA["properties"]["actions"]["items"]["required"] == ["type"]
+    assert SCHEMA["properties"]["actions"]["items"]["required"] == ["type", "said_item"]
 
 
 def test_short_actions_are_accepted():
-    reply = {"status": "done", "question": None, "lookup": None, "actions": [{"type": "delete", "entry_id": 7}]}
+    reply = {"status": "done", "question": None, "lookup": None,
+             "actions": [{"type": "delete", "said_item": "auto", "entry_id": 7}]}
     assert run(FakeSarvam(replies=[json.dumps(reply), same(True)]), text="auto hata do").actions[0].type == "delete"
 
 
@@ -207,7 +208,7 @@ def test_lookup_needs_only_its_dates():
 
 def renamed(learned, category, old_by_user=False):
     old = Entry(7, 1, "auto", 12000, "local_travel", TODAY, old_by_user, 1)
-    reply = done(dict(type="change", entry_id=7, item="petrol", category=category))
+    reply = done(dict(type="change", entry_id=7, item="petrol", category=category, said_item="auto"))
     sarvam = FakeSarvam(replies=[reply, same(True)])
     return interpret(sarvam, "auto nahi petrol tha", "hi-IN", [old], ["Goa trip"], learned, [], TODAY).actions[0]
 
@@ -249,7 +250,7 @@ def test_question_with_an_iso_date_is_bad(question):
     assert run(sarvam).question == "Kal wala?"
 
 
-DELETE = done(dict(type="delete", entry_id=7))
+DELETE = done(dict(type="delete", entry_id=7, said_item="juice"))
 
 
 @pytest.mark.parametrize("replies", [["{oops"] * 2, [DELETE, same(0.5), "{private words", "{private words"]])
