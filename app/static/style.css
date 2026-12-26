@@ -2,6 +2,8 @@
 *, *::before, *::after { box-sizing: border-box; }
 html, body { overflow-x: clip; }
 html {
+  /* What has the focus never hides behind the menu or the dock. */
+  scroll-padding-block: var(--above) var(--dock);
   background: var(--around);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -80,7 +82,7 @@ button { cursor: pointer; touch-action: manipulation; }
   .button:hover { background: var(--press); }
   .button.primary:hover, .button.on-cover:hover { background: var(--cloth-pressed); }
   .icon-button:hover { background: var(--veil); }
-  .entry:hover, .language:hover { background: var(--press); }
+  .entry:hover, .language:not([aria-pressed="true"], [aria-busy="true"], [aria-disabled="true"]):hover { background: var(--press); }
 }
 
 /* The cloth cover, hemmed with one running stitch. */
@@ -93,7 +95,8 @@ button { cursor: pointer; touch-action: manipulation; }
 }
 .cover {
   position: relative;
-  padding: calc(env(safe-area-inset-top) + var(--s2)) var(--edge) var(--s5);
+  container-type: inline-size;
+  padding: var(--s2) var(--edge) var(--s5);
   background: var(--cloth);
   color: var(--thread);
 }
@@ -104,13 +107,13 @@ button { cursor: pointer; touch-action: manipulation; }
   height: 2px;
   background: repeating-linear-gradient(90deg, var(--thread) 0 7px, transparent 7px 12px);
 }
-.cover-bar { display: flex; align-items: center; justify-content: space-between; margin-right: -12px; }
-.cover-bar h1 { font-size: var(--text-m); font-weight: 600; }
-.week-label { margin-top: var(--s2); color: var(--thread-soft); font-size: var(--text-m); font-weight: 400; }
+.week-line { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 44px; }
+.week-label { color: var(--thread-soft); font-size: var(--text-m); font-weight: 400; }
 .total {
   min-height: 1.15em;
   /* Never wider than the cover, however long the amount or large the text. */
   font-size: min(var(--text-total), calc((min(100vw, var(--column)) - 2 * var(--edge)) / (var(--digits, 6) * 0.62)));
+  font-size: min(var(--text-total), calc(100cqi / (var(--digits, 6) * 0.62)));
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
@@ -125,9 +128,12 @@ button { cursor: pointer; touch-action: manipulation; }
   font-size: var(--text-s);
 }
 .categories .amount { font-weight: 600; }
+@media (max-width: 47.49em) {
+  .categories li:nth-child(n + 4) { display: none; }
+}
 /* A line of stitches as long as the share of the biggest category. */
 .share { height: 3px; background: repeating-linear-gradient(90deg, var(--thread) 0 7px, transparent 7px 12px); }
-.cover .button { margin-top: var(--s3); }
+.week-line .button { flex: none; max-width: 72%; min-height: 44px; padding-inline: var(--s3); font-size: var(--text-s); }
 
 /* The pages: no ruled lines, one fold that makes the amount column, as in a bahi. */
 .pages { --amounts: 6.75rem; position: relative; padding: var(--s3) 0 calc(var(--dock) + var(--s5)); }
@@ -146,7 +152,7 @@ button { cursor: pointer; touch-action: manipulation; }
   color: var(--ink-soft);
   font-size: var(--text-s);
 }
-.day-head h3 { padding-left: var(--edge); font-size: inherit; font-weight: 600; }
+.day-head h3 { padding-left: var(--edge); font-size: inherit; font-weight: 600; overflow-wrap: anywhere; }
 .amount { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .day-head .amount, .entry .amount { padding-right: var(--edge); }
 .entry {
@@ -176,9 +182,12 @@ button { cursor: pointer; touch-action: manipulation; }
 
 /* The lettering of the logo, without its red square: the cloth is red already. */
 .lettering { display: block; width: auto; height: 64px; margin-top: var(--s2); }
+@media (forced-colors: active) {
+  .lettering { background: var(--cloth-pressed); forced-color-adjust: none; }
+}
 
 /* First visit: a spoken line turns into a page of the book, so no language is needed to understand it. */
-.picker-cover { isolation: isolate; padding-bottom: 0; }
+.picker-cover { isolation: isolate; padding: calc(env(safe-area-inset-top) + var(--s2)) var(--edge) 0; }
 .spoken { display: flex; align-items: center; gap: var(--s2); padding-block: var(--s2) var(--s2); font-size: 1.25rem; font-weight: 700; }
 .written {
   --amounts: 6.75rem;
@@ -204,13 +213,21 @@ button { cursor: pointer; touch-action: manipulation; }
   background: transparent;
   text-align: left;
 }
-.language:active, .language[aria-pressed="true"] { background: var(--haldi); color: var(--on-haldi); }
+.language { position: relative; }
+.language:active, .language[aria-pressed="true"], .language[aria-busy="true"] { background: var(--haldi); color: var(--on-haldi); }
 .language:focus-visible { outline-offset: -3px; }
-.language:disabled { cursor: progress; }
+.language[aria-disabled="true"] { cursor: progress; }
+.language[aria-disabled="true"]:not([aria-busy="true"]) { opacity: 0.55; }
 .language span { display: block; }
 .language .name { font-size: 1.25rem; font-weight: 700; line-height: 1.5; }
 .language .meaning { color: var(--ink-soft); font-size: 0.8125rem; line-height: 1.4; }
-.language:active .meaning, .language[aria-pressed="true"] .meaning { color: inherit; }
+.language:is(:active, [aria-pressed="true"], [aria-busy="true"]) .meaning { color: inherit; }
+
+/* Very large text on a phone. */
+@media (max-width: 19em) {
+  .languages { grid-template-columns: 1fr; }
+  .languages li:not(:nth-child(3n)) { border-right: 0; }
+}
 
 @media (min-height: 680px) {
   .lettering { height: 72px; margin-top: var(--s4); }

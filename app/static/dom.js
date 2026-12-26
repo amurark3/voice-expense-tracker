@@ -13,9 +13,10 @@ export function el(tag, attributes = {}, ...children) {
   return node;
 }
 
-export function button({ label, picture, onClick, className = 'button', key, hideLabel = false }) {
-  const node = el('button', { type: 'button', class: className, 'data-key': key, 'aria-label': hideLabel && label },
-    picture ? icon(picture) : null, hideLabel ? null : el('span', {}, label));
+export function button({ label, picture, onClick, className = 'button', key, hideLabel = false, busy = false }) {
+  const node = el('button', { type: 'button', class: className, 'data-key': key, 'aria-label': hideLabel && label,
+    'aria-busy': busy && 'true', 'aria-disabled': busy && 'true' },
+    busy ? icon('ring') : picture ? icon(picture) : null, hideLabel ? null : el('span', {}, label));
   node.addEventListener('click', onClick);
   return node;
 }

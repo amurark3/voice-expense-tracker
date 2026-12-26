@@ -1,0 +1,115 @@
+/* Wider than a phone: the same book, opened flat. The week lies on the left page and the month on the right. */
+/* The width at which month.js shows the month beside the week. */
+@media (min-width: 47.5em) {
+  :root { --column: 95rem; --edge: 28px; --left: minmax(0, 11fr); --right: minmax(0, 13fr); }
+  .book { display: grid; grid-template: auto auto 1fr / var(--left) var(--right); }
+  .views, #month { display: contents; }
+  .menu { grid-area: 1 / 1 / auto / -1; grid-template-columns: 1fr; grid-auto-columns: minmax(7rem, auto); align-items: end; gap: var(--s1); padding-inline: var(--edge); }
+  .menu-title { position: static; align-self: center; }
+  .menu-title .lettering { display: block; height: 40px; margin: 0; }
+  .menu-entry { padding-inline: var(--s4); font-size: var(--text-s); }
+
+  #cover { grid-area: 2 / 1; }
+  #pages { grid-area: 3 / 1; }
+  .month-cover { grid-area: 2 / 2; }
+  .month-pages { grid-area: 3 / 2; }
+  .cover { padding-top: var(--s4); }
+  /* The fold between the two pages. */
+  .month-cover { border-left: 1px solid var(--cloth-pressed); }
+  .month-pages { border-left: 1px solid var(--fold); }
+  .month-turn { grid-template-columns: minmax(0, auto) 46px 46px; justify-content: start; min-height: 44px; margin: 0; }
+  .month-turn h2 { order: -1; padding-right: var(--s2); text-align: left; }
+  .month-cover .total { margin-top: 0; }
+  .month-cover { display: flex; flex-direction: column; }
+  .days { flex: 1; }
+  .days { --plot: 128px; }
+  .day-column { width: 8px; }
+  .day-slot[aria-pressed="true"] .day-column, .day-slot:not(.future):hover .day-column { width: 10px; }
+  /* The week beside it lists the same expenses, so here they wait until something is chosen. */
+  .book[data-view="week"] #month-list.whole { display: none; }
+
+  /* The month by itself takes both pages: where it went on the left, the expenses on the right. */
+  .book[data-view="month"] { --left: minmax(0, 1fr); --right: minmax(0, 1fr); }
+  .book[data-view="month"] .month-cover { grid-column: 1 / -1; display: grid; grid-template: auto auto 1fr / minmax(0, 1fr) minmax(0, 1fr); column-gap: calc(2 * var(--edge)); border-left: 0; }
+  .book[data-view="month"] .month-cover > * { grid-column: 1; }
+  .book[data-view="month"] .days { grid-area: 1 / 2 / -1 / 2; margin-top: 0; }
+  .book[data-view="month"] .month-pages { grid-column: 1 / -1; display: grid; grid-template: auto auto 1fr / minmax(0, 1fr) minmax(0, 1fr); border-left: 0; }
+  .book[data-view="month"] #month-status { grid-column: 1 / -1; }
+  .book[data-view="month"] #month-split { grid-area: 2 / 1 / -1 / 1; }
+  .book[data-view="month"] :is(#month-day, #month-list) { grid-column: 2; border-left: 1px solid var(--fold); }
+  .book[data-view="month"] #month-list { grid-row: 2 / -1; }
+  .book[data-view="month"] #month-day { grid-row: 2 / -1; border-bottom: 0; }
+  .book[data-view="month"] #month-split[hidden] ~ #month-list { grid-column: 1 / -1; border-left: 0; }
+
+  /* The dock is a strip: the slip on the left page, the mic on the right. */
+  .dock { display: grid; grid-template: 1fr auto auto / minmax(0, 1fr); }
+  .mic-line { align-items: end; }
+  .dock > :not(.slip) { width: 100%; max-width: 30rem; justify-self: center; }
+  .dock:has(.slip.filled) { grid-template-columns: minmax(0, 11fr) minmax(0, 13fr); }
+  .dock:has(.slip.filled) > :not(.slip) { grid-column: 2; }
+  .slip.filled { grid-area: 1 / 1 / -1 / 1; margin-right: -1px; margin-bottom: calc(-1 * (env(safe-area-inset-bottom) + var(--s3))); border-right: 1px solid var(--fold); border-bottom: 0; }
+
+  /* Sheets lie in the middle of the desk. */
+  .sheet { inset: 0; width: min(34rem, 100vw - 4rem); height: fit-content; max-height: calc(100dvh - 4rem); margin: auto; padding: var(--s4) var(--edge) var(--s5); }
+  .sheet .languages { margin-inline: calc(-1 * var(--s3)); }
+
+  /* First visit: the cover on the left, the languages on the right. */
+  .picker { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); max-width: 72rem; }
+  .picker-cover { display: flex; flex-direction: column; justify-content: center; padding-block: var(--s6); }
+  .picker-cover .lettering { width: min(100%, 19rem); height: auto; margin-top: 0; }
+  .picker-cover::after { inset: 0 6px 0 auto; width: 2px; height: auto; background: repeating-linear-gradient(0deg, var(--thread) 0 7px, transparent 7px 12px); }
+  .written { padding-bottom: var(--s3); }
+  .picker main { align-self: center; padding: var(--s5); }
+}
+
+/* Room for the spine: menu above, slip and mic below, both always in sight. */
+@media (min-width: 68.75em) {
+  :root { --side: clamp(20rem, 24vw, 23rem); --above: 0px; }
+  html { scroll-padding-bottom: 0; }
+  .book { grid-template: auto 1fr / var(--side) var(--left) var(--right); }
+  .book::before { content: ""; grid-area: 1 / 1 / -1 / 1; background: var(--cloth-pressed); }
+  .menu { grid-area: 1 / 1 / -1 / 1; align-self: start; grid-template-columns: none; grid-auto-flow: row; grid-auto-columns: auto; gap: 0; padding: var(--s5) 0 0 var(--s4); }
+  .menu-title { padding: 0 var(--s4) var(--s5) var(--s3); }
+  .menu-title .lettering { height: 68px; }
+  .menu-entry { grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: center; gap: var(--s3); min-height: 54px; padding: var(--s1) var(--s4) var(--s1) var(--s3); border-radius: var(--radius) 0 0 var(--radius); font-size: var(--text-m); text-align: left; }
+  .menu-entry[aria-current]::after { inset: 10px auto 10px 3px; width: 2px; height: auto; background: repeating-linear-gradient(0deg, var(--thread) 0 7px, transparent 7px 12px); }
+  .menu-about { position: static; display: block; width: auto; height: auto; clip-path: none; white-space: normal; font-size: var(--text-s); }
+  #cover { grid-area: 1 / 2; }
+  #pages { grid-area: 2 / 2; }
+  .month-cover { grid-area: 1 / 3; }
+  .month-pages { grid-area: 2 / 3; }
+  .book[data-view="month"] :is(.month-cover, .month-pages) { grid-column: 2 / -1; }
+  .pages, .month-pages { padding-bottom: var(--s6); }
+
+  .dock, .dock:has(.slip.filled) {
+    --edge: 18px;
+    position: sticky;
+    grid-area: 1 / 1 / -1 / 1;
+    align-self: end;
+    bottom: var(--s4);
+    left: auto;
+    display: flex;
+    flex-direction: column;
+    width: auto;
+    max-height: calc(100dvh - 22rem);
+    margin: 0 var(--s4) var(--s4);
+    border: 0;
+    border-radius: var(--radius);
+    transform: none;
+  }
+  .dock > .slip.filled { display: flex; flex-direction: column; min-height: 9rem; overflow: hidden; margin: 0; border: 0; border-bottom: 1px solid var(--fold); border-radius: var(--radius) var(--radius) 0 0; }
+  #slip-words { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  #slip-actions { flex: none; }
+  .slip.filled ~ .hint { display: none; }
+  .dock :is(.slip-text, .changes) { max-height: none; }
+}
+
+/* A phone held sideways. */
+@media (min-width: 47.5em) and (max-height: 30em) {
+  .hint { display: none; }
+}
+
+@media (min-width: 68.75em) and (forced-colors: active) {
+  .menu-entry[aria-current]::after { width: 4px; background: Highlight; }
+  .dock, .dock:has(.slip.filled) { border: 1px solid; }
+}

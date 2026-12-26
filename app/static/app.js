@@ -8,6 +8,8 @@ import { language, loadWords, t, useWords } from './i18n.js';
 import { LANGUAGES } from './languages.js';
 import { recall, remember } from './memory.js';
 import { drawLesson } from './lessons.js';
+import { waitAt } from './loader.js';
+import { connectMenu, drawMenu } from './menu.js';
 import { drawMic, setMic } from './mic.js';
 import { createMonth } from './month.js';
 import { learnNames, onNames } from './names.js';
@@ -56,12 +58,14 @@ function openAdd() {
 function openEntry(entry) {
   // The month can be there before the list. The form still needs the entry's own category to choose from.
   const known = week ?? { ...withoutList(), customs: CATEGORIES.includes(entry.category) ? [] : [entry.category] };
+  const inMonth = month.isOpen() || byId('month').contains(document.activeElement);
+  byId('entry-sheet').addEventListener('close', () => (inMonth ? month : { focusEntry }).focusEntry(entry.id), { once: true });
   // The slip may hold an older version than the list.
   sheet.open(known.entries.find((one) => one.id === entry.id) ?? entry, known);
-  byId('entry-sheet').addEventListener('close', () => (month.isOpen() ? month : { focusEntry }).focusEntry(entry.id), { once: true });
 }
 
 function draw() {
+  drawMenu();
   drawWeek(week, openEntry);
   month.redraw();
   drawSlip();
@@ -104,7 +108,7 @@ function showPicker() {
   month.leave();
   byId('book').hidden = true;
   byId('picker').hidden = false;
-  drawLanguages('picker-list', (code) => choose(code, 'picker'));
+  drawLanguages('picker-list', (code, tapped) => choose(code, 'picker', tapped));
   byId('picker-list').hidden = false;
 }
 
@@ -126,13 +130,17 @@ function warnAboutApp() {
   setSlip({ text: openElsewhere(), actions: () => [copyAction(copy, copied), closeAction(() => setSlip(null))] });
 }
 
-/** where: "picker" on the first visit, "settings" later. */
-async function choose(code, where) {
+/** where: "picker" on the first visit, "settings" later. tapped: the language in the list, which shows that it is coming. */
+async function choose(code, where, tapped) {
+  if (choosing) return;
   const complain = (text) => { byId(`${where}-error`).textContent = text; };
+  let words = null;
   choosing = true;
   lockLanguages(`${where}-list`, true);
+  // On the first visit there are no words yet. The menu shows it too, for when the sheet is closed meanwhile.
+  const ends = [waitAt(tapped, { words: () => words?.mic_working ?? (language() && t('mic_working')) }),
+    waitAt(byId('menu-language'), { words: () => null })];
   complain('');
-  let words = null;
   try {
     words = await loadWords(code);
     await setLanguage(code);
@@ -149,8 +157,11 @@ async function choose(code, where) {
     if (where === 'picker') byId('mic').focus();
   } catch (error) {
     complain(words?.[`err_${error.code}`] ?? LANGUAGES.find((one) => one.code === code).trouble);
+    // The sheet was closed before the answer came.
+    if (where === 'settings' && !byId('settings-sheet').open) talk.showNote('err_start');
   } finally {
     choosing = false;
+    ends.forEach((end) => end());
     lockLanguages(`${where}-list`, false);
   }
 }
@@ -161,6 +172,7 @@ function take(latest) {
   keep(latest);
   draw();
   showBook();
+  month.refresh();
   talk.syncQuestion(week.question);
 }
 
@@ -168,6 +180,7 @@ async function openBook(code) {
   useWords(code, await loadWords(code));
   remember(REMEMBERED, code);
   setToday(today());
+  drawMenu();
   drawWaiting();
   drawMic();
   showBook();
@@ -215,6 +228,20 @@ function returned() {
   if (navigator.onLine) talk.backOnline();
 }
 
+function openLanguages() {
+  if (choosing) return;
+  byId('settings-error').textContent = '';
+  drawLanguages('settings-list', (code, tapped) => (code === language() ? closeSheet('settings-sheet') : choose(code, 'settings', tapped)));
+  openSheet('settings-sheet');
+}
+
+/** The height of a part that lies over the page, for what has to stay clear of it. */
+function measure(name) {
+  new ResizeObserver(([{ target }]) => {
+    document.documentElement.style.setProperty(`--${name}`, `${Math.ceil(target.offsetHeight)}px`);
+  }).observe(byId(name));
+}
+
 function connect() {
   onNames(() => { drawLesson(); refitSlip(); });
   setUpSheets({ onSentence: talk.sendTyped });
@@ -223,12 +250,7 @@ function connect() {
   byId('hear').addEventListener('click', talk.hearWeek);
   byId('open-typed').addEventListener('click', () => openSheet('typed-sheet'));
   byId('open-add').addEventListener('click', openAdd);
-  byId('open-month').addEventListener('click', month.open);
-  byId('open-settings').addEventListener('click', () => {
-    byId('settings-error').textContent = '';
-    drawLanguages('settings-list', (code) => (code === language() ? closeSheet('settings-sheet') : choose(code, 'settings')));
-    openSheet('settings-sheet');
-  });
+  connectMenu({ onWeek: month.close, onMonth: month.open, onLanguage: openLanguages });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) talk.leave();
     else returned();
@@ -236,9 +258,8 @@ function connect() {
   window.addEventListener('pageshow', (event) => { if (event.persisted) returned(); });
   window.addEventListener('pagehide', talk.leave);
   window.addEventListener('online', returned);
-  new ResizeObserver(([dock]) => {
-    document.documentElement.style.setProperty('--dock', `${Math.ceil(dock.target.offsetHeight)}px`);
-  }).observe(byId('dock'));
+  measure('dock');
+  measure('menu');
 }
 
 start();

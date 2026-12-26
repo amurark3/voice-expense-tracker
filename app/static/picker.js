@@ -8,11 +8,15 @@ export function drawLanguages(listId, onPick) {
     const choice = el('button', {
       type: 'button', class: 'language', lang: htmlLang(code), 'aria-pressed': String(code === language()),
     }, el('span', { class: 'name' }, name), el('span', { class: 'meaning' }, tagline));
-    choice.addEventListener('click', () => onPick(code));
+    choice.addEventListener('click', () => onPick(code, choice));
     return el('li', {}, choice);
   }));
 }
 
+/** Not "disabled", which would take the focus away from the one that was tapped. */
 export function lockLanguages(listId, locked) {
-  for (const choice of byId(listId).querySelectorAll('button')) choice.disabled = locked;
+  for (const choice of byId(listId).querySelectorAll('button')) {
+    if (locked) choice.setAttribute('aria-disabled', 'true');
+    else choice.removeAttribute('aria-disabled');
+  }
 }

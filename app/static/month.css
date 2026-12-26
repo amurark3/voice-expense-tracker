@@ -4,29 +4,11 @@
   :root { --bar: #e0555a; }
 }
 
-/* The way in, beside the name of the week. */
-.week-line { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
-.cover .week-line .week-label { margin: 0; }
-.cover .week-line .button { flex: none; max-width: 70%; min-height: 44px; margin: 0; padding-inline: var(--s3); font-size: var(--text-s); }
-
-#month:not([hidden]) ~ .dock .hint { display: none; }
+.book[data-view="month"] .hint { display: none; }
 #month-name:focus, .list-head h2:focus { outline: none; }
-.month-cover { padding-top: calc(env(safe-area-inset-top) + var(--s1)); }
-.month-back {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s2);
-  min-height: 44px;
-  margin-left: calc(-1 * var(--s2));
-  padding: 0 var(--s3) 0 var(--s2);
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  font-weight: 600;
-}
-.month-back:active { background: var(--cloth-pressed); }
+.month-cover { padding-top: var(--s1); }
 .month-turn { display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; align-items: center; margin: 0 -12px; }
-.month-turn h1 { font-size: var(--text-l); font-weight: 700; line-height: 1.35; text-align: center; text-wrap: balance; }
+.month-turn h2 { font-size: var(--text-l); font-weight: 700; line-height: 1.35; text-align: center; text-wrap: balance; }
 .month-turn .icon-button:disabled, .day-turn .icon-button:disabled { opacity: 0.35; cursor: not-allowed; }
 .month-cover .total { margin-top: var(--s1); font-variant-numeric: normal; }
 .than { min-height: 1lh; color: var(--thread-soft); font-size: var(--text-s); text-wrap: pretty; }
@@ -107,17 +89,32 @@
 #month-status { padding: 0 var(--edge); }
 #month-status:not(:empty) { padding-block: var(--s4); }
 #month-status p { margin-bottom: var(--s2); }
-#month-list { scroll-margin-top: var(--s2); }
+#month-list { scroll-margin-top: var(--above); }
 .list-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 46px; padding: 0 var(--edge); }
 .list-head h2 { min-width: 0; overflow-wrap: anywhere; }
 .list-head .button { flex: none; max-width: 50%; }
 
+/* What the list is cut down to, in the colour of the mark that was chosen. It stays in sight with its way out. */
+.filter { background: var(--haldi-tint); border-block: 1px solid var(--haldi); }
+.filter.list-head { position: sticky; z-index: 1; top: var(--above); flex-wrap: wrap; gap: var(--s1) var(--s2); padding-block: var(--s1); }
+.filter.list-head h2 { display: flex; flex: 1 1 8rem; flex-wrap: wrap; gap: 0 var(--s2); }
+.filter.list-head .button { max-width: 100%; }
+.filter .button { min-height: 44px; padding-inline: var(--s3); background: var(--page-raised); font-size: var(--text-s); }
+.filter .button.primary { background: var(--cloth); }
+
 /* The chosen day opens right below its column. */
-#month-day { padding-block: var(--s2); border-bottom: 1px solid var(--fold); }
+#month-list:has(> .filter) { padding-top: 0; }
+#month-day { padding-block: 0 var(--s2); border-bottom: 1px solid var(--fold); }
+#month-day .filter { padding-top: var(--s1); border-top: 0; }
 .day-turn { display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; align-items: center; padding: 0 var(--s2); }
 .day-turn h2 { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--s3); }
 .month-actions { display: flex; gap: var(--s2); padding: var(--s1) var(--edge) var(--s3); }
-.month-actions .button { flex: 1 1 auto; min-width: 0; padding-inline: var(--s2); font-size: 0.9375rem; }
+.month-actions .button { flex: 1 1 auto; min-width: min-content; padding-inline: var(--s2); font-size: 0.9375rem; }
+
+/* Very large text on a phone. */
+@media (max-width: 19em) {
+  .month-actions { flex-wrap: wrap; }
+}
 
 .split { margin-top: var(--s1); }
 .split-row {
@@ -149,12 +146,11 @@
 .button.quiet { margin: var(--s1) var(--edge) 0; border-color: transparent; padding-inline: 0; color: var(--accent-text); }
 @media (hover: hover) {
   .split-row:not([aria-pressed="true"]):hover { background: var(--press); }
-  .month-back:hover { background: var(--cloth-pressed); }
   .day-slot:not(.future):hover .day-column { width: 8px; }
 }
 
 /* Quick days below the date field. */
-.day-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); margin-top: var(--s2); }
+.day-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); gap: var(--s2); margin-top: var(--s2); }
 .day-choice {
   min-height: 44px;
   padding: var(--s1);
@@ -171,4 +167,5 @@
 @media (forced-colors: active) {
   .day-column, .split-bar, .day-slot:not(.future)::before { background: CanvasText; forced-color-adjust: none; }
   .day-slot[aria-pressed="true"] :is(.day-column, .day-mark) { background: Highlight; color: HighlightText; }
+  .split-row[aria-pressed="true"] { outline: 3px solid Highlight; outline-offset: -3px; }
 }
