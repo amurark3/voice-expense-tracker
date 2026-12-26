@@ -5,3 +5,11 @@ __pycache__/
 .pytest_cache/
 .superpowers/
 .DS_Store
+
+node_modules/
+video/public/
+video/.work/
+output/
+
+# Sample bills for testing the bill reader
+test-bills/
