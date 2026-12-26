@@ -7,7 +7,7 @@ from functools import partial
 
 from app.checks import doubts, not_found_doubt, refusal
 from app.instructions import (  # noqa: F401
-    ABOUT_EXPENSE, ALTERS, ASKS, CLEARLY_CORRECTION, LANGUAGE_NAMES, MAYBE_ALTERS, NAMES_ONLY, NOT_ASKING,
+    ABOUT_EXPENSE, ALTERS, ASKS, CLEARLY_CORRECTION, CORRECTION, LANGUAGE_NAMES, MAYBE_ALTERS, NAMES_ONLY, NOT_ASKING,
     NOT_CORRECTION, NOT_LISTED, QUESTION_SCHEMA, SCHEMA, SURELY_NOT, instructions, listed_questions,
     message_questions)
 from app.metered import CallsUsedUp
@@ -51,6 +51,7 @@ class Understood:
     off_topic: bool = False
     not_found: bool = False
     which_entry: bool = False  # the question is about which entry to change or remove
+    correcting: bool = False  # the question may be about a change or removal, so its answer may buy nothing unchecked
 
 
 ALTERING = ("Check before they are told that you only do expenses. They seem to ask to change or remove something. If it could "
@@ -160,7 +161,7 @@ class _Model:
 
     def __init__(self, sarvam):
         self.sarvam, self.calls_left = sarvam, MAX_CALLS
-        self.main_failed = self.decided = self.check_down = False
+        self.main_failed = self.decided = self.answered = self.check_down = False
         self.checked_for = 0.0
         self.deadline = time.monotonic() + DEADLINE_SECONDS
 
@@ -201,6 +202,7 @@ class _Model:
         except SarvamUnavailable:
             self.check_down = True
             return {}
+        self.answered = True
         self.checked_for += left - (self.deadline - time.monotonic())
         return chances
 
@@ -248,7 +250,8 @@ def _wrong_entry(model: _Model, messages: list[dict], actions: list[Action], fou
         return None
     # The names are compared alone, because a sentence that holds a listed name sways the answer.
     known = names_known(found, model.decide(NAMES_ONLY, names_asked(found, speech)), speech)
-    about = read_about(found, model.decide(_message(speech), message_asked(found, known, speech)), speech)
+    about = read_about(found, model.decide(_message(speech), message_asked(found, known, speech)), speech,
+                       down=not model.answered)
     if not_listed(actions, found, known, about, speech):
         return NOT_FOUND
     unclear = unsettled(found, known, about, speech)
@@ -267,7 +270,8 @@ def _may_be_listed(model: _Model, speech: Speech) -> bool:
         chances = model.decide(NAMES_ONLY, questions)
         if said.is_said(chances) or questions.keys() - chances.keys():
             return True
-    return model.decide(_message(speech), listed_questions(unseen(speech))).get("listed", 0) > NOT_LISTED
+    questions = listed_questions(unseen(speech))
+    return bool(questions) and model.decide(_message(speech), questions).get("listed", 1) > NOT_LISTED
 
 
 def _missed(model: _Model, first: Understood, found: list[Target], listed: bool, speech: Speech) -> str:
@@ -300,9 +304,10 @@ def _purchases_beyond(reply: str, actions: list[Action]) -> bool:
 def _only_agreed(actions: list[Action], speech: Speech, correcting: bool) -> bool:
     """Whether a purchase comes from an answer without its price, or from one to a question about an entry.
 
-    A price as the answer to "how much?" is an ordinary purchase and costs no check."""
+    A new price as the answer to "how much?" is an ordinary purchase and costs no check."""
     prices = {a.amount_paise for a in actions if a.type == "add"}
-    return bool(speech.talk and prices) and (correcting or not prices <= exact(spoken_numbers([speech.text])))
+    new = exact(spoken_numbers([speech.text])) - exact(spoken_numbers([turn["content"] for turn in speech.talk]))
+    return bool(speech.talk and prices) and (correcting or not prices <= new)
 
 
 def _not_bought(model: _Model, messages: list[dict], replies: list[str], actions: list[Action], speech: Speech,
@@ -332,18 +337,24 @@ def _telling(model: _Model, result: Understood, speech: Speech) -> str:
 def _checked(model: _Model, result: Understood, speech: Speech, off_topic: bool = False) -> Understood:
     """Holds back a question that is clearly not about an expense, or that is not clearly about one when the model
     first found the message off topic. Otherwise a sentence that was already checked is not checked again."""
-    if result.question is None or model.decided and not off_topic:
+    if result.question is None:
         return result
-    asked = {"message": speech.text, "question": result.question}
-    chance = model.decide(asked, ABOUT_EXPENSE).get("about_expense", 0 if off_topic else 1)
-    return OFF_TOPIC if chance <= SURELY_NOT else result
+    # Not known, but only assumed while the check works, or no purchase could be told in two turns during an outage.
+    if model.decided and not off_topic:
+        return replace(result, correcting=model.answered)
+    asked = {**_message(speech), "question": result.question}
+    chances = model.decide(asked, {**ABOUT_EXPENSE, "correction": CORRECTION})
+    if chances.get("about_expense", 0 if off_topic else 1) <= SURELY_NOT:
+        return OFF_TOPIC
+    return replace(result, correcting=chances.get("correction", 0) > NOT_CORRECTION)
 
 
 def interpret(sarvam, text: str, language: str, entries: list[Entry], customs: list[str], learned: dict[str, str],
               talk: list[dict], today: date, correcting: bool = False) -> Understood:
-    """correcting: the open question is ours about which entry is meant."""
+    """correcting: the open question may be about a change or removal."""
     speech, model = Speech(text, talk, entries, today, language), _Model(sarvam)
-    return _checked(model, _understood(model, speech, customs, learned, correcting), speech)
+    result = _checked(model, _understood(model, speech, customs, learned, correcting), speech)
+    return replace(result, correcting=True) if correcting and result.question else result
 
 
 def _second_look(model: _Model, messages: list[dict], parse, first: Understood, missed: str,

@@ -158,7 +158,7 @@ def test_a_name_from_earlier_counts_only_while_the_message_names_nothing_else():
 
 @pytest.mark.parametrize("chance,looks", [(0.0, False), (0.49, False), (0.5, True), (1.0, True)])
 def test_off_topic_is_looked_at_again_when_something_is_to_be_changed(chance, looks):
-    rest = [not_found()] if looks else []
+    rest = [not_found(), same()] if looks else []
     sarvam, result = said("juice hata do", off_topic(), {"alters": chance}, *rest)
     assert (result.not_found, result.off_topic) == (looks, not looks)
 

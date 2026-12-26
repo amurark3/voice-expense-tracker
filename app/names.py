@@ -8,6 +8,7 @@ NEARBY = 2
 # In Malayalam a name may end in one of these, which its other forms do not keep.
 CHILLU = "ൺൻർൽൾൿ"
 MIN_STEM = 2
+GAP = "|"
 
 
 def _stem(word: str) -> str:
@@ -33,8 +34,20 @@ def find_name(name: str, text: str) -> str:
     sought = in_order(name)
     if not any(map(str.isalnum, "".join(sought))):
         return ""
-    spoken = _runs(in_order(text), len(sought))
-    return " ".join(sought if sought in spoken else next((words for words in spoken if _is_form(words, sought)), []))
+    words, whole = in_order(text), "".join(sought)
+    spoken = _runs(words, len(sought))
+    if sought in spoken:
+        return " ".join(sought)
+    # The same name may be written as one word or as two.
+    split = [run for length in (len(sought) - 1, len(sought) + 1) if length for run in _runs(words, length)]
+    forms = ([run for run in split if "".join(run) == whole] + [run for run in spoken if _is_form(run, sought)]
+             + [run for run in split if len(run) < len(sought) and _is_form(["".join(run)], [whole])])
+    return " ".join(next(iter(forms), []))
+
+
+def same_words(name: str, given: str) -> bool:
+    """Whether both have the same letters, however they are divided into words."""
+    return "".join(in_order(name)) == "".join(in_order(given))
 
 
 def closeness(name: str, given: str) -> int:
@@ -42,7 +55,7 @@ def closeness(name: str, given: str) -> int:
     one, other = in_order(name), in_order(given)
     if not one or not other:
         return 0
-    return 2 if one == other else int(_is_form(one, other) or _is_form(other, one))
+    return 2 if same_words(name, given) else int(_is_form(one, other) or _is_form(other, one))
 
 
 def _may_belong(word: str) -> bool:
@@ -79,11 +92,23 @@ def phrases(spoken: str, text: str) -> list[str]:
     return list(dict.fromkeys(phrase for found in occurrences(spoken, text) for phrase in found))
 
 
+def stands_alone(spoken: str, text: str) -> bool:
+    """Whether the text says little more than this name: at most the words that phrases() holds, all on one side.
+
+    Then the check for a longer name sees every word of it, except numbers and days."""
+    if len(occurrences(spoken, text)) != 1:
+        return False
+    before, after = ([word for word in in_order(part) if _may_belong(word)]
+                     for part in without([spoken], text).split(GAP))
+    beside = max((in_order(phrase) for phrase in phrases(spoken, text)), key=len, default=in_order(spoken))
+    return not (before and after) and len(beside) == len(in_order(spoken)) + len(before) + len(after)
+
+
 def without(spoken: list[str], text: str) -> str:
-    """The text with these names taken out, so that words on both sides do not come together."""
+    """The text with a gap for each of these names, so that words on both sides do not come together."""
     words = in_order(text)
-    for name in map(in_order, spoken):
-        for start, run in enumerate(_runs(words, len(name))):
-            if name and run == name:
-                words = [*words[:start], *["-"] * len(name), *words[start + len(name):]]
-    return " | ".join(words)
+    for name in filter(None, map(in_order, spoken)):
+        while name in (runs := _runs(words, len(name))):
+            start = runs.index(name)
+            words = [*words[:start], GAP, *words[start + len(name):]]
+    return " ".join(words)

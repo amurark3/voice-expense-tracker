@@ -31,7 +31,7 @@ def said(text, *replies, entries=(PAPER, MILK), talk=()):
 
 
 def test_the_model_can_say_that_it_is_not_there():
-    sarvam, result = said("kela hata do", not_found())
+    sarvam, result = said("kela hata do", not_found(), same())
     assert result.not_found and not result.off_topic
     assert (result.actions, result.question, result.lookup, len(sarvam.decided)) == ([], None, None, 1)
     assert "not_found" in SCHEMA["properties"]["status"]["enum"]
@@ -52,7 +52,7 @@ def test_the_hint_is_only_for_changes_and_removals():
 
 
 def test_an_unknown_entry_is_answered_with_a_hint_about_not_found():
-    sarvam, result = said("kela hata do", delete(99), not_found())
+    sarvam, result = said("kela hata do", delete(99), not_found(), same())
     assert result.not_found and "not_found" in sarvam.asked[1][-1]["content"]
 
 
@@ -87,7 +87,7 @@ def test_a_second_look_at_a_lookup_that_finds_nothing_keeps_the_lookup():
 
 @pytest.mark.parametrize("told", ["always on topic", "not_found", "paper plates", "nickname"])
 def test_the_model_is_told_what_is_not_there(told):
-    assert told in said("kela hata do", not_found())[0].asked[0][0]["content"]
+    assert told in said("kela hata do", not_found(), same())[0].asked[0][0]["content"]
 
 
 @pytest.mark.parametrize("text,reply,answer", [
@@ -167,14 +167,14 @@ def say(store, mine):
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_the_sentence_is_in_the_chosen_language(say, language):
     text = strings(language)["not_found"]
-    result = say(FakeSarvam(replies=[not_found()]), "kela hata do", language=language)
+    result = say(FakeSarvam(replies=[not_found(), same()]), "kela hata do", language=language)
     assert (result.kind, result.answer) == ("not_found", text)
     assert len(text) <= 200 and any(char.isdigit() for char in text) and text != strings(language)["off_topic"]
 
 
 def test_nothing_is_changed_and_it_is_read_aloud(store, mine, say):
     say(FakeSarvam(replies=[done(CHAI)]), "chai 40", "r0")
-    sarvam = FakeSarvam(replies=[not_found()])
+    sarvam = FakeSarvam(replies=[not_found(), same()])
     result = say(sarvam, "kela hata do")
     assert (result.kind, result.answer, result.question, result.changes) == ("not_found", FIXED, None, ())
     assert [e.item for e in store.entries(mine, TODAY)] == ["chai"]
@@ -194,7 +194,7 @@ def test_an_open_question_about_a_new_expense_stays_open(store, mine, say):
 
 
 def test_a_question_does_not_come_back_for_ever(store, mine, say):
-    sarvam = FakeSarvam(replies=[ask("Kaunsa hatana hai?"), *[not_found()] * 3])
+    sarvam = FakeSarvam(replies=[ask("Kaunsa hatana hai?"), *[not_found(), same()] * 3])
     say(sarvam, "woh hata do", "r0")
     questions = [say(sarvam, "kela wala", f"r{n}").question for n in range(1, 4)]
     assert questions == ["Kaunsa hatana hai?"] * 2 + [None] and store.get_talk(mine) is None
@@ -212,7 +212,7 @@ def test_it_ends_our_own_question_about_which_entry_is_meant(store, mine, say):
 
 
 def test_the_reply_and_its_sound(make):
-    sarvam = FakeSarvam(replies=[not_found()])
+    sarvam = FakeSarvam(replies=[not_found(), same()])
     client = make(sarvam)
     join(client)
     reply = client.post("/api/sentences", json={"text": "kela hata do", "request_id": "t"}).json()["data"]

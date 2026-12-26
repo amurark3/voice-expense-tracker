@@ -178,7 +178,8 @@ def test_a_found_word_is_still_checked_for_a_longer_name():
 def test_too_many_phrases_are_not_sent_but_asked_about():
     text = " ".join(f"{a}{b} bread" for a in "abcdefgh" for b in "klmnopqr")
     sarvam, result = said(text, delete("bread"), ask(WHICH))
-    assert result.question == WHICH and [key for _, asked in sarvam.decided for key in asked] == ["about_expense"]
+    assert result.question == WHICH and [key for _, asked in sarvam.decided for key in asked] == [
+        "about_expense", "correction"]
 
 
 @pytest.mark.parametrize("text", ["bread. knife hata do", 'bread "knife" hata do', "bread (knife) hata do"])
@@ -270,3 +271,73 @@ def test_an_answer_to_our_question_about_which_entry_does_not_buy(store):
 def test_reading_a_lookup_is_unchanged():
     spent = done(lookup=looking("2026-12-25", "2026-12-25", item="bread"))
     assert said("bread pe kitna gaya", spent, same(asks=1.0))[1].lookup and json.loads(spent)["lookup"]
+
+
+# Round 2
+
+@pytest.mark.parametrize("text,reply", [
+    ("bread ke saath wala juice 45 ka tha, 40 nahi", cost(None, 45)), ("bread ki dukaan se liya juice hata do", delete(None)),
+    ("juice jo bread ke saath liya hata do", delete(None)), ("woh juice, bread nahi", delete(None)),
+    ("bread 45 juice 40", cost(None, 45))])
+def test_without_a_name_an_entry_named_in_passing_is_not_touched(text, reply):
+    sarvam, result = said(text, reply, reply, ask(WHICH))
+    assert result.question == WHICH and "said_item" in sarvam.asked[1][-1]["content"]
+
+
+@pytest.mark.parametrize("text", ["bread hata do", "delete the bread", "bread", "aaj bread hatao"])
+def test_without_a_name_a_plain_request_still_needs_one_chat_call(text):
+    sarvam, result = said(text, delete(None), *([] if text == "bread" else [same(longer=0)]))
+    assert result.actions and len(sarvam.asked) == 1
+
+
+def test_without_a_name_the_words_beside_the_only_one_said_are_checked():
+    text = "bread wala juice"
+    assert said(text, delete(None), same(longer=holding("bread wala juice")), ask(WHICH))[1].question == WHICH
+
+
+@pytest.mark.parametrize("before", [[not_found()], [off_topic(), {"alters": 1.0}]])
+def test_an_entry_is_not_denied_while_the_check_gives_no_answer(before):
+    rest = [DOWN, not_found()] if len(before) == 1 else [not_found(), DOWN]
+    assert said("ब्रेड हटा दो", *before, *rest, ask("कौन सा?"))[1].question == "कौन सा?"
+
+
+def test_nothing_is_denied_wrongly_with_an_empty_list():
+    sarvam, result = said("bread hata do", not_found(), entries=[])
+    assert result.not_found and sarvam.decided == []
+
+
+@pytest.mark.parametrize("name", ["chai", None])
+def test_an_answer_is_no_yes_when_only_some_checks_were_answered(name):
+    earlier = talk("wo galat hai", "Kya kal wali chai hatani hai?")
+    names = same(1.0, longer=0)
+    _, result = said("nahi, wo dusra", delete(name), names, DOWN, ask(WHICH), entries=[entry("chai"), RENT], talk=earlier)
+    assert result.question == WHICH
+
+
+def test_a_price_said_again_in_an_answer_may_be_a_removal():
+    earlier = talk("juice 40 hata do", "Kaunsa juice?")
+    assert said("haan 40 wala", add("juice", 40), same(correction=0.5), ask(WHICH), talk=earlier)[1].question == WHICH
+
+
+@pytest.mark.parametrize("chance,checked", [(0.2, False), (0.21, True), (None, False)])
+def test_our_question_about_a_removal_is_remembered(store, chance, checked):
+    mine = store.create_visitor("hi-IN")[1]
+    answer = DOWN if chance is None else same(about_expense=1.0, correction=chance)
+    first = FakeSarvam(replies=[ask("Kaunsa juice?"), answer])
+    assert handle(store, first, mine, "juice hata do", "hi-IN", "r1", NOW).kind == "ask" and len(first.decided) == 1
+    second = FakeSarvam(replies=[add("juice", 40), *([same(correction=0.5), ask("Naya?")] if checked else [])])
+    assert handle(store, second, mine, "40 wala", "hi-IN", "r2", NOW).kind == ("ask" if checked else "saved")
+
+
+@pytest.mark.parametrize("item,given,text", [
+    ("nariyalpani", "nariyalpani", "nariyal pani hatao"), ("nariyal pani", "nariyal pani", "nariyalpani hatao"),
+    ("nariyal pani", "nariyal pani", "nariyalpanika hatao"), ("नारियलपानी", "नारियल पानी", "नारियल पानी हटाओ"),
+    ("nariyalpani", None, "nariyal pani hatao")])
+def test_a_name_written_as_one_word_or_two_is_the_same(item, given, text):
+    sarvam, result = said(text, delete(given), same(1.0), entries=[entry(item), RENT])
+    assert result.actions and not any(key.startswith("placed") for _, asked in sarvam.decided for key in asked)
+
+
+def test_a_longer_name_listed_as_one_word_is_seen():
+    both = [BREAD, entry("breadknife", 2)]
+    assert said("bread knife hatao", delete("bread"), same(1.0), ask(WHICH), entries=both)[1].question == WHICH

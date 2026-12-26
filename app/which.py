@@ -70,9 +70,9 @@ def _only_one_asked_about(entry: Entry, speech: Speech) -> bool:
     return asked == {entry.item.casefold()}
 
 
-def read_about(found: list[Target], message: dict[str, float], speech: Speech) -> About:
-    """Without any chances, because the check is down, a reply may still agree to our question about one entry."""
-    agreed = not message and all(_only_one_asked_about(target.entry, speech) for target in found)
+def read_about(found: list[Target], message: dict[str, float], speech: Speech, down: bool) -> About:
+    """While the check is down, and has answered nothing at all, a reply may still agree to our question about one entry."""
+    agreed = down and not message and all(_only_one_asked_about(target.entry, speech) for target in found)
     naming, nameless = message.get("naming", 0 if agreed else 1), message.get("nameless", int(agreed))
     return About(nameless=naming < MAYBE_NAMING and nameless >= CLEARLY_NAMELESS, naming=naming >= MAYBE_NAMING,
                  clearly_nameless=bool(message) and naming <= NOT_NAMING and nameless >= CLEARLY_NAMELESS,

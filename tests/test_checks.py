@@ -214,8 +214,7 @@ def test_a_refused_price_is_asked_about_only_once(text, answer, reply):
     asked = said(text, reply, reply, ask(WHAT))[1]
     assert (asked.question, asked.actions) == (WHAT, [])
     talk = [{"role": "user", "content": text}, {"role": "assistant", "content": asked.question}]
-    checked = [] if "30" in answer else [{"correction": 0}]
-    answered = said(answer, reply, *checked, reply, talk=talk)[1]
+    answered = said(answer, reply, {"correction": 0}, reply, talk=talk)[1]
     assert answered.question is None and len(answered.actions) == 1
 
 

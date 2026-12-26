@@ -2,7 +2,8 @@
 from dataclasses import dataclass, replace
 
 from app.instructions import MAYBE_LONGER, MAYBE_PLACED, longer_questions, name_questions, placed_questions
-from app.names import NEARBY, closeness, find_name, occurrences, phrases, places, without
+from app.names import (
+    NEARBY, closeness, find_name, occurrences, phrases, places, same_words, stands_alone, without)
 from app.rules import Action
 from app.speech import Speech, in_order, named
 from app.store import Entry
@@ -31,13 +32,13 @@ class Target:
 
     @property
     def is_listed_name(self) -> bool:
-        return in_order(self.compared) == in_order(self.entry.item)
+        return same_words(self.compared, self.entry.item)
 
 
 def _others(entry: Entry, speech: Speech) -> list[str]:
     """The names of the entries that are not called the same as this one."""
-    names = {tuple(in_order(e.item)): e.item for e in speech.entries}
-    return [name for words, name in names.items() if list(words) != in_order(entry.item)]
+    names = {"".join(in_order(e.item)): e.item for e in speech.entries}
+    return [name for name in names.values() if not same_words(name, entry.item)]
 
 
 def _fits_another(given: str, entry: Entry, speech: Speech) -> bool:
@@ -47,16 +48,16 @@ def _fits_another(given: str, entry: Entry, speech: Speech) -> bool:
 
 def names_another(target: Target, speech: Speech) -> bool:
     """Whether code can tell that they may mean another entry, by the name given or a longer one around it."""
-    others = [in_order(name) for name in _others(target.entry, speech)]
+    others = _others(target.entry, speech)
     given = filter(None, (target.action.said, target.said))
     return (any(_fits_another(name, target.entry, speech) for name in given)
-            or any(in_order(phrase) in others for phrase in target.longer))
+            or any(same_words(phrase, name) for phrase in target.longer for name in others))
 
 
 def _whole(entry: Entry, text: str) -> str:
     """The entry's own name, if it was said word for word."""
     found = find_name(entry.item, text)
-    return found if found == " ".join(in_order(entry.item)) else ""
+    return found if found and same_words(found, entry.item) else ""
 
 
 def _named_in(action: Action, entry: Entry, text: str, speech: Speech) -> Target | None:
@@ -72,8 +73,9 @@ def _named_in(action: Action, entry: Entry, text: str, speech: Speech) -> Target
 def _target(action: Action, speech: Speech) -> Target:
     entry = speech.entry(action)
     found = _named_in(action, entry, speech.text, speech)
-    # Without a name from the model, code may not choose between two that were said.
-    if found and (action.said or not _listed_in(without([found.said], speech.text), speech)):
+    # Without a name from the model, one that code finds may only be named in passing, or be one of two.
+    alone = found and stands_alone(found.said, speech.text)
+    if found and (action.said or alone and not _listed_in(without([found.said], speech.text), speech)):
         return found
     if found or named(entry, speech.text):
         return Target(action, entry, unfounded=True)
@@ -148,8 +150,10 @@ def names_asked(found: list[Target], speech: Speech) -> dict[str, str]:
     """What to ask about the names, or nothing when they are clear or too many."""
     if too_many(found):
         return {}
-    asked = [name_questions(number, target.compared, None if target.asked or target.is_listed_name else target.entry.item,
-                            _others(target.entry, speech))
+    def listed(target: Target) -> str | None:
+        return None if target.asked or target.is_listed_name else target.entry.item
+
+    asked = [name_questions(number, target.compared, listed(target), _others(target.entry, speech))
              | longer_questions(number, target.said or target.asked, list(target.longer))
              for number, target in enumerate(found, 1)
              if (target.said or target.asked) and not names_another(target, speech)]
@@ -169,7 +173,7 @@ def _listed_in(text: str, speech: Speech) -> list[str]:
 
 def listed_beside(found: list[Target], speech: Speech) -> bool:
     """Whether an entry's name was said apart from the names that are not in the list."""
-    unlisted = [target.said for target in found if in_order(target.said) != in_order(target.entry.item)]
+    unlisted = [target.said for target in found if not same_words(target.said, target.entry.item)]
     return bool(_listed_in(without(unlisted, speech.text), speech))
 
 
@@ -191,8 +195,8 @@ class Overlap:
 
 
 def overlap(speech: Speech) -> Overlap:
-    return Overlap(tuple((name, tuple(longer)) for name in dict.fromkeys(_whole(entry, speech.text) for entry in speech.entries) if name
-                         for longer in occurrences(name, speech.text)))
+    names = dict.fromkeys(filter(None, (_whole(entry, speech.text) for entry in speech.entries)))
+    return Overlap(tuple((name, tuple(longer)) for name in names for longer in occurrences(name, speech.text)))
 
 
 def unseen(speech: Speech) -> list[str]:

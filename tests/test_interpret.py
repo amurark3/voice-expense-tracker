@@ -146,7 +146,7 @@ def test_retry_tells_the_model_why_without_changing_the_first_messages():
 
 @pytest.mark.parametrize("empty", [done(), done(dict(type="delete", entry_id=99))])
 def test_a_request_about_something_not_listed_is_not_found(empty):
-    sarvam = FakeSarvam(replies=[empty, not_found()])
+    sarvam = FakeSarvam(replies=[empty, not_found(), same()])
     assert run(sarvam, text="lassi wali entry hata do").not_found
     assert '"not_found"' in sarvam.asked[1][-1]["content"]
 
