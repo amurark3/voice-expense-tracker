@@ -8,6 +8,7 @@ import { micState, setMic } from './mic.js';
 import { clearSentence, openHelp, openSheet } from './sheets.js';
 import { allowSound, hush, offer, quiet, say } from './sound.js';
 import { currentSlip, setSlip } from './slip.js';
+import { createActs } from './acts.js';
 import { answerSlip, changeSlip, formAction, noteSlip, questionSlip, retryAction, typeAction } from './slips.js';
 import { createSummary, WAITING } from './summary.js';
 import { markTouched } from './week.js';
@@ -26,11 +27,17 @@ export function createTalk({ refresh, openAdd, openEntry, onNoVisitor, whereItWe
   let lost = null; // a turn whose reply never came, with its code and slip
   let undoable = null; // the slip of the last change, kept with its Undo until something new is sent
   let sending = 0; // counts what was sent, so that a cancelled one is recognised when it answers
-  let acting = false; // an undo or a cancel is on its way
 
   const listening = createListening({ onClip: send, onRest: rest, onFailed: failed, onRefused: openHelp });
   const summary = createSummary({ onSummary: showSummary, onFailed: summaryFailed });
   const idle = () => !['listening', 'working'].includes(micState());
+  const acts = createActs({
+    onFailed: (code, again) => {
+      if (code === 'no_visitor') startOver();
+      else explain(code, LOST.includes(code) ? [retryAction(again)] : []);
+    },
+    onOver: () => { if (idle()) rest(); refresh(); },
+  });
 
   /** The state between two turns. A lost reply comes first: speaking again could save it twice. */
   function rest(hint) {
@@ -52,7 +59,7 @@ export function createTalk({ refresh, openAdd, openEntry, onNoVisitor, whereItWe
 
   function showQuestion(note = null, more = []) {
     offer(getSpeech);
-    setSlip(questionSlip(question, note, more, cancel));
+    setSlip(questionSlip(question, note, more, cancel, undoable));
   }
 
   const showNote = (note, more = []) => setSlip(noteSlip(note, more, dismiss));
@@ -60,9 +67,13 @@ export function createTalk({ refresh, openAdd, openEntry, onNoVisitor, whereItWe
   /** What a recording, a sentence or the form changed. */
   function showChanges(result, byHand = false) {
     if (!result.changes.length && !result.answer) return;
+    keepChanges(result, byHand);
+    setSlip(undoable);
+  }
+
+  function keepChanges(result, byHand) {
     markTouched(result.changes.filter((change) => change.after).map((change) => change.after.id));
     undoable = changeSlip(result, { byHand, went: whereItWent(result.changes), onEdit: openEntry, onUndo: () => undo(result.batch_id), onClose: dismiss });
-    setSlip(undoable);
   }
 
   function forgetChange() {
@@ -91,6 +102,8 @@ export function createTalk({ refresh, openAdd, openEntry, onNoVisitor, whereItWe
     if (!fixed || result.question !== question) setQuestion(result.question);
     if (!fixed) learnFrom(result);
     if (question) {
+      // An expense in the same sentence is saved, whatever becomes of the question.
+      if (result.changes.length) keepChanges(result, false);
       showQuestion(fixed ? result.kind : null);
       rest();
     } else if (result.kind === 'gave_up') {
@@ -215,35 +228,19 @@ export function createTalk({ refresh, openAdd, openEntry, onNoVisitor, whereItWe
     rest();
   }
 
-  /** One at a time for undo and cancel. They never touch a recording that has begun meanwhile. */
-  async function act(job, again) {
-    if (acting) return;
-    acting = true;
-    try {
-      await job();
-    } catch (error) {
-      if (error.code === 'no_visitor') startOver();
-      else explain(error.code ?? 'unavailable', LOST.includes(error.code) ? [retryAction(again)] : []);
-    } finally {
-      acting = false;
-      if (idle()) rest();
-      refresh();
-    }
-  }
-
-  const undo = (batch) => act(async () => {
+  const undo = (batch) => acts.act(async () => {
     await undoBatch(batch);
     hush();
     forgetChange();
     showNote('undone');
   }, () => undo(batch));
 
-  const cancel = () => act(async () => {
+  const cancel = () => acts.act(async () => {
     await cancelTalk();
     hush();
     lost = null;
     setQuestion(null);
-    setSlip(null);
+    setSlip(undoable);
   }, () => cancel());
 
   function showSummary(week, over) {
@@ -260,7 +257,7 @@ export function createTalk({ refresh, openAdd, openEntry, onNoVisitor, whereItWe
 
   /** The server knows whether a question is still open, for example after a reload or five minutes. */
   function syncQuestion(open) {
-    if (!idle() || acting || lost || open === question) return;
+    if (!idle() || acts.isBusy() || lost || open === question) return;
     setQuestion(open);
     // What was just explained stays above the question.
     if (open) showQuestion(currentSlip()?.note);

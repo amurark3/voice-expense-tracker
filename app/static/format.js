@@ -38,10 +38,15 @@ export const indiaDay = (moment) => new Date(moment).toLocaleDateString('en-CA',
 
 const dayBefore = (day) => new Date(Date.parse(day) - DAY).toISOString().slice(0, 10);
 
+export function dateName(day) {
+  const [, month, date] = day.split('-').map(Number);
+  return fill('date_short', { day: date, month: t(`month_${month}`) });
+}
+
 export function dayName(day, today) {
   if (day === today) return t('today');
   if (day === dayBefore(today)) return t('yesterday');
-  const [year, month, date] = day.split('-').map(Number);
-  const short = fill('date_short', { day: date, month: t(`month_${month}`) });
+  const year = Number(day.slice(0, 4));
+  const short = dateName(day);
   return day.slice(0, 4) === today.slice(0, 4) ? short : `${short} ${year}`;
 }

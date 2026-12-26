@@ -6,6 +6,8 @@ from datetime import date
 from functools import partial
 
 from app.checks import doubts, not_found_doubt, refusal
+from app.goal_request import GoalRequest, amounts_of, beside, goal_doubt, only_said, read_goal, without_wishes
+from app.goal_words import NOT_CLEAR, ONLY_PLANNED
 from app.instructions import (  # noqa: F401
     ABOUT_EXPENSE, ASKS, CLEARLY_CORRECTION, CLEARLY_ELSE, CORRECTION, LANGUAGE_NAMES, NAMES_ONLY, NOT_ASKING,
     NOT_CORRECTION, QUESTION_SCHEMA, SCHEMA, SURELY_NOT, entry_questions, instructions)
@@ -53,6 +55,7 @@ class Understood:
     off_topic: bool = False
     not_found: bool = False
     which_entry: bool = False  # the question is about which entry to change or remove
+    goal: GoalRequest | None = None
     correcting: bool = False  # the question may be about a change or removal, so its answer may buy nothing unchecked
 
 
@@ -148,6 +151,10 @@ def _parse(reply: str, speech: Speech, customs: list[str], learned: dict[str, st
     data = json.loads(reply)
     if not isinstance(data, dict) or data.get("status") not in ("done", "ask", "off_topic", "not_found"):
         raise InvalidAction("status")
+    goal = read_goal(data.get("goal"), customs, speech.shown)
+    if goal and not data.get("actions") and not data.get("lookup"):
+        # Its missing amounts are asked for by code, whatever status or question the model gave.
+        return Understood([], None, None, goal=goal)
     if data["status"] == "ask":
         return Understood([], clean_question(data.get("question"), speech), None)
     if data["status"] == "off_topic":
@@ -158,12 +165,12 @@ def _parse(reply: str, speech: Speech, customs: list[str], learned: dict[str, st
         if data.get("actions") or data.get("lookup"):
             raise InvalidAction("not_found, but with something to do; ask which expense they want to correct")
         return NOT_FOUND
-    actions = _actions(data.get("actions"), speech, customs, learned)
+    actions = without_wishes(_actions(data.get("actions"), speech, customs, learned), goal)
     lookup = _lookup(data.get("lookup"), customs, speech.shown, speech.today)
-    if not actions and lookup is None:
+    if not actions and lookup is None and goal is None:
         raise InvalidAction('done with nothing to do; the status is "off_topic" if it is not about their expenses, '
                             'and "not_found" to change or remove an expense that is not in the list')
-    return Understood(actions, None, lookup)
+    return Understood(actions, None, lookup, goal=goal)
 
 
 def _correction(reply: str, reason: Exception) -> list[dict]:
@@ -357,10 +364,13 @@ def _checked(model: _Model, result: Understood, speech: Speech, off_topic: bool 
 
 def interpret(sarvam, text: str, language: str, entries: list[Entry], customs: list[str], learned: dict[str, str],
               talk: list[dict], today: date, correcting: bool = False,
-              shown: dict[str, str] | None = None) -> Understood:
-    """correcting: the open question may be about a change or removal. shown: how the page shows the stored names."""
-    speech, model = Speech(text, talk, entries, today, language, shown or {}), _Model(sarvam)
+              shown: dict[str, str] | None = None, waiting: GoalRequest | None = None) -> Understood:
+    """correcting: the open question may be about a change or removal. shown: how the page shows the stored names.
+    waiting: the savings goal that our open question is about."""
+    speech, model = beside(Speech(text, talk, entries, today, language, shown or {}), waiting), _Model(sarvam)
     result = _checked(model, _understood(model, speech, customs, learned, correcting), speech)
+    if result.goal:
+        return replace(result, goal=only_said(model.decide, result.goal, speech))
     return replace(result, correcting=True) if correcting and result.question else result
 
 
@@ -389,14 +399,32 @@ def _understood(model: _Model, speech: Speech, customs: list[str], learned: dict
     return _saved_or_asked(model, messages, parse, result, speech)
 
 
+def _unsafe(model: _Model, first: Understood, second: Understood, speech: Speech, unplanned: str) -> str:
+    """Why the second look must not be saved, or nothing."""
+    if unplanned and any(action.type == "add" for action in second.actions):
+        # The first reply was found to be a wish already. Any other may have become one only now.
+        wished = (not amounts_of(second.goal) if unplanned == ONLY_PLANNED
+                  else goal_doubt(model.decide, second, speech) == ONLY_PLANNED)
+        if wished:
+            return NOT_CLEAR
+    speech = beside(speech, second.goal)
+    # A goal that turned out to be money put away is a new expense, so there is nothing to compare it with.
+    return refusal(second.actions if unplanned else first.actions, second.actions, speech)
+
+
 def _saved_or_asked(model: _Model, messages: list[dict], parse, first: Understood, speech: Speech) -> Understood:
     """The reply itself, once its amounts, dates and lookup are ones the person can have meant."""
-    doubt = "\n".join(filter(None, (doubts(first, speech), _telling(model, first, speech))))
+    unplanned = goal_doubt(model.decide, first, speech)
+    doubt = "\n".join(filter(None, (doubts(first, beside(speech, first.goal)), _telling(model, first, speech), unplanned)))
     if not doubt:
         return first
     check = {"role": "user", "content": f"Check before this is saved. {doubt}"}
     second, messages = _valid_reply(model, [*messages, check], parse)
     if second.not_found and first.lookup and not first.actions:
         return first
-    unsafe = "" if second.question else refusal(first.actions, second.actions, speech)
+    unsure = _review(model, second, speech, looked=True).ask if unplanned else ""
+    if unsure:
+        # What the look at the goal brought up is checked like any other reply.
+        return _ask_which(model, messages, unsure, speech)
+    unsafe = "" if second.question or second.goal and not second.actions else _unsafe(model, first, second, speech, unplanned)
     return _ask_user(model, messages, unsafe, speech) if unsafe else second

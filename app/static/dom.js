@@ -25,6 +25,13 @@ export function placeIcons() {
   for (const node of document.querySelectorAll('[data-icon]')) node.prepend(icon(node.dataset.icon));
 }
 
+/** The height of a part that lies over the page, for what has to stay clear of it. */
+export function measure(name) {
+  new ResizeObserver(([{ target }]) => {
+    document.documentElement.style.setProperty(`--${name}`, `${Math.ceil(target.offsetHeight)}px`);
+  }).observe(byId(name));
+}
+
 export const newId = () => {
   if (crypto.randomUUID) return crypto.randomUUID();
   return [...crypto.getRandomValues(new Uint8Array(16))].map((n) => n.toString(16).padStart(2, '0')).join('');

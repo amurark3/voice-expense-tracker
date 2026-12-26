@@ -337,6 +337,8 @@ button { cursor: pointer; touch-action: manipulation; }
 
 /* Very large text on a phone. */
 @media (max-width: 19em) {
+  .share { display: none; }
+  .categories li { grid-template-columns: minmax(0, 1fr) auto; }
   .languages { grid-template-columns: 1fr; }
   .languages li:not(:nth-child(3n)) { border-right: 0; }
 }

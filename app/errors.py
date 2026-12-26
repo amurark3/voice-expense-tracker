@@ -16,7 +16,7 @@ log = logging.getLogger("expenses")
 
 STATUS = {"no_visitor": 401, "bad_login": 401, "forbidden": 403, "confirm_email": 403, "not_found": 404,
           "undo_conflict": 409, "busy": 409, "email_taken": 409, "too_large": 413, "bad_audio": 415,
-          "not_heard": 422, "not_understood": 422, "invalid": 422, "weak_password": 422, "limit": 429,
+          "not_heard": 422, "not_understood": 422, "invalid": 422, "weak_password": 422, "goal_too_big": 422, "limit": 429,
           "unavailable": 503}
 CODES = {Gone: "not_found", UndoConflict: "undo_conflict", InvalidAction: "invalid",
          RequestValidationError: "invalid", NotUnderstood: "not_understood",

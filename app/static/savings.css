@@ -1,0 +1,117 @@
+/* The savings: a clay pot drawn in ink and stitches, with turmeric coins in it. */
+.total-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s3); }
+.total-line .total { flex: none; }
+.sign {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 48px;
+  max-width: 100%;
+  margin-right: calc(-1 * var(--s2));
+  padding: var(--s1) var(--s2);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+}
+.sign:active { background: var(--cloth-pressed); }
+.sign-words { display: grid; max-width: 7.5rem; font-size: 0.8125rem; line-height: 1.3; }
+.sign-amount { font-size: var(--text-l); font-weight: 700; font-variant-numeric: tabular-nums; }
+.sign-amount:empty { display: none; }
+.sign-pot .pot { display: block; width: 36px; height: 40px; }
+/* On the cloth it is drawn in thread. */
+.sign-pot { --pot-line: var(--thread); --pot-clay: transparent; }
+.sign-pot :is(.pot-line, .pot-slot) { stroke-width: 7; }
+.sign-pot :is(.pot-stitches, .pot-level path) { display: none; }
+
+.pot { --level: 0; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.pot-clay { fill: var(--pot-clay, var(--page-raised)); }
+.pot-level { fill: var(--haldi); transform: translateY(calc((1 - var(--level)) * 98px)); }
+.pot-level path { fill: var(--haldi); stroke: var(--on-haldi); stroke-width: 1.5; }
+.pot-line { stroke: var(--pot-line, var(--ink)); stroke-width: 3.5; }
+.pot-slot { stroke: var(--pot-line, var(--ink)); stroke-width: 5; }
+.pot-stitches { stroke: var(--pot-line, var(--ink)); stroke-width: 2; stroke-dasharray: 7 5; stroke-linecap: butt; }
+.pot-coins circle { fill: var(--haldi); stroke: var(--on-haldi); stroke-width: 1.5; opacity: 0; }
+.pot-place .pot { display: block; width: 100%; height: auto; }
+.pot-place .pot-level { transition: transform 700ms cubic-bezier(0.3, 0, 0.2, 1) var(--wait, 0ms); }
+/* A coin for each day that ended within its share, one after the other through the slot. */
+.pot[data-coins] circle { animation: drop 420ms cubic-bezier(0.5, 0, 0.9, 0.6) 150ms both; }
+.pot[data-coins] circle:nth-child(2) { animation-delay: 500ms; }
+.pot[data-coins] circle:nth-child(3) { animation-delay: 850ms; }
+.pot[data-coins="1"] circle:nth-child(n + 2), .pot[data-coins="2"] circle:nth-child(3) { animation: none; }
+@keyframes drop {
+  0% { opacity: 0; transform: translateY(-34px); }
+  15% { opacity: 1; }
+  80% { opacity: 1; transform: translateY(30px) scaleY(0.6); }
+  100% { opacity: 0; transform: translateY(36px) scaleY(0.2); }
+}
+/* Full: the thread is pulled through once. */
+.pot-place .pot.full .pot-stitches { stroke: var(--accent-text); stroke-width: 3; animation: pull 1200ms ease-out 1; }
+@keyframes pull { from { stroke-dashoffset: 120; } }
+
+.savings-cover { padding-top: var(--s3); }
+.savings-label { font-size: var(--text-l); font-weight: 600; line-height: 1.35; }
+.savings[data-state="none"] .savings-label, .savings[data-state="over"] .savings-label { font-size: var(--text-xl); font-weight: 700; }
+.savings .total:empty, .savings-text:empty, .facts:empty { display: none; }
+.savings-text { max-width: 46ch; font-size: var(--text-l); line-height: var(--leading); text-wrap: pretty; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: var(--s2) var(--s4); margin: var(--s3) 0 0; }
+.fact { display: flex; flex-direction: column; justify-content: end; }
+.facts dt { color: var(--thread-soft); font-size: var(--text-s); }
+.facts dd { margin: 0; font-size: var(--text-l); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.savings-pages { padding-bottom: calc(var(--dock) + var(--s5)); }
+.savings-pages h3 { font-size: var(--text-m); font-weight: 700; }
+.savings-pot { padding: var(--s4) var(--edge); }
+.pot-line-up { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4); }
+.pot-place { flex: none; width: 104px; }
+#savings-box { min-width: min-content; }
+#savings-box h3 { color: var(--ink-soft); font-size: var(--text-s); font-weight: 400; }
+.savings-holds { font-size: 2rem; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.savings-actions { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s4); }
+.savings-actions .button { flex: 0 1 auto; }
+.savings-actions .primary { flex: 1 1 100%; }
+.savings-why { display: grid; gap: var(--s1); max-width: 60ch; margin-top: var(--s4); color: var(--ink-soft); font-size: var(--text-s); text-wrap: pretty; }
+.savings-days { padding-top: var(--s3); border-top: 1px solid var(--fold); }
+.savings-days h3 { padding: 0 var(--edge) var(--s1); }
+.saved-day { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr) auto; align-items: center; gap: var(--s3); min-height: 56px; padding: var(--s2) var(--edge); }
+.saved-day .entry-words { padding: 0; }
+.saved-day .item { font-weight: 600; }
+.saved-day .category { color: var(--ink-soft); font-size: var(--text-s); }
+.saved-day .amount { font-weight: 600; }
+/* A coin for a day within its share, an empty stitched ring for one that was not, or is not over yet. */
+.saved-coin { width: 1.25rem; height: 1.25rem; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--haldi); }
+.saved-day:is(.over, .running) .saved-coin { border: 1.5px dashed var(--ink-soft); background: transparent; }
+
+/* The sheet with the two amounts. */
+.sheet .rupee { position: relative; }
+.sheet .rupee::before { content: "₹"; position: absolute; top: 0; left: var(--s3); line-height: 50px; font-size: var(--text-l); font-weight: 600; }
+.sheet .rupee input { padding-left: 2rem; font-size: var(--text-l); font-weight: 600; font-variant-numeric: tabular-nums; }
+.field-hint { margin-top: var(--s1); color: var(--ink-soft); font-size: var(--text-s); }
+.goal-preview { min-height: 2lh; margin-top: var(--s3); padding: var(--s2) var(--s3); border-left: 3px solid var(--haldi); font-weight: 600; text-wrap: pretty; overflow-wrap: anywhere; }
+.goal-preview:empty { border-color: transparent; }
+.kinds { display: grid; gap: var(--s2); min-width: 0; margin: var(--s2) 0 0; padding: 0; border: 0; }
+.sheet .kind { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s3); margin: 0; padding: var(--s3); border: 1.5px solid var(--ink-soft); border-radius: var(--radius); color: var(--ink); cursor: pointer; }
+.sheet .kind input { width: 1.25rem; min-height: 0; height: 1.25rem; margin: 2px 0 0; padding: 0; accent-color: var(--cloth); }
+.kind strong { display: block; font-size: var(--text-m); }
+.kind span span { color: var(--ink-soft); }
+.sheet .kind:has(:checked) { border-color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent-text); }
+.sheet .kind:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+@media (hover: hover) {
+  .sign:hover { background: var(--cloth-pressed); }
+}
+@media (forced-colors: active) {
+  .pot { --pot-line: CanvasText; }
+  .pot-level, .pot-level path, .saved-day.kept:not(.running) .saved-coin { fill: Highlight; background: Highlight; forced-color-adjust: none; }
+}
+
+/* On a short screen only the chosen way explains itself, so that Save stays in sight. */
+@media (max-height: 700px) {
+  .kind:not(:has(:checked)) [data-i18n] + [data-i18n] { display: none; }
+}
+
+/* Very large text on a phone. */
+@media (max-width: 19em) {
+  .saved-day { grid-template-columns: 1.25rem minmax(0, 1fr); }
+  .saved-day .amount { grid-column: 2; text-align: left; }
+}

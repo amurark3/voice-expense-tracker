@@ -8,7 +8,7 @@ from tests.test_page import STATIC, html, script_text
 from tests.test_page_parts import run
 
 NAV = re.compile(r'<nav id="menu".*?</nav>', re.S)
-ENTRIES = {"menu-week": "week", "menu-month": "month", "menu-language": "language"}
+ENTRIES = {"menu-week": "week", "menu-month": "month", "menu-savings": "savings", "menu-language": "language"}
 
 
 def test_the_menu_has_a_picture_and_words_for_each_place():

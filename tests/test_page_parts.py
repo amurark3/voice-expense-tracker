@@ -108,11 +108,15 @@ MONTH_PAGE = """
   globalThis.window = { on: {}, addEventListener(name, job) { this.on[name] = job; }, matchMedia: () => width, scrollTo() {}, scrollY: 0,
     history: { state: STATE, pushState: () => steps.push('pushState'), replaceState: () => steps.push('replaceState'), back: () => steps.push('back') } };
   const { byId } = await import('./dom.js');
+  const { addView, connectViews, goHome, takeStep, turnTo } = await import('./views.js');
   const month = part.createMonth({ serverDay: () => '2026-12-25' });
+  addView('savings', { isState: (state) => state?.view === 'savings', show: () => turnTo('savings') });
+  connectViews();
 """
 
 
 def month_page(folder, script, wide=False, state="null"):
+    shutil.copy(STATIC / "views.js", folder / "views.js")
     return run(folder, "month.js", MONTH_AROUND, MONTH_PAGE.replace("WIDE", json.dumps(wide)).replace("STATE", state) + script)
 
 
@@ -124,13 +128,35 @@ def test_one_back_closes_the_month_also_after_a_reload(tmp_path, state, step):
 
 def test_two_quick_taps_on_the_week_go_back_only_once(tmp_path):
     assert month_page(tmp_path, """
-      month.close();
+      goHome();
       month.open();
-      month.close(); month.close();
+      goHome(); goHome();
       window.on.popstate({ state: null });
-      month.close();
+      goHome();
       report([steps, marked]);
     """) == [["pushState", "back"], "week"]
+
+
+def test_from_the_month_to_the_savings_one_back_still_leads_to_the_week(tmp_path):
+    assert month_page(tmp_path, """
+      month.open();
+      takeStep({ view: 'savings' }); turnTo('savings');
+      const there = [marked, byId('month').hidden, byId('pages').hidden];
+      goHome();
+      window.on.popstate({ state: null });
+      report([steps, there, marked]);
+    """) == [["pushState", "replaceState", "back"], ["savings", True, True], "week"]
+
+
+def test_the_month_beside_the_week_is_brought_up_to_date_after_the_savings(tmp_path):
+    assert month_page(tmp_path, """
+      month.refresh(); await settle();
+      takeStep({ view: 'savings' }); turnTo('savings');
+      month.refresh(); await settle();
+      const hidden = [asked.length, byId('month').hidden];
+      window.on.popstate({ state: null }); await settle();
+      report([hidden, asked.length, byId('month').hidden]);
+    """, wide=True) == [[1, True], 2, False]
 
 
 def test_on_a_phone_the_month_is_asked_for_only_when_opened(tmp_path):
@@ -254,3 +280,29 @@ def test_the_focus_goes_to_the_name_when_there_is_no_earlier_month(tmp_path):
       page.draw(found(2, '2026-12'), chosen);
       report(document.activeElement.id);
     """) == "month-name"
+
+
+def test_the_slip_carries_what_the_goal_leaves_for_today(tmp_path):
+    around = {"slip.js": "export const currentSlip = () => null;", "sound.js": "export const soundAction = () => [];"}
+    assert run(tmp_path, "slips.js", around, """
+      const { left, text, changes } = part.changeSlip({ changes: [{}], goal_note: { text: 'x' } }, { byHand: true });
+      report([left, text, changes.length, part.changeSlip({ changes: [] }, {}).left]);
+    """) == [{"text": "x"}, None, 1, None]
+
+
+def test_the_slip_writes_amounts_as_the_page_does(tmp_path):
+    around = {"dom.js": """const places = {};
+        const node = (tag, about, ...inside) => ({ tag, inside, style: {}, classList: { toggle() {} }, addEventListener() {},
+          contains: () => false, querySelector: () => null, append() {}, replaceChildren(...all) { this.inside = all; } });
+        export const el = node, button = () => ({}), icon = () => ({}), byId = (id) => (places[id] ??= node(id));""",
+              "i18n.js": "export const t = (key) => key; export const fill = (key, gaps) => `${key} ${Object.values(gaps).join(' ')}`;",
+              "labels.js": "export const categoryNode = null, categoryPair = null, nameNode = null, namePair = null;",
+              "names.js": "export const shownName = String, askForNames = () => {};", "sound.js": "export const soundComing = () => null;",
+              "loader.js": "export const during = null;"}
+    shutil.copy(STATIC / "format.js", tmp_path / "format.js")
+    assert run(tmp_path, "slip.js", around, """
+      globalThis.document = { activeElement: null };
+      const { byId } = await import('./dom.js');
+      part.setSlip({ left: { text: 'goal_slip_over', amounts: { amount: 1310, daily: 295.5 } }, actions: () => [] });
+      report(byId('slip-words').inside.map((one) => one.inside));
+    """) == [["goal_slip_over ₹1,310 ₹295.50"]]

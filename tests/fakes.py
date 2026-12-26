@@ -14,6 +14,12 @@ def looking(start, end, category=None, item=None):
     return dict(start=start, end=end, category=category, item=item)
 
 
+def wish(kind, *actions, status="done", question=None, lookup=None, **fields):
+    """A reply about the savings goal, with amounts in rupees."""
+    return json.dumps({**json.loads(done(*actions, lookup=lookup)), "status": status, "question": question,
+                       "goal": {"kind": kind, **fields}})
+
+
 def ask(question):
     return json.dumps({"status": "ask", "question": question, "actions": [], "lookup": None})
 

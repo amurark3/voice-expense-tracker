@@ -3,6 +3,7 @@ import json
 
 from app.database import Gone
 from app.entries import Change, Entries, saved_batch
+from app.goals import GoalChange
 from app.rules import Action, today_india
 
 CANCELLED = {"kind": "cancelled"}
@@ -77,7 +78,8 @@ class Talks(Entries):
         return json.loads(row["data"]) if row["data"] else None, saved_batch(row, request_id)
 
     def end_turn(self, list_id: int, request_id: str, version: int, result: dict,
-                 talk: dict | None, actions: list[Action], edits: int | None = None) -> Outcome:
+                 talk: dict | None, actions: list[Action], edits: int | None = None,
+                 goal: GoalChange | None = None) -> Outcome:
         """Saves the changes, the result and the conversation together and returns them, or a cancelled result
         when the conversation moved on since the given version. A finished request stays as it is.
         An answer can be spoken later only if the entries are still at the given number of edits.
@@ -90,10 +92,11 @@ class Talks(Entries):
             if row["data"]:
                 return json.loads(row["data"]), self._batch(db, list_id, request_id)
             current = (row["version"] or 0) == version
-            batch = self._apply(db, list_id, actions, request_id) if current and actions else None
+            # Compared first, because an answer that only confirms the change to the goal stays true after it.
+            up_to_date = edits is not None and _edits(db, list_id) == edits
+            batch = self._apply(db, list_id, actions, request_id, goal) if current and (actions or goal) else None
             kept = result if current else CANCELLED
             if current:
-                up_to_date = edits is not None and _edits(db, list_id) == edits
                 _put_talk(db, list_id, talk, result.get("answer") if up_to_date else None)
             db.execute("INSERT INTO results (list_id, request_id, day, data) VALUES (?,?,?,?)",
                        (list_id, request_id, today_india().isoformat(), json.dumps(kept)))
