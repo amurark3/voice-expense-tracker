@@ -122,8 +122,8 @@ def with_names(facts: Facts, names: dict[str, str]) -> Facts:
     return replace(facts, repeat_item=names.get(facts.repeat_item, facts.repeat_item))
 
 
-def write_summary(facts: Facts, language: str, names: dict[str, str] | None = None) -> str:
-    """names: how names are shown in this language."""
+def write_summary(facts: Facts, language: str, names: dict[str, str] | None = None, gullak: str | None = None) -> str:
+    """names: how names are shown in this language. gullak: what to say of the savings goal, in place of the tip."""
     words, facts = strings(language, names), with_names(facts, names or {})
     total = sentence(words["spent_total"], {"total": facts.total}, period=words["period_this_week"])
-    return fit([total, *_change(facts, words), _top(facts, words), *_tip(facts, words)])
+    return fit([total, *_change(facts, words), _top(facts, words), *([gullak] if gullak else _tip(facts, words))])
