@@ -2,7 +2,7 @@
 import re
 from datetime import date
 
-from app.rules import MAX_ITEM, InvalidAction, paise_of
+from app.rules import CATEGORIES, OTHER, MAX_ITEM, InvalidAction, paise_of
 
 MONEY = re.compile(
     r"(?:₹|Rs\.?)?\s*([0-9]{1,7}|[0-9]{1,2}(?:,[0-9]{2}){0,2},[0-9]{3}|[0-9]{1,3},[0-9]{3})"
@@ -31,6 +31,34 @@ def _amount(value):
         return paise_of(printed[1].replace(",", "") + (printed[2] or ""))
     except InvalidAction:
         return None
+
+
+def _adjustment(value, kind):
+    if type(value) not in (int, float, str):
+        return None
+    raw = str(value).strip()
+    sign = -1 if kind == "discount" else 1
+    if raw.startswith("-") and kind in ("round_off", "discount"):
+        sign, raw = -1, raw[1:]
+    if re.fullmatch(r"0(?:\.0{1,2})?", raw):
+        return 0
+    amount = _amount(raw)
+    return sign * amount if amount else None
+
+
+def _extras(fields):
+    taxes = fields.get("taxes", [])
+    if not isinstance(taxes, list):
+        taxes = [taxes]
+    values = [_adjustment(value, "taxes") for value in taxes[:50]]
+    for key in ("service", "delivery", "tip", "round_off", "discount"):
+        if key in fields:
+            values.append(_adjustment(fields[key], key))
+    return sum(filter(None, values)), any(values), None in values or len(taxes) > 50
+
+
+def suggestion(value):
+    return value if isinstance(value, str) and value in CATEGORIES else OTHER
 
 
 def _sure(notes, key):
@@ -84,5 +112,14 @@ def review(fields, annotations, today):
         check.add("date")
     if day > today:
         check.add("date")
+    category = suggestion(fields.get("category"))
+    if "category" in fields and (category != fields["category"] or not _sure(notes, "category")):
+        check.add("category")
+    rows = fields.get("items", [])
+    items = _items(rows, notes.get("items"))
+    extras, present, incomplete = _extras(fields)
+    incomplete = (incomplete or bool(fields.get("incomplete")) or not isinstance(rows, list)
+                  or len(items) != len(rows) or any(row["amount"] is None for row in items))
     return dict(shop=shop, date=day.isoformat(), today=today.isoformat(), total=total, check=sorted(check),
-                items=_items(fields.get("items"), notes.get("items")))
+                items=items, extras=extras, has_extras=present, incomplete=incomplete,
+                suggested=category, category=category)

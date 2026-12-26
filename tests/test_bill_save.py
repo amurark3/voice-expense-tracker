@@ -35,7 +35,7 @@ def test_warning_uses_full_total_even_after_a_split(make):
     join(client)
     join(other)
     save(client, mode="equal", people=4)
-    draft = dict(request_id="new", shop="  ASHA  ", items=[20000, None])
+    draft = dict(request_id="new", shop="  ASHA  ", items=[20000, 10000])
     assert save(client, **draft) == {"duplicate": True, "mismatch": True}
     assert usage(client, "by_hand") == 1
     assert save(client, **draft, confirmed=True)["changes"]
@@ -78,3 +78,49 @@ def test_simultaneous_taps(make):
         first, second = pool.map(save, [client, client])
     assert first == second and len(first["changes"]) == 1
     assert usage(client, "by_hand") == 1
+
+
+@pytest.mark.parametrize("fields", [
+    dict(items=[15238, 20000, 7619, 2381, 4762], extras=2500),
+    dict(items=[52400], extras=3000), dict(items=[55000], extras=-2400),
+    dict(items=[50000, None]), dict(items=[50000], incomplete=True)])
+def test_match_either_sum_within_one_rupee_or_skip_unreadable(make, fields):
+    client = make()
+    join(client)
+    assert save(client, total=52500, **fields)["changes"]
+
+
+def test_over_one_rupee_off_both_ways(make):
+    client = make()
+    join(client)
+    assert save(client, total=52500, items=[50000], extras=2399) == dict(duplicate=False, mismatch=True)
+
+
+def test_suggestion_choice_and_learned_category(make):
+    from tests.test_bill_reader import Documents, begin, upload, PATH
+    client = make(Documents(category="eating_out"))
+    assert client.post(begin(client)).json()["data"]["category"] == "eating_out"
+
+    def category(i, **fields):
+        result = save(client, request_id=str(i), date=f"2025-01-0{i}", **fields)
+        return result["changes"][0]["after"]["category"]
+
+    assert category(1, suggested="fuel") == "fuel"
+    assert category(2, suggested="groceries") == "groceries"
+    assert category(3, suggested="typo") == "other"
+    assert category(4, category="chai_snacks", suggested="fuel") == "chai_snacks"
+    handle = upload(client).json()["data"]["job"]
+    assert client.post(PATH + "/" + handle).json()["data"]["category"] == "chai_snacks"
+    assert category(5, shop="ASHA", suggested="fuel") == "chai_snacks"
+    assert category(6, category="other") == "other"
+    assert category(7, suggested="fuel") == "other"
+
+
+def test_remembered_custom_category_on_bill(make):
+    from tests.test_bill_reader import Documents, begin
+    client = make(Documents(category="fuel"))
+    path = begin(client)
+    client.post("/api/entries", json=dict(request_id="x", item="Asha", amount=10, category="School rides"))
+    data = client.post(path).json()["data"]
+    assert data["category"] == "School rides" and data["category"] in data["customs"]
+    assert save(client, suggested="fuel")["changes"][0]["after"]["category"] == "School rides"

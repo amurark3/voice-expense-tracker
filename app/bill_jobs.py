@@ -64,4 +64,12 @@ def check(caller, handle):
     discard(caller, handle)
     if clock() >= job["expires"]:
         raise Gone(handle)
-    return review(*result, caller.today)
+    draft = review(*result, caller.today)
+    if "reason" not in draft:
+        owner = caller.list_id
+        draft["customs"] = caller.store.customs(owner)
+        remembered = caller.store.learned(owner).get(draft["shop"].casefold())
+        if remembered:
+            draft["category"] = remembered
+            draft["check"] = [key for key in draft["check"] if key != "category"]
+    return draft

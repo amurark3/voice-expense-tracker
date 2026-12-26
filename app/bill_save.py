@@ -5,9 +5,10 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StrictBool
 
+from app.bills import suggestion
 from app.errors import ApiError
 from app.routes import Name, RequestId, _with_note
-from app.rules import MAX_RUPEES, OTHER, InvalidAction, validate
+from app.rules import CATEGORIES, MAX_RUPEES, InvalidAction, validate
 from app.usage import _count
 from app.views import changes_view
 
@@ -20,10 +21,20 @@ class Purchase(BaseModel):
     date: Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")]
     total: Paise
     items: list[Paise | None] = Field(default_factory=list, max_length=50)
+    extras: int = Field(default=0, strict=True, ge=-2 * MAX_RUPEES * 100, le=54 * MAX_RUPEES * 100)
+    incomplete: StrictBool = False
+    suggested: str | None = None
+    category: str | None = None
     mode: Literal["all", "equal", "mine"] = "all"
     share: Paise | None = None
     people: Annotated[int, Field(strict=True, ge=2, le=999)] | None = None
     confirmed: StrictBool = False
+
+    def mismatch(self):
+        if self.incomplete or not self.items or None in self.items:
+            return False
+        difference = self.total - sum(self.items)
+        return abs(difference) > 100 and abs(difference - self.extras) > 100
 
     def portion(self):
         if self.mode == "all":
@@ -50,7 +61,7 @@ def _save(caller, bill, action):
         if prior:
             return changes_view(*prior)
         if not bill.confirmed:
-            mismatch = bool(bill.items) and (None in bill.items or sum(bill.items) != bill.total)
+            mismatch = bill.mismatch()
             duplicate = _duplicate(db, owner, action, bill.total)
             if duplicate or mismatch:
                 return dict(duplicate=duplicate, mismatch=mismatch)
@@ -70,6 +81,12 @@ def _save(caller, bill, action):
 def save_bill(caller, bill):
     [action] = validate([dict(type="add", item=bill.shop, date=bill.date,
                               amount=Decimal(bill.portion()) / 100)], set(), [], caller.today)
-    category = caller.store.learned(caller.list_id).get(action.item.casefold(), OTHER)
-    result = _save(caller, bill, replace(action, category=category))
+    chosen = bill.category in CATEGORIES or (
+        bill.category is not None and bill.category in caller.store.customs(caller.list_id))
+    if chosen:
+        category = bill.category
+    else:
+        learned = caller.store.learned(caller.list_id)
+        category = learned.get(action.item.casefold(), suggestion(bill.suggested))
+    result = _save(caller, bill, replace(action, category=category, by_user=chosen))
     return _with_note(caller, result) if "changes" in result else result

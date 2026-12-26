@@ -31,3 +31,32 @@ def test_ambiguous_or_invalid_amounts(raw):
 def test_day_first_with_check(raw, iso):
     bill = draft(date=raw)
     assert bill["date"] == iso and "date" in bill["check"]
+
+
+def test_printed_adjustments_in_paise():
+    from app.bill_reader import FIELDS
+    assert {"taxes", "service", "delivery", "tip", "round_off", "discount"} <= FIELDS.keys()
+    rows = [dict(amount=n) for n in [152.38, 200, 76.19, 23.81, 47.62]]
+    bill = draft(items=rows, taxes=[12.50, "Rs. 12.50"])
+    assert sum(r["amount"] for r in bill["items"]) + bill["extras"] == bill["total"]
+    assert bill["has_extras"] and not bill["incomplete"]
+    assert draft(service=10, delivery=22, tip=5, round_off="-0.50", discount=50)["extras"] == -1350
+    assert draft(discount=-10, taxes=5)["extras"] == -500
+    assert not draft(taxes=[], service=0, discount=0)["has_extras"]
+
+
+@pytest.mark.parametrize("fields", [
+    dict(items=[{}, {"amount": 50}]), dict(items=[{"amount": 5}] * 51),
+    dict(taxes=[12, None]), dict(discount="?"), dict(round_off="0.345"), dict(incomplete=True)])
+def test_unreadable_adjustments_and_dropped_rows(fields):
+    assert draft(**fields)["incomplete"]
+
+
+def test_restrict_suggestions_to_prompt_categories():
+    from app.bill_reader import FIELDS
+    from app.rules import CATEGORIES
+    assert FIELDS["category"]["enum"] == list(CATEGORIES)
+    assert all(description in FIELDS["category"]["description"] for description in CATEGORIES.values())
+    assert draft(category="fuel")["category"] == "fuel"
+    for invalid in ("gas", {}, None, ["fuel"]):
+        assert draft(category=invalid)["category"] == "other"
