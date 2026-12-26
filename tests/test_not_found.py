@@ -33,7 +33,7 @@ def said(text, *replies, entries=(PAPER, MILK), talk=()):
 def test_the_model_can_say_that_it_is_not_there():
     sarvam, result = said("kela hata do", not_found())
     assert result.not_found and not result.off_topic
-    assert (result.actions, result.question, result.lookup, sarvam.decided) == ([], None, None, [])
+    assert (result.actions, result.question, result.lookup, len(sarvam.decided)) == ([], None, None, 1)
     assert "not_found" in SCHEMA["properties"]["status"]["enum"]
 
 
@@ -60,22 +60,23 @@ BUS = dict(type="add", item="bus", amount=25, category="local_travel")
 
 
 def test_a_price_makes_the_model_look_again_so_that_a_purchase_is_not_lost():
-    sarvam, result = said("bus 20, nahi 25", not_found(), done(BUS), {"correction": 0.1}, done(BUS))
+    sarvam, result = said("bus 20, nahi 25", not_found(), same(), done(BUS), {"correction": 0.1}, done(BUS))
     assert [a.amount_paise for a in result.actions] == [2500]
     assert "settled on" in sarvam.asked[1][-1]["content"] and len(sarvam.asked) == 3
 
 
 def test_a_listed_name_makes_the_model_look_again():
-    sarvam, result = said("paper hata do", not_found(), delete(1, said="paper"), same(1.0))
+    sarvam, result = said("paper hata do", not_found(), same(), delete(1, said="paper"), same(1.0))
     assert result.actions[0].entry_id == 1 and '["paper"]' in sarvam.asked[1][-1]["content"]
 
 
 def test_the_second_look_is_checked_like_any_other_reply():
     wrong = delete(1, said="paper plates")
-    assert said("paper plates hata do", not_found(), wrong, same(0.1))[1].not_found
-    assert said("paper plates hata do", not_found(), wrong, same(0.5), ask(ANSWER))[1].question == ANSWER
-    sarvam, result = said("paper plates hata do", not_found(), not_found())
-    assert result.not_found and (len(sarvam.asked), len(sarvam.decided)) == (2, 0)
+    assert said("paper plates hata do", not_found(), same(), wrong, same(0.1))[1].not_found
+    assert said("paper plates hata do", not_found(), same(), wrong, same(0.5), ask(ANSWER))[1].question == ANSWER
+    assert said("paper plates hata do", not_found(), not_found(), ask(ANSWER))[1].question == ANSWER
+    sarvam, result = said("paper plates hata do", not_found(), same(longer=True))
+    assert result.not_found and len(sarvam.asked) == 1
 
 
 def test_a_second_look_at_a_lookup_that_finds_nothing_keeps_the_lookup():
@@ -145,10 +146,10 @@ def test_a_name_beside_only_numbers_and_days_needs_no_check(text):
 def test_the_questions_show_the_words_and_the_other_entries():
     sarvam, _ = said("yaar kagaz wala hata do", delete(1, said="kagaz"), same(1.0))
     questions = sarvam.decided[0][1]
-    assert questions.keys() == {"same_1", "other_1", "longer_1_1", "longer_1_2", "longer_1_3"}
+    assert questions.keys() == {"same_1", "thing_1", "other_1", "longer_1_1", "longer_1_2", "longer_1_3"}
     assert '"yaar kagaz"' in questions["longer_1_1"] and '["milk"]' in questions["other_1"]
     assert said("कागज़ हटाओ", delete(1, said="कागज़"), same(1.0), entries=[PAPER])[0].decided[0][1].keys() == {
-        "same_1", "longer_1_1"}
+        "same_1", "thing_1", "longer_1_1"}
 
 
 @pytest.fixture

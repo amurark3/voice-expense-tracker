@@ -116,12 +116,12 @@ def test_an_amount_in_words_equal_to_an_old_one_is_asked_about():
 def test_digits_in_our_own_question_still_get_a_second_look():
     talk = [{"role": "assistant", "content": "120 wala?"}]
     copied = adds(("sabzi", 120))
-    assert saved(said("haan", copied, copied, talk=talk)[1]) == [("sabzi", 120)]
+    assert saved(said("haan", copied, {"correction": 0}, copied, talk=talk)[1]) == [("sabzi", 120)]
 
 
 def test_digits_from_earlier_turns_count():
     talk = [{"role": "user", "content": "sabzi 120"}, {"role": "assistant", "content": "Aaj?"}]
-    assert saved(said("haan", adds(("sabzi", 120)), talk=talk)[1]) == [("sabzi", 120)]
+    assert saved(said("haan", adds(("sabzi", 120)), {"correction": 0}, talk=talk)[1]) == [("sabzi", 120)]
 
 
 def test_only_an_unused_price_marked_as_rupees_forces_a_question():
@@ -214,7 +214,8 @@ def test_a_refused_price_is_asked_about_only_once(text, answer, reply):
     asked = said(text, reply, reply, ask(WHAT))[1]
     assert (asked.question, asked.actions) == (WHAT, [])
     talk = [{"role": "user", "content": text}, {"role": "assistant", "content": asked.question}]
-    answered = said(answer, reply, reply, talk=talk)[1]
+    checked = [] if "30" in answer else [{"correction": 0}]
+    answered = said(answer, reply, *checked, reply, talk=talk)[1]
     assert answered.question is None and len(answered.actions) == 1
 
 

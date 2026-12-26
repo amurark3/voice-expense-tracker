@@ -95,7 +95,7 @@ def test_all_entries_are_checked_in_one_call_whether_named_or_not():
     sarvam, result = said("chai aur पेट्रोल hata do", reply, same(0.5, 0.9), entries=(CHAI, PETROL))
     assert len(result.actions) == 2 and len(sarvam.decided) == 1
     kinds = {key[:len("longer_1")] for key in sarvam.decided[0][1]}
-    assert kinds == {"longer_1", "same_2", "other_2", "longer_2"}
+    assert kinds == {"longer_1", "same_2", "thing_2", "other_2", "longer_2"}
 
 
 def test_new_expenses_are_never_checked():
@@ -139,11 +139,13 @@ DOWN = SarvamUnavailable("down")
 
 
 @pytest.mark.parametrize("question,text,saved", [
-    ("Kya chai hatani hai?", "haan", True), ("Kya chai 40 wali?", "haan ji", True),
+    ("Kya chai hatani hai?", "haan", False), ("Kya chai 40 wali?", "haan ji", True),
     ("Kaunsa kharcha?", "haan", False), ("Chai ya petrol?", "haan", False),
     ("Kya chai hatani hai?", "chai patti", False)])
 @pytest.mark.parametrize("name", [None, "chai"])
 def test_agreeing_is_enough_while_the_check_is_unavailable_if_we_asked_about_one_entry(question, text, saved, name):
+    # What stands around the name cannot be checked, so only our own question with an amount settles it.
+    saved = saved and name is None
     rest = [] if saved else [ask("Kaunsa?")]
     reply = delete(1, said="chai patti" if "patti" in text else name)
     _, result = said(text, reply, DOWN, *rest, entries=(CHAI, PETROL), talk=asked(question, "chai hata do"))

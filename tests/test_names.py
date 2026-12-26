@@ -70,7 +70,7 @@ def test_the_exact_word_comes_before_one_with_an_ending():
 
 @pytest.mark.parametrize("name,text,expected", [
     ("bread", "bread", []), ("bread", "bread 40 nahi 45", []), ("bread", "kal bread, 40", []),
-    ("bread", "delete the bread knife please", ["the bread", "bread knife", "bread knife please"]),
+    ("bread", "delete the bread knife please", ["the bread", "delete the bread", "bread knife", "bread knife please"]),
     ("butter", "peanut butter hatao", ["peanut butter", "butter hatao"]),
     ("bread", "bread 40, bread knife 90", ["bread knife"])])
 def test_phrases_that_could_be_a_longer_name(name, text, expected):
@@ -111,7 +111,7 @@ def test_a_name_cut_short_by_the_model_is_asked_about(longer, saved):
 
 def test_a_word_that_only_points_is_neither_missing_nor_enough():
     pointing = same(0.0, nameless=0.95)
-    assert said("last entry hata do", delete("last entry", 3), pointing, ask(WHICH))[1].question == WHICH
+    assert said("last entry hata do", delete("last entry", 3), pointing)[1].actions[0].entry_id == 3
     unclear = same(0.0, nameless=0.95, naming=0.6)
     assert said("last entry hata do", delete("last entry", 3), unclear, ask(WHICH))[1].question == WHICH
 
@@ -142,11 +142,11 @@ def test_a_different_thing_with_the_same_old_amount_is_not_touched():
     assert said("the juice was 45, not 40", cost(None, 45), contradicting, ask(WHICH))[1].question == WHICH
 
 
-@pytest.mark.parametrize("thing,text", [("juice", "bread hata do"), (None, "bread hata do"), ("ब्रेड", "bread hata do")])
-def test_a_missing_or_invented_name_is_looked_at_once_more_and_then_asked_about(thing, text):
-    sarvam, result = said(text, delete(thing), delete(thing), ask(WHICH))
+@pytest.mark.parametrize("checks", [[same(1.0)], []])
+def test_an_invented_name_is_looked_at_once_more_and_then_asked_about(checks):
+    sarvam, result = said("lassi hata do", delete("juice"), *checks, delete("juice"), *checks, ask(WHICH))
     assert result.question == WHICH and "said_item" in sarvam.asked[1][-1]["content"]
-    assert said(text, delete(thing), delete("bread"), same(1.0))[1].actions[0].entry_id == 1
+    assert said("lassi hata do", delete("juice"), same(), delete("lassi"), same(1.0))[1].actions[0].entry_id == 1
 
 
 def test_a_name_from_earlier_counts_only_while_the_message_names_nothing_else():
@@ -174,11 +174,11 @@ def test_a_second_look_at_off_topic_may_find_the_entry():
 
 
 @pytest.mark.parametrize("before", [
-    [not_found()], [off_topic(), {"alters": 1.0}], [delete("juice", 99)], [delete("lassi")]])
+    [not_found(), same()], [off_topic(), {"alters": 1.0}], [delete("juice", 99)], [delete("lassi"), same()]])
 @pytest.mark.parametrize("chance,kind", [(1.0, "not_found"), (0.8, "not_found"), (0.5, "question"), (0.2, "actions")])
 def test_a_removal_never_becomes_a_purchase(before, chance, kind):
     rest = [ask(WHICH)] if kind == "question" else []
-    _, result = said("juice 40 hata do", *before, add("juice", 40), {"correction": chance}, *rest)
+    _, result = said("juice 40 hata do", *before, add("juice", 40), same(correction=chance), *rest)
     assert [name for name in ("not_found", "question", "actions") if getattr(result, name)] == [kind]
 
 
@@ -188,7 +188,7 @@ def test_a_purchase_is_not_added_after_a_removal_while_the_check_is_down():
 
 def test_a_mixed_reply_after_a_missed_removal_is_asked_about():
     both = done(dict(type="add", item="juice", amount=40), dict(type="delete", entry_id=1, said_item="bread"))
-    _, result = said("juice 40 aur bread hata do", not_found(), both, {"correction": 1.0}, ask(WHICH))
+    _, result = said("juice 40 aur bread hata do", not_found(), same(longer=0), both, same(1.0), ask(WHICH))
     assert result.question == WHICH
 
 
@@ -208,4 +208,4 @@ def test_a_question_about_spending_is_answered_at_once(answer):
 
 def test_names_may_be_short_in_the_reply():
     reply = json.dumps({"status": "done", "question": None, "lookup": None, "actions": [{"type": "delete", "entry_id": 1}]})
-    assert said("bread hata do", reply, delete("bread"), same(1.0))[1].actions
+    assert said("bread hata do", reply, same(1.0))[1].actions

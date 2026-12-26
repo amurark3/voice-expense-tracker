@@ -62,7 +62,7 @@ def test_user_correction_beats_the_model():
 
 
 def test_talk_comes_before_the_new_sentence():
-    sarvam = FakeSarvam(replies=[done(CHAI)] * 2)
+    sarvam = FakeSarvam(replies=[done(CHAI), {"correction": 0}, done(CHAI)])
     run(sarvam, "kal wala", talk=[{"role": "user", "content": "auto hata do"}])
     assert [m["content"] for m in sarvam.asked[0][1:]] == ["auto hata do", "kal wala"]
 
@@ -137,7 +137,7 @@ def test_words_containing_id_are_fine():
 
 
 def test_retry_tells_the_model_why_without_changing_the_first_messages():
-    sarvam = FakeSarvam(replies=["{oops", done(CHAI)])
+    sarvam = FakeSarvam(replies=["{oops", done(CHAI), {"correction": 0}])
     run(sarvam)
     first, second = sarvam.asked
     assert second[:len(first)] == first and len(second) == len(first) + 2

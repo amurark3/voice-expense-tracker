@@ -49,13 +49,13 @@ def test_the_backup_model_answers_when_the_main_one_is_refused():
 
 
 def test_a_main_model_that_failed_is_left_alone_for_the_rest_of_the_sentence():
-    sarvam = FakeSarvam(replies=[BUSY, "{oops", done(CHAI)])
+    sarvam = FakeSarvam(replies=[BUSY, "{oops", done(CHAI), {"correction": 0}])
     assert run(sarvam).actions
     assert sarvam.models == ["gemma4", "sarvam-105b", "sarvam-105b"] and sarvam.timeouts == [3, 6, 6]
 
 
 def test_an_unusable_reply_goes_back_to_the_main_model():
-    sarvam = FakeSarvam(replies=["{oops", done(CHAI)])
+    sarvam = FakeSarvam(replies=["{oops", done(CHAI), {"correction": 0}])
     assert run(sarvam).actions and sarvam.models == ["gemma4", "gemma4"]
 
 

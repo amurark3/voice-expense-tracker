@@ -86,7 +86,8 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
     earlier, asked = (talk["messages"], talk["asked"]) if talk else ([], 0)
     today = now.astimezone(INDIA).date()
     understood = interpret(sarvam, text, language, store.entries(list_id, today - REACH, MAX_ENTRIES),
-                           store.customs(list_id), store.learned(list_id), earlier, today)
+                           store.customs(list_id), store.learned(list_id), earlier, today,
+                           correcting=bool(talk and talk.get("which_entry")))
     fixed = "off_topic" if understood.off_topic else "not_found" if understood.not_found else None
     if fixed:
         # Nothing is saved, and most questions that are open stay so.

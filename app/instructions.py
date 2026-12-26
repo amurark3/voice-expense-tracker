@@ -168,11 +168,15 @@ CLEARLY_CORRECTION = 0.8  # it is about an expense already written down, and not
 # A lower bar, where being wrong only costs a question or a second look.
 MAYBE_NAMING = 0.5  # a thing is named, though the model or another question says that none is
 MAYBE_LONGER = 0.5  # the name with the words beside it is the name of another product
+MAYBE_OTHER = 0.5  # the name said fits another entry as well
+MAYBE_PLACED = 0.5  # these words of the message are the name that the model wrote in another way
 MAYBE_ALTERS = 0.5  # something is to be changed or removed, though the model finds it off topic
 # How unlikely, for a clear no.
 SURELY_NOT = 0.2  # a question of ours is about an expense
 NOT_SAME = 0.2  # the name said and the name of an entry are for the same thing
 NO_OTHER = 0.2  # the name said is for another entry
+NOT_NAMING = 0.2  # a thing is named, or what the model gave as a name is the name of a thing
+NOT_LISTED = 0.2  # the message names one of the entries: only then may it be denied
 NOT_CORRECTION = 0.2  # it is about an expense already written down: only then is it a purchase
 NOT_ASKING = 0.2  # they want to know what was spent
 KINDS = "another spelling, script, language or everyday word for it, its singular or plural, "
@@ -186,6 +190,15 @@ LONGER_NAME = ("Is {phrase} the name of a different product or service than {sai
                "grammar or are polite, tell its order, price, day, size, brand, shop or seller, or name a second thing.")
 OTHER_NAME = ("A person called an expense {said}. Is that a name for the same purchase as any of these expenses: {names}? "
               "It is when it is " + KINDS + "or a shorter or fuller name for the same thing.")
+THING = ("Is {said} the name of something that can be bought or paid for, and not only a word that points to an entry, "
+         "such as \"entry\", \"expense\" or \"the last one\"?")
+PLACED = ("Are the words {words} the name {name}, written in another script or spelling, in another language, in the "
+          "singular or plural, or with a grammatical ending?")
+LISTED = {"listed": "Does the message name the same thing as one of these expenses: {names}? The same thing is " + KINDS +
+                    "or a shorter or fuller name for it. A different product is not the same thing, even if its name "
+                    "contains one of these."}
+# What the check is told when it compares names and nothing else.
+NAMES_ONLY = {"list": "expenses of a person in India"}
 NAMELESS = ("Does the message leave out what was bought or paid for, and only point to an expense by its order, "
             "amount or day{answers}? An amount, a day or a heading to file an expense under is not a thing bought.")
 NAMING = ("Does the message say the name of a product, a service or another thing that was bought or paid for, "
@@ -208,16 +221,31 @@ def _quoted(name: str) -> str:
     return json.dumps(name, ensure_ascii=False)
 
 
-def name_questions(number: int, said: str, name: str | None, longer: list[str], others: list[str]) -> dict[str, str]:
-    """Yes/no questions that compare what the person called a thing with other names, apart from the sentence.
+def name_questions(number: int, said: str, name: str | None, others: list[str]) -> dict[str, str]:
+    """Yes/no questions that compare what the person called a thing with entries, apart from the sentence.
 
-    name is the entry's, or None when it is what they said. longer holds what they said with the words beside it."""
-    asked = {} if name is None else {f"same_{number}": SAME_NAME.format(said=_quoted(said), name=_quoted(name))}
-    if name is not None and others:
-        names = json.dumps(others, ensure_ascii=False)
-        asked[f"other_{number}"] = OTHER_NAME.format(said=_quoted(said), names=names)
-    return {**asked, **{f"longer_{number}_{count}": LONGER_NAME.format(phrase=_quoted(phrase), said=_quoted(said))
-                        for count, phrase in enumerate(longer, 1)}}
+    name is the entry's, or None when that is what they said."""
+    if name is None:
+        return {}
+    names = json.dumps(others, ensure_ascii=False)
+    return {f"same_{number}": SAME_NAME.format(said=_quoted(said), name=_quoted(name)),
+            f"thing_{number}": THING.format(said=_quoted(said)),
+            **({f"other_{number}": OTHER_NAME.format(said=_quoted(said), names=names)} if others else {})}
+
+
+def longer_questions(number: int, said: str, longer: list[str]) -> dict[str, str]:
+    """Whether what they said, with the words beside it, is the name of another thing."""
+    return {f"longer_{number}_{count}": LONGER_NAME.format(phrase=_quoted(phrase), said=_quoted(said))
+            for count, phrase in enumerate(longer, 1)}
+
+
+def placed_questions(words: str, name: str) -> str:
+    return PLACED.format(words=_quoted(words), name=_quoted(name))
+
+
+def listed_questions(names: list[str]) -> dict[str, str]:
+    shown = json.dumps(names, ensure_ascii=False)
+    return {key: question.replace("{names}", shown) for key, question in LISTED.items()} if names else {}
 
 
 def message_questions(*, unnamed: bool, priced: bool, talking: bool) -> dict[str, str]:

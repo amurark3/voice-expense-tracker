@@ -84,12 +84,13 @@ def _lookup_doubt(lookup, speech: Speech) -> str:
             "that, set the lookup item or category to match. If it asks about all spending, repeat your reply.")
 
 
-def not_found_doubt(speech: Speech) -> str:
-    """What to check again when the model finds nothing to change, though a listed name or a number was said."""
-    names = sorted({e.item for e in speech.entries if named(e, speech.text)})
-    if not names and not spoken_numbers([speech.text]):
+def not_found_doubt(speech: Speech, may_be_listed: bool) -> str:
+    """What to check again when the model finds nothing to change, though an entry or a number seems to be named."""
+    if not may_be_listed and not spoken_numbers([speech.text]):
         return ""
-    listed = f"The person said {json.dumps(names, ensure_ascii=False)}, which the list has. " if names else ""
+    names = sorted({e.item for e in speech.entries if named(e, speech.text)}) if may_be_listed else []
+    listed = (f"The person said {json.dumps(names, ensure_ascii=False)}, which the list has. " if names
+              else "The person seems to name an entry of the list, perhaps in another script. " if may_be_listed else "")
     return (f"{listed}If they mean a listed entry, act on it. If they tell of something they bought or paid for, "
             "add it with the price they settled on, also when they correct that price while telling it. A different "
             'product whose name only contains a listed name is not that entry. Otherwise repeat "not_found".')
