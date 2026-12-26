@@ -36,7 +36,7 @@ def test_summary_states_every_figure():
     assert write_summary(facts, "en-IN") == (
         "This week you spent 1240 rupees. That is 340 rupees more than this time last week. "
         "The most went on Petrol and diesel, 1120 rupees. "
-        "You logged chai 3 times, 120 rupees in all. One less next week saves about 40 rupees.")
+        "Chai came up 3 times, 120 rupees in all. One less next week saves about 40 rupees.")
 
 
 @pytest.mark.parametrize("last,words", [(1300, "60 rupees less"), (1240, "same as"), (1200, "40 rupees more")])
