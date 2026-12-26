@@ -252,3 +252,21 @@ def test_essentials_get_the_numbers_even_if_the_voice_fails(build, category):
     assert data["advice"] is None and data["text"] == "After that, 2000 rupees of your savings are still safe."
     assert client.post("/api/goal/check/speech", json={"amount": 4000, "category": category}).status_code == 503
     assert not items(client)
+
+
+@pytest.mark.parametrize("voice", [False, True])
+def test_an_affordability_question_can_open_the_same_sheet(build, voice):
+    from tests.calls import record
+    client = build(ASKED)
+    question = "₹4,000 के हेडफ़ोन ले लूँ?"
+    client.app.state.sarvam._sarvam.heard = question
+    result = (record(client) if voice else write(client, question)).json()["data"]
+    assert result["purchase"] == {"thing": "headphones", "amount": 4000, "category": "home_items"}
+    assert check(client, **result["purchase"]).json()["data"]["text"] == result["answer"]
+    assert not items(client)
+
+
+def test_other_turns_never_open_a_purchase_sheet(build):
+    client = build(ASKED, done(CHAI))
+    write(client, "Can I buy headphones for 4000?", "a")
+    assert "purchase" not in write(client, "chai 40", "b").json()["data"]
