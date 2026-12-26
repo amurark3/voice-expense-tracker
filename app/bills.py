@@ -4,6 +4,11 @@ from datetime import date
 
 from app.rules import MAX_ITEM, InvalidAction, paise_of
 
+MONEY = re.compile(
+    r"(?:₹|Rs\.?)?\s*([0-9]{1,7}|[0-9]{1,2}(?:,[0-9]{2}){0,2},[0-9]{3}|[0-9]{1,3},[0-9]{3})"
+    r"(?:(\.[0-9]{1,2})|/-)?", re.I)
+DAY_FIRST = re.compile(r"([0-9]{1,2})([/-])([0-9]{1,2})\2([0-9]{2}|[0-9]{4})")
+
 
 def _object(value):
     return value if isinstance(value, dict) else {}
@@ -17,10 +22,13 @@ def _name(value):
 
 
 def _amount(value):
-    if type(value) not in (int, float, str) or not re.fullmatch(r"[0-9]{1,7}(?:\.[0-9]{1,2})?", str(value)):
+    if type(value) not in (int, float, str):
+        return None
+    printed = MONEY.fullmatch(str(value).strip())
+    if not printed:
         return None
     try:
-        return paise_of(value)
+        return paise_of(printed[1].replace(",", "") + (printed[2] or ""))
     except InvalidAction:
         return None
 
@@ -64,7 +72,13 @@ def review(fields, annotations, today):
         check.add("shop")
     raw = fields.get("date")
     try:
-        day = date.fromisoformat(raw if isinstance(raw, str) and len(raw) == 10 else "")
+        local = DAY_FIRST.fullmatch(raw) if isinstance(raw, str) else None
+        if local:
+            check.add("date")
+            year = int(local[4]) + (2000 if len(local[4]) == 2 else 0)
+            day = date(year, int(local[3]), int(local[1]))
+        else:
+            day = date.fromisoformat(raw if isinstance(raw, str) and len(raw) == 10 else "")
     except ValueError:
         day = today
         check.add("date")
