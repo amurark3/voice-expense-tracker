@@ -3,7 +3,7 @@
 @media (min-width: 47.5em) and (min-height: 30em) {
   :root { --column: 95rem; --edge: 28px; --left: minmax(0, 11fr); --right: minmax(0, 13fr); }
   .book { display: grid; grid-template: auto auto 1fr / var(--left) var(--right); }
-  .views, #month { display: contents; }
+  .views, #month, #savings { display: contents; }
   .menu { grid-area: 1 / 1 / auto / -1; grid-template-columns: 1fr; grid-auto-columns: minmax(7rem, auto); align-items: end; gap: var(--s1); padding-inline: var(--edge); }
   .menu-title { position: static; align-self: center; }
   .menu-title .lettering { display: block; height: 40px; margin: 0; }
@@ -47,6 +47,19 @@
   .book[data-view="month"] #month-day { grid-row: 2 / -1; border-bottom: 0; }
   .book[data-view="month"] #month-split[hidden] ~ #month-list { grid-column: 1 / -1; border-left: 0; }
 
+  /* The savings take both pages too: the numbers across the top, the pot on the left, the days on the right. */
+  .savings-cover { grid-column: 1 / -1; grid-row: 2; }
+  .savings-pages { grid-column: 1 / -1; grid-row: 3; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .savings[data-state="running"] .savings-cover { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; column-gap: calc(2 * var(--edge)); }
+  .savings[data-state="running"] .savings-cover > * { grid-column: 1; }
+  .savings[data-state="running"] .facts { grid-area: 1 / 2 / -1 / 2; }
+  .facts dd { font-size: 2rem; line-height: 1.25; }
+  .savings-pot { padding-block: var(--s5); }
+  .pot-line-up { gap: var(--s5); }
+  .pot-place { width: 168px; }
+  .savings-holds { font-size: 2.75rem; }
+  .savings-days { border-top: 0; border-left: 1px solid var(--fold); padding-block: var(--s5); }
+
   /* The dock is a strip: the slip on the left page, the mic on the right. */
   .dock { display: grid; grid-template: 1fr auto auto / minmax(0, 1fr); }
   .mic-line { align-items: end; }
@@ -87,8 +100,10 @@
   #pages { grid-area: 2 / 2; }
   .month-cover { grid-area: 1 / 3; }
   .month-pages { grid-area: 2 / 3; }
-  .book[data-view="month"] :is(.month-cover, .month-pages) { grid-column: 2 / -1; }
-  .pages, .month-pages { padding-bottom: var(--s6); }
+  .book[data-view="month"] :is(.month-cover, .month-pages), .savings-cover, .savings-pages { grid-column: 2 / -1; }
+  .savings-cover { grid-row: 1; }
+  .savings-pages { grid-row: 2; }
+  .pages, .month-pages, .savings-pages { padding-bottom: var(--s6); }
 
   .dock, .dock:has(.slip.filled) {
     --edge: 18px;

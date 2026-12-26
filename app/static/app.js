@@ -1,7 +1,7 @@
 // Starts the page and connects its parts.
 import { getWeek, setLanguage } from './api.js';
 import { copyLink, insideAnotherApp, openElsewhere } from './device.js';
-import { byId, placeIcons } from './dom.js';
+import { byId, measure, placeIcons } from './dom.js';
 import { createEntrySheet } from './entry.js';
 import { CATEGORIES, indiaDay } from './format.js';
 import { language, loadWords, t, useWords } from './i18n.js';
@@ -13,11 +13,14 @@ import { connectMenu, drawMenu } from './menu.js';
 import { drawMic, setMic } from './mic.js';
 import { createMonth } from './month.js';
 import { learnNames, onNames } from './names.js';
+import { onNewDay } from './newday.js';
 import { drawLanguages, lockLanguages } from './picker.js';
+import { createSavings } from './savings.js';
 import { closeSheet, drawHelp, openHelp, openSheet, setUpSheets } from './sheets.js';
 import { currentSlip, drawActions, drawSlip, refitSlip, setSlip, setToday } from './slip.js';
 import { closeAction, copyAction, retryAction } from './slips.js';
 import { createTalk } from './talk.js';
+import { connectViews, goHome, leaveViews, restoreView } from './views.js';
 import { drawWaiting, drawWeek, focusEntry } from './week.js';
 import { prepareWelcome } from './welcome.js';
 
@@ -30,7 +33,7 @@ let warned = false;
 let trouble = null; // the slip about a failed start, until a list arrives
 
 const today = () => serverDay ?? indiaDay(Date.now()); // the phone's clock may be wrong
-const withoutList = () => ({ today: today(), total: 0, categories: [], entries: [], customs: [], question: null });
+const withoutList = () => ({ today: today(), total: 0, categories: [], entries: [], customs: [], question: null, savings: null });
 
 const talk = createTalk({ refresh, openAdd, openEntry, onNoVisitor: showPicker, whereItWent: (changes) => month.whereItWent(changes) });
 const month = createMonth({ openForm, openEntry, onNoVisitor: showPicker, today, serverDay: () => serverDay });
@@ -45,6 +48,15 @@ const sheet = createEntrySheet({
       showPicker();
     } else refresh();
   },
+});
+
+const savings = createSavings({
+  today,
+  onDone: (result) => {
+    talk.savedByHand(result);
+    refresh();
+  },
+  onFailed: (code) => (code === 'no_visitor' ? showPicker() : refresh()),
 });
 
 function openForm(day) {
@@ -68,6 +80,7 @@ function openEntry(entry) {
 function draw() {
   drawMenu();
   drawWeek(week, openEntry);
+  savings.draw(week.savings);
   month.redraw();
   drawSlip();
   drawMic();
@@ -80,6 +93,8 @@ function keep(latest) {
   learnNames(week.names);
   serverDay = week.today;
   setToday(serverDay);
+  // What is left for today is another amount tomorrow.
+  onNewDay(serverDay, returned);
 }
 
 /** Reloads the list. Only the newest reply counts, and the old list stays when there is none. */
@@ -100,6 +115,7 @@ async function refresh() {
   }
   keep(latest);
   drawWeek(week, openEntry);
+  savings.draw(week.savings);
   if (trouble && currentSlip() === trouble) setSlip(null);
   talk.syncQuestion(week.question);
   return true;
@@ -109,6 +125,7 @@ function showPicker() {
   for (const open of document.querySelectorAll('dialog[open]')) open.close();
   week = null;
   month.leave();
+  leaveViews();
   byId('book').hidden = true;
   byId('picker').hidden = false;
   byId('welcome').hidden = true;
@@ -227,7 +244,7 @@ async function start() {
   } else {
     if (latest.language !== language()) await openBook(latest.language).catch(showPicker);
     if (language()) take(latest);
-    month.restore();
+    restoreView();
   }
 }
 
@@ -245,13 +262,6 @@ function openLanguages() {
   openSheet('settings-sheet');
 }
 
-/** The height of a part that lies over the page, for what has to stay clear of it. */
-function measure(name) {
-  new ResizeObserver(([{ target }]) => {
-    document.documentElement.style.setProperty(`--${name}`, `${Math.ceil(target.offsetHeight)}px`);
-  }).observe(byId(name));
-}
-
 function connect() {
   byId('get-started').addEventListener('click', () => {
     showPicker();
@@ -267,7 +277,8 @@ function connect() {
   byId('hear').addEventListener('click', talk.hearWeek);
   byId('open-typed').addEventListener('click', () => openSheet('typed-sheet'));
   byId('open-add').addEventListener('click', openAdd);
-  connectMenu({ onWeek: month.close, onMonth: month.open, onLanguage: openLanguages });
+  connectViews();
+  connectMenu({ onWeek: goHome, onMonth: month.open, onSavings: savings.open, onLanguage: openLanguages });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) talk.leave();
     else returned();

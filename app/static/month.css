@@ -4,7 +4,7 @@
   :root { --bar: #e0555a; }
 }
 
-.book[data-view="month"] .hint { display: none; }
+.book:not([data-view="week"]) .hint { display: none; }
 #month-name:focus, .list-head h2:focus { outline: none; }
 .month-cover { padding-top: var(--s1); }
 .month-turn { display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; align-items: center; margin: 0 -12px; }
