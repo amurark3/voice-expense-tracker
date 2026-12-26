@@ -92,9 +92,11 @@ def _understand(store, sarvam, list_id: int, text: str, language: str, talk: dic
     amount = answered(text, waiting)
     if amount:
         return Understood([], None, None, goal=amount)
+    # Only names that are known already, so that nothing waits for a translation.
+    customs, shown = store.vocabulary(list_id, language, today - REACH)
     understood = interpret(sarvam, text, language, store.entries(list_id, today - REACH, MAX_ENTRIES),
-                           store.customs(list_id), store.learned(list_id), talk["messages"] if talk else [], today,
-                           correcting=bool(talk and (talk.get("correcting") or talk.get("which_entry"))))
+                           customs, store.learned(list_id), talk["messages"] if talk else [], today,
+                           correcting=bool(talk and (talk.get("correcting") or talk.get("which_entry"))), shown=shown)
     return replace(understood, goal=joined(waiting, understood.goal)) if understood.goal else understood
 
 

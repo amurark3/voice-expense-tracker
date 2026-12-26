@@ -118,8 +118,8 @@ def test_the_form_shows_the_page_s_word_and_sends_only_what_was_typed(tmp_path, 
     assert saved_from_form(tmp_path, changes) == ["Groceries", sent, (sent or {}).get("item")]
 
 
-@pytest.mark.parametrize("newest,other,example", [("auto", "milk", True), ("rashan", "milk", False), ("Groceries", "rashan", False)])
-def test_the_example_uses_only_a_name_that_voice_knows_too(tmp_path, newest, other, example):
+@pytest.mark.parametrize("newest,other,example", [("auto", "milk", "auto"), ("rashan", "milk", "Groceries"), ("Groceries", "rashan", None)])
+def test_the_example_uses_the_name_on_the_page(tmp_path, newest, other, example):
     around = {"dom.js": "const hint = {}; export const byId = () => hint;",
               "i18n.js": "export const t = (key) => key, fill = (key, values) => `${key} ${values.item}`;",
               "memory.js": "export const recall = () => null, remember = () => {};",
@@ -130,7 +130,7 @@ def test_the_example_uses_only_a_name_that_voice_knows_too(tmp_path, newest, oth
       part.teachFrom([entry(2, '{newest}'), entry(1, '{other}')], 'today');
       report(byId('hint').textContent);
     """)
-    assert (f"try_change {newest}" in text) == example and ("try_ask" in text) != example
+    assert (f"try_change {example}" if example else "try_ask") in text
 
 
 def test_two_names_shown_alike_on_one_line_keep_the_words_that_were_said(tmp_path):

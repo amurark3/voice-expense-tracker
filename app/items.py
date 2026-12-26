@@ -18,11 +18,11 @@ def _same(sarvam, wanted: str, names: list[str]) -> set[str]:
     return {name for key, name in zip(questions, names) if chances[key] >= SURE}
 
 
-def names_for(sarvam, wanted: str, items: list[str]) -> set[str]:
-    """The items, in their plain() form, that count as the wanted one."""
-    shown = {plain(item): item for item in items}
-    matching = {key for key in shown if has_words(key, wanted)}
+def names_for(sarvam, wanted: str, items: list[str], shown: dict[str, str] | None = None) -> set[str]:
+    """The items, in their plain() form, that count as the wanted one. shown: how the page shows them."""
+    said, forms = {plain(item): item for item in items}, shown or {}
+    matching = {plain(item) for item in items if has_words(item, wanted) or has_words(forms.get(item, item), wanted)}
     unclear = [key for key, _ in Counter(map(plain, items)).most_common() if key not in matching][:MAX_NAMES]
     if not unclear:
         return matching
-    return matching | set(map(plain, _same(sarvam, wanted, [shown[key] for key in unclear])))
+    return matching | set(map(plain, _same(sarvam, wanted, [said[key] for key in unclear])))

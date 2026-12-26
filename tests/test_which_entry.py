@@ -72,7 +72,7 @@ def test_a_listed_name_said_by_itself_needs_no_check(text, reply):
     assert result.actions[0].entry_id == 1 and sarvam.decided == []
 
 
-@pytest.mark.parametrize("chance,saved", [(0.0, True), (0.69, True), (0.7, False), (1.0, False)])
+@pytest.mark.parametrize("chance,saved", [(0.0, True), (0.49, True), (0.5, False), (1.0, False)])
 @pytest.mark.parametrize("text,reply", [
     ("chai wali hata do", delete(1, said="chai")), ("chai wali 40 nahi 45", cost(1, 45, "chai")),
     ("chai ko Goa mein daalo", done(dict(type="change", entry_id=1, category="Goa", user_named_category=True,
@@ -126,7 +126,7 @@ def test_nothing_is_changed_while_the_check_is_unavailable(text, reply):
 
 @pytest.mark.parametrize("text,entry,reply", [
     ("wo 120 नहीं, 110 था", AUTO, cost(7, 110)), ("500 wala hata do", PETROL, delete(9))])
-@pytest.mark.parametrize("chance,saved", [(0.31, True), (0.3, False)])
+@pytest.mark.parametrize("chance,saved", [(0.86, True), (0.84, False)])
 def test_only_a_sentence_that_names_nothing_may_point_by_an_amount(text, entry, reply, chance, saved):
     rest = [] if saved else [ask(WHICH_ONE)]
     _, result = said(text, reply, same(0.4, nameless=chance), *rest, entries=(entry,))

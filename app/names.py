@@ -6,6 +6,8 @@ from app.speech import DAY_BEFORE_WORDS, NOT_WORDS, TODAY_WORDS, YESTERDAY_WORDS
 # In Malayalam a name may end in one of these, which its other forms do not keep.
 CHILLU = "ൺൻർൽൾൿ"
 MIN_STEM = 2
+# "vegetable" is said for "vegetables", but "the" is not "theatre".
+MIN_SHORT, MAX_ENDING = 3, 2
 
 
 def _stem(word: str) -> str:
@@ -40,6 +42,17 @@ def find_name(name: str, text: str) -> str:
     forms = ([run for run in split if "".join(run) == whole] + [run for run in spoken if _is_form(run, sought)]
              + [run for run in split if len(run) < len(sought) and _is_form(["".join(run)], [whole])])
     return " ".join(next(iter(forms), []))
+
+
+def is_named(name: str, text: str) -> bool:
+    """Whether the text has the name in any form: with an ending, or without the one that the name has."""
+    sought = in_order(name)
+
+    def shorter(word: str, part: str) -> bool:
+        return word == part or len(word) >= MIN_SHORT and 0 < len(part) - len(word) <= MAX_ENDING and part.startswith(word)
+
+    return bool(find_name(name, text)) or bool(sought) and any(
+        all(map(shorter, words, sought)) for words in _runs(in_order(text), len(sought)))
 
 
 def same_words(name: str, given: str) -> bool:
