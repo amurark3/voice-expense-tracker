@@ -23,7 +23,7 @@ router = APIRouter(prefix="/api")
 MAX_SPOKEN = 400
 NO_SOUND_YET = b""
 ID_LENGTH = 16
-SummaryId = Annotated[str | None, Query(alias="id", pattern=rf"^[0-9a-f]{{{ID_LENGTH}}}$")]
+SpokenId = Annotated[str | None, Query(alias="id", pattern=rf"^[0-9a-f]{{{ID_LENGTH}}}$")]
 LOOK_BACK = timedelta(60)  # far enough to know someone who skipped a week
 
 
@@ -47,8 +47,10 @@ def speech(request: Request, caller: Visitor):
 
 
 @router.post("/goal/check/speech")
-def goal_check_speech(request: Request, caller: Visitor, checked: Checked):
+def goal_check_speech(request: Request, caller: Visitor, checked: Checked, wanted: SpokenId = None):
     """The sentence of the same check, read aloud. Only its sound is kept."""
+    if wanted is not None and wanted != checked["id"]:
+        raise ApiError("not_found")
     return _read_out(request, caller, checked["text"])
 
 
@@ -108,7 +110,7 @@ def _last_summary(caller: Caller, key: str, wanted: str | None = None) -> tuple[
 
 
 @router.post("/summary/audio")
-def summary_audio(request: Request, caller: Visitor, wanted: SummaryId = None):
+def summary_audio(request: Request, caller: Visitor, wanted: SpokenId = None):
     """The sound of the text with this ID, even if the expenses have changed since.
 
     A page opened before IDs existed sends none and gets the sound of the text shown last."""

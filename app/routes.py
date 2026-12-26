@@ -1,4 +1,6 @@
 """The API. Plain functions, so that Sarvam and the database never hold up the event loop."""
+import hashlib
+import json
 from collections.abc import Callable
 from dataclasses import replace
 from typing import Annotated
@@ -10,7 +12,7 @@ from app.caller import Anyone, Caller, Visitor, keep_token
 from app.equivalents import MAX_ASKED, learn_names
 from app.errors import ApiError
 from app.goal_page import goal_view, planned_change, purchase_check
-from app.goal_talk import note
+from app.goal_talk import current_purchase, note
 from app.goals import GoalChange
 from app.i18n import LANGUAGES
 from app.limits import count, count_by_hand, count_new_visitor
@@ -137,6 +139,15 @@ def _with_note(caller: Caller, view: dict) -> dict:
     return noted(view, note(caller.store.goal(caller.list_id), caller.today))
 
 
+def _turn(work: Work, caller: Caller, request_id: str, hear: Callable[[], str]) -> dict:
+    with current_purchase() as purchase:
+        result = result_view(take_turn(work, caller, request_id, hear))
+    # Mixed requests keep their full answer and their Undo on the ordinary slip.
+    if purchase and result["kind"] == "answered" and result["answer"] == purchase["answer"]:
+        result["purchase"] = purchase["order"]
+    return ok(_with_note(caller, result))
+
+
 @router.post("/recordings")
 def recordings(work: Working, caller: Visitor, audio: UploadFile, request_id: Annotated[RequestId, Form()]):
     sound = audio.file.read()
@@ -151,12 +162,12 @@ def recordings(work: Working, caller: Visitor, audio: UploadFile, request_id: An
         except ValueError:
             raise ApiError("bad_audio") from None
 
-    return ok(_with_note(caller, result_view(take_turn(work, caller, request_id, hear))))
+    return _turn(work, caller, request_id, hear)
 
 
 @router.post("/sentences")
 def sentences(work: Working, caller: Visitor, body: Sentence):
-    return ok(_with_note(caller, result_view(take_turn(work, caller, body.request_id, lambda: body.text))))
+    return _turn(work, caller, body.request_id, lambda: body.text)
 
 
 @router.post("/entries")
@@ -237,8 +248,13 @@ def goal(caller: Visitor):
 
 
 def check_purchase(caller: Visitor, body: Purchase) -> dict:
-    return purchase_check(caller.store, caller.list_id, caller.language, caller.today, body.amount, body.thing,
-                          body.category)
+    edits = caller.store.edits(caller.list_id)
+    result = purchase_check(caller.store, caller.list_id, caller.language, caller.today, body.amount, body.thing,
+                            body.category)
+    shown = {**result, "today": caller.today.isoformat(), "language": caller.language}
+    # Even an edit that leaves the same totals can change which category the book remembers.
+    version = json.dumps([edits, shown], sort_keys=True).encode()
+    return {**shown, "id": hashlib.sha256(version).hexdigest()[:16]}
 
 
 Checked = Annotated[dict, Depends(check_purchase)]

@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="/static/menu.css">
   <link rel="stylesheet" href="/static/loader.css">
   <link rel="stylesheet" href="/static/savings.css">
+  <link rel="stylesheet" href="/static/buy.css">
   <link rel="stylesheet" href="/static/desk.css">
   <link rel="stylesheet" href="/static/sideways.css">
   <script type="module" src="/static/app.js"></script>
@@ -160,6 +161,7 @@
               <p id="savings-total" class="total"></p>
               <p id="savings-label" class="savings-label"></p>
             </div>
+            <button type="button" id="buy-open" class="button on-cover" data-i18n="buy_open" aria-haspopup="dialog" hidden></button>
           </div>
           <p id="savings-text" class="savings-text"></p>
           <dl id="savings-facts" class="facts"></dl>
@@ -179,6 +181,7 @@
               <button type="button" id="savings-change" class="button" data-icon="edit"><span data-i18n="savings_change"></span></button>
               <button type="button" id="savings-remove" class="button"><span data-i18n="savings_remove"></span></button>
             </div>
+            <p class="buy-example" data-i18n="buy_example"></p>
             <div id="savings-why" class="savings-why"><p data-i18n="goal_why"></p><p data-i18n="goal_from_book"></p></div>
           </section>
           <section id="savings-days" class="savings-days">
@@ -235,6 +238,43 @@
         <button type="submit" id="entry-save" class="button primary" data-i18n="save"></button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="buy-sheet" class="sheet" aria-labelledby="buy-title">
+    <div class="sheet-head">
+      <h2 id="buy-title" data-i18n="buy_open"></h2>
+      <button type="button" class="icon-button" data-close data-icon="close" data-i18n-label="close"></button>
+    </div>
+    <p class="unseen" role="status" data-news></p>
+    <form id="buy-form" novalidate>
+      <label for="buy-price" data-i18n="goal_ask_price"></label>
+      <div class="rupee"><input id="buy-price" type="text" inputmode="decimal" maxlength="14" autocomplete="off" enterkeyhint="next" required autofocus aria-describedby="buy-error"></div>
+      <label for="buy-thing" data-i18n="buy_thing"></label>
+      <input id="buy-thing" type="text" maxlength="60" autocomplete="off" enterkeyhint="done">
+      <p id="buy-error" class="form-error" role="alert"></p>
+      <button type="submit" id="buy-check" class="button primary wide" data-i18n="buy_check"></button>
+    </form>
+    <section id="buy-result" hidden>
+      <h3 id="buy-summary" tabindex="-1" aria-describedby="buy-answer buy-takes"></h3>
+      <table class="buy-table" aria-labelledby="buy-summary">
+        <thead><tr><td></td><th scope="col" data-i18n="buy_now"></th><th scope="col" data-i18n="buy_after"></th></tr></thead>
+        <tbody>
+          <tr><th scope="row" data-i18n="today"></th><td id="buy-now-today"></td><td id="buy-after-today"></td></tr>
+          <tr><th scope="row" data-i18n="savings_tomorrow"></th><td id="buy-now-tomorrow"></td><td id="buy-after-tomorrow"></td></tr>
+          <tr><th scope="row" data-i18n="savings_title"></th><td id="buy-now-goal"></td><td id="buy-after-goal"></td></tr>
+        </tbody>
+      </table>
+      <p id="buy-takes" hidden></p>
+      <div class="buy-spoken">
+        <p id="buy-answer"></p>
+        <button type="button" id="buy-play" class="icon-button" hidden></button>
+      </div>
+      <button type="button" id="buy-another" class="button primary wide" data-i18n="buy_another"></button>
+      <div class="buy-actions">
+        <button type="button" id="buy-later" class="button" data-i18n="buy_later"></button>
+        <button type="button" id="buy-bought" class="button" data-i18n="buy_bought" aria-haspopup="dialog"></button>
+      </div>
+    </section>
   </dialog>
 
   <dialog id="goal-sheet" class="sheet" aria-labelledby="goal-title">

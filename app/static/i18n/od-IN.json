@@ -248,5 +248,15 @@
   "savings_check": "ଦୁଇଟି ଯାକ ଟଙ୍କା ପରିମାଣ ଥରେ ଦେଖି ନିଅନ୍ତୁ।",
   "savings_failed": "ହେଲା ନାହିଁ। ଟିକେ ପରେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।",
   "savings_day_kept": "{amount} ଭିତରେ ରହିଲା",
-  "savings_day_over": "{amount} ବେଶି"
+  "savings_day_over": "{amount} ବେଶି",
+  "buy_open": "ଏଇଟା କିଣିବି କି?",
+  "buy_thing": "କ’ଣ କିଣିବେ? (ନ ଲେଖିଲେ ବି ଚଳିବ)",
+  "buy_check": "ହିସାବ ଦେଖନ୍ତୁ",
+  "buy_example": "କହିକି ବା ଲେଖିକି ବି ପଚାରିପାରିବେ “₹୪,୦୦୦ ଦେଇ ହେଡଫୋନ୍ କିଣିବି କି?”",
+  "buy_now": "ଏବେ",
+  "buy_after": "କିଣିଲେ",
+  "buy_takes": "ସଞ୍ଚୟରୁ {amount} ଖର୍ଚ୍ଚ ହେବ।",
+  "buy_another": "ଆଉ ଗୋଟେ ଦାମ ଦେଇ ଦେଖନ୍ତୁ",
+  "buy_later": "ଏବେ ନାହିଁ",
+  "buy_bought": "କିଣିଦେଲି"
 }

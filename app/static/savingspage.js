@@ -65,6 +65,7 @@ export function drawSavings(savings, today, isLooked) {
   part('goal').textContent = goal ? fill('savings_goal', { amount: rupees(goal.saving) }) : '';
   part('box').hidden = !goal;
   part('why').hidden = state === 'over';
+  byId('buy-open').hidden = state !== 'running';
   part('set').hidden = state === 'running';
   part('set-words').textContent = t(state === 'over' ? 'savings_again' : 'savings_set');
   part('change').hidden = state !== 'running';

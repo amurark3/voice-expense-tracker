@@ -248,5 +248,15 @@
   "savings_check": "ਜ਼ਰਾ ਦੋਵੇਂ ਰਕਮਾਂ ਇੱਕ ਵਾਰ ਵੇਖ ਲਓ।",
   "savings_failed": "ਨਹੀਂ ਹੋਇਆ। ਥੋੜ੍ਹੇ ਚਿਰ ਬਾਅਦ ਫਿਰ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
   "savings_day_kept": "{amount} ਦੇ ਅੰਦਰ ਰਹੇ",
-  "savings_day_over": "{amount} ਵੱਧ"
+  "savings_day_over": "{amount} ਵੱਧ",
+  "buy_open": "ਇਹ ਲੈ ਲਵਾਂ?",
+  "buy_thing": "ਕੀ ਲੈਣਾ ਹੈ? (ਨਾ ਲਿਖੋ ਤਾਂ ਵੀ ਚੱਲੂ)",
+  "buy_check": "ਹਿਸਾਬ ਵੇਖੋ",
+  "buy_example": "ਬੋਲ ਕੇ ਜਾਂ ਲਿਖ ਕੇ ਵੀ ਪੁੱਛ ਸਕਦੇ ਹੋ “₹੪,੦੦੦ ਦੇ ਹੈੱਡਫ਼ੋਨ ਲੈ ਲਵਾਂ?”",
+  "buy_now": "ਹੁਣ",
+  "buy_after": "ਲੈਣ ਮਗਰੋਂ",
+  "buy_takes": "ਬੱਚਤ ਵਿੱਚੋਂ {amount} ਲੱਗਣਗੇ।",
+  "buy_another": "ਹੋਰ ਭਾਅ ਪਾ ਕੇ ਵੇਖੋ",
+  "buy_later": "ਹਾਲੇ ਨਹੀਂ",
+  "buy_bought": "ਲੈ ਲਿਆ"
 }

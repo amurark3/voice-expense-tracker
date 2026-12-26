@@ -20,7 +20,7 @@ const FIXED = ['off_topic', 'not_found']; // one fixed sentence, and nothing sav
 const BY_HAND = ['offline', 'unavailable', 'limit'];
 
 /** refresh() reloads the list; openEntry(entry) and openAdd() open the form; onNoVisitor() starts over; whereItWent(changes) says what is out of sight. */
-export function createTalk({ refresh, openAdd, openEntry, onNoVisitor, whereItWent }) {
+export function createTalk({ refresh, askPrice, openAdd, openEntry, onNoVisitor, whereItWent }) {
   let question = null;
   let expiry = 0;
   let settle = 0;
@@ -101,6 +101,7 @@ export function createTalk({ refresh, openAdd, openEntry, onNoVisitor, whereItWe
     // After a fixed sentence an open question still waits, and still ends when it would have.
     if (!fixed || result.question !== question) setQuestion(result.question);
     if (!fixed) learnFrom(result);
+    if (result.purchase && askPrice(result.purchase)) { setSlip(null); return done(); }
     if (question) {
       // An expense in the same sentence is saved, whatever becomes of the question.
       if (result.changes.length) keepChanges(result, false);
@@ -198,6 +199,7 @@ export function createTalk({ refresh, openAdd, openEntry, onNoVisitor, whereItWe
   }
 
   function sendTyped(text) {
+    allowSound();
     const id = newId();
     run(newTurn(async () => {
       const result = await sendSentence(text, id);

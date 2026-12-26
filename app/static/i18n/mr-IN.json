@@ -248,5 +248,15 @@
   "savings_check": "दोन्ही रकमा एकदा बघून घ्या.",
   "savings_failed": "जमलं नाही. थोड्या वेळाने पुन्हा प्रयत्न करा.",
   "savings_day_kept": "{amount} च्या आत राहिलं",
-  "savings_day_over": "{amount} जास्त"
+  "savings_day_over": "{amount} जास्त",
+  "buy_open": "हे घेऊ का?",
+  "buy_thing": "काय घ्यायचंय? (लिहिलं नाही तरी चालेल)",
+  "buy_check": "हिशोब बघा",
+  "buy_example": "बोलून किंवा लिहूनही विचारू शकता “₹४,००० चे हेडफोन घेऊ का?”",
+  "buy_now": "आत्ता",
+  "buy_after": "घेतल्यावर",
+  "buy_takes": "साठवायच्या पैशांतून {amount} जातील.",
+  "buy_another": "दुसरी किंमत टाकून बघा",
+  "buy_later": "आत्ता नको",
+  "buy_bought": "घेतलं"
 }

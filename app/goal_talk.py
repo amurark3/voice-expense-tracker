@@ -1,4 +1,6 @@
 """What is said about a savings goal. Code does every sum and writes every sentence."""
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
@@ -153,6 +155,21 @@ def advice(request: GoalRequest, now: Standing) -> str | None:
     return _verdict(buying(now, request.price), now) if request.category in OPTIONAL else None
 
 
+# A conversation remembers the thing but deliberately forgets its price. Pass the validated
+# price to the current HTTP response alone, without saving it or parsing the transcript again.
+_purchase: ContextVar[dict | None] = ContextVar("purchase", default=None)
+
+
+@contextmanager
+def current_purchase():
+    found = {}
+    token = _purchase.set(found)
+    try:
+        yield found
+    finally:
+        _purchase.reset(token)
+
+
 def _affording(request: GoalRequest, state: State, entries: list[Entry], words: dict[str, str], today: date) -> Step:
     if request.price is None:
         return Step(words["goal_ask_price"], waiting=request)
@@ -160,8 +177,12 @@ def _affording(request: GoalRequest, state: State, entries: list[Entry], words: 
     if now is None:
         return Step(answer=_without_goal(request.price, entries, words, today))
     result, verdict = buying(now, request.price), advice(request, now)
-    return Step(answer=fit([*([words[verdict]] if verdict else []),
-                            _numbers(result, now, words, request.category in OPTIONAL)]))
+    answer = fit([*([words[verdict]] if verdict else []),
+                  _numbers(result, now, words, request.category in OPTIONAL)])
+    found = _purchase.get()
+    if found is not None:
+        found.update(answer=answer, order={"amount": request.price / 100, "thing": request.item, "category": request.category})
+    return Step(answer=answer)
 
 
 def called_off(language: str) -> Step:
