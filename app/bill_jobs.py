@@ -7,7 +7,7 @@ from app.bills import review
 from app.database import Gone
 from app.sarvam import SarvamUnavailable
 
-LIFETIME = 60
+LIFETIME = 120
 POLL_DELAY = 3
 
 
@@ -56,20 +56,26 @@ def check(caller, handle):
     except SarvamUnavailable:
         discard(caller, handle)
         raise
-    if result is None and clock() < job["expires"]:
-        with caller.store._db(write=True) as db:
-            db.execute("UPDATE bill_jobs SET next_poll=? WHERE handle=? AND list_id=?",
-                       (clock() + POLL_DELAY, handle, caller.list_id))
-        return {"waiting": True}
-    discard(caller, handle)
-    if clock() >= job["expires"]:
+    now = clock()
+    if now >= job["expires"]:
+        discard(caller, handle)
         raise Gone(handle)
-    draft = review(*result, caller.today)
+    # Keep only the reference. A lost response can be fetched again at the usual poll rate.
+    with caller.store._db(write=True) as db:
+        updated = db.execute("UPDATE bill_jobs SET next_poll=? WHERE handle=? AND list_id=?",
+                             (now + POLL_DELAY, handle, caller.list_id))
+        if not updated.rowcount:
+            raise Gone(handle)
+    if result is None:
+        return {"waiting": True}
+    fields, notes, partial = result
+    draft = review(fields, notes, caller.today, partial=partial)
     if "reason" not in draft:
         owner = caller.list_id
         draft["customs"] = caller.store.customs(owner)
         remembered = caller.store.learned(owner).get(draft["shop"].casefold())
         if remembered:
             draft["category"] = remembered
-            draft["check"] = [key for key in draft["check"] if key != "category"]
+            if not partial:
+                draft["check"] = [key for key in draft["check"] if key != "category"]
     return draft

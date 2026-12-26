@@ -81,7 +81,11 @@ async function scan(file, controller, onDone) {
   at('title').textContent = t('bill_open');
   at('status').textContent = t('bill_wait');
   openSheet('bill-sheet');
+  const still = setTimeout(() => {
+    if (!controller.signal.aborted && at('sheet').open) at('status').textContent = t('bill_still');
+  }, 15000);
   const result = await readBill(file, controller).catch(error => ({ reason: problem(error.code) }));
+  clearTimeout(still);
   if (!at('sheet').open || controller.signal.reason === 'closed') return;
   at('ring').hidden = true;
   if (result.reason) {

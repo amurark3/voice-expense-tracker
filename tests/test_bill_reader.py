@@ -22,14 +22,14 @@ class Documents(FakeSarvam):
         self.fail_at, self.fields, self.annotations = fail_at, {**BILL, **fields}, annotations or {}
 
     def called(self, operation, options):
-        assert options["max_retries"] == 0 and 0 < options["timeout_in_seconds"] <= 6
+        assert options["max_retries"] == 0 and options["timeout_in_seconds"] == (20 if operation == "extract" else 5)
         self.calls.append(operation)
         if self.fail_at == operation:
             raise TimeoutError("private data")
 
     def extract(self, *, file, schema, instructions, output_format, request_options, **options):
         self.called("extract", request_options)
-        self.file = file
+        self.file, self.options = file, options
         assert output_format == "json" and "items" in json.loads(schema)["properties"]
         assert "instructions" in instructions
         return SimpleNamespace(job_id="remote-id", status="pending")
@@ -87,7 +87,10 @@ def test_poll_is_private_throttled_and_survives_a_restart(make, monkeypatch):
     assert [row["amount"] for row in result["items"]] == [90000, 30000]
     assert docs.calls == ["extract", "status", "status", "results"]
     assert usage(client, "sarvam") == 4 and usage(client, "bill") == 1
-    assert code(client.post(path), 404) == "not_found"
+    assert client.post(path).json()["data"] == {"waiting": True}
+    now += 3
+    assert client.post(path).json()["data"] == result
+    assert docs.calls[-2:] == ["status", "results"] and usage(client, "sarvam") == 6
 
 
 def test_cancel_and_expiry(make, monkeypatch):
@@ -139,9 +142,9 @@ def test_each_call_obeys_shared_ceiling(make, limit):
     assert code(response, 429) == "limit" and len(docs.calls) == limit
 
 
-@pytest.mark.parametrize("failure", ["extract", "status", "results", "failed", "rejected", "partially_completed"])
-def test_no_raw_failures_or_partial_results(make, failure, caplog):
-    client = make(Documents(failure if failure in ("failed", "rejected", "partially_completed") else "completed",
+@pytest.mark.parametrize("failure", ["extract", "failed", "rejected"])
+def test_no_raw_failures(make, failure, caplog):
+    client = make(Documents(failure if failure in ("failed", "rejected") else "completed",
                             fail_at=failure))
     join(client)
     response = upload(client)
@@ -210,7 +213,7 @@ def test_jpeg_frame_and_scan_headers():
 
 def test_late_result_is_discarded_even_if_it_was_ready(make, monkeypatch):
     from app import bill_jobs
-    times = iter((100, 101, 165))
+    times = iter((100, 101, 220))
     monkeypatch.setattr(bill_jobs, "clock", lambda: next(times))
     client = make(Documents())
     assert code(client.post(begin(client)), 404) == "not_found"
@@ -221,3 +224,57 @@ def test_rejects_an_answer_for_the_wrong_job(make):
     docs.get_results = lambda *args, **kwargs: SimpleNamespace(job_id="someone-else", type="extract")
     client = make(docs)
     assert code(client.post(begin(client)), 503) == "unavailable"
+
+
+@pytest.mark.parametrize("failure", ["status", "results"])
+def test_two_transient_failures_then_success(make, monkeypatch, failure):
+    from app import bill_jobs
+    now = 500
+    monkeypatch.setattr(bill_jobs, "clock", lambda: now)
+    docs = Documents(fail_at=failure)
+    client = make(docs)
+    path = begin(client)
+    for _ in range(2):
+        assert client.post(path).json()["data"] == {"waiting": True}
+        now += 3
+    docs.fail_at = None
+    now = 619
+    assert client.post(path).json()["data"]["shop"] == "Asha"
+    now += 1
+    assert client.post(path).status_code == 404
+    assert docs.calls.count("extract") == 1 and docs.calls.count(failure) == 3
+
+
+def test_partial_result_requires_total_and_marks_everything(make):
+    sure = {"confidence": .99}
+    notes = {key: sure for key in ("shop", "category", "total", "date", "payment")}
+    notes["items"] = [{"name": sure, "amount": sure}] * 2
+    docs = Documents("partially_completed", annotations=notes, category="fuel")
+    client = make(docs)
+    data = client.post(begin(client)).json()["data"]
+    assert set(data["check"]) == {"shop", "date", "total", "category"}
+    assert data["incomplete"] and all(row["check"] for row in data["items"])
+    for fields, reason in [({"total": None}, "bill_missing"), ({"payment": "pending"}, "bill_pending")]:
+        client = make(Documents("partially_completed", **fields))
+        assert client.post(begin(client)).json()["data"] == {"reason": reason}
+
+
+def test_submit_budget_and_distinct_idempotency(make):
+    docs = Documents()
+    client = make(docs)
+    begin(client)
+    first = docs.options
+    assert first["mode"] == "basic" and first["language"] == "indic"
+    assert first["idempotency_key"]
+    assert upload(client).status_code == 200
+    assert first["idempotency_key"] != docs.options["idempotency_key"]
+    assert docs.calls == ["extract", "extract"]
+
+
+def test_reader_configuration():
+    from app import bill_reader
+    assert (bill_reader.MODE, bill_reader.LANGUAGE) == ("basic", "indic")
+    docs = Documents()
+    meter = SimpleNamespace(document=lambda call: call(docs.client))
+    bill_reader.submit(meter, PNG, "image/png", mode="advanced", language="en-IN")
+    assert (docs.options["mode"], docs.options["language"]) == ("advanced", "en-IN")

@@ -162,6 +162,30 @@ review({ ...five, total: 53000, incomplete: true });
 assert.ok(!at('details').open);
 
 const { readBill } = await import('./bill_api.js');
+const timers = new Map();
+const realTimeout = globalThis.setTimeout, realClear = globalThis.clearTimeout;
+globalThis.setTimeout = (run, delay) => { timers.set(delay, run); return delay; };
+globalThis.clearTimeout = delay => timers.delete(delay);
+let attempts = 0, uploads = 0;
+const regularFetch = globalThis.fetch;
+globalThis.fetch = async (url, options) => {
+  if (url === '/api/bills') { uploads++; return response({ job: 'retry' }); }
+  if (++attempts < 3) throw Error('lost reply');
+  return response(draft);
+};
+await pick();
+assert.ok(timers.has(120000));
+timers.get(15000)();
+assert.equal(at('status').textContent, 'bill_still');
+for (let i = 0; i < 2; i++) { timers.get(3000)(); await tick(); }
+assert.equal(attempts, 3);
+assert.equal(uploads, 1);
+assert.equal(at('status').textContent, '');
+assert.ok(!timers.has(120000) && !timers.has(15000));
+at('cancel').click();
+globalThis.fetch = regularFetch;
+globalThis.setTimeout = realTimeout;
+globalThis.clearTimeout = realClear;
 const large = { size: 3 * 1024 * 1024, type: 'image/jpeg' };
 let released = 0, encoded = new Blob(['small']);
 globalThis.createImageBitmap = async () => ({ width: 4000, height: 3000, close: () => released++ });

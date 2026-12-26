@@ -32,22 +32,31 @@ async function smaller(file) {
 
 export async function readBill(file, controller) {
   const { signal } = controller;
-  const timer = setTimeout(() => controller.abort(), 65000);
+  let timer = setTimeout(() => controller.abort(), 120000);
   let cancel;
   try {
     const photo = await smaller(file);
     if (!photo || photo.size > limit) return { reason: 'bill_format' };
     if (signal.aborted) throw new Error();
     const { job } = await request('', photo, signal);
+    clearTimeout(timer);
+    timer = setTimeout(() => controller.abort(), 120000);
     const path = '/' + encodeURIComponent(job);
     cancel = () => {
       request(path, undefined, undefined, 'DELETE').catch(() => {});
     };
     signal.addEventListener('abort', cancel, { once: true });
+    let failures = 0;
     for (;;) {
       if (signal.aborted) throw new Error();
-      const result = await request(path, undefined, signal);
-      if (!result.waiting) return result;
+      try {
+        const result = await request(path, undefined, signal);
+        if (!result.waiting) return result;
+        failures = 0;
+      } catch (error) {
+        // Only repeat a poll whose reply never arrived. Respect explicit API refusals.
+        if (signal.aborted || error.code || ++failures > 2) throw error;
+      }
       await new Promise(resolve => setTimeout(resolve, 3000));
     }
   } finally {

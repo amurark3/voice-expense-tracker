@@ -80,7 +80,7 @@ def _items(rows, notes):
     return result
 
 
-def review(fields, annotations, today):
+def review(fields, annotations, today, *, partial=False):
     fields, notes = _object(fields), _object(annotations)
     kind, payment = fields.get("kind"), _name(fields.get("payment")).casefold()
     if payment == "pending":
@@ -120,6 +120,11 @@ def review(fields, annotations, today):
     extras, present, incomplete = _extras(fields)
     incomplete = (incomplete or bool(fields.get("incomplete")) or not isinstance(rows, list)
                   or len(items) != len(rows) or any(row["amount"] is None for row in items))
+    if partial:
+        check.update(("shop", "date", "total", "category"))
+        incomplete = True
+        for item in items:
+            item["check"] = True
     return dict(shop=shop, date=day.isoformat(), today=today.isoformat(), total=total, check=sorted(check),
                 items=items, extras=extras, has_extras=present, incomplete=incomplete,
                 suggested=category, category=category)
