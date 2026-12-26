@@ -1,0 +1,27 @@
+# One process only: open conversations are locked inside it.
+services:
+  - type: web
+    name: bahi-khata
+    runtime: python
+    region: singapore
+    plan: 0.5c-512mb
+    branch: main
+    numInstances: 1
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.server:app --host 0.0.0.0 --port $PORT --no-proxy-headers
+    healthCheckPath: /
+    autoDeployTrigger: commit
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.10.19
+      - key: TRUST_PROXY
+        value: "1"
+      # Judges may share one office network.
+      - key: NETWORK_PER_DAY
+        value: "500"
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: STORY_VOICE_MODEL
+        sync: false
