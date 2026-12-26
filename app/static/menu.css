@@ -1,0 +1,58 @@
+/* The menu bar: index tabs cut into the spine of the book. The tab one is on has the cloth of the cover it opens. */
+.menu {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  padding: calc(env(safe-area-inset-top) + var(--s1)) var(--s2) 0;
+  background: var(--cloth-pressed);
+  color: var(--thread);
+}
+.menu-title .lettering { display: none; }
+.menu-title { position: absolute; }
+.menu-entry {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1px;
+  min-width: 0;
+  min-height: 52px;
+  padding: var(--s1) 2px 6px;
+  border: 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: transparent;
+  color: var(--thread-soft);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  text-align: center;
+  transition: background-color var(--quick) ease;
+}
+.menu-words { max-width: 100%; overflow-wrap: anywhere; }
+.menu-about {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.menu-entry[aria-current] { background: var(--cloth); color: var(--thread); font-weight: 700; }
+/* The running stitch says it without colour too. */
+.menu-entry[aria-current]::after {
+  content: "";
+  position: absolute;
+  inset: auto 20% 1px;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--thread) 0 7px, transparent 7px 12px);
+}
+.menu-entry:active { background: var(--cloth); }
+.menu :focus-visible { outline-color: var(--haldi); outline-offset: -3px; }
+@media (hover: hover) {
+  .menu-entry:not([aria-current]):hover { background: var(--veil); color: var(--thread); }
+}
+@media (forced-colors: active) {
+  .menu-entry[aria-current]::after { height: 4px; background: Highlight; forced-color-adjust: none; }
+}

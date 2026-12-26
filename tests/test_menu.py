@@ -1,0 +1,60 @@
+"""The menu bar, the words for ending a choice, and the widths at which the page changes."""
+import re
+
+import pytest
+
+from app.i18n import LANGUAGES, strings
+from tests.test_page import STATIC, html, script_text
+from tests.test_page_parts import run
+
+NAV = re.compile(r'<nav id="menu".*?</nav>', re.S)
+ENTRIES = {"menu-week": "week", "menu-month": "month", "menu-language": "language"}
+
+
+def test_the_menu_has_a_picture_and_words_for_each_place():
+    menu = NAV.search(html()).group(0)
+    found = dict(re.findall(r'<button type="button" id="([\w-]+)"[^>]*data-icon="(\w+)"', menu))
+    assert found == ENTRIES
+    assert menu.count("menu-words") == len(ENTRIES)
+
+
+def test_nothing_else_leads_to_the_month_or_the_languages():
+    assert not re.search(r'id="(open-month|open-settings|month-back)"', html())
+
+
+@pytest.mark.parametrize("code", LANGUAGES)
+def test_words_of_the_menu_and_of_clear_filter_are_short(code):
+    words = strings(code)
+    assert 0 < len(words["menu_month"]) <= 10
+    assert 0 < len(words["clear_filter"]) <= 20
+    assert "whole_month" not in words
+
+
+def test_clear_filter_is_written_in_the_script_of_each_language():
+    texts = {code: strings(code)["clear_filter"] for code in LANGUAGES}
+    assert len(set(texts.values())) == len(LANGUAGES)
+    assert all(not re.search("[A-Za-z]", text) for code, text in texts.items() if code != "en-IN")
+
+
+def test_the_scripts_and_the_styles_change_at_the_same_width():
+    width = re.search(r"matchMedia\('\(min-width: ([\d.]+em)\)'\)", script_text()).group(1)
+    assert f"@media (min-width: {width})" in (STATIC / "desk.css").read_text(encoding="utf-8")
+
+
+MENU_AROUND = {
+    "dom.js": """const nodes = {};
+      export const byId = (id) => (nodes[id] ??= { dataset: {}, has: {}, on: {}, addEventListener(name, job) { this.on[name] = job; },
+        setAttribute(name, value) { this.has[name] = value; }, removeAttribute(name) { delete this.has[name]; } });""",
+    "i18n.js": "export const language = () => 'ml-IN';",
+    "languages.js": "export const LANGUAGES = [{ code: 'hi-IN', name: 'हिन्दी' }, { code: 'ml-IN', name: 'മലയാളം' }];",
+}
+
+
+def test_the_menu_marks_one_place_and_names_the_language_in_its_own_script(tmp_path):
+    assert run(tmp_path, "menu.js", MENU_AROUND, """
+      const { byId } = await import('./dom.js');
+      part.markMenu('month');
+      part.markMenu('week');
+      part.drawMenu();
+      report([byId('menu-week').has, byId('menu-month').has, byId('menu-language-name').textContent]);
+    """) == [{"aria-current": "page"}, {}, "മലയാളം"]

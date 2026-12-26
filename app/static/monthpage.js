@@ -1,6 +1,6 @@
 // Draws the month: the cover with its columns, the chosen day, the split between categories and the expenses.
 import { categoryBar, createDayChart } from './chart.js';
-import { button, byId, el } from './dom.js';
+import { button, byId, el, icon } from './dom.js';
 import { dayName, rupees } from './format.js';
 import { fill, t } from './i18n.js';
 import { categoryNode } from './labels.js';
@@ -46,6 +46,8 @@ export function createMonthPage(actions) {
     return isCut(entries, amount) ? el('p', { class: 'month-note' }, t('older_not_listed')) : null;
   }
 
+  const clearAction = () => button({ label: t('clear_filter'), picture: 'close', key: 'clear', onClick: () => actions.choose({}) });
+
   const stepTo = (day, picture, label, possible) => {
     const node = button({ label: t(label), picture, className: 'icon-button', key: label, hideLabel: true, onClick: () => actions.choose({ day }) });
     node.disabled = !possible;
@@ -58,13 +60,13 @@ export function createMonthPage(actions) {
     const amount = amountOn(found, day);
     const [before, after] = [shiftDay(day, -1), shiftDay(day, 1)];
     return [
-      el('div', { class: 'day-turn' },
+      el('div', { class: 'filter' }, el('div', { class: 'day-turn' },
         stepTo(before, 'left', 'previous_day', before.startsWith(found.month)),
         el('h2', {}, el('span', {}, dayName(day, found.today)), ' ', el('span', { class: 'amount' }, rupees(amount))),
         stepTo(after, 'right', 'next_day', after.startsWith(found.month) && after <= found.today)),
       el('div', { class: 'month-actions' },
         button({ label: t('add_on_day'), picture: 'plus', className: 'button primary', key: 'add', onClick: () => actions.add(day) }),
-        button({ label: t('whole_month'), key: 'whole', onClick: () => actions.choose({}) })),
+        clearAction())),
       entries.length ? el('ul', { class: 'pages filled' }, ...entries.map((entry) => row(entry, actions.openEntry)))
         : amount ? null : el('p', { class: 'month-note' }, t('nothing_on_day')),
       cutNote(entries, amount),
@@ -86,6 +88,10 @@ export function createMonthPage(actions) {
       el('ul', { class: 'split' }, ...rows.map((share) => categoryBar(share, category, (one) => actions.choose({ category: one })))), more];
   }
 
+  /** Says which category the list is cut down to, and stays in sight as long as it is. */
+  const chosenHead = (category, amount) => el('div', { class: 'filter list-head' }, icon('filter'),
+    el('h2', {}, categoryNode('span', category), ' ', el('span', { class: 'amount' }, rupees(amount))), clearAction());
+
   function drawList(found, { day, category }) {
     if (day) return [];
     if (!found.entries.length) {
@@ -96,8 +102,7 @@ export function createMonthPage(actions) {
     const daily = new Map(found.days.map((one) => [one.date, one.amount]));
     const dates = [...new Set(listed.map((entry) => entry.date))];
     return [
-      el('div', { class: 'list-head' }, category ? categoryNode('h2', category, { tabindex: '-1' }) : el('h2', { tabindex: '-1' }, t('all_expenses')),
-        category ? button({ label: t('whole_month'), key: 'whole', onClick: () => actions.choose({}) }) : null),
+      category ? chosenHead(category, amount) : el('div', { class: 'list-head' }, el('h2', {}, t('all_expenses'))),
       el('div', { class: 'pages filled' }, ...dates.map((date) => daySection(
         date, listed.filter((entry) => entry.date === date), found.today, actions.openEntry, category ? undefined : daily.get(date)))),
       cutNote(listed, amount),
@@ -121,8 +126,8 @@ export function createMonthPage(actions) {
     (node?.disabled === false ? node : inPage('name')).focus({ preventScroll: true });
   }
 
-  /** found: the month from the server. chosen: { day, category, all } */
-  function draw(found, chosen) {
+  /** found: the month from the server. chosen: { day, category, all }. isTold: whether screen readers should hear of it. */
+  function draw(found, chosen, isTold = true) {
     const isNewMonth = inPage('name').textContent !== monthName(found.month);
     keepFocus(() => {
       inPage('name').textContent = monthName(found.month);
@@ -134,9 +139,10 @@ export function createMonthPage(actions) {
         inPage(name).hidden = !nodes.length;
         inPage(name).replaceChildren(...nodes);
       }
+      inPage('list').classList.toggle('whole', !chosen.category && found.entries.length > 0);
       widen();
     });
-    tell(found, chosen, isNewMonth);
+    if (isTold) tell(found, chosen, isNewMonth);
     askForNames();
   }
 
@@ -152,12 +158,13 @@ export function createMonthPage(actions) {
 
   /** note: a translation key, or null */
   function setNote(note, canRetry = false) {
-    const words = note ? [el('p', {}, t(note))] : [];
+    const words = note ? [el('p', { class: canRetry ? null : 'waiting' }, canRetry ? null : icon('ring'), t(note))] : [];
     inPage('status').replaceChildren(...words, ...(canRetry
       ? [button({ label: t('retry'), picture: 'retry', onClick: actions.retry })] : []));
   }
 
-  const setBusy = (busy) => byId('month').setAttribute('aria-busy', String(busy));
+  /** Another month is on its way, and what is still shown belongs to the last one. */
+  const setTurning = (isTurning) => byId('month').setAttribute('aria-busy', String(isTurning));
 
-  return { draw, drawWaiting, setNote, setBusy, focusEntry: (id) => focusOn((node) => node.dataset.entry === String(id)) };
+  return { draw, drawWaiting, setNote, setTurning, focusEntry: (id) => focusOn((node) => node.dataset.entry === String(id)) };
 }

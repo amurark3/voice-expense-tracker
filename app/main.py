@@ -39,6 +39,6 @@ def create_app(settings: Settings, store, sarvam, performer=None) -> FastAPI:
     app.include_router(router)
     app.include_router(speaking)
     app.include_router(signing_in)
-    app.add_api_route("/", page, methods=["GET"])
+    app.add_api_route("/", page, methods=["GET", "HEAD"])
     app.mount("/static", StaticFiles(directory=STATIC))
     return app

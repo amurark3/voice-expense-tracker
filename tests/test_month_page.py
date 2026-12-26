@@ -111,5 +111,5 @@ def test_every_word_of_the_month_exists():
 
 @pytest.mark.parametrize("code", LANGUAGES)
 def test_buttons_of_the_month_are_short(code):
-    for key in ("open_month", "back", "whole_month", "add_on_day", "two_days_ago", "see_that_month", "show_fewer"):
+    for key in ("clear_filter", "add_on_day", "two_days_ago", "see_that_month", "show_fewer"):
         assert len(strings(code)[key]) <= 32, key

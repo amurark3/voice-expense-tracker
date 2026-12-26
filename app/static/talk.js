@@ -246,11 +246,11 @@ export function createTalk({ refresh, openAdd, openEntry, onNoVisitor, whereItWe
     setSlip(null);
   }, () => cancel());
 
-  function showSummary(week) {
+  function showSummary(week, over) {
     hush();
     if (week) setSlip(answerSlip(week, dismiss));
     else showNote('week_empty');
-    if (week) say(week.getSound, WAITING);
+    if (week) say(week.getSound, WAITING, over);
   }
 
   function summaryFailed(code) {
@@ -287,6 +287,7 @@ export function createTalk({ refresh, openAdd, openEntry, onNoVisitor, whereItWe
 
   /** An answer stays in the language it was written in, so it goes when the language changes. */
   function forgetAnswer() {
+    summary.drop();
     const slip = currentSlip();
     if (!slip?.text || slip.isQuestion) return;
     hush();

@@ -1,12 +1,12 @@
 // The cover (this week) and the pages (every entry of the last two weeks).
-import { byId, el } from './dom.js';
+import { byId, el, icon } from './dom.js';
 import { dayName, rupees } from './format.js';
 import { t } from './i18n.js';
 import { categoryNode, nameNode } from './labels.js';
 import { teachFrom } from './lessons.js';
 import { askForNames } from './names.js';
 
-const TOP = 3;
+const TOP = 5; // a phone has room for three of them, see style.css
 export const LONG_AMOUNT = 9; // characters that need the wider amount column
 let touched = new Set();
 let reveal = false; // the touched entries still have to be brought into view
@@ -42,7 +42,11 @@ function revealTouched() {
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // The dock has its new height only after the next layout.
   requestAnimationFrame(() => {
-    const hidden = row.getBoundingClientRect().bottom - byId('dock').getBoundingClientRect().top;
+    const box = row.getBoundingClientRect();
+    const dock = byId('dock').getBoundingClientRect();
+    // On a big screen the dock stands beside the list and covers none of it.
+    const isBeside = dock.right <= box.left;
+    const hidden = box.bottom - (isBeside ? window.innerHeight : dock.top);
     if (hidden > 0) window.scrollBy({ top: hidden + 12, behavior: calm ? 'auto' : 'smooth' });
   });
 }
@@ -92,7 +96,7 @@ export function drawWeek(week, onOpen) {
 
 /** Until the list has arrived. */
 export function drawWaiting() {
-  byId('pages').replaceChildren(el('p', { class: 'empty' }, t('mic_working')));
+  byId('pages').replaceChildren(el('p', { class: 'empty waiting' }, icon('ring'), t('mic_working')));
 }
 
 export function focusEntry(id) {

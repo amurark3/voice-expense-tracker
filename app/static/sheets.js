@@ -14,7 +14,10 @@ export const closeSheet = (id) => byId(id).close();
 function closeOnTapOutside(sheet) {
   // Both ends of the tap must be outside, so that dragging out of a field closes nothing.
   let outside = false;
-  const isOutside = (event) => event.target === sheet && event.clientY < sheet.getBoundingClientRect().top;
+  const isOutside = ({ target, clientX, clientY }) => {
+    const box = sheet.getBoundingClientRect();
+    return target === sheet && (clientY < box.top || clientY > box.bottom || clientX < box.left || clientX > box.right);
+  };
   sheet.addEventListener('pointerdown', (event) => { outside = isOutside(event); });
   sheet.addEventListener('click', (event) => { if (outside && isOutside(event)) sheet.close(); });
 }

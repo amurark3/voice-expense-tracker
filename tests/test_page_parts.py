@@ -87,24 +87,69 @@ def test_a_mouse_without_a_pressed_button_chooses_no_days(tmp_path, buttons, cho
 
 
 MONTH_AROUND = {
-    "api.js": "export const getMonth = () => new Promise(() => {}); export const getWeek = getMonth;",
-    "dom.js": "export const byId = () => ({ addEventListener() {}, focus() {} });",
+    "api.js": """export const getMonth = async (month) => { asked.push(month); return { month, categories: [], names: {} }; };
+      export const getWeek = async () => ({ today: '2026-12-25' });""",
+    "dom.js": """const nodes = {};
+      export const byId = (id) => (nodes[id] ??= { dataset: {}, on: {}, addEventListener(name, job) { this.on[name] = job; },
+        focus() {}, contains: () => false });""",
     "format.js": FORMAT, "names.js": NAMES, "i18n.js": WORDS, "sums.js": "export const beyondList = null, shiftMonth = null;",
+    "loader.js": "export const waitAt = () => { waits.begun += 1; return () => { waits.ended += 1; }; };",
+    "menu.js": "export const markMenu = (view) => { globalThis.marked = view; };",
     "monthpage.js": """export const createMonthPage = () => ({
-      draw() {}, drawWaiting() {}, setBusy() {}, setNote() {} });""",
+      draw() {}, drawWaiting() {}, setTurning() {}, setNote() {} });""",
 }
+MONTH_PAGE = """
+  const steps = [];
+  globalThis.asked = [];
+  globalThis.waits = { begun: 0, ended: 0 };
+  const width = { matches: WIDE, addEventListener() {} };
+  const settle = () => new Promise((resolve) => { setTimeout(resolve, 5); });
+  globalThis.document = { activeElement: null };
+  globalThis.window = { on: {}, addEventListener(name, job) { this.on[name] = job; }, matchMedia: () => width, scrollTo() {}, scrollY: 0,
+    history: { state: STATE, pushState: () => steps.push('pushState'), replaceState: () => steps.push('replaceState'), back: () => steps.push('back') } };
+  const { byId } = await import('./dom.js');
+  const month = part.createMonth({ serverDay: () => '2026-12-25' });
+"""
+
+
+def month_page(folder, script, wide=False, state="null"):
+    return run(folder, "month.js", MONTH_AROUND, MONTH_PAGE.replace("WIDE", json.dumps(wide)).replace("STATE", state) + script)
 
 
 @pytest.mark.parametrize("state,step", [("null", "pushState"), ("{ month: '2026-12' }", "replaceState")])
 def test_one_back_closes_the_month_also_after_a_reload(tmp_path, state, step):
     """state is what the phone kept from before the page was loaded."""
-    assert run(tmp_path, "month.js", MONTH_AROUND, f"""
-      const steps = [];
-      globalThis.window = {{ addEventListener() {{}}, scrollTo() {{}}, scrollY: 0, history: {{ state: {state},
-        pushState: () => steps.push('pushState'), replaceState: () => steps.push('replaceState') }} }};
-      part.createMonth({{ serverDay: () => '2026-12-25' }}).open();
-      report(steps);
-    """) == [step]
+    assert month_page(tmp_path, "month.open(); report(steps);", state=state) == [step]
+
+
+def test_two_quick_taps_on_the_week_go_back_only_once(tmp_path):
+    assert month_page(tmp_path, """
+      month.close();
+      month.open();
+      month.close(); month.close();
+      window.on.popstate({ state: null });
+      month.close();
+      report([steps, marked]);
+    """) == [["pushState", "back"], "week"]
+
+
+def test_on_a_phone_the_month_is_asked_for_only_when_opened(tmp_path):
+    assert month_page(tmp_path, """
+      month.refresh();
+      await settle();
+      const before = [asked.length, byId('month').hidden];
+      month.open();
+      await settle();
+      report([before, asked, byId('month').hidden, byId('pages').hidden, waits]);
+    """) == [[0, True], ["2026-12"], False, True, {"begun": 1, "ended": 1}]
+
+
+def test_on_a_wide_screen_the_month_lies_beside_the_week(tmp_path):
+    assert month_page(tmp_path, """
+      month.refresh();
+      await settle();
+      report([asked, byId('month').hidden, byId('pages').hidden, marked, steps]);
+    """, wide=True) == [["2026-12"], False, False, "week", []]
 
 
 ENTRY_AROUND = {
@@ -115,6 +160,7 @@ ENTRY_AROUND = {
         addEventListener(name, job) { this.on[name] = job; } });
       export const el = () => ({}), newId = () => 'id';""",
     "format.js": "export const CATEGORIES = [], readAmount = (text) => Number(text) || null;",
+    "loader.js": "export const during = (node, job) => job;",
     "labels.js": LABELS, "names.js": NAMES, "i18n.js": WORDS, "sheets.js": "export const closeSheet = () => {}, openSheet = () => {};",
 }
 

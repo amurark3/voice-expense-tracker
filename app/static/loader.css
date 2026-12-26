@@ -1,0 +1,21 @@
+/* The one sign of waiting: three stitches run round a ring of eight, as if a thread were being pulled through. */
+.ring { overflow: visible; }
+.ring circle { stroke-width: 2.8; stroke-linecap: butt; }
+.ring-holes { opacity: 0.35; }
+.ring-thread { transform-origin: 50% 50%; animation: sew 1s steps(8) infinite; }
+[aria-busy="true"] > .icon:not(.ring) { display: none; }
+[aria-busy="true"][aria-disabled="true"] { cursor: progress; }
+.waiting { display: flex; align-items: center; gap: var(--s2); }
+.language > .ring { position: absolute; top: var(--s2); right: var(--s2); }
+
+/* The same thread in the ring of the mic, which has 28 stitches. */
+.mic-ring .mic-thread { visibility: hidden; }
+.dock[data-state="working"] .mic-thread { visibility: visible; transform-origin: 50% 50%; animation: sew 2.4s steps(28) infinite; }
+.dock[data-state="working"] #mic-stitches { opacity: 0.35; }
+@keyframes sew { to { transform: rotate(360deg); } }
+
+/* Without movement, the thread slowly fades in and out. */
+@media (prefers-reduced-motion: reduce) {
+  .ring-thread, .dock[data-state="working"] .mic-thread { animation: breathe 3s ease-in-out infinite !important; }
+}
+@keyframes breathe { 50% { opacity: 0.25; } }
