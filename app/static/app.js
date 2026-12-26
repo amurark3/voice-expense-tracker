@@ -19,6 +19,7 @@ import { currentSlip, drawActions, drawSlip, refitSlip, setSlip, setToday } from
 import { closeAction, copyAction, retryAction } from './slips.js';
 import { createTalk } from './talk.js';
 import { drawWaiting, drawWeek, focusEntry } from './week.js';
+import { prepareWelcome } from './welcome.js';
 
 const REMEMBERED = 'language'; // only so that a visit without internet can explain itself
 let week = null;
@@ -108,8 +109,8 @@ function showPicker() {
   month.leave();
   byId('book').hidden = true;
   byId('picker').hidden = false;
-  drawLanguages('picker-list', (code, tapped) => choose(code, 'picker', tapped));
-  byId('picker-list').hidden = false;
+  byId('welcome').hidden = true;
+  byId('choose-language').hidden = false;
 }
 
 function showBook() {
@@ -130,7 +131,7 @@ function warnAboutApp() {
   setSlip({ text: openElsewhere(), actions: () => [copyAction(copy, copied), closeAction(() => setSlip(null))] });
 }
 
-/** where: "picker" on the first visit, "settings" later. tapped: the language in the list, which shows that it is coming. */
+/** where: "picker" on the first visit, "settings" later. tapped: the button that shows progress. */
 async function choose(code, where, tapped) {
   if (choosing) return;
   const complain = (text) => { byId(`${where}-error`).textContent = text; };
@@ -194,13 +195,14 @@ function startFailed(code) {
   setSlip(trouble);
 }
 
-/** Someone who was here before sees the book at once, everyone else the languages. The server has the last word. */
+/** Open a remembered book right away. A late empty week must leave the welcome or picker as it is. */
 async function start() {
   placeIcons();
   setMic('ready');
   connect();
   const before = recall(REMEMBERED);
-  if (!before) showPicker();
+  prepareWelcome((code, button) => choose(code, 'picker', button));
+  if (!before) byId('welcome').hidden = false;
   const opened = before && openBook(before).catch(showPicker);
   let latest = null;
   let code = null;
@@ -213,8 +215,9 @@ async function start() {
   if (choosing || week) return;
   if (!latest) {
     if (language()) startFailed(code);
-  } else if (!latest.language) showPicker();
-  else {
+  } else if (!latest.language) {
+    if (before) showPicker();
+  } else {
     if (latest.language !== language()) await openBook(latest.language).catch(showPicker);
     if (language()) take(latest);
     month.restore();
@@ -243,6 +246,10 @@ function measure(name) {
 }
 
 function connect() {
+  byId('get-started').addEventListener('click', () => {
+    showPicker();
+    byId('picker-title').focus();
+  });
   onNames(() => { drawLesson(); refitSlip(); });
   setUpSheets({ onSentence: talk.sendTyped });
   byId('mic').addEventListener('click', talk.tapMic);
