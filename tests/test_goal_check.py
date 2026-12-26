@@ -182,3 +182,17 @@ def test_an_ordinary_expense_after_a_check_costs_what_it_always_does(build):
     assert write(client, "chai 40", "b").json()["data"]["changes"]
     sarvam = client.app.state.sarvam._sarvam
     assert len(sarvam.asked) == 2 and sarvam.decided == []
+
+
+def test_check_after_a_day_away(build, monkeypatch):
+    """The daily browser-use date is bookkeeping. Checking a price leaves the book unchanged."""
+    monkeypatch.setattr("app.accounts.today_india", lambda: NOW.date())
+    client = build()
+    store = client.app.state.store
+    with store._db(write=True) as db:
+        db.execute("UPDATE visitors SET used='2000-01-01'")
+    before = everything(client)
+    assert check(client, 300).status_code == 200
+    assert everything(client) == before
+    with store._db() as db:
+        assert db.execute("SELECT used FROM visitors").fetchone()[0] == NOW.date().isoformat()
