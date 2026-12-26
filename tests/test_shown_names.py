@@ -78,6 +78,16 @@ def test_after_failures_the_waits_grow_and_then_it_ends(store, mine):
     assert store.claim_names(mine, EN, ["rashan"], now + 10 ** 7) == []
 
 
+def test_a_refused_name_may_be_asked_about_once_more(store, mine):
+    store.refuse_names(mine, EN, [])
+    store.claim_names(mine, EN, ["rashan"], NOW)
+    store.refuse_names(mine, EN, ["rashan"])
+    assert store.claim_names(mine, EN, ["rashan"], NOW + WAITS[-1] - 1) == []
+    assert store.claim_names(mine, EN, ["rashan"], NOW + WAITS[-1]) == ["rashan"]
+    store.refuse_names(mine, EN, ["rashan"])
+    assert store.claim_names(mine, EN, ["rashan"], NOW + 10 ** 8) == []
+
+
 def test_a_released_claim_costs_no_try(store, mine):
     store.claim_names(mine, EN, ["rashan"], NOW)
     store.release_names(mine, EN, ["rashan"])

@@ -82,6 +82,14 @@ class ShownNames(Database):
             db.execute("UPDATE shown_names SET tries=tries-1, tried=0 WHERE list_id=? AND language=? AND tries>0"
                        f" AND name IN ({_marks(names)})", (list_id, language, *names))
 
+    def refuse_names(self, list_id: int, language: str, names: list[str]) -> None:
+        """No usable reply came for these names. They may be asked about once more, after the longest wait."""
+        if not names:
+            return
+        with self._change(list_id) as db:
+            db.execute("UPDATE shown_names SET tries=? WHERE list_id=? AND language=? AND tries<?"
+                       f" AND name IN ({_marks(names)})", (len(WAITS), list_id, language, len(WAITS), *names))
+
     def save_names(self, list_id: int, language: str, shown: dict[str, str], now: int) -> None:
         """Keeps translations. They never replace a form the person chose."""
         self._keep(list_id, language, shown, now, by_user=False)
