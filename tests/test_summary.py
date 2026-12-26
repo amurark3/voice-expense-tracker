@@ -153,3 +153,9 @@ def test_unknown_language_is_refused():
 def test_callers_cannot_change_shared_strings():
     strings("en-IN")["undo"] = "x"
     assert strings("en-IN")["undo"] != "x"
+
+
+@pytest.mark.parametrize("ago,returning", [(4, False), (5, True), (6, True), (7, True), (30, True)])
+def test_anything_from_before_this_week_makes_a_known_visitor(ago, returning):
+    """Today is a Friday, so four days ago was Monday."""
+    assert week_facts([entry("chai", 40), entry("old", 900, ago=ago)], TODAY).returning is returning

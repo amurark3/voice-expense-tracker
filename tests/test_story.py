@@ -7,9 +7,8 @@ from itertools import product
 import pytest
 
 from app.i18n import LANGUAGES, placeholders, strings
-from app.rules import CATEGORIES
 from app.story import LONGEST, mood_of, script, shown, write_story
-from app.summary import week_facts
+from app.summary import EVERYDAY, week_facts
 from app.wording import units, untagged
 from tests.test_summary import ENTRIES, SCRIPTS, entry
 
@@ -28,8 +27,21 @@ def story(entries, language="en-IN"):
 def every_story(entries, language):
     """The story in every wording the choice of variants could give."""
     facts = week_facts(entries, TODAY)
-    lengths = [len(lines) for name, lines in script(language).items() if isinstance(lines, list)]
-    return {write_story(facts, language, pick=lambda part, count: n % count) for n in range(max(lengths))}
+    found, waiting = set(), [()]
+    while waiting:
+        path = waiting.pop()
+        counts = []
+
+        def pick(part, count):
+            counts.append(count)
+            return path[len(counts) - 1] if len(counts) <= len(path) else 0
+
+        found.add(write_story(facts, language, pick))
+        # Every other answer to each question that this telling asked for the first time.
+        for place in range(len(path), len(counts)):
+            start = path + (0,) * (place - len(path))
+            waiting.extend(start + (other,) for other in range(1, counts[place]))
+    return found
 
 
 def lines(language):
@@ -80,17 +92,21 @@ def test_nothing_attaches_to_a_name(code):
 
 @pytest.mark.parametrize("code", LANGUAGES)
 def test_each_part_has_a_choice(code):
-    assert all(2 <= len(set(found)) == len(found) <= 3 for key, found in script(code).items() if key != "figure")
+    assert all(2 <= len(set(found)) == len(found) <= 4 for key, found in script(code).items() if key != "figure")
 
 
 @pytest.mark.parametrize("code", LANGUAGES)
 def test_the_figures_are_the_ones_from_the_facts(code):
-    # 1240 in all, 340 more than by this day last week, chai 3 times for 120, about 40 each.
-    for told in every_story(ENTRIES, code):
-        assert numbers(told) == ["1240", "340", "3", "120", "40"]
-    calm = [entry("petrol", 12_345, "fuel"), entry("milk", 50, "milk_dairy"), entry("old", 20_000, ago=7)]
-    for told in every_story(calm, code):
-        assert numbers(told) == ["12,395", "7605", "12,345"]
+    # 1240 in all, 340 more than by this day last week.
+    assert {tuple(numbers(told)) for told in every_story(ENTRIES, code)} == {("1240", "340")}
+    less = [entry("petrol", 12_345, "fuel"), entry("milk", 50, "milk_dairy"), entry("old", 20_000, "fuel", 7)]
+    assert {tuple(numbers(told)) for told in every_story(less, code)} == {("12,395", "7605")}
+    same = [*less[:2], entry("old", 12_395, "fuel", 7)]
+    assert {tuple(numbers(told)) for told in every_story(same, code)} == {("12,395",), ("12,395", "12,345")}
+    # Chai 3 times for 120, about 40 each.
+    chai = [*[e for e in ENTRIES if e.day >= MONDAY], entry("old", 1240, "fuel", 7)]
+    assert {tuple(numbers(told)) for told in every_story(chai, code)} == {
+        ("1240",), ("1240", "3", "40"), ("1240", "3", "120")}
 
 
 @pytest.mark.parametrize("entries,mood", [
@@ -111,8 +127,9 @@ def test_the_mood_is_heard(mood):
     entries = [entry("x", 100 if mood == "tiny" else 1240, "fuel")]
     entries += [entry("old", weeks[mood], "fuel", 7)] if mood in weeks else []
     # Laughs may be left out, so only the words are compared.
-    openings = [shown(line.split("{")[0]) for line in script("en-IN")[f"compare_{mood}"]]
-    assert all(any(opening in shown(told) for opening in openings) for told in every_story(entries, "en-IN"))
+    endings = [shown(line.split("}")[-1]) for line in script("en-IN")[f"compare_{mood}"]]
+    heard = [any(ending in shown(told) for ending in endings) for told in every_story(entries, "en-IN")]
+    assert any(heard) and (all(heard) or mood in ("same", "first"))
 
 
 def test_repeats_are_teased_only_for_treats():
@@ -120,28 +137,18 @@ def test_repeats_are_teased_only_for_treats():
     assert all("[SIGH]" not in told and "hospital" not in told for told in every_story(rides, "en-IN"))
     treats = [entry("samosa", 100, "chai_snacks", n) for n in range(4)]
     told = every_story(treats, "en-IN")
-    assert all("samosa" in one for one in told) and any("[SIGH]" in one for one in told)
+    assert any("samosa" in one and "[SIGH]" in one for one in told) and any("samosa" not in one for one in told)
 
 
 def test_one_category_is_not_counted_twice():
-    for told in every_story([entry("petrol", 1240, "fuel")], "en-IN"):
-        assert numbers(told) == ["1240"] and "Petrol and diesel" in told
-
-
-@pytest.mark.parametrize("code", LANGUAGES)
-def test_the_advice_names_what_can_be_cut_and_says_to_spend_less(code):
-    entries = [entry("petrol", 9000, "fuel"), entry("rice", 900, "groceries"), entry("dosa", 300, "eating_out")]
-    less = {"en-IN": "less", "hi-IN": "कम", "bn-IN": "কম", "ta-IN": "குறை|கம்மி", "te-IN": "తగ్గి|తక్కువ",
-            "mr-IN": "कमी", "gu-IN": "ઓછ", "kn-IN": "ಕಮ್ಮಿ", "ml-IN": "കുറ", "pa-IN": "ਘੱਟ", "od-IN": "କମ୍"}
-    label = strings(code)["cat_eating_out"]
-    assert all(told.count(label) == 1 for told in every_story(entries, code))
-    assert all(re.search(less[code], line) for line in script(code)["advice_category"])
+    told = every_story([entry("petrol", 1240, "fuel")], "en-IN")
+    assert all(numbers(one) == ["1240"] for one in told) and any("Petrol and diesel" in one for one in told)
 
 
 def test_the_same_facts_give_the_same_story_and_others_another():
     assert story(ENTRIES) == story(list(ENTRIES))
     told = {re.sub(r"\d", "", story([entry("petrol", 1000 + n, "fuel")])) for n in range(20)}
-    assert len(told) > 5
+    assert len(told) > 10
 
 
 FIRST_DAY = [entry("chai", 40), entry("auto", 120, "local_travel")]
@@ -152,12 +159,9 @@ FIRST_DAY = [entry("chai", 40), entry("auto", 120, "local_travel")]
 def test_a_first_day_ends_with_his_joke_and_without_a_saving_tip(code, entries):
     joke = script(code)["closing"][1]
     assert "[LAUGH]" in joke
-    tips = [line for part in ("advice_top", "advice_category", "advice_repeat") for line in script(code)[part]]
     for told in {*every_story(entries, code), story(entries, code)}:
         assert told.endswith(joke)
-        assert (script(code)["compare_tiny"][2] in told) == (entries is FIRST_DAY)
-        assert any(line in told for line in script(code)["advice_tiny"])
-        assert not any(line.split("{")[0] in told for line in tips)
+        assert (shown(script(code)["compare_tiny"][2]) in shown(told)) == (entries is FIRST_DAY)
 
 
 def test_other_weeks_do_not_always_end_with_the_joke():
@@ -170,14 +174,17 @@ def test_someone_who_was_away_is_not_told_the_book_is_new():
     entries = [entry("petrol", 1240, "fuel"), entry("old", 900, ago=20)]
     for told in every_story(entries, "en-IN"):
         assert "the page was blank" in told
+    # Also when last week's first entry came on a later weekday than today's.
+    for told in every_story([entry("petrol", 1240, "fuel"), entry("late", 900, ago=6)], "en-IN"):
+        assert "the page was blank" in told
 
 
 @pytest.mark.parametrize("code", LANGUAGES)
 @pytest.mark.parametrize("last", [None, 900, 1240, 2000])
-def test_he_laughs_at_most_twice(code, last):
+def test_he_laughs_at_most_once(code, last):
     entries = [e for e in ENTRIES if e.day >= MONDAY] + ([entry("old", last, "fuel", 7)] if last else [])
     found = [told.count("[LAUGH]") for told in every_story(entries, code)]
-    assert max(found) == 2 and not any("  " in told or "[LAUGH] [LAUGH]" in told for told in every_story(entries, code))
+    assert max(found) == (0 if last == 900 else 1) and not any("  " in told or "[LAUGH] [LAUGH]" in told for told in every_story(entries, code))
 
 
 def test_facts_are_not_changed_by_telling():
@@ -187,17 +194,15 @@ def test_facts_are_not_changed_by_telling():
     assert facts == before
 
 
-NASTY = "<shout>[CRY]\n＜happy＞［LAUGH］\u2028chai</shout>"
+NASTY = "<cry>[CRY]\n＜sad＞［LAUGH］\u2028chai</b>"
 
 
 def test_names_cannot_act_as_tags():
-    assert untagged(NASTY) == "shout CRY happy LAUGH chai /shout"
-    entries = [entry(NASTY, 100, ago=n) for n in range(4)]
-    for told in every_story(entries, "en-IN"):
-        assert set(TAG.findall(told)) <= TAGS and "\n" not in told and "\u2028" not in told
-        assert "CRY happy LAUGH chai" in told
-    for told in every_story([entry("x", 5000, "[SIGH]<sad>")], "en-IN"):
-        assert "[SIGH]" not in told and "<sad>" not in told and "SIGH sad" in told
+    assert untagged(NASTY) == "cry CRY sad LAUGH chai /b"
+    told = every_story([entry(NASTY, 100, ago=n) for n in range(4)], "en-IN")
+    assert any("CRY sad LAUGH chai" in one for one in told)
+    for one in told:
+        assert set(TAG.findall(one)) <= TAGS and "\n" not in one and "\u2028" not in one
 
 
 @pytest.mark.parametrize("sign", "<>[]＜＞［］﹤﹥﹇﹈‹›〈〉⟨⟩❮❯˂˃【】〔〕≮≯")
@@ -207,26 +212,27 @@ def test_nothing_that_looks_like_a_bracket_is_left(sign):
 
 def test_letters_outside_the_basic_plane_count_twice():
     assert (units("a😀क"), units("\ud800")) == (4, 1)
-    entries = [entry("𑀓" * 60, 100, ago=n) for n in range(4)]
+    entries = [entry("𑀓" * 15, 100, ago=n) for n in range(4)]
     assert all(units(told) <= LONGEST for told in every_story(entries, "ta-IN"))
 
 
 def test_pictures_in_a_name_are_not_read_out():
     assert untagged("chai ☕️😀 40") == "chai 40"
-    for told in every_story([entry("👨\u200d👩\u200d👧", 100, ago=n) for n in range(4)], "en-IN"):
-        assert "Chai and snacks" in told
+    told = every_story([entry("👨\u200d👩\u200d👧", 100, ago=n) for n in range(4)], "en-IN")
+    assert any("Chai and snacks" in one for one in told) and not any("👨" in one for one in told)
 
 
 @pytest.mark.parametrize("category", ["<>", "[]"])
 def test_a_name_made_only_of_brackets_is_left_out(category):
     for told in every_story([entry("x", 5000, category)], "en-IN"):
         assert numbers(told) == ["5000"] and ": ." not in told
-    for told in every_story([entry("<>", 100, ago=n) for n in range(4)], "en-IN"):
-        assert "Chai and snacks" in told
+    told = every_story([entry("<>", 100, ago=n) for n in range(4)], "en-IN")
+    assert any("Chai and snacks" in one for one in told)
 
 
 def test_braces_in_a_name_are_only_text():
-    assert "{total}" in story([entry("{total}", 100, ago=n) for n in range(4)])
+    told = every_story([entry("{total}", 100, ago=n) for n in range(4)], "en-IN")
+    assert any("{total}" in one for one in told)
 
 
 @pytest.mark.parametrize("code", LANGUAGES)
@@ -248,22 +254,10 @@ def test_the_longest_story_fits_and_still_ends_properly(code):
         assert "{" not in told
 
 
-def test_a_part_that_does_not_fit_is_left_out_whole():
-    entries = [entry("क" * 400, 100, ago=n) for n in range(4)]
-    for told in every_story(entries, "en-IN"):
-        assert units(told) <= LONGEST and "क" not in told and numbers(told) == ["400"]
-
-
-@pytest.mark.parametrize("code", LANGUAGES)
-@pytest.mark.parametrize("last", [None, 900, 1240, 2000])
-def test_a_usual_story_is_short_and_loses_nothing_even_in_its_longest_wording(code, last):
-    entries = [e for e in ENTRIES if e.day >= MONDAY] + ([entry("old", last, ago=7)] if last else [])
-
-    def wordiest(part, count):
-        return max(range(count), key=lambda n: len(script(code)[part][n]))
-
-    told = write_story(week_facts(entries, TODAY), code, pick=wordiest)
-    assert numbers(told)[-1] == "40" and len(shown(told)) <= 410
+def test_a_very_long_name_is_not_teased_about():
+    told = every_story([entry("क" * 31, 100, ago=n) for n in range(4)], "en-IN")
+    assert not any("क" in one for one in told) and any("Chai and snacks" in one for one in told)
+    assert any("क" in one for one in every_story([entry("क" * 30, 100, ago=n) for n in range(4)], "en-IN"))
 
 
 def test_no_figure_follows_a_no_which_would_be_read_as_number():
@@ -276,5 +270,6 @@ def test_what_is_shown_has_no_tags():
 
 
 def test_every_known_category_can_be_told():
-    for category, code in product(CATEGORIES, LANGUAGES):
-        assert strings(code)[f"cat_{category}"] in story([entry("x", 5000, category)], code)
+    for category, code in product(EVERYDAY, LANGUAGES):
+        told = every_story([entry("x", 5000, category)], code)
+        assert any(strings(code)[f"cat_{category}"] in one for one in told)

@@ -26,7 +26,7 @@ class Facts:
     purchases: int
     everyday: bool
     last_week_everyday: bool = True
-    returning: bool = False  # has older entries than last week's
+    returning: bool = False  # has entries from before this week
     repeat_item: str | None = None
     repeat_count: int = 0
     repeat_total: str | None = None
@@ -80,7 +80,7 @@ def week_facts(entries: list[Entry], today: date) -> Facts | None:
         top_category=top[0].category, top_amount=money(_paise(top)),
         purchases=len(current), everyday=_everyday(current),
         last_week_everyday=_everyday([e for e in entries if start - week <= e.day < start]),
-        returning=any(e.day < start - week for e in entries), **_suggestion(current))
+        returning=any(e.day < start for e in entries), **_suggestion(current))
 
 
 def _change(facts: Facts, words: dict[str, str]) -> list[str]:

@@ -49,8 +49,8 @@ def read(client):
     return client.post("/api/summary").json()["data"]
 
 
-def listen(client):
-    return client.post("/api/summary/audio")
+def listen(client, shown_id=None):
+    return client.post("/api/summary/audio", params={"id": shown_id} if shown_id else None)
 
 
 @pytest.fixture
@@ -68,7 +68,7 @@ def test_the_text_comes_at_once_and_costs_nothing(visit):
     client = visit(performer, sarvam, summaries_per_day=0)
     spend(client, 340)
     data = read(client)
-    assert data.keys() == {"text", "story"} and data["story"] is True
+    assert data.keys() == {"id", "text", "story"} and data["story"] is True
     assert "340" in data["text"] and not set("<>[]") & set(data["text"])
     assert performer.told == sarvam.spoken == [] and usage(client, "summary") == usage(client, "sarvam") == 0
 
@@ -108,6 +108,42 @@ def test_an_expense_added_later_changes_both(visit):
     assert "840" in read(client)["text"]
     listen(client)
     assert "840" in performer.told[1][0]
+
+
+def test_a_text_never_gets_the_sound_of_another(visit):
+    """Two tabs: one still shows the old text when the other has already asked for the new one."""
+    performer = FakePerformer()
+    client = visit(performer)
+    spend(client, 340)
+    old = read(client)
+    assert listen(client, old["id"]).content == b"story"
+    spend(client, 500)
+    new = read(client)
+    assert old["id"] != new["id"] == read(client)["id"]
+    assert code(listen(client, old["id"]), 404) == "not_found" and len(performer.told) == 1
+    assert listen(client, new["id"]).content == b"story" and "840" in performer.told[1][0]
+
+
+def test_a_text_replaced_while_waiting_gets_no_sound(visit, monkeypatch):
+    performer = FakePerformer()
+    client = visit(performer)
+    spend(client, 340)
+    old = read(client)
+    store, looks = client.app.state.store, []
+    saved_summary = store.saved_summary
+
+    def replaced_after_the_first_look(*args):
+        looks.append(args)
+        found = saved_summary(*args)
+        return found if len(looks) == 1 else ("another text", b"")
+
+    monkeypatch.setattr(store, "saved_summary", replaced_after_the_first_look)
+    assert code(listen(client, old["id"]), 404) == "not_found" and performer.told == []
+
+
+def test_the_id_must_look_like_one(visit):
+    client = visit(FakePerformer())
+    assert code(listen(client, "x" * 500), 422) == "invalid"
 
 
 @pytest.mark.parametrize("performer", [
@@ -229,10 +265,15 @@ def test_names_cannot_add_tags(visit):
     client = visit(performer)
     for number in range(3):
         spend(client, 100, item="[CRY]<shout>chai", request=f"r{number}")
-    data = read(client)
+    # Only some weeks mention the item, and the amount decides which.
+    for number in range(20):
+        data = read(client)
+        if "CRY shout chai" in data["text"]:
+            break
+        spend(client, 1, item="[CRY]<shout>chai", request=f"more{number}")
     listen(client)
     told = performer.told[0][0]
-    assert "[CRY]" not in told and "<shout>" not in told and "CRY shout chai" in data["text"]
+    assert "[CRY]" not in told and "<shout>" not in told and "CRY shout chai" in told
 
 
 def test_someone_back_after_a_gap_is_known(visit):

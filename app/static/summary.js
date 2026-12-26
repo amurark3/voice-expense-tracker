@@ -22,10 +22,13 @@ export function createSummary({ onSummary, onFailed }) {
     showLoading(false);
   }
 
-  /** The server forgets the text when the language changes. Then both are asked for once more. */
-  async function getSound(isWanted) {
+  /** The server keeps only the last text: not this one after a change of language or in another tab.
+      Then both are asked for once more. */
+  async function getSound(id, isWanted) {
     try {
-      return await whenFree(getSummarySound, isWanted);
+      const sound = await whenFree(() => getSummarySound(id), isWanted);
+      again = false;
+      return sound;
     } catch (error) {
       if (error.code === 'not_found' && isWanted() && !again) {
         again = true;
@@ -44,7 +47,7 @@ export function createSummary({ onSummary, onFailed }) {
     try {
       const summary = await whenFree(getSummary, isWanted);
       if (!isWanted()) return;
-      onSummary(summary && { text: summary.text, getSound });
+      onSummary(summary && { text: summary.text, getSound: (wanted) => getSound(summary.id, wanted) });
     } catch (error) {
       if (!isWanted()) return;
       onFailed(error.code ?? 'unavailable');

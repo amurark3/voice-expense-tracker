@@ -21,7 +21,7 @@ REFUSALS = {401, 403, 404}
 GATEWAY_TIMEOUT = 504
 # A man's voice each time. Malayalam and Odia have none of their own, so a neighbouring language lends one.
 VOICES = {
-    "hi-IN": "ashok_hi_character", "bn-IN": "arnab_bn_conversation", "ta-IN": "gokul_ta_narration",
+    "hi-IN": "shubh_hi_stories_dramatic", "bn-IN": "arnab_bn_conversation", "ta-IN": "gokul_ta_narration",
     "te-IN": "tarun_te_narration", "mr-IN": "mukul_mr_stories", "gu-IN": "bhavik_gu_conversation",
     "kn-IN": "chetan_kn_conversation", "ml-IN": "gokul_ta_narration", "pa-IN": "anand_pa_conversation",
     "od-IN": "arnab_bn_conversation", "en-IN": "girish_en_documentary"}

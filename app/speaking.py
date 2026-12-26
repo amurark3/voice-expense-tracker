@@ -2,8 +2,9 @@
 import hashlib
 import json
 from datetime import timedelta
+from typing import Annotated
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 
 from app.caller import Caller, Visitor
 from app.errors import ApiError, log_failure
@@ -18,6 +19,8 @@ from app.views import ok
 router = APIRouter(prefix="/api")
 MAX_SPOKEN = 400
 NO_SOUND_YET = b""
+ID_LENGTH = 16
+SummaryId = Annotated[str | None, Query(alias="id", pattern=rf"^[0-9a-f]{{{ID_LENGTH}}}$")]
 LOOK_BACK = timedelta(60)  # far enough to know someone who skipped a week
 
 
@@ -53,6 +56,11 @@ def _summary_key(request: Request, caller: Caller) -> tuple[str, bool]:
     return f"{'story' if is_story else 'plain'} {caller.language}", is_story
 
 
+def _summary_id(text: str) -> str:
+    """Names one text, so that its sound is never taken for that of another."""
+    return _key("summary", text)[:ID_LENGTH]
+
+
 @router.post("/summary")
 def summary(request: Request, caller: Visitor):
     """The text at once. Its sound takes longer and is a request of its own."""
@@ -65,25 +73,28 @@ def summary(request: Request, caller: Visitor):
     saved = caller.store.saved_summary(caller.list_id, key)
     if saved is None or saved[0] != text:
         caller.store.save_summary(caller.list_id, key, text, NO_SOUND_YET)
-    return ok({"text": shown(text) if is_story else text, "story": is_story})
+    return ok({"id": _summary_id(text), "text": shown(text) if is_story else text, "story": is_story})
 
 
-def _last_summary(caller: Caller, key: str) -> tuple[str, bytes]:
+def _last_summary(caller: Caller, key: str, wanted: str | None = None) -> tuple[str, bytes]:
+    """The text shown last and its sound. Not found when that is no longer the wanted text."""
     saved = caller.store.saved_summary(caller.list_id, key)
-    if saved is None:
+    if saved is None or wanted not in (None, _summary_id(saved[0])):
         raise ApiError("not_found")
     return saved
 
 
 @router.post("/summary/audio")
-def summary_audio(request: Request, caller: Visitor):
-    """The sound of the text shown last, even if the expenses have changed since."""
+def summary_audio(request: Request, caller: Visitor, wanted: SummaryId = None):
+    """The sound of the text with this ID, even if the expenses have changed since.
+
+    A page opened before IDs existed sends none and gets the sound of the text shown last."""
     key, is_story = _summary_key(request, caller)
-    _, audio = _last_summary(caller, key)
+    _, audio = _last_summary(caller, key, wanted)
     if not audio:
         with request.app.state.work.one("summary", caller.list_id):
             # Another tap may have finished in the meantime.
-            text, audio = _last_summary(caller, key)
+            text, audio = _last_summary(caller, key, wanted)
             if not audio:
                 count(caller, "summary", caller.settings.summaries_per_day)
                 audio = _performed(request, caller, text) if is_story else None
