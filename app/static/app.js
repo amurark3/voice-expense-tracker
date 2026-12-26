@@ -1,5 +1,6 @@
 // Starts the page and connects its parts.
 import { getWeek, setLanguage } from './api.js';
+import { connectBills } from './bill.js';
 import { bookForms } from './bookforms.js';
 import { copyLink, insideAnotherApp, openElsewhere } from './device.js';
 import { byId, measure, placeIcons } from './dom.js';
@@ -273,6 +274,7 @@ function connect() {
   byId('open-add').addEventListener('click', openAdd);
   connectViews();
   connectMenu({ onWeek: goHome, onMonth: month.open, onSavings: savings.open, onLanguage: openLanguages });
+  connectBills({ openAdd, onDone: result => { talk.savedByHand(result); refresh(); } });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) talk.leave();
     else returned();

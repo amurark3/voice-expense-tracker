@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="/static/buy.css">
   <link rel="stylesheet" href="/static/desk.css">
   <link rel="stylesheet" href="/static/sideways.css">
+  <link rel="stylesheet" href="/static/bill.css">
   <script type="module" src="/static/app.js"></script>
 </head>
 <body>
@@ -113,6 +114,11 @@
           <span id="mic-icon" class="mic-icon"></span>
         </button>
         <button type="button" id="open-add" class="side-button" data-icon="form"><span data-i18n="add_by_hand"></span></button>
+        <button type="button" id="open-bill" aria-haspopup="dialog">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>
+          <span data-i18n="bill_open"></span>
+        </button>
+        <input hidden type="file" id="bill-file" accept="image/jpeg,image/png">
       </div>
     </div>
 
@@ -192,6 +198,21 @@
       </div>
     </main>
   </div>
+
+  <dialog id="bill-sheet" class="sheet" aria-labelledby="bill-title">
+    <div class="sheet-head">
+      <h2 id="bill-title" tabindex="-1" autofocus></h2>
+      <button type="button" class="icon-button" data-close data-icon="close" data-i18n-label="close"></button>
+    </div>
+    <div class="bill-progress">
+      <span id="bill-ring" data-icon="ring" aria-hidden="true"></span>
+      <p id="bill-status" role="status"></p>
+    </div>
+    <p class="unseen" role="status" data-news></p>
+    <div id="bill-review"></div>
+    <button type="button" id="bill-manual" class="button wide" data-i18n="bill_manual" hidden></button>
+    <button type="button" id="bill-cancel" class="button wide" data-i18n="cancel"></button>
+  </dialog>
 
   <dialog id="typed-sheet" class="sheet" aria-labelledby="typed-title">
     <form id="typed-form" novalidate>
