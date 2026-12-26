@@ -62,13 +62,21 @@
       <section id="welcome" class="welcome" hidden>
         <h2 id="welcome-title"></h2>
         <p id="welcome-detail"></p>
-        <button type="button" id="get-started" class="button primary" data-icon="right" aria-controls="picker-list">
+        <button type="button" id="get-started" class="button primary" data-icon="right" aria-controls="choose-language">
           <span id="welcome-action"></span>
         </button>
       </section>
-      <h2 id="picker-title" tabindex="-1" hidden></h2>
-      <p id="picker-error" class="picker-error" role="alert"></p>
-      <ul id="picker-list" class="languages" aria-labelledby="picker-title" hidden></ul>
+      <section id="choose-language" hidden>
+        <h2 id="picker-title" tabindex="-1" aria-describedby="picker-hint"></h2>
+        <p id="picker-hint"></p>
+        <fieldset id="picker-list" aria-labelledby="picker-title" aria-describedby="picker-hint"></fieldset>
+        <div class="confirm-language">
+          <p id="picker-error" class="picker-error" role="alert"></p>
+          <button type="button" id="confirm-language" class="button primary wide" data-icon="right">
+            <span id="confirm-label"></span>
+          </button>
+        </div>
+      </section>
     </main>
   </div>
 

@@ -1,4 +1,4 @@
-"""The browser's preferred language is only a hint for the first screen."""
+"""The browser suggests a language. Only the confirmation button opens the book."""
 import shutil
 
 import pytest
@@ -9,30 +9,66 @@ from tests.test_page_parts import run
 
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="Node is not installed")
 
+AROUND = {
+    "languages.js": (STATIC / "languages.js").read_text(encoding="utf-8"),
+    "dom.js": """
+      export const icon = name => name;
+      export const el = (tag, attrs, ...children) => ({
+        tag, attrs, children,
+        addEventListener(event, f) { this[event] = f; },
+        replaceChildren(...items) { this.children = items; },
+      });
+      export const byId = id => globalThis.page[id] ??= el('div', {});
+    """,
+}
+START = """
+  import { htmlLang, LANGUAGES } from './languages.js';
+  function show(languages) {
+    globalThis.page = {};
+    globalThis.saved = [];
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { languages } });
+    part.prepareWelcome((code, button) => saved.push([code, button.lang]));
+    const checked = page['picker-list'].children.filter(label => label.children[0].attrs.checked);
+    return [page.picker.lang, page['picker-title'].textContent, page['welcome-title'].textContent,
+      page['welcome-detail'].textContent, page['welcome-action'].textContent, page['picker-hint'].textContent,
+      checked.map(label => label.children[0].attrs.value), page['confirm-label'].textContent];
+  }
+"""
+
 
 def test_welcome_before_choosing_a_language(tmp_path):
-    around = {
-        "dom.js": "export const byId = (id) => globalThis.page[id] ??= {};",
-        "languages.js": (STATIC / "languages.js").read_text(encoding="utf-8"),
-    }
-    screens = run(tmp_path, "welcome.js", around, """
-      import { htmlLang, LANGUAGES } from './languages.js';
-      function show(languages) {
-        globalThis.page = {};
-        Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { languages } });
-        part.prepareWelcome();
-        return [page.picker.lang, page['picker-title'].textContent, page['welcome-title'].textContent,
-          page['welcome-detail'].textContent, page['welcome-action'].textContent];
-      }
+    screens = run(tmp_path, "welcome.js", AROUND, START + """
       report(Object.fromEntries([
         ...LANGUAGES.map(({ code }) => [code, show(['de', htmlLang(code), 'en'])]),
         ['unknown', show(['de'])], ['empty', show([])], ['regional', show(['hi', 'en-US'])],
       ]));
     """)
     for code in LANGUAGES:
-        language, picker, title, detail, action = screens[code]
+        language, picker, title, detail, action, hint, checked, confirm = screens[code]
         assert language == ("or-IN" if code == "od-IN" else code)
         assert picker == strings(code)["picker_title"]
-        assert title and detail and action
+        assert title and detail and action and hint and confirm
+        assert checked == [code]
     assert screens["unknown"] == screens["empty"] == screens["en-IN"]
     assert screens["regional"] == screens["hi-IN"]
+
+
+def test_preview_in_every_language_and_save_only_the_last_on_confirmation(tmp_path):
+    result = run(tmp_path, "welcome.js", AROUND, START + """
+      show(['en']);
+      const choices = page['picker-list'].children;
+      const labels = choices.map(label => {
+        label.children[0].change();
+        return [page['confirm-language'].lang, page['confirm-label'].textContent];
+      });
+      const before = saved.length;
+      page['confirm-language'].click();
+      report({ labels, before, saved });
+    """)
+    assert result["before"] == 0
+    labels = dict(result["labels"])
+    assert labels.keys() == {"or-IN" if code == "od-IN" else code for code in LANGUAGES}
+    assert len(set(labels.values())) == len(LANGUAGES)
+    assert labels["en-IN"] == "Continue in English"
+    assert labels["hi-IN"] == "हिन्दी में आगे बढ़ें"
+    assert result["saved"] == [["od-IN", "or-IN"]]

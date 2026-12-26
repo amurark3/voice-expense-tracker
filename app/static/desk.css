@@ -62,7 +62,7 @@
   .picker main { align-self: center; padding: var(--s5); }
   .welcome { padding: 0 clamp(0px, 4vw, 3rem); }
   .welcome .button { width: auto; min-width: 12rem; }
-  #picker-title { padding-top: 0; }
+  #choose-language { padding: 0 clamp(0px, 3vw, 2rem); }
 }
 
 /* Room for the spine: menu above, slip and mic below, both always in sight. */

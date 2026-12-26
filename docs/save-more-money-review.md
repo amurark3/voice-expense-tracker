@@ -4,7 +4,7 @@ Claude, review these proposals against the working app. Recommend the smallest c
 
 ## First visit
 
-Check the welcome screen on a small phone and desktop. It should show how one spoken sentence becomes two entries. One button opens all 11 language choices. The browser language can guide the welcome copy, but only the visitor chooses the ledger language. Check returning visitors, keyboard focus, slow connections and a failed language choice.
+Check the welcome screen on a small phone and desktop. It should show how one spoken sentence becomes two entries. One button opens all 11 language choices. The browser language can suggest a choice. Switching the selection updates the confirmation button in that language. Only confirmation saves the choice. Check returning visitors, keyboard focus, slow connections and a failed confirmation.
 
 ## Proposed demo
 

@@ -110,9 +110,7 @@ function showPicker() {
   byId('book').hidden = true;
   byId('picker').hidden = false;
   byId('welcome').hidden = true;
-  byId('picker-title').hidden = false;
-  drawLanguages('picker-list', (code, tapped) => choose(code, 'picker', tapped));
-  byId('picker-list').hidden = false;
+  byId('choose-language').hidden = false;
 }
 
 function showBook() {
@@ -133,7 +131,7 @@ function warnAboutApp() {
   setSlip({ text: openElsewhere(), actions: () => [copyAction(copy, copied), closeAction(() => setSlip(null))] });
 }
 
-/** where: "picker" on the first visit, "settings" later. tapped: the language in the list, which shows that it is coming. */
+/** where: "picker" on the first visit, "settings" later. tapped: the button that shows progress. */
 async function choose(code, where, tapped) {
   if (choosing) return;
   const complain = (text) => { byId(`${where}-error`).textContent = text; };
@@ -203,7 +201,7 @@ async function start() {
   setMic('ready');
   connect();
   const before = recall(REMEMBERED);
-  prepareWelcome();
+  prepareWelcome((code, button) => choose(code, 'picker', button));
   if (!before) byId('welcome').hidden = false;
   const opened = before && openBook(before).catch(showPicker);
   let latest = null;
