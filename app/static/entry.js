@@ -98,8 +98,12 @@ export function createEntrySheet({ onDone, onFailed }) {
   field('form').addEventListener('submit', (event) => {
     event.preventDefault();
     const { values, wrong } = read();
-    complain(wrong.length ? 'invalid' : null, ...wrong);
-    if (wrong.length) return;
+    if (wrong.length) {
+      const onlyNames = wrong.every((name) => name === 'item' || name === 'new');
+      complain(onlyNames ? 'no_name' : 'invalid', ...wrong);
+      return;
+    }
+    complain(null);
     const fields = changed(values);
     if (entry && !Object.keys(fields).length) {
       closeSheet('entry-sheet');

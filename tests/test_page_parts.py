@@ -102,3 +102,29 @@ def test_one_back_closes_the_month_also_after_a_reload(tmp_path, state, step):
       part.createMonth({{ serverDay: () => '2026-12-25' }}).open();
       report(steps);
     """) == [step]
+
+
+ENTRY_AROUND = {
+    "api.js": "export const addEntry = null, deleteEntry = null, editEntry = null;",
+    "daychoice.js": "export const createDayChoices = () => () => {};",
+    "dom.js": """const fields = {};
+      export const byId = (id) => (fields[id] ??= { value: '', on: {}, setAttribute() {}, focus() {}, replaceChildren() {},
+        addEventListener(name, job) { this.on[name] = job; } });
+      export const el = () => ({}), newId = () => 'id';""",
+    "format.js": "export const CATEGORIES = [], categoryName = String, readAmount = (text) => Number(text) || null;",
+    "i18n.js": WORDS, "sheets.js": "export const closeSheet = () => {}, openSheet = () => {};",
+}
+
+
+@pytest.mark.parametrize("item,amount,category,said", [
+    ("", "40", "food", "err_no_name"), ("tea", "40", "new category", "err_no_name"),
+    ("tea", "", "food", "err_invalid"), ("", "", "food", "err_invalid")])
+def test_the_form_says_what_is_missing(tmp_path, item, amount, category, said):
+    assert run(tmp_path, "entry.js", ENTRY_AROUND, f"""
+      const {{ byId }} = await import('./dom.js');
+      part.createEntrySheet({{}}).open(null, {{ today: '2026-12-25', customs: [] }});
+      Object.entries({json.dumps({"item": item, "amount": amount, "category": category})})
+        .forEach(([name, value]) => {{ byId(`entry-${{name}}`).value = value; }});
+      byId('entry-form').on.submit({{ preventDefault() {{}} }});
+      report(byId('entry-error').textContent);
+    """) == said
