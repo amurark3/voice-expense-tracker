@@ -36,7 +36,8 @@ def goal_view(state: State, language: str, today: date) -> dict:
     note says what is left for today, and invite whether to offer the first gullak, with the text goal_invite."""
     now = standing(*state, today) if state else None
     return {"goal": now and _view(now, state[1]), "text": how_it_goes(state, language, today),
-            "note": note(state, today), "invite": state is None, "until": month_end(today).isoformat(), "again": _numbers(now.goal) if now and now.is_over else None}
+            "note": note(state, today), "invite": state is None, "until": month_end(today).isoformat(),
+            "again": _numbers(now.goal) if now and now.is_over else None}
 
 
 def planned_change(state: State, saving: float, money: float | None, today: date) -> GoalChange | None:
