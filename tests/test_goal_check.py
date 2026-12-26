@@ -204,3 +204,51 @@ def test_starting_afresh_needs_the_money(build):
     client = build()
     assert client.put("/api/goal", json={"saving": 2000, "request_id": "x", "fresh": True}).status_code == 422
     assert savings(client) == (500, 3000)
+
+
+def test_a_voice_is_only_for_the_answer_on_screen(build):
+    client = build()
+    data = check(client, 300).json()["data"]
+    assert (data["today"], data["language"]) == ("2026-12-26", "en-IN")
+    url = f"/api/goal/check/speech?id={data['id']}"
+    assert code(client.post(url, json={"amount": 400}), 404) == "not_found"
+    assert client.post(url, json={"amount": 300, "text": "Read this instead"}).content == b"mp3"
+    fake = client.app.state.sarvam._sarvam
+    assert fake.spoken == [(data["text"], "en-IN")] and not fake.asked
+    join(client, "hi-IN")
+    assert code(client.post(url, json={"amount": 300}), 404) == "not_found"
+    assert len(fake.spoken) == 1
+
+
+def test_a_check_expires_even_when_the_new_numbers_look_alike(build, monkeypatch):
+    client = build()
+    current = lambda: check(client, 300).json()["data"]["id"]
+    first = current()
+    client.post("/api/entries", json={"amount": 20, "item": "tea", "request_id": "cup"})
+    second = current()
+    start(client, "reset", fresh=True)
+    third = current()
+    monkeypatch.setattr("app.guard.arrival", lambda: NOW.replace(day=27))
+    assert len({first, second, third, current()}) == 4
+
+
+def test_purchase_speech_uses_the_daily_limit_and_a_check_still_works(make, monkeypatch):
+    monkeypatch.setattr("app.guard.arrival", lambda: NOW)
+    fake = FakeSarvam()
+    client = make(fake, recordings_per_day=1)
+    join(client, "en-IN")
+    start(client, "goal")
+    assert client.post("/api/goal/check/speech", json={"amount": 100}).status_code == 200
+    assert code(client.post("/api/goal/check/speech", json={"amount": 200}), 429) == "limit"
+    assert check(client, 200).json()["data"]["after"]["today"] == 300
+    assert len(fake.spoken) == 1 and not fake.asked and not items(client)
+
+
+@pytest.mark.parametrize("category", ["health", "school_tuition", "rent_society"])
+def test_essentials_get_the_numbers_even_if_the_voice_fails(build, category):
+    client = build()
+    client.app.state.sarvam._sarvam.fail = True
+    data = check(client, 4000, category=category).json()["data"]
+    assert data["advice"] is None and data["text"] == "After that, 2000 rupees of your savings are still safe."
+    assert client.post("/api/goal/check/speech", json={"amount": 4000, "category": category}).status_code == 503
+    assert not items(client)

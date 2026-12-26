@@ -1,4 +1,6 @@
 """The API. Plain functions, so that Sarvam and the database never hold up the event loop."""
+import hashlib
+import json
 from collections.abc import Callable
 from dataclasses import replace
 from typing import Annotated
@@ -237,8 +239,13 @@ def goal(caller: Visitor):
 
 
 def check_purchase(caller: Visitor, body: Purchase) -> dict:
-    return purchase_check(caller.store, caller.list_id, caller.language, caller.today, body.amount, body.thing,
-                          body.category)
+    edits = caller.store.edits(caller.list_id)
+    result = purchase_check(caller.store, caller.list_id, caller.language, caller.today, body.amount, body.thing,
+                            body.category)
+    shown = {**result, "today": caller.today.isoformat(), "language": caller.language}
+    # Even an edit that leaves the same totals can change which category the book remembers.
+    version = json.dumps([edits, shown], sort_keys=True).encode()
+    return {**shown, "id": hashlib.sha256(version).hexdigest()[:16]}
 
 
 Checked = Annotated[dict, Depends(check_purchase)]
