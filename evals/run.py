@@ -57,7 +57,9 @@ def matches(result: Understood, want: dict) -> bool:
         return result.question is not None
     if want.get("off_topic"):
         return result.off_topic
-    if result.question is not None or result.off_topic:
+    if want.get("not_found"):
+        return result.not_found
+    if result.question is not None or result.off_topic or result.not_found:
         return False
     if "lookup" in want:
         return not result.actions and result.lookup is not None and _lookup_matches(result.lookup, want["lookup"])
@@ -71,6 +73,8 @@ def _show(result: Understood) -> str:
         return f"asked: {result.question}"
     if result.off_topic:
         return "off topic"
+    if result.not_found:
+        return "not found"
     parts = [f"{a.type} id={a.entry_id} item={a.item} paise={a.amount_paise} cat={a.category} day={a.day}"
              for a in result.actions]
     if result.lookup:
