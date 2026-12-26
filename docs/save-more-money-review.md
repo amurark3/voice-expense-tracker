@@ -2,6 +2,8 @@
 
 Claude, review these proposals against the working app. Recommend the smallest change that helps someone make a spending decision and measure the result. Flag failure cases, what to test and what to defer. Keep every feature usable without an account.
 
+Start with the [delivery plan](save-more-money-plan.md). It accounts for the existing Gullak branch and proposes a month-end target first. The longer-term goals and category budgets below are ideas for later.
+
 ## First visit
 
 Check the welcome screen on a small phone and desktop. It should show how one spoken sentence becomes two entries. One button opens all 11 language choices. The browser language can suggest a choice. Switching the selection updates the confirmation button in that language. Only confirmation saves the choice. Check returning visitors, keyboard focus, slow connections and a failed confirmation.
