@@ -49,13 +49,13 @@ def test_the_backup_model_answers_when_the_main_one_is_refused():
 
 
 def test_a_main_model_that_failed_is_left_alone_for_the_rest_of_the_sentence():
-    sarvam = FakeSarvam(replies=[BUSY, "{oops", done(CHAI)])
+    sarvam = FakeSarvam(replies=[BUSY, "{oops", done(CHAI), {"correction": 0}])
     assert run(sarvam).actions
     assert sarvam.models == ["gemma4", "sarvam-105b", "sarvam-105b"] and sarvam.timeouts == [3, 6, 6]
 
 
 def test_an_unusable_reply_goes_back_to_the_main_model():
-    sarvam = FakeSarvam(replies=["{oops", done(CHAI)])
+    sarvam = FakeSarvam(replies=["{oops", done(CHAI), {"correction": 0}])
     assert run(sarvam).actions and sarvam.models == ["gemma4", "gemma4"]
 
 
@@ -89,13 +89,13 @@ def test_no_backup_when_late_or_when_the_day_is_used_up(monkeypatch, error, now)
 
 
 def test_the_check_of_an_entry_leaves_all_three_chat_calls():
-    wrong = done(dict(type="change", entry_id=7, amount=1500))
+    wrong = done(dict(type="change", entry_id=7, amount=1500, said_item="auto"))
     sarvam = FakeSarvam(replies=[wrong, same(True), wrong, ask("Kitna?")])
-    assert run(sarvam, text="auto 120 nahi 150 tha").question == "Kitna?"
+    assert run(sarvam, text="auto wala 120 nahi 150 tha").question == "Kitna?"
     assert (len(sarvam.asked), len(sarvam.decided)) == (3, 1)
 
 
-def test_a_sentence_never_costs_more_than_three_chat_calls_and_one_check():
+def test_a_name_never_costs_more_than_three_chat_calls_and_one_check():
     sarvam = FakeSarvam(replies=["{oops", DELETE, same(0.5), ask(""), ask("Kaunsa?")])
     with pytest.raises(NotUnderstood):
         run(sarvam, text="juice hata do")

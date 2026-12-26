@@ -67,7 +67,7 @@ def test_english_is_fine_for_english():
 
 
 def test_a_question_forced_by_a_doubt_is_cleaned_too():
-    delete = done(dict(type="delete", entry_id=71))
+    delete = done(dict(type="delete", entry_id=71, said_item="auto"))
 
     def forced(*questions):
         sarvam = FakeSarvam(replies=[delete, *map(ask, questions)])

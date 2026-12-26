@@ -62,7 +62,7 @@ def test_nothing_from_the_model_reaches_the_person(store, mine, say):
     result = say(sarvam, "ek joke sunao")
     assert (result.kind, result.answer, result.question, result.changes) == ("off_topic", FIXED, None, ())
     assert result.transcript == "ek joke sunao" and MINE not in str(result)
-    assert store.entries(mine, NOW.date()) == [] and sarvam.decided == []
+    assert store.entries(mine, NOW.date()) == [] and len(sarvam.decided) == 1
     assert speakable(store, mine, NOW) == FIXED
     assert say(sarvam, "ek joke sunao") == result and len(sarvam.asked) == 1
 
@@ -107,7 +107,7 @@ def test_the_reply_and_its_sound(make):
 
 @pytest.mark.parametrize("chance,kept", [(0.0, False), (0.2, False), (0.21, True), (1.0, True)])
 def test_a_question_that_is_clearly_not_about_an_expense_is_not_asked(chance, kept):
-    sarvam = FakeSarvam(replies=[ask("Kis sheher ka mausam?"), {"about_expense": chance}])
+    sarvam = FakeSarvam(replies=[ask("Kis sheher ka mausam?"), {"about_expense": chance, "correction": 0}])
     result = run(sarvam, text="mausam batao")
     assert (result.off_topic, result.question) == (not kept, "Kis sheher ka mausam?" if kept else None)
     assert sarvam.decided[0][0] == {"message": "mausam batao", "question": "Kis sheher ka mausam?"}
@@ -117,9 +117,9 @@ def test_a_question_is_asked_while_the_check_is_unavailable():
     assert run(FakeSarvam(replies=[ask("Kitna?"), SarvamUnavailable("down")]), text="chai li").question == "Kitna?"
 
 
-def test_a_sentence_never_costs_a_second_check():
-    delete = done(dict(type="delete", entry_id=AUTO.id))
-    sarvam = FakeSarvam(replies=[delete, same(0.5), ask("Kaunsa?"), {"about_expense": 0.0}])
+def test_a_question_after_a_check_is_not_checked_itself():
+    delete = done(dict(type="delete", entry_id=AUTO.id, said_item="juice"))
+    sarvam = FakeSarvam(replies=[delete, same(0.5), ask("Kaunsa?"), {"about_expense": 0.0, "correction": 0}])
     assert run(sarvam, text="juice hata do").question == "Kaunsa?" and len(sarvam.decided) == 1
 
 

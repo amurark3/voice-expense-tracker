@@ -66,7 +66,8 @@ def test_the_day_before_yesterday_picks_an_entry(word):
     assert days_said([f"{word} auto"], TODAY) == {date(2026, 12, 23)}
     autos = [Entry(n, 1, "auto", n * 1000, "local_travel", date(2026, 12, day), False, 1) for n, day in ((1, 23), (2, 25))]
     for entry_id, saved in ((1, True), (2, False)):
-        replies = [done(dict(type="delete", entry_id=entry_id)), same(True), *([] if saved else [ask("कौन सा?")])]
+        delete = done(dict(type="delete", entry_id=entry_id, said_item="auto"))
+        replies = [delete, same(True), *([] if saved else [ask("कौन सा?")])]
         result = interpret(FakeSarvam(replies=replies), f"{word} auto हटा दो", "hi-IN", autos, [], {}, [], TODAY)
         assert bool(result.actions) is saved
 

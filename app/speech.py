@@ -4,14 +4,14 @@ import re
 import unicodedata
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
-from itertools import takewhile
 
 from app.rules import Action
 from app.store import Entry
+from app.wording import JOINERS
 
 
 def _nfc(text: str) -> str:
-    return unicodedata.normalize("NFC", text).casefold()
+    return unicodedata.normalize("NFC", text.translate(JOINERS)).casefold()
 
 
 def _words(listed: str) -> set[str]:
@@ -21,10 +21,7 @@ def _words(listed: str) -> set[str]:
 THOUSANDS = _words("hazaar hazar hajar thousand k हज़ार हजार হাজার હજાર ਹਜ਼ਾਰ ஆயிர వేలు వేల వెయ్యి ಸಾವಿರ ആയിര ହଜାର")
 LAKHS = _words("lakh lakhs lac लाख লাখ লক্ষ લાખ ਲੱਖ லட்ச లక్ష ಲಕ್ಷ ലക്ഷ ଲକ୍ଷ")
 SCALE = {**dict.fromkeys(THOUSANDS, 1000), **dict.fromkeys(LAKHS, 100_000)}
-SEPARATORS = r"""\s,.!?।;:'"()/-"""
-# Not a comma: "chai, patti" may still be one name.
-PAUSE = re.compile(r"[.!?।;:()\"\n]+")
-NEARBY = 2
+SEPARATORS = r"""\s,.!?।॥|;:'"()/-"""
 UNITS = "|".join(sorted(map(re.escape, SCALE), key=len, reverse=True))
 # Word stems, so that endings such as "rupaye" and "rupees" match too.
 RUPEES = _nfc("rup|taka|रुप|रूप|টাকা|রুপি|ரூபா|రూపా|ರೂಪಾ|രൂപ|રૂપિ|રુપિ|ਰੁਪ|ଟଙ୍କା")
@@ -46,6 +43,8 @@ YESTERDAY_WORDS = _words(
 DAY_BEFORE_WORDS = _words(
     "parson parso parsu paramdivse monna munthanal minnanju परसों परवा पोरवा পরশু முந்தாநாள் முந்தாநேத்து మొన్న પરમદિવસે "
     "ಮೊನ್ನೆ മിനിഞ്ഞാന്ന് ਪਰਸੋਂ ପଅରଦିନ")
+# Between two prices, these say that the first one was wrong.
+NOT_WORDS = _words("nahi nahin nai no not alla illa kadu नहीं नही না নয় இல்ல இல்லை కాదు ಅಲ್ಲ അല്ല નહીં નહિ ਨਹੀਂ ନୁହେଁ ନାହିଁ")
 
 ENTRY_WORDS = _nfc("entry|एंट्री|एन्ट्री|এন্ট্রি|என்ட்ரி|எண்ட்ரி|ఎంట్రీ|ಎಂಟ್ರಿ|എൻട്രി|એન્ટ્રી|ਐਂਟਰੀ|ଏଣ୍ଟ୍ରି|"
                    "आईडी|আইডি|ஐடி|ఐడి|ಐಡಿ|ഐഡി|આઈડી|ਆਈਡੀ|ଆଇଡି")
@@ -78,6 +77,11 @@ class Speech:
     @property
     def question(self) -> str:
         return self.talk[-1]["content"] if self.talk and self.talk[-1]["role"] == "assistant" else ""
+
+    @property
+    def whole(self) -> str:
+        """The conversation in one line, or only the message when nothing came before it."""
+        return " / ".join([*(turn["content"] for turn in self.talk), self.text])
 
     @property
     def numbers(self) -> list[Spoken]:
@@ -124,41 +128,18 @@ def exact(numbers: list[Spoken]) -> set[int]:
     return {round(value * 100) for number in numbers for value in number.values}
 
 
-def _in_order(text: str) -> list[str]:
+def in_order(text: str) -> list[str]:
+    """The words, as one spelling each."""
     return [token for token in re.split(f"[{SEPARATORS}]+", _nfc(text)) if token]
 
 
 def tokens(texts: list[str]) -> set[str]:
-    return {token for text in texts for token in _in_order(text)}
+    return {token for text in texts for token in in_order(text)}
 
 
 def named(entry: Entry, text: str) -> bool:
     name = tokens([entry.item])
     return bool(name) and name <= tokens([text])
-
-
-def _may_belong(word: str) -> bool:
-    """Whether a word beside a name could be more of that name: not a number or a day."""
-    return not any(char.isdigit() for char in word) and word not in TODAY_WORDS | YESTERDAY_WORDS | DAY_BEFORE_WORDS
-
-
-def words_around(entry: Entry, text: str) -> str:
-    """The words in which the entry's name was said, when a word beside it could make it a longer name."""
-    if not named(entry, text):
-        return ""
-    name, found = _in_order(entry.item), False
-    for words in map(_in_order, PAUSE.split(text)):
-        for start in range(len(words) - len(name) + 1):
-            end = start + len(name)
-            if words[start:end] != name:
-                continue
-            found = True
-            before = list(takewhile(_may_belong, reversed(words[:start])))[:NEARBY]
-            after = list(takewhile(_may_belong, words[end:]))[:NEARBY]
-            if before or after:
-                return " ".join([*reversed(before), *name, *after])
-    # A name said in pieces is not clearly that name.
-    return "" if found else " ".join(_in_order(text))
 
 
 def days_said(texts: list[str], today: date) -> set[date]:

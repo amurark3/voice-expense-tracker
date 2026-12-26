@@ -54,6 +54,7 @@ class Action:
     category: str | None
     day: date | None
     by_user: bool = False
+    said: str = ""  # what the model says the person called the thing to change or delete
 
 
 def today_india() -> date:
@@ -134,8 +135,9 @@ def _one(raw: dict, allowed: set[int], customs: list[str], today: date,
         entry_id = raw.get("entry_id")
         if type(entry_id) is not int or entry_id not in allowed:
             raise InvalidAction("unknown entry")
+    said = _text(raw.get("said_item"))
     if kind == "delete":
-        return Action("delete", entry_id, None, None, None, None)
+        return Action("delete", entry_id, None, None, None, None, said=said)
 
     named = raw.get("user_named_category") is True
     item = _text(raw.get("item"))[:MAX_ITEM] or None
@@ -150,7 +152,7 @@ def _one(raw: dict, allowed: set[int], customs: list[str], today: date,
         return Action("add", None, item, amount, category or OTHER, day or today, by_user)
     if (item, amount, category, day) == (None, None, None, None):
         raise InvalidAction("nothing to change")
-    return Action("change", entry_id, item, amount, category, day, by_user)
+    return Action("change", entry_id, item, amount, category, day, by_user, said)
 
 
 def validate(raw: list[dict], allowed_ids: set[int], customs: list[str], today: date,

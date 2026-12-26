@@ -33,7 +33,8 @@ def test_question_then_answer(store, mine, say):
              ((9000, DAY - timedelta(1)), (12000, DAY))]
     store.apply(mine, autos, "seed")
     old = store.entries(mine, DAY - timedelta(1))[-1]
-    sarvam = FakeSarvam(replies=[ask("Aaj wala ya kal wala?"), done(dict(type="delete", entry_id=old.id)), same(True)])
+    delete = done(dict(type="delete", entry_id=old.id, said_item="auto"))
+    sarvam = FakeSarvam(replies=[ask("Aaj wala ya kal wala?"), delete, same(True)])
     first = say(sarvam, "auto hata do", "r1")
     assert (first.kind, first.question) == ("ask", "Aaj wala ya kal wala?")
     assert open_question(store, mine, NOW) == speakable(store, mine, NOW) == "Aaj wala ya kal wala?"
