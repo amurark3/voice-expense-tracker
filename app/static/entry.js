@@ -46,20 +46,20 @@ export function createEntrySheet({ onDone, onFailed }) {
   }
 
   /** day: filled in for a new expense */
-  function open(one, week, day = week.today) {
+  function open(one, week, day = week.today, purchase = {}) {
     entry = one;
     last = { sent: null, id: null };
     nameSheet();
-    shownItem = entry ? shownName(entry.item) : '';
+    shownItem = entry ? shownName(entry.item) : (purchase.thing ?? '');
     field('item').value = shownItem;
-    field('amount').value = entry ? String(entry.amount) : '';
+    field('amount').value = String(entry?.amount ?? purchase.amount ?? '');
     field('date').value = entry?.date ?? day;
     field('date').max = week.today;
     drawDayChoices(week.today);
     field('new').value = '';
     field('new-row').hidden = true;
     field('delete').hidden = !entry;
-    fillCategories(week.customs, entry?.category ?? 'other');
+    fillCategories(week.customs, entry?.category ?? purchase.category ?? 'other');
     complain(null);
     openSheet('entry-sheet');
     askForNames();

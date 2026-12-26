@@ -248,5 +248,15 @@
   "savings_check": "Please check the two amounts once.",
   "savings_failed": "That didn't work. Please try again after some time.",
   "savings_day_kept": "Stayed within {amount}",
-  "savings_day_over": "{amount} over"
+  "savings_day_over": "{amount} over",
+  "buy_open": "Can I buy this?",
+  "buy_thing": "What is it? (optional)",
+  "buy_check": "See what’s left",
+  "buy_example": "You can also say or type “Can I buy headphones for ₹4,000?”",
+  "buy_now": "Now",
+  "buy_after": "If I buy it",
+  "buy_takes": "{amount} would come out of your savings.",
+  "buy_another": "Try another price",
+  "buy_later": "Not now",
+  "buy_bought": "I bought it"
 }

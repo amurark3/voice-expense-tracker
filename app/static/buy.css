@@ -1,0 +1,39 @@
+/* The outlined button on the cloth and the comparison on the same paper as the goal sheet. */
+.savings-cover .total-line { row-gap: var(--s3); overflow-wrap: anywhere; }
+#buy-open { max-width: 100%; }
+#buy-sheet { container-type: inline-size; overflow-wrap: anywhere; }
+#buy-sheet .rupee::before { top: 50%; transform: translateY(-50%); }
+#buy-sheet .rupee input { padding-left: calc(1.25em + var(--s3)); }
+#buy-sheet .button { min-width: 0; max-width: 100%; }
+#buy-sheet .form-error:empty { display: none; }
+.savings:not([data-state="running"]) .buy-example { display: none; }
+.buy-example { overflow-wrap: anywhere; margin-top: var(--s4); padding-top: var(--s3); border-top: 1px dashed var(--fold); color: var(--ink-soft); }
+.buy-actions { display: flex; gap: var(--s2); flex-wrap: wrap; margin-top: var(--s3); }
+.buy-actions .button { flex: 1 1 auto; padding-inline: var(--s3); }
+#buy-summary { margin-block: var(--s2); font-size: var(--text-xl); font-weight: 700; }
+.buy-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.buy-table th, .buy-table td { padding: var(--s2) var(--s1); text-align: right; }
+.buy-table th { font-size: var(--text-s); font-weight: 500; color: var(--ink-soft); }
+.buy-table tr > :first-child { width: 38%; text-align: left; padding-left: 0; }
+.buy-table td { font-weight: 600; }
+.buy-table td:last-child { font-weight: 700; }
+.buy-table tr { border-bottom: 1px solid var(--fold); }
+#buy-after-goal[data-changed="true"] { background: var(--haldi-tint); }
+#buy-takes { padding: var(--s2); background: var(--haldi-tint); font-weight: 600; }
+.buy-spoken { display: flex; align-items: center; gap: var(--s2); margin-block: var(--s3); }
+#buy-answer { flex: 1; font-weight: 600; text-wrap: pretty; }
+#buy-play { border: 1px solid var(--ink-soft); border-radius: 50%; }
+#buy-play[aria-disabled="true"] { cursor: progress; }
+
+/* At large text sizes give the two prices a full line together, with their label just above. */
+@container (max-width: 19rem) {
+  .buy-table, .buy-table thead, .buy-table tbody { display: block; }
+  .buy-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .buy-table tr > :first-child { width: auto; grid-column: 1 / -1; padding-bottom: 0; }
+  .buy-table thead td:empty { display: none; }
+  .buy-table td, .buy-table th { text-align: center; }
+  .buy-table td { padding-top: var(--s1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #buy-sheet .ring-thread { animation: none !important; }
+}

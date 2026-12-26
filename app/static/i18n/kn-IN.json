@@ -248,5 +248,15 @@
   "savings_check": "ಎರಡೂ ಮೊತ್ತ ಒಂದು ಸಲ ನೋಡಿ.",
   "savings_failed": "ಆಗಲಿಲ್ಲ. ಸ್ವಲ್ಪ ಹೊತ್ತು ಬಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "savings_day_kept": "{amount} ಒಳಗೇ ಇತ್ತು",
-  "savings_day_over": "{amount} ಜಾಸ್ತಿ"
+  "savings_day_over": "{amount} ಜಾಸ್ತಿ",
+  "buy_open": "ಇದನ್ನ ತಗೊಳ್ಳಲಾ?",
+  "buy_thing": "ಏನು ತಗೋತೀರಾ? (ಬರೆಯದಿದ್ದರೂ ಪರವಾಗಿಲ್ಲ)",
+  "buy_check": "ಲೆಕ್ಕ ನೋಡಿ",
+  "buy_example": "ಹೀಗೂ ಕೇಳಬಹುದು, ಹೇಳಿ ಅಥವಾ ಬರೆದು “₹೪,೦೦೦ಕ್ಕೆ ಹೆಡ್‌ಫೋನ್ ತಗೊಳ್ಳಲಾ?”",
+  "buy_now": "ಈಗ",
+  "buy_after": "ತಗೊಂಡರೆ",
+  "buy_takes": "ಉಳಿತಾಯದಿಂದ {amount} ಖರ್ಚಾಗುತ್ತೆ.",
+  "buy_another": "ಬೇರೆ ಬೆಲೆ ಹಾಕಿ ನೋಡಿ",
+  "buy_later": "ಈಗ ಬೇಡ",
+  "buy_bought": "ತಗೊಂಡೆ"
 }

@@ -1,8 +1,8 @@
 // Starts the page and connects its parts.
 import { getWeek, setLanguage } from './api.js';
+import { bookForms } from './bookforms.js';
 import { copyLink, insideAnotherApp, openElsewhere } from './device.js';
 import { byId, measure, placeIcons } from './dom.js';
-import { createEntrySheet } from './entry.js';
 import { CATEGORIES, indiaDay } from './format.js';
 import { language, loadWords, t, useWords } from './i18n.js';
 import { LANGUAGES } from './languages.js';
@@ -15,7 +15,6 @@ import { createMonth } from './month.js';
 import { learnNames, onNames } from './names.js';
 import { onNewDay } from './newday.js';
 import { drawLanguages, lockLanguages } from './picker.js';
-import { createSavings } from './savings.js';
 import { closeSheet, drawHelp, openHelp, openSheet, setUpSheets } from './sheets.js';
 import { currentSlip, drawActions, drawSlip, refitSlip, setSlip, setToday } from './slip.js';
 import { closeAction, copyAction, retryAction } from './slips.js';
@@ -35,29 +34,9 @@ let trouble = null; // the slip about a failed start, until a list arrives
 const today = () => serverDay ?? indiaDay(Date.now()); // the phone's clock may be wrong
 const withoutList = () => ({ today: today(), total: 0, categories: [], entries: [], customs: [], question: null, savings: null });
 
-const talk = createTalk({ refresh, openAdd, openEntry, onNoVisitor: showPicker, whereItWent: (changes) => month.whereItWent(changes) });
+const talk = createTalk({ refresh, askPrice: (order) => buy.ask(order), openAdd, openEntry, onNoVisitor: showPicker, whereItWent: (changes) => month.whereItWent(changes) });
 const month = createMonth({ openForm, openEntry, onNoVisitor: showPicker, today, serverDay: () => serverDay });
-const sheet = createEntrySheet({
-  onDone: (result) => {
-    talk.savedByHand(result);
-    refresh();
-  },
-  onFailed: (code) => {
-    if (code === 'no_visitor') {
-      closeSheet('entry-sheet');
-      showPicker();
-    } else refresh();
-  },
-});
-
-const savings = createSavings({
-  today,
-  onDone: (result) => {
-    talk.savedByHand(result);
-    refresh();
-  },
-  onFailed: (code) => (code === 'no_visitor' ? showPicker() : refresh()),
-});
+const { sheet, buy, savings } = bookForms({ today, week: () => week, refresh, saved: talk.savedByHand, showPicker });
 
 function openForm(day) {
   sheet.open(null, week ?? withoutList(), day);
@@ -77,10 +56,21 @@ function openEntry(entry) {
   sheet.open(known.entries.find((one) => one.id === entry.id) ?? entry, known);
 }
 
-function draw() {
-  drawMenu();
+function switchLanguage(code, words) {
+  useWords(code, words);
+  remember(REMEMBERED, code);
+  talk.forgetAnswer();
+}
+
+function drawBook() {
   drawWeek(week, openEntry);
   savings.draw(week.savings);
+  buy.redraw(week);
+}
+
+function draw() {
+  drawMenu();
+  drawBook();
   month.redraw();
   drawSlip();
   drawMic();
@@ -113,9 +103,15 @@ async function refresh() {
     showPicker();
     return true;
   }
+  if (latest.language !== language()) {
+    const words = await loadWords(latest.language).catch(() => null);
+    if (mine !== asked || !words) return false;
+    switchLanguage(latest.language, words);
+    take(latest);
+    return true;
+  }
   keep(latest);
-  drawWeek(week, openEntry);
-  savings.draw(week.savings);
+  drawBook();
   if (trouble && currentSlip() === trouble) setSlip(null);
   talk.syncQuestion(week.question);
   return true;
@@ -176,9 +172,7 @@ async function choose(code, where, tapped) {
       complain('err_cookies');
       return;
     }
-    useWords(code, words);
-    remember(REMEMBERED, code);
-    talk.forgetAnswer();
+    switchLanguage(code, words);
     if (where === 'settings') closeSheet('settings-sheet');
     take(latest);
     if (where === 'picker') byId('mic').focus();

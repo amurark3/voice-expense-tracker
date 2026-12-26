@@ -1,4 +1,6 @@
 // Every request to the server. Failures arrive as one error type with a code to translate.
+import { changed } from './bookchanges.js';
+
 const PATIENCE = 60 * 1000;
 
 export class ApiError extends Error {
@@ -8,7 +10,7 @@ export class ApiError extends Error {
   }
 }
 
-async function send(path, { method = 'GET', json, form } = {}) {
+export async function send(path, { method = 'GET', json, form } = {}) {
   const waiting = new AbortController();
   const timer = setTimeout(() => waiting.abort(), PATIENCE);
   const headers = json ? { 'Content-Type': 'application/json' } : undefined;
@@ -18,7 +20,10 @@ async function send(path, { method = 'GET', json, form } = {}) {
     });
     if (reply.ok && reply.headers.get('Content-Type')?.startsWith('audio/')) return await reply.blob();
     const body = await reply.json().catch(() => null);
-    if (body?.success) return body.data;
+    if (body?.success) {
+      changed(path, body.data);
+      return body.data;
+    }
     // A proxy in front of the server may answer with a page of its own.
     throw new ApiError(body?.error?.code ?? 'unavailable');
   } catch (error) {

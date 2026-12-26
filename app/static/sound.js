@@ -3,6 +3,9 @@ import { createPlayer } from './player.js';
 import { micState } from './mic.js';
 import { drawActions } from './slip.js';
 
+let inSheet = null;
+const drawSound = () => (inSheet ?? drawActions)();
+
 let sound = null; // what is ready to play
 let fetchSound = null; // how to get it, when it is not here yet
 let waiting = false;
@@ -15,7 +18,7 @@ let turn = 0; // whatever belongs to an earlier turn is dropped when it arrives
 
 const player = createPlayer((speaking) => {
   isSpeaking = speaking;
-  drawActions();
+  drawSound();
 });
 
 /** Every tap that may lead to speech goes through here, so that phones allow it. */
@@ -27,7 +30,7 @@ function announce(lines) {
   coming = null;
   timers = lines.map(([after, key]) => setTimeout(() => {
     coming = key;
-    drawActions();
+    drawSound();
   }, after));
 }
 
@@ -48,6 +51,10 @@ export function hush() {
   waiting = false;
   player.stop();
   waitOver();
+  if (inSheet) {
+    inSheet = null;
+    drawActions();
+  }
 }
 
 /** While the microphone is open nothing may be heard, or it would end up in the recording. */
@@ -58,7 +65,7 @@ async function speak() {
   if (!sound) {
     waiting = true;
     announce(waitingLines);
-    drawActions();
+    drawSound();
     let fetched = null;
     try {
       fetched = await fetchSound(() => mine === turn);
@@ -70,7 +77,7 @@ async function speak() {
     waiting = false;
     announce([]);
     sound = fetched;
-    drawActions();
+    drawSound();
   }
   if (sound && mayPlay()) await player.play(sound);
   if (mine === turn) waitOver();
@@ -83,8 +90,9 @@ export function offer(getSound) {
 }
 
 /** over() is called once: when the voice begins, fails, or gives way to something else. */
-export function say(getSound, lines = [], over = null) {
+export function say(getSound, lines = [], over = null, drawSheet = null) {
   offer(getSound);
+  inSheet = drawSheet;
   waitingLines = lines;
   onOver = over;
   return speak();
@@ -106,7 +114,7 @@ export function quiet() {
   announce([]);
   player.stop();
   waitOver();
-  drawActions();
+  drawSound();
 }
 
 /** The Play or Stop button for the slip, a sign while the voice is on its way, or nothing when there is nothing to hear. */
