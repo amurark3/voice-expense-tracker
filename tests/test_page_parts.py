@@ -1,0 +1,83 @@
+"""Single scripts of the page, run in Node beside small stand-ins for what they import."""
+import json
+import shutil
+import subprocess
+
+import pytest
+
+from tests.test_page import STATIC
+
+pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="Node is not installed")
+
+DOM = "export const el = () => ({ style: { setProperty() {} } });"
+WORDS = "export const t = (key) => key; export const fill = (key) => key;"
+FORMAT = "export const categoryName = String, dayName = String, rupees = String;"
+SOUND_AROUND = {
+    "player.js": """export const createPlayer = () => ({
+      unlock() {}, stop() {}, play: async (sound) => { globalThis.played = sound; } });""",
+    "mic.js": "export const micState = () => 'ready';",
+    "slip.js": "export const drawActions = () => { globalThis.drawn?.(); };",
+}
+
+
+def run(folder, name, around, script):
+    """What the script reports, with the real file of that name imported as `part`."""
+    shutil.copy(STATIC / name, folder / name)
+    (folder / "package.json").write_text('{"type": "module"}')
+    for other, text in around.items():
+        (folder / other).write_text(text)
+    main = folder / "main.js"
+    main.write_text(f"import * as part from './{name}';\nconst report = (value) => console.log(JSON.stringify(value));\n{script}")
+    done = subprocess.run(["node", str(main)], capture_output=True, text=True, timeout=20)
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout)
+
+
+def test_play_after_a_failed_voice_says_that_it_is_coming(tmp_path):
+    assert run(tmp_path, "sound.js", SOUND_AROUND, """
+      globalThis.document = { hidden: false };
+      const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+      let works = false;
+      const getSound = async () => { if (!works) throw { code: 'unavailable' }; await pause(60); return 'voice'; };
+      await part.say(getSound, [[10, 'waiting']]);
+      const failed = [part.soundComing(), part.soundAction().length];
+      works = true;
+      part.soundAction()[0].onClick();
+      await pause(35);
+      const meanwhile = part.soundComing();
+      await pause(60);
+      report([failed, meanwhile, part.soundComing(), globalThis.played]);
+    """) == [[None, 1], "waiting", None, "voice"]
+
+
+def test_waiting_words_never_pass_to_another_sound(tmp_path):
+    assert run(tmp_path, "sound.js", SOUND_AROUND, """
+      globalThis.document = { hidden: false };
+      const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+      await part.say(async () => 'story', [[5, 'waiting']]);
+      part.offer(async () => { await pause(60); return 'question'; });
+      part.soundAction()[0].onClick();
+      await pause(30);
+      report(part.soundComing());
+    """) is None
+
+
+@pytest.mark.parametrize("buttons,chosen", [(1, ["2026-12-15"]), (0, [])])
+def test_a_mouse_without_a_pressed_button_chooses_no_days(tmp_path, buttons, chosen):
+    """buttons is what the mouse holds when it comes back after a press that began on the chart."""
+    around = {"dom.js": DOM, "i18n.js": WORDS, "format.js": FORMAT, "sums.js": "export const marks = () => [];"}
+    assert run(tmp_path, "chart.js", around, f"""
+      const on = {{}};
+      const place = {{
+        addEventListener: (name, job) => {{ on[name] = job; }}, style: {{ setProperty() {{}} }}, setAttribute() {{}},
+        replaceChildren() {{}}, getBoundingClientRect: () => ({{ left: 0, width: 310 }}),
+        hasPointerCapture: () => false, setPointerCapture() {{}},
+      }};
+      const chosen = [];
+      const draw = part.createDayChart(place, (day) => chosen.push(day));
+      draw(Array.from({{ length: 31 }}, (_, n) => ({{
+        date: `2026-12-${{String(n + 1).padStart(2, '0')}}`, number: n + 1, amount: 0, part: 0, future: false }})), null, '');
+      on.pointerdown({{ clientX: 45 }});
+      on.pointermove({{ clientX: 145, pointerId: 1, buttons: {buttons} }});
+      report(chosen);
+    """) == chosen

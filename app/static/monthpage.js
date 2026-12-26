@@ -8,6 +8,7 @@ import { day as daySection, LONG_AMOUNT, row } from './week.js';
 
 const TOP = 6;
 const inPage = (name) => byId(`month-${name}`);
+const amountOn = (found, day) => found.days.find((one) => one.date === day)?.amount ?? 0;
 
 export function monthName(month) {
   const [year, number] = month.split('-').map(Number);
@@ -16,6 +17,7 @@ export function monthName(month) {
 
 /** actions: choose({ day, category }), showAll(open), add(day), openEntry(entry), retry() */
 export function createMonthPage(actions) {
+  const news = byId('month').appendChild(el('p', { class: 'unseen', role: 'status' })); // stays, or it would not be read out
   const drawDays = createDayChart(inPage('days'), (day) => actions.choose({ day }));
 
   function drawCover(found, { day }) {
@@ -25,6 +27,17 @@ export function createMonthPage(actions) {
     const than = comparison(found);
     inPage('than').textContent = than ? fill(than.key, { amount: rupees(than.amount) }) : '';
     drawDays(columns(found), day, found.today);
+  }
+
+  /** For screen readers: the chosen day or the whole month, with its amount. A new month's name is read out by itself. */
+  function tell(found, { day }, isNewMonth) {
+    const amount = rupees(day ? amountOn(found, day) : found.total);
+    const words = day ? [dayName(day, found.today), amount]
+      : [isNewMonth ? null : monthName(found.month), amount, inPage('than').textContent];
+    // The column that has the focus says its day and amount already.
+    const isRead = day && document.activeElement?.dataset.key === day;
+    const text = isRead ? '' : words.filter(Boolean).join(', ');
+    if (news.textContent !== text) news.textContent = text;
   }
 
   function cutNote(entries, amount) {
@@ -40,12 +53,12 @@ export function createMonthPage(actions) {
   function drawDay(found, { day }) {
     if (!day) return [];
     const entries = found.entries.filter((entry) => entry.date === day);
-    const amount = found.days.find((one) => one.date === day)?.amount ?? 0;
+    const amount = amountOn(found, day);
     const [before, after] = [shiftDay(day, -1), shiftDay(day, 1)];
     return [
       el('div', { class: 'day-turn' },
         stepTo(before, 'left', 'previous_day', before.startsWith(found.month)),
-        el('h2', { 'aria-live': 'polite' }, el('span', {}, dayName(day, found.today)), ' ', el('span', { class: 'amount' }, rupees(amount))),
+        el('h2', {}, el('span', {}, dayName(day, found.today)), ' ', el('span', { class: 'amount' }, rupees(amount))),
         stepTo(after, 'right', 'next_day', after.startsWith(found.month) && after <= found.today)),
       el('div', { class: 'month-actions' },
         button({ label: t('add_on_day'), picture: 'plus', className: 'button primary', key: 'add', onClick: () => actions.add(day) }),
@@ -108,6 +121,7 @@ export function createMonthPage(actions) {
 
   /** found: the month from the server. chosen: { day, category, all } */
   function draw(found, chosen) {
+    const isNewMonth = inPage('name').textContent !== monthName(found.month);
     keepFocus(() => {
       inPage('name').textContent = monthName(found.month);
       inPage('before').disabled = found.month <= found.first;
@@ -120,11 +134,13 @@ export function createMonthPage(actions) {
       }
       widen();
     });
+    tell(found, chosen, isNewMonth);
   }
 
-  /** Before the first month has arrived. */
+  /** Before the first month has arrived. month: null when it is not known yet. */
   function drawWaiting(month) {
-    inPage('name').textContent = monthName(month);
+    inPage('name').textContent = month ? monthName(month) : '';
+    news.textContent = '';
     for (const name of ['total', 'than', 'days', 'day', 'split', 'list']) inPage(name).replaceChildren();
     inPage('days').removeAttribute('aria-label');
     inPage('before').disabled = true;

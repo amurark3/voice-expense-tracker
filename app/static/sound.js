@@ -7,6 +7,7 @@ let sound = null; // what is ready to play
 let fetchSound = null; // how to get it, when it is not here yet
 let waiting = false;
 let isSpeaking = false;
+let waitingLines = []; // what to say while this sound is made, also when Play is tapped again
 let coming = null; // the words to show meanwhile, as a translation key
 let timers = [];
 let turn = 0; // whatever belongs to an earlier turn is dropped when it arrives
@@ -36,6 +37,7 @@ export function hush() {
   turn += 1;
   sound = null;
   fetchSound = null;
+  waitingLines = [];
   waiting = false;
   player.stop();
 }
@@ -43,11 +45,11 @@ export function hush() {
 /** While the microphone is open nothing may be heard, or it would end up in the recording. */
 const mayPlay = () => !document.hidden && !['listening', 'working'].includes(micState());
 
-async function speak(lines = []) {
+async function speak() {
   const mine = turn;
   if (!sound) {
     waiting = true;
-    announce(lines);
+    announce(waitingLines);
     drawActions();
     let fetched = null;
     try {
@@ -71,9 +73,10 @@ export function offer(getSound) {
   fetchSound = getSound;
 }
 
-export function say(getSound, lines) {
+export function say(getSound, lines = []) {
   offer(getSound);
-  return speak(lines);
+  waitingLines = lines;
+  return speak();
 }
 
 function toggle() {

@@ -3,7 +3,7 @@ import { getWeek, setLanguage } from './api.js';
 import { copyLink, insideAnotherApp, openElsewhere } from './device.js';
 import { byId, placeIcons } from './dom.js';
 import { createEntrySheet } from './entry.js';
-import { indiaDay } from './format.js';
+import { CATEGORIES, indiaDay } from './format.js';
 import { language, loadWords, t, useWords } from './i18n.js';
 import { LANGUAGES } from './languages.js';
 import { recall, remember } from './memory.js';
@@ -18,16 +18,17 @@ import { drawWaiting, drawWeek, focusEntry } from './week.js';
 
 const REMEMBERED = 'language'; // only so that a visit without internet can explain itself
 let week = null;
+let serverDay = null;
 let asked = 0;
 let choosing = false;
 let warned = false;
 let trouble = null; // the slip about a failed start, until a list arrives
 
-const today = () => indiaDay(Date.now());
+const today = () => serverDay ?? indiaDay(Date.now()); // the phone's clock may be wrong
 const withoutList = () => ({ today: today(), total: 0, categories: [], entries: [], customs: [], question: null });
 
 const talk = createTalk({ refresh, openAdd, openEntry, onNoVisitor: showPicker, whereItWent: (changes) => month.whereItWent(changes) });
-const month = createMonth({ openForm, openEntry, onNoVisitor: showPicker, today });
+const month = createMonth({ openForm, openEntry, onNoVisitor: showPicker, today, serverDay: () => serverDay });
 const sheet = createEntrySheet({
   onDone: (result) => {
     talk.savedByHand(result);
@@ -51,8 +52,10 @@ function openAdd() {
 }
 
 function openEntry(entry) {
+  // The month can be there before the list. The form still needs the entry's own category to choose from.
+  const known = week ?? { ...withoutList(), customs: CATEGORIES.includes(entry.category) ? [] : [entry.category] };
   // The slip may hold an older version than the list.
-  sheet.open(week.entries.find((one) => one.id === entry.id) ?? entry, week);
+  sheet.open(known.entries.find((one) => one.id === entry.id) ?? entry, known);
   byId('entry-sheet').addEventListener('close', () => (month.isOpen() ? month : { focusEntry }).focusEntry(entry.id), { once: true });
 }
 
@@ -61,6 +64,12 @@ function draw() {
   month.redraw();
   drawSlip();
   drawMic();
+}
+
+function keep(latest) {
+  week = latest;
+  serverDay = week.today;
+  setToday(serverDay);
 }
 
 /** Reloads the list. Only the newest reply counts, and the old list stays when there is none. */
@@ -79,8 +88,7 @@ async function refresh() {
     showPicker();
     return true;
   }
-  week = latest;
-  setToday(week.today);
+  keep(latest);
   drawWeek(week, openEntry);
   if (trouble && currentSlip() === trouble) setSlip(null);
   talk.syncQuestion(week.question);
@@ -147,8 +155,7 @@ async function choose(code, where) {
 /** Shows a list that was just loaded. */
 function take(latest) {
   asked += 1;
-  week = latest;
-  setToday(week.today);
+  keep(latest);
   draw();
   showBook();
   talk.syncQuestion(week.question);

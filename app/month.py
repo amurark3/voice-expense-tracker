@@ -6,6 +6,7 @@ from app.rules import InvalidAction
 from app.views import entry_view
 
 LISTED = 500
+STARTED_BY = 3  # the day of a month by which someone's first expense must be there, or that month is only a part
 NEVER = (date.max, date.min)  # a range without days
 
 
@@ -39,9 +40,17 @@ def _days_before(first: date, today: date) -> tuple[date, date]:
     return end.replace(day=1), end
 
 
+def _before(found, compared: tuple[date, date]) -> float | None:
+    """What was spent in the days compared with. None without any, or when the person began part-way through that month."""
+    if found.before is None or found.earliest > compared[0].replace(day=STARTED_BY):
+        return None
+    return found.before / 100
+
+
 def month_view(store, list_id: int, asked: str | None, today: date) -> dict:
     first = _first_day(asked, today)
-    found = store.month(list_id, (first, min(_month_end(first), today)), _days_before(first, today), LISTED + 1)
+    compared = _days_before(first, today)
+    found = store.month(list_id, (first, min(_month_end(first), today)), compared, LISTED + 1)
     last_month = today.replace(day=1) - timedelta(1)
     return {"month": _name(first), "today": today.isoformat(), "total": sum(found.days.values()) / 100,
             "days": [{"date": day, "amount": found.days[day] / 100} for day in sorted(found.days)],
@@ -49,6 +58,6 @@ def month_view(store, list_id: int, asked: str | None, today: date) -> dict:
             "categories": [{"category": c, "amount": found.categories[c] / 100}
                            for c in sorted(found.categories, key=lambda c: (-found.categories[c], c))],
             "entries": [entry_view(e) for e in found.entries[:LISTED]], "more": len(found.entries) > LISTED,
-            "previous": None if found.before is None else found.before / 100,
+            "previous": _before(found, compared),
             # The month before this one is always open, so that a new visitor can fill it in.
             "first": _name(min(found.earliest or last_month, last_month)), "last": _name(today)}

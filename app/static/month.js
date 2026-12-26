@@ -1,5 +1,5 @@
 // The month view: what is open, what is chosen in it, and how the phone's Back button closes it.
-import { getMonth } from './api.js';
+import { getMonth, getWeek } from './api.js';
 import { byId } from './dom.js';
 import { dayName } from './format.js';
 import { fill } from './i18n.js';
@@ -10,8 +10,9 @@ const NOTHING = { day: null, category: null, all: false };
 const monthOf = (day) => day.slice(0, 7);
 const isMonth = (value) => /^\d{4}-\d{2}$/.test(value ?? '');
 
-/** openForm(day) adds an expense; openEntry(entry) edits one; today() is the day in India. */
-export function createMonth({ openForm, openEntry, onNoVisitor, today }) {
+/** openForm(day) adds an expense; openEntry(entry) edits one; today() is the day in India;
+ * serverDay() is the same, but null until the server has said it. */
+export function createMonth({ openForm, openEntry, onNoVisitor, today, serverDay }) {
   let open = false;
   let found = null; // what is drawn
   let wanted = null; // { month, day } asked for last, until it is there
@@ -36,7 +37,12 @@ export function createMonth({ openForm, openEntry, onNoVisitor, today }) {
     byId('month-list').scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
   }
 
-  /** Only the newest reply counts. The month on the page stays until the next one is there. */
+  const thisMonth = () => serverDay() && monthOf(serverDay());
+
+  /**
+   * Only the newest reply counts. The month on the page stays until the next one is there.
+   * month: null for the current one, while only the server knows which that is.
+   */
   async function load(month, day = null) {
     asked += 1;
     const mine = asked;
@@ -46,7 +52,7 @@ export function createMonth({ openForm, openEntry, onNoVisitor, today }) {
     let latest = null;
     let code = null;
     try {
-      latest = await getMonth(month);
+      latest = await getMonth(month ?? monthOf((await getWeek()).today));
     } catch (error) {
       code = error.code;
     }
@@ -93,7 +99,7 @@ export function createMonth({ openForm, openEntry, onNoVisitor, today }) {
     load(month, day);
   }
 
-  function openMonth(month = monthOf(today()), day = null) {
+  function openMonth(month = thisMonth(), day = null) {
     if (!open) window.history.pushState({ month }, '');
     show(month, day);
   }

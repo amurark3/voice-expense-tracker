@@ -5,7 +5,7 @@ from datetime import date, datetime
 import pytest
 
 import app.guard
-from app.month import LISTED
+from app.month import LISTED, STARTED_BY
 from app.rules import INDIA, Action
 from tests.calls import code, join
 
@@ -60,7 +60,37 @@ def test_equal_categories_go_by_name(client):
 def test_this_month_is_compared_up_to_the_same_day(client):
     spend(client, ("2026-11-25", 10), ("2026-11-26", 1000), ("2026-10-31", 1), ("2026-12-02", 3))
     assert month(client)["previous"] == 10
-    assert month(client, "2026-11")["previous"] == 1
+
+
+def test_a_finished_month_is_compared_with_the_whole_month_before(client):
+    spend(client, ("2026-10-01", 1), ("2026-10-31", 2), ("2026-11-30", 5))
+    assert month(client, "2026-11")["previous"] == 3
+
+
+def test_someone_who_started_part_way_through_last_month_gets_no_comparison(client):
+    spend(client, *[(f"2026-11-{day}", 200) for day in range(20, 31)],
+          *[(f"2026-12-{day:02}", 200) for day in range(1, 26)])
+    assert month(client)["previous"] is None
+    # November, compared with an October before the first expense.
+    assert month(client, "2026-11")["previous"] is None
+
+
+def test_one_forgotten_expense_of_last_month_brings_no_comparison(client):
+    spend(client, ("2026-12-01", 25000))
+    assert month(client)["previous"] is None
+    spend(client, ("2026-11-10", 200))
+    assert month(client)["previous"] is None
+
+
+@pytest.mark.parametrize("day,compared", [(1, 200), (STARTED_BY, 200), (STARTED_BY + 1, None)])
+def test_the_first_days_of_last_month_are_early_enough(client, day, compared):
+    spend(client, (f"2026-11-{day:02}", 150), ("2026-11-20", 50), ("2026-12-02", 3))
+    assert month(client)["previous"] == compared
+
+
+def test_an_older_first_expense_keeps_the_comparison(client):
+    spend(client, ("2026-09-15", 1), ("2026-11-12", 70), ("2026-12-02", 3))
+    assert month(client)["previous"] == 70
 
 
 def test_nothing_before_is_not_zero(client):
@@ -71,7 +101,7 @@ def test_nothing_before_is_not_zero(client):
 @pytest.mark.parametrize("now,compared", [("2027-03-31", 6), ("2027-03-28", 6), ("2027-03-27", 2)])
 def test_a_shorter_month_before(client, monkeypatch, now, compared):
     monkeypatch.setattr(app.guard, "arrival", lambda: datetime.fromisoformat(now).replace(tzinfo=INDIA))
-    spend(client, ("2026-12-01", 1), ("2026-12-02", 1))
+    spend(client, ("2026-12-01", 1), ("2026-12-02", 1), ("2026-12-03", 1))
     with client.app.state.store._db() as db:
         db.execute("UPDATE entries SET day='2027-02-27', amount_paise=200 WHERE item='thing 1'")
         db.execute("UPDATE entries SET day='2027-02-28', amount_paise=400 WHERE item='thing 2'")
@@ -80,7 +110,7 @@ def test_a_shorter_month_before(client, monkeypatch, now, compared):
 
 def test_january_follows_december(client, monkeypatch):
     monkeypatch.setattr(app.guard, "arrival", lambda: datetime(2027, 1, 5, tzinfo=INDIA))
-    spend(client, ("2026-12-05", 8), ("2026-12-06", 9))
+    spend(client, ("2026-12-03", 8), ("2026-12-06", 9))
     found = month(client)
     assert (found["month"], found["previous"], found["total"], found["entries"]) == ("2027-01", 8, 0, [])
 

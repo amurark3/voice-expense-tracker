@@ -52,6 +52,7 @@ export function createDayChart(place, onChoose) {
   });
   place.addEventListener('pointerdown', (event) => { start = event.clientX; });
   place.addEventListener('pointermove', (event) => {
+    if (!event.buttons) start = null; // a mouse that was released outside the chart
     if (start === null || (!place.hasPointerCapture(event.pointerId) && Math.abs(event.clientX - start) < SCRUB)) return;
     place.setPointerCapture(event.pointerId);
     choose(dayAt(event.clientX));

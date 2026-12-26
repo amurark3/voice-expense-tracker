@@ -175,7 +175,7 @@ button { cursor: pointer; touch-action: manipulation; }
 .empty p { color: var(--ink-soft); }
 
 /* The lettering of the logo, without its red square: the cloth is red already. */
-.lettering { display: block; width: auto; height: 46px; margin-top: var(--s2); }
+.lettering { display: block; width: auto; height: 64px; margin-top: var(--s2); }
 
 /* First visit: a spoken line turns into a page of the book, so no language is needed to understand it. */
 .picker-cover { isolation: isolate; padding-bottom: 0; }
