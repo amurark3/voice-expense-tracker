@@ -239,7 +239,7 @@ def test_letters_outside_the_basic_plane_count_twice():
 def test_pictures_in_a_name_are_not_read_out():
     assert untagged("chai ☕️😀 40") == "chai 40"
     told = every_story([entry("👨\u200d👩\u200d👧", 100, ago=n) for n in range(4)], "en-IN")
-    assert any("Chai and snacks" in one for one in told) and not any("👨" in one for one in told)
+    assert any("Tea and snacks" in one for one in told) and not any("👨" in one for one in told)
 
 
 @pytest.mark.parametrize("category", ["<>", "[]"])
@@ -247,7 +247,7 @@ def test_a_name_made_only_of_brackets_is_left_out(category):
     for told in every_story([entry("x", 5000, category)], "en-IN"):
         assert numbers(told) == ["5000"] and ": ." not in told
     told = every_story([entry("<>", 100, ago=n) for n in range(4)], "en-IN")
-    assert any("Chai and snacks" in one for one in told)
+    assert any("Tea and snacks" in one for one in told)
 
 
 def test_braces_in_a_name_are_only_text():
@@ -276,7 +276,7 @@ def test_the_longest_story_fits_and_still_ends_properly(code):
 
 def test_a_very_long_name_is_not_teased_about():
     told = every_story([entry("क" * 31, 100, ago=n) for n in range(4)], "en-IN")
-    assert not any("क" in one for one in told) and any("Chai and snacks" in one for one in told)
+    assert not any("क" in one for one in told) and any("Tea and snacks" in one for one in told)
     assert any("क" in one for one in every_story([entry("क" * 30, 100, ago=n) for n in range(4)], "en-IN"))
 
 
@@ -293,3 +293,10 @@ def test_every_known_category_can_be_told():
     for category, code in product(EVERYDAY, LANGUAGES):
         told = every_story([entry("x", 5000, category)], code)
         assert any(strings(code)[f"cat_{category}"] in one for one in told)
+
+
+def test_the_english_says_everything_in_english():
+    """Only the app's own name stays as it is."""
+    hindi = r"\b(?:munim|namaste|shabash|wah|chai|bahi|khata|hisaab)\b"
+    texts = [*lines("en-IN").values(), *(text for key, text in strings("en-IN").items() if key != "app_title")]
+    assert not [text for text in texts if re.search(hindi, str(text), re.I)]

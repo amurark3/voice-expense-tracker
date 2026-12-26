@@ -1,18 +1,18 @@
 {
-  "figure": "Munim ji",
+  "figure": "Your bookkeeper",
   "waiting": [
-    "Munim ji is opening the red book",
+    "Your bookkeeper is opening the ledger",
     "He is putting on his glasses",
     "He is running a finger down the page"
   ],
   "greeting": [
-    "<happy>Come, sit down!</happy> Your munim ji has opened the red book.",
+    "<happy>Come, sit down!</happy> Your bookkeeper has opened the ledger.",
     "<happy>Ah, there you are! [LAUGH]</happy> I was adding up your page.",
-    "<happy>Namaste!</happy> My glasses... ah, here is your page."
+    "<happy>Hello!</happy> My glasses... ah, here is your page."
   ],
   "greeting_gentle": [
-    "Come, sit. We will look at the book together.",
-    "Namaste. Sit comfortably, let me hold the book."
+    "Come, sit. We will look at the ledger together.",
+    "Good to see you. Sit comfortably, let me hold the ledger."
   ],
   "total": [
     "This week you spent {total} rupees.",
@@ -20,19 +20,19 @@
   ],
   "compare_less": [
     "<happy>{amount} rupees less than this time last week! [LAUGH] Even my pen got a holiday.</happy>",
-    "<happy>Shabash! {amount} rupees less than this time last week.</happy>",
-    "<happy>Wah, wah! [LAUGH] {amount} rupees less than this time last week.</happy>"
+    "<happy>Well done! {amount} rupees less than this time last week.</happy>",
+    "<happy>Bravo, bravo! [LAUGH] {amount} rupees less than this time last week.</happy>"
   ],
   "compare_less_repeat": [
-    "<happy>Shabash! {amount} rupees less than this time last week.</happy> And still, {item}, {count} times!",
+    "<happy>Well done! {amount} rupees less than this time last week.</happy> And still, {item}, {count} times!",
     "<happy>{amount} rupees less than this time last week! [LAUGH]</happy> But this one took no holiday: {item}, {count} times."
   ],
   "compare_less_top": [
-    "<happy>Shabash! {amount} rupees less than this time last week.</happy> The most went here: {category}.",
+    "<happy>Well done! {amount} rupees less than this time last week.</happy> The most went here: {category}.",
     "<happy>{amount} rupees less than this time last week! [LAUGH]</happy> At the top of the page: {category}."
   ],
   "compare_more": [
-    "[SIGH] {amount} rupees more than this time last week. Never mind, this book has a big heart.",
+    "[SIGH] {amount} rupees more than this time last week. Never mind, this ledger has a big heart.",
     "{amount} rupees more than this time last week. From here we go gently, you and I."
   ],
   "compare_more_repeat": [
@@ -48,14 +48,14 @@
     "By this day last week the total was about the same. A steady hand, I like that."
   ],
   "compare_first": [
-    "<happy>A new book, a new page!</happy> An auspicious start!",
+    "<happy>A new ledger, a new page!</happy> An auspicious start!",
     "<happy>The first ink on a clean page!</happy> Next week, we compare.",
     "By this day last week the page was blank. From now on, you speak and I write."
   ],
   "compare_tiny": [
     "<happy>What a light little page!</happy> The ink is not even dry.",
-    "<happy>My pen has only just woken up.</happy> A small account keeps munim ji young!",
-    "<happy>I finished your account before my chai went cold! [LAUGH]</happy>"
+    "<happy>My pen has only just woken up.</happy> A small account keeps me young!",
+    "<happy>I finished your account before my tea went cold! [LAUGH]</happy>"
   ],
   "compare_less_gentle": [
     "{amount} rupees less than this time last week.",
@@ -75,7 +75,7 @@
   ],
   "compare_tiny_gentle": [
     "I have written it all down with care.",
-    "It is all in the book."
+    "It is all in the ledger."
   ],
   "notice_repeat": [
     "<sad>[SIGH] And then... {item}, {count} times.</sad> One less saves about {amount} rupees.",
@@ -84,7 +84,7 @@
   ],
   "notice_top": [
     "The most went here: {category}, {amount} rupees.",
-    "The biggest sum in the book: {category}, {amount} rupees."
+    "The biggest sum in the ledger: {category}, {amount} rupees."
   ],
   "notice_all": [
     "All of it went to one place: {category}.",
@@ -92,8 +92,8 @@
   ],
   "closing": [
     "<whisper>Don't worry, this stays between us.</whisper>",
-    "<happy>Now, a chai for munim ji! [LAUGH]</happy> Write that down too.",
-    "<happy>Come again soon!</happy> I will keep the book open.",
+    "<happy>Now, some tea for me! [LAUGH]</happy> Write that down too.",
+    "<happy>Come again soon!</happy> I will keep the ledger open.",
     "Save a little. Drop by drop, the pot fills."
   ],
   "closing_gentle": [
