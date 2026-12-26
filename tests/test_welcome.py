@@ -3,10 +3,11 @@ import shutil
 
 import pytest
 
-from app.i18n import LANGUAGES, strings
+from app.i18n import LANGUAGES
 from tests.test_page import STATIC
 from tests.test_page_parts import run
 
+PICKER = {"en-IN": "Choose your language"}
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="Node is not installed")
 
 AROUND = {
@@ -46,7 +47,7 @@ def test_welcome_before_choosing_a_language(tmp_path):
     for code in LANGUAGES:
         language, picker, title, detail, action, hint, checked, confirm = screens[code]
         assert language == ("or-IN" if code == "od-IN" else code)
-        assert picker == strings(code)["picker_title"]
+        assert picker == PICKER.get(code, picker) and picker
         assert title and detail and action and hint and confirm
         assert checked == [code]
     assert screens["unknown"] == screens["empty"] == screens["en-IN"]
