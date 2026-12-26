@@ -7,6 +7,7 @@ from functools import partial
 
 from app.checks import UNSAID_PRICE, doubts, not_found_doubt, refusal, unsaid
 from app.goal_request import GoalRequest, amounts_of, beside, goal_doubt, only_said, read_goal, without_wishes
+from app.goal_signs import names_a_goal
 from app.goal_words import NOT_CLEAR, ONLY_PLANNED
 from app.instructions import (  # noqa: F401
     ABOUT_EXPENSE, ASKS, CLEARLY_CORRECTION, CLEARLY_ELSE, CORRECTION, LANGUAGE_NAMES, MAYBE_CORRECTION, NAMES_ONLY,
@@ -449,6 +450,8 @@ def _misheard(model: _Model, first: Understood, second: Understood, heard: float
 
 def _unsafe(model: _Model, first: Understood, second: Understood, speech: Speech, unplanned: str) -> str:
     """Why the second look must not be saved, or nothing."""
+    if second.goal and second.goal.kind == "remove" and not names_a_goal(speech.text):
+        return NOT_CLEAR
     if _unconfirmed(second.actions, speech):
         return NOT_CLEAR
     if unplanned and any(action.type == "add" for action in second.actions):
@@ -459,7 +462,9 @@ def _unsafe(model: _Model, first: Understood, second: Understood, speech: Speech
             return NOT_CLEAR
     speech = beside(speech, second.goal)
     # A goal that turned out to be money put away is a new expense, so there is nothing to compare it with.
-    return refusal(second.actions if unplanned else first.actions, second.actions, speech)
+    if unplanned and not any(a.type != "add" for a in first.actions + second.actions):
+        return refusal(second.actions, second.actions, speech)
+    return refusal(first.actions, second.actions, speech)
 
 
 def _saved_or_asked(model: _Model, messages: list[dict], parse, first: Understood, speech: Speech) -> Understood:
@@ -481,7 +486,7 @@ def _saved_or_asked(model: _Model, messages: list[dict], parse, first: Understoo
     if unsure:
         # What the look at the goal brought up is checked like any other reply.
         return _ask_which(model, messages, unsure, speech)
-    unsafe = "" if second.question or second.goal and not second.actions else _unsafe(model, first, second, speech, unplanned)
+    unsafe = "" if second.question or second.goal and second.goal.kind != "remove" and not second.actions else _unsafe(model, first, second, speech, unplanned)
     if second.actions and unsafe in ("", UNSAID_PRICE) and (heard is not None or unplanned):
         misheard = (unsaid(second.actions, beside(speech, second.goal)) if unsafe
                     else _misheard(model, first, second, heard, speech))

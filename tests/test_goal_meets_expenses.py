@@ -304,3 +304,31 @@ def test_another_gullak_question_does_not_resolve_the_first(store, mine, say):
     first = say(fake, "remove my piggy bank")
     assert say(fake, "which one?", "again").question == first.question
     assert store.goal(mine) and store.entries(mine, DAY)
+
+
+@pytest.mark.parametrize("reply", [
+    delete("tea", 9), cost("tea", 45, 9), done(dict(type="change", entry_id=9, item="coffee", said_item="tea")),
+    wish("remove"), wish("afford", dict(type="delete", entry_id=9, said_item="tea"), price=45)])
+def test_retry_cannot_invent_an_edit(reply):
+    review = [] if reply == wish("remove") else [checks(correction=0)]
+    fake = FakeSarvam(replies=[add("tea", 45), checks(), reply, *review, ask(WHICH)])
+    result = interpret(fake, "Can I buy tea for 45", "en-IN", [TEA], [], {}, [], TODAY)
+    assert result.question and not result.actions and not result.goal
+
+
+@pytest.mark.parametrize("text", [
+    "May I buy boots for 1500?", "May we get tickets for 1500", "Could we spend 1500 on books",
+    "१५०० के जूते लूँ क्या", "मैं १५०० की घड़ी लूं", "১৫০০ দিয়ে ঘড়ি কিনতে পারি", "१५०० चा कोट घेऊ का",
+    "1500 ரூபாய்க்கு கடிகாரம் வாங்கலாமா", "1500 രൂപയ്ക്ക് ബാഗ് വാങ്ങാമോ"])
+def test_possible_purchase_during_an_outage(text):
+    reply = add("boots", 1500)
+    fake = FakeSarvam(replies=[reply, DOWN, reply, ask("Did you buy it?")])
+    result = interpret(fake, text, "en-IN", [], [], {}, [], TODAY)
+    assert not result.actions and result.question
+
+
+@pytest.mark.parametrize("text", ["I bought boots for 1500", "I paid 1500 for boots", "बूट १५०० में खरीदे"])
+def test_payment_needs_no_check(text):
+    fake = FakeSarvam(replies=[add("boots", 1500), DOWN])
+    assert interpret(fake, text, "en-IN", [], [], {}, [], TODAY).actions
+    assert len(fake.asked) == 1 and not fake.decided
