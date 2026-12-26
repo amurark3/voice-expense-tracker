@@ -2,10 +2,12 @@
 from datetime import date
 
 from app.errors import ApiError
-from app.goal_talk import State, how_it_goes, note, running
+from app.goal_request import GoalRequest
+from app.goal_talk import State, advice, how_it_goes, note, respond, running, usual_since
 from app.goals import GoalChange
-from app.gullak import Goal, Standing, day_by_day, is_possible, month_end, new_goal, standing, with_saving
-from app.rules import InvalidAction, paise_of
+from app.gullak import Goal, Standing, buying, day_by_day, is_possible, month_end, new_goal, standing, with_saving
+from app.rules import CATEGORIES, InvalidAction, own_category, paise_of
+from app.wording import plain
 
 
 def _rupees(paise: int | None) -> float | None:
@@ -20,6 +22,7 @@ def _view(now: Standing, days) -> dict:
     goal = now.goal
     return {**_numbers(goal), "first": goal.first.isoformat(), "last": goal.last.isoformat(), "over": now.is_over,
             "holds": _rupees(now.holds), "safe": _rupees(now.safe), "spent": _rupees(now.spent),
+            "until_end": _rupees(max(0, now.room)),
             "today": None if now.is_over else {"share": _rupees(now.share), "spent": _rupees(now.spent_today),
                                                "left": _rupees(now.left_today)},
             "tomorrow": _rupees(now.tomorrow),
@@ -33,7 +36,8 @@ def goal_view(state: State, language: str, today: date) -> dict:
     note says what is left for today, and invite whether to offer the first gullak, with the text goal_invite."""
     now = standing(*state, today) if state else None
     return {"goal": now and _view(now, state[1]), "text": how_it_goes(state, language, today),
-            "note": note(state, today), "invite": state is None, "until": month_end(today).isoformat(), "again": _numbers(now.goal) if now and now.is_over else None}
+            "note": note(state, today), "invite": state is None, "until": month_end(today).isoformat(),
+            "again": _numbers(now.goal) if now and now.is_over else None}
 
 
 def planned_change(state: State, saving: float, money: float | None, today: date) -> GoalChange | None:
@@ -50,3 +54,34 @@ def planned_change(state: State, saving: float, money: float | None, today: date
     if not is_possible(plan, days, today):
         raise ApiError("goal_too_big")
     return GoalChange(today, wanted, has)
+
+
+def _category(store, list_id: int, thing: str | None, category: str | None, entries) -> str | None:
+    """As the page says, or as the same thing was filed before. Without either he gives only the numbers."""
+    if category:
+        return category if category in CATEGORIES else own_category(category, store.customs(list_id))
+    same = next((e for e in entries if thing and plain(e.item) == plain(thing)), None)
+    return store.learned(list_id).get(thing.casefold(), same and same.category) if thing else None
+
+
+def _left(now: Standing) -> dict:
+    return {"today": _rupees(max(0, now.left_today)), "tomorrow": _rupees(now.tomorrow),
+            "until_end": _rupees(max(0, now.room)), "goal": _rupees(now.safe)}
+
+
+def purchase_check(store, list_id: int, language: str, today: date, amount: float, thing: str | None,
+                   category: str | None) -> dict:
+    """What a purchase would do to the goal. It only reads, so nothing is bought by asking."""
+    price, state = paise_of(amount), store.goal(list_id)
+    entries = store.entries_between(list_id, usual_since(today), today)
+    request = GoalRequest("afford", price=price, item=thing, category=_category(store, list_id, thing, category, entries))
+    now, text = running(state, today), respond(request, state, entries, language, today).answer
+    if now is None:
+        return {"price": _rupees(price), "kind": "no_goal", "advice": None, "text": text, "now": None, "after": None,
+                "takes": 0, "too_much_by": 0}
+    goal, days = state
+    after = standing(goal, {**days, today: days.get(today, 0) + price}, today)
+    result = buying(now, price)
+    return {"price": _rupees(price), "kind": result.kind, "advice": advice(request, now), "text": text,
+            "now": _left(now), "after": _left(after), "takes": _rupees(now.safe - after.safe),
+            "too_much_by": _rupees(result.amount if result.kind == "beyond" else 0)}

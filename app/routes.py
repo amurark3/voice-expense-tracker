@@ -9,7 +9,7 @@ from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 from app.caller import Anyone, Caller, Visitor, keep_token
 from app.equivalents import MAX_ASKED, learn_names
 from app.errors import ApiError
-from app.goal_page import goal_view, planned_change
+from app.goal_page import goal_view, planned_change, purchase_check
 from app.goal_talk import note
 from app.goals import GoalChange
 from app.i18n import LANGUAGES
@@ -66,6 +66,12 @@ class NewGoal(BaseModel):
     request_id: RequestId
     saving: Amount
     money: Amount | None = None  # may be left out to change only the amount to save
+
+
+class Purchase(BaseModel):
+    amount: Amount
+    thing: Text | None = None
+    category: Text | None = None
 
 
 class Edit(BaseModel):
@@ -227,6 +233,20 @@ def delete(entry_id: Id, caller: Visitor, request_id: Annotated[RequestId, Query
 @router.get("/goal")
 def goal(caller: Visitor):
     return ok(goal_view(caller.store.goal(caller.list_id), caller.language, caller.today))
+
+
+def check_purchase(caller: Visitor, body: Purchase) -> dict:
+    return purchase_check(caller.store, caller.list_id, caller.language, caller.today, body.amount, body.thing,
+                          body.category)
+
+
+Checked = Annotated[dict, Depends(check_purchase)]
+
+
+@router.post("/goal/check")
+def goal_check(checked: Checked):
+    """Whether a purchase fits the goal, worked out without a model. It writes nothing."""
+    return ok(checked)
 
 
 def _change_goal(caller: Caller, request_id: str, work_out: Callable[[], GoalChange | None]) -> dict:

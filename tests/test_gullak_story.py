@@ -49,6 +49,13 @@ def test_other_treats_are_cut_once(entries, item, extra):
     assert (told.part, told.names["item"], told.numbers["extra"]) == ("gullak_once", item, extra)
 
 
+@pytest.mark.parametrize("spent,part,extra", [
+    (1000, "gullak_daily", "180"), (8000, "gullak_daily", "180"), (8600, "gullak_daily_back", "180"), (8050, "gullak_daily_back", "50")])
+def test_money_goes_back_into_the_gullak_only_once_it_was_cut_into(spent, part, extra):
+    told = line(DAILY, state(spent))
+    assert (told.part, told.numbers["extra"]) == (part, extra)
+
+
 @pytest.mark.parametrize("entries", [
     FUEL, [entry("auto to the hospital", 200, "local_travel", n) for n in range(5)], [entry("haircut", 200, "personal_care")],
     [entry("x" * 31, 100)], [entry("<>", 100)], [entry("samosa", 100, ago=7)]])
@@ -97,6 +104,9 @@ def weeks(language, long):
         for today, first in ((TODAY, date(2026, 12, 1)), (TODAY, TODAY)):
             yield entries, gullak_line((Goal(first, goal[0].last, goal[0].money, goal[0].saving), {first: goal[1][goal[0].first]}),
                                        entries, today, HARD[0] in entries)
+    cut_into = goal[0], {goal[0].first: goal[0].money - goal[0].saving + 45_000}
+    for entries in (treats + FUEL, treats[:4]):
+        yield entries, gullak_line(cut_into, entries, TODAY, False)
     ended = date(2026, 12, 31) + timedelta(1)
     for spent in (goal[1][goal[0].first], goal[0].money // 100 - 50 if not long else goal[0].money // 100 - 50_000):
         yield FUEL, gullak_line((goal[0], {goal[0].first: spent if spent > 200_000 else spent * 100}), [], ended, False)

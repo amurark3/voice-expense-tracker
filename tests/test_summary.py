@@ -122,7 +122,7 @@ def test_placeholders_match_english(code):
 def test_nothing_attaches_to_a_name_whose_ending_would_change(code):
     for key, text in strings(code).items():
         for after in re.findall(r"\{(?:what|category|item2?)\}(.)", text):
-            assert after in ":,।." or key == "spent_all", (key, text)
+            assert after in ":,।.?" or key == "spent_all", (key, text)
 
 
 @pytest.mark.parametrize("code", LANGUAGES)

@@ -11,6 +11,7 @@ from app.errors import ApiError, log_failure
 from app.gullak_story import gullak_line, with_shown_name
 from app.limits import count
 from app.recording import speakable
+from app.routes import Checked
 from app.rules import week_start
 from app.sarvam import SarvamUnavailable
 from app.story import Line, script, shown, was_hard, write_story
@@ -42,6 +43,16 @@ def speech(request: Request, caller: Visitor):
     text = speakable(caller.store, caller.list_id, caller.now)
     if text is None:
         raise ApiError("not_found")
+    return _read_out(request, caller, text)
+
+
+@router.post("/goal/check/speech")
+def goal_check_speech(request: Request, caller: Visitor, checked: Checked):
+    """The sentence of the same check, read aloud. Only its sound is kept."""
+    return _read_out(request, caller, checked["text"])
+
+
+def _read_out(request: Request, caller: Caller, text: str) -> Response:
     if len(text) > MAX_SPOKEN:
         raise ApiError("too_large")
     key = _key(caller.language, text)

@@ -173,7 +173,7 @@ def write_story(facts: Facts, language: str, pick: Pick | None = None, names: di
     parts = [(f"greeting{gentle}", {}, {}), ("total", {"total": facts.total}, {}),
              (gullak.part, gullak.numbers, gullak.names) if gullak else _notable(facts, words, choose),
              (f"closing{gentle}", {}, {})]
-    is_long, is_teased = _is_long(parts), parts[2][0].endswith(("_repeat", "_daily", "_once"))
+    is_long, is_teased = _is_long(parts), parts[2][0].endswith(("_repeat", "_daily", "_once", "_back"))
 
     def line(part: str, numbers: dict[str, str], names: dict[str, str]) -> str:
         fixed, fitting = _fixed(facts, part), _fitting(part, lines[part], is_calm, is_teased)

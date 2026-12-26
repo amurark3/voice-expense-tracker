@@ -99,10 +99,18 @@
     "I looked into your piggy bank. {amount} of {saving} rupees are there."
   ],
   "gullak_daily": [
+    "Your piggy bank: {amount} rupees. {item}: one less a day leaves {extra} more to spend.",
+    "{amount} rupees in your piggy bank. {item}: one less a day, and {extra} more to spend."
+  ],
+  "gullak_once": [
+    "Your piggy bank: {amount} rupees. {item}: just one less leaves {extra} more to spend.",
+    "{amount} rupees in your piggy bank. {item}: just one less, and {extra} more to spend."
+  ],
+  "gullak_daily_back": [
     "In your piggy bank, {amount} rupees. And this, {item}: one less a day adds {extra}.",
     "{amount} rupees in your piggy bank. {item}, one less a day, and {extra} more go in."
   ],
-  "gullak_once": [
+  "gullak_once_back": [
     "In your piggy bank, {amount} rupees. And this, {item}: just one less puts in {extra} more.",
     "{amount} rupees in your piggy bank. {item}, just one less, and {extra} more go in."
   ],

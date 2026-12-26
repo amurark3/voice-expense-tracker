@@ -16,7 +16,11 @@ State = tuple[Goal, Days] | None
 OPTIONAL = {"chai_snacks", "eating_out", "clothes_shopping", "personal_care", "entertainment", "home_items", "trips"}
 # How far back to look for what someone usually spends, and how much there must be to call it usual.
 USUAL_DAYS, LEAST_DAYS, LEAST_WRITTEN = 28, 14, 7
-VERDICTS = {"today": "goal_can", "daily": "goal_can_but", "nothing": "goal_can_but", "takes": "goal_cannot", "beyond": None}
+VERDICTS = {"today": "goal_can", "daily": "goal_can_but", "nothing": "goal_better_not", "takes": "goal_cannot", "beyond": None}
+
+
+# With less than this part of today's share for each day to come, he advises against it.
+FAR_LESS = 4
 
 
 @dataclass(frozen=True)
@@ -25,6 +29,7 @@ class Step:
     question: str | None = None
     answer: str | None = None
     change: GoalChange | None = None
+    which_entry: bool = False  # the question is whether an entry is meant
     waiting: GoalRequest | None = None  # what is known while the question is open
 
 
@@ -99,16 +104,24 @@ def _setting(request: GoalRequest, state: State, words: dict[str, str], today: d
         planned, days, has = new_goal(request.money, saving, today), {}, request.money
     if not is_possible(planned, days, today):
         return Step(_say(words, "goal_too_big", money=max(0, has), saving=saving), waiting=replace(request, saving=None))
-    share = standing(planned, days, today).share
+    after = standing(planned, days, today)
+    # When today is over already, only what comes after it can still be spent.
+    share = after.share if after.left_today >= 0 or after.tomorrow is None else after.tomorrow
     return Step(answer=_say(words, "goal_set", until, saving=saving, daily=share),
                 change=GoalChange(today, saving, request.money))
 
 
 def _numbers(result: Outcome, now: Standing, words: dict[str, str], advises: bool) -> str:
     if result.kind == "takes" and not advises:
-        return _say(words, "goal_then_safe", amount=result.safe)
+        return _say(words, "goal_then_safe", amount=result.safe) if result.safe else words["goal_then_none_safe"]
     key = "goal_beyond" if result.kind == "beyond" else f"goal_then_{result.kind}"
     return _say(words, key, now.goal.last, amount=result.amount)
+
+
+def _verdict(result: Outcome, now: Standing) -> str | None:
+    if result.kind == "daily" and result.amount * FAR_LESS < now.share:
+        return "goal_better_not"
+    return VERDICTS[result.kind]
 
 
 def _usual(entries: list[Entry], today: date) -> int | None:
@@ -135,15 +148,29 @@ def usual_since(today: date) -> date:
     return today - timedelta(USUAL_DAYS - 1)
 
 
+def advice(request: GoalRequest, now: Standing) -> str | None:
+    """Which text says whether to buy it, or None where only the numbers are given."""
+    return _verdict(buying(now, request.price), now) if request.category in OPTIONAL else None
+
+
 def _affording(request: GoalRequest, state: State, entries: list[Entry], words: dict[str, str], today: date) -> Step:
     if request.price is None:
         return Step(words["goal_ask_price"], waiting=request)
     now = running(state, today)
     if now is None:
         return Step(answer=_without_goal(request.price, entries, words, today))
-    result, advises = buying(now, request.price), request.category in OPTIONAL
-    verdict = VERDICTS[result.kind] if advises else None
-    return Step(answer=fit([*([words[verdict]] if verdict else []), _numbers(result, now, words, advises)]))
+    result, verdict = buying(now, request.price), advice(request, now)
+    return Step(answer=fit([*([words[verdict]] if verdict else []),
+                            _numbers(result, now, words, request.category in OPTIONAL)]))
+
+
+def called_off(language: str) -> Step:
+    return Step(answer=strings(language)["goal_never_mind"])
+
+
+def which_gullak(item: str, language: str) -> Step:
+    """Whether to remove the goal or a gullak that they bought."""
+    return Step(question=sentence(strings(language)["goal_which"], item=item), which_entry=True)
 
 
 def respond(request: GoalRequest, state: State, entries: list[Entry], language: str, today: date) -> Step:

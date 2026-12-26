@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
 from app.goal_talk import State
-from app.gullak import standing
+from app.gullak import Standing, standing
 from app.rules import week_start
 from app.store import Entry
 from app.story import LONGEST_TEASED, TREATS, Line
@@ -36,7 +36,9 @@ def _treats(entries: list[Entry], today: date) -> list[list[Entry]]:
     return list(found.values())
 
 
-def _cut(entries: list[Entry], today: date, days_to_come: int) -> Cut | None:
+def _cut(entries: list[Entry], now: Standing) -> Cut | None:
+    """What leaving it out brings: more to spend, or money back in the gullak once the goal has been cut into."""
+    today, days_to_come, missing = now.today, (now.goal.last - now.today).days, now.goal.saving - now.safe
     treats = _treats(entries, today)
     if not treats or days_to_come < 1:
         return None
@@ -47,8 +49,10 @@ def _cut(entries: list[Entry], today: date, days_to_come: int) -> Cut | None:
     item = Counter(e.item for e in chosen).most_common(1)[0][0]
     past = today.weekday() + 1
     if past >= EVERY_DAY and len({e.day for e in chosen}) == past:
-        return Cut("gullak_daily", item, each * days_to_come)
-    return Cut("gullak_once", item, each)
+        part, brings = "gullak_daily", each * days_to_come
+    else:
+        part, brings = "gullak_once", each
+    return Cut(f"{part}_back", item, min(brings, missing)) if missing else Cut(part, item, brings)
 
 
 def gullak_line(state: State, entries: list[Entry], today: date, is_hard: bool) -> Line | None:
@@ -65,7 +69,7 @@ def gullak_line(state: State, entries: list[Entry], today: date, is_hard: bool) 
         return Line("gullak_reached_gentle" if is_hard else "gullak_reached", {"saving": amounts["saving"]})
     if not now.holds:
         return Line("gullak_new")
-    cut = None if is_hard else _cut(entries, today, (now.goal.last - today).days)
+    cut = None if is_hard else _cut(entries, now)
     if cut is None:
         return Line("gullak_holds", amounts)
     return Line(cut.part, {"amount": amounts["amount"], "extra": money(cut.paise)}, {"item": cut.item})
