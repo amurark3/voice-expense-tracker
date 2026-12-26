@@ -24,7 +24,7 @@ def story(entries, language="en-IN"):
     return write_story(week_facts(entries, TODAY), language)
 
 
-def every_story(entries, language):
+def every_story(entries, language, gullak=None):
     """The story in every wording the choice of variants could give."""
     facts = week_facts(entries, TODAY)
     found, waiting = set(), [()]
@@ -36,7 +36,7 @@ def every_story(entries, language):
             counts.append(count)
             return path[len(counts) - 1] if len(counts) <= len(path) else 0
 
-        found.add(write_story(facts, language, pick))
+        found.add(write_story(facts, language, pick, gullak=gullak))
         # Every other answer to each question that this telling asked for the first time.
         for place in range(len(path), len(counts)):
             start = path + (0,) * (place - len(path))

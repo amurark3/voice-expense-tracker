@@ -3,7 +3,7 @@ import hashlib
 import json
 import re
 from collections.abc import Callable
-from dataclasses import asdict
+from dataclasses import asdict, dataclass, field
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
@@ -29,6 +29,14 @@ PROVERB = ("closing", 3)  # about saving, which would scold after a hard or cost
 PAGE_WAS_BLANK = 2  # the only wording of compare_first that is true for someone who was here before
 TAG = re.compile(r"</?[a-z]+>|\[[A-Z]+\]")
 Pick = Callable[[str, int], int]
+
+
+@dataclass(frozen=True)
+class Line:
+    """One part of the story, with what goes into its gaps."""
+    part: str
+    numbers: dict[str, str] = field(default_factory=dict)
+    names: dict[str, str] = field(default_factory=dict)
 
 
 @lru_cache(maxsize=None)
@@ -85,13 +93,13 @@ def _teased(facts: Facts) -> str:
     return item if units(item) <= LONGEST_TEASED else ""
 
 
-def _was_hard(facts: Facts) -> bool:
+def was_hard(facts: Facts) -> bool:
     """This week or the one before."""
     return not (facts.everyday and facts.last_week_everyday)
 
 
 def _compared(facts: Facts, mood: str) -> tuple:
-    hard = _was_hard(facts) or (mood == "tiny" and _rose(facts))
+    hard = was_hard(facts) or (mood == "tiny" and _rose(facts))
     return f"compare_{mood}{'_gentle' if hard else ''}", {"amount": facts.change} if mood in ("less", "more") else {}, {}
 
 
@@ -119,7 +127,7 @@ def _changed(facts: Facts, mood: str, words: dict[str, str], choose: Pick) -> tu
 def _notable(facts: Facts, words: dict[str, str], choose: Pick) -> tuple:
     """The one thing told besides the total. More would make the clip too long."""
     mood = mood_of(facts)
-    if mood == "tiny" or (mood == "first" and facts.returning) or _was_hard(facts):
+    if mood == "tiny" or (mood == "first" and facts.returning) or was_hard(facts):
         return _compared(facts, mood)
     if mood in ("less", "more"):
         return _changed(facts, mood, words, choose)
@@ -150,20 +158,22 @@ def _is_long(parts: list[tuple]) -> bool:
     return figures + sum(units(name) for _, _, names in parts for name in names.values()) > MANY
 
 
-def write_story(facts: Facts, language: str, pick: Pick | None = None, names: dict[str, str] | None = None) -> str:
+def write_story(facts: Facts, language: str, pick: Pick | None = None, names: dict[str, str] | None = None,
+                gullak: Line | None = None) -> str:
     """The story with its tags: a greeting, the total, one notable thing and a goodbye.
 
-    names: how names are shown in this language."""
+    names: how names are shown in this language. gullak: what to say of the savings goal, in place of the notable thing."""
     # Chosen by the facts as they are stored, so that a name found later changes only the name.
     choose, facts = pick or _steady(facts), with_names(facts, names or {})
     lines, words = script(language), strings(language, names)
     gentle = "" if facts.everyday else "_gentle"
     # Nobody laughs about a week that cost more, or right after a hard one.
-    is_calm = _rose(facts) or _was_hard(facts)
+    is_calm = _rose(facts) or was_hard(facts)
 
     parts = [(f"greeting{gentle}", {}, {}), ("total", {"total": facts.total}, {}),
-             _notable(facts, words, choose), (f"closing{gentle}", {}, {})]
-    is_long, is_teased = _is_long(parts), parts[2][0].endswith("_repeat")
+             (gullak.part, gullak.numbers, gullak.names) if gullak else _notable(facts, words, choose),
+             (f"closing{gentle}", {}, {})]
+    is_long, is_teased = _is_long(parts), parts[2][0].endswith(("_repeat", "_daily", "_once", "_back"))
 
     def line(part: str, numbers: dict[str, str], names: dict[str, str]) -> str:
         fixed, fitting = _fixed(facts, part), _fitting(part, lines[part], is_calm, is_teased)

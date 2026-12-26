@@ -95,6 +95,7 @@ class Speech:
     language: str
     shown: dict[str, str] = field(default_factory=dict)  # a name as it was said -> as the page shows it
     doubted: frozenset[int] = frozenset()  # the prices that our last question was about
+    elsewhere: frozenset[int] = frozenset()  # amounts in paise that belong to a savings goal
 
     @property
     def texts(self) -> list[str]:

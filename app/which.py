@@ -4,10 +4,11 @@ from dataclasses import dataclass
 from datetime import date
 
 from app.checks import unused
+from app.goal_signs import wishes
 from app.instructions import (
     ALSO, ELSE, ONLY_POINTS, SAME, THIS_ONE, also_question, entry_questions, named_question, this_question)
 from app.names import closeness, find_name, is_named, only_corrects, same_words, says_more, without
-from app.plain_words import only_points, says_and
+from app.plain_words import clauses, only_points, says_and
 from app.rules import Action
 from app.speech import Speech, days_said, entry_line, exact, spoken_numbers
 from app.store import Entry
@@ -77,7 +78,7 @@ def questions(found: list[Target], speech: Speech) -> dict[str, str]:
 def _kept(target: Target, speech: Speech) -> bool:
     """Whether they also give the amount or day of another entry of that name, which they may want to keep."""
     rivals, old = _namesakes(target, speech), target.entry
-    amounts, days = exact(speech.numbers) - {target.action.amount_paise}, _days(speech.texts, target.entry, speech)
+    amounts, days = _amounts(speech.texts, speech) - {target.action.amount_paise}, _days(speech.texts, target.entry, speech)
     return any(e.amount_paise in amounts - {old.amount_paise} or e.day in days - {old.day} for e in rivals)
 
 
@@ -165,13 +166,21 @@ def _reprices(action: Action, speech: Speech) -> bool:
 
 
 def _days(texts: list[str], entry: Entry, speech: Speech) -> set[date]:
-    """The days that were said, apart from one in the entry's own name, such as "sunday market"."""
+    """The days that were said, apart from one in the entry's own name, such as "sunday market", or one from which on
+    they want to save."""
+    if speech.elsewhere:
+        texts = [", ".join(part for part in clauses(text) if not wishes(part)) for text in texts]
     return days_said([without(speech.names(entry), text) for text in texts], speech.today)
+
+
+def _amounts(texts: list[str], speech: Speech) -> set[int]:
+    """The amounts that were said, apart from those of a savings goal."""
+    return exact(spoken_numbers(texts)) - speech.elsewhere
 
 
 def _picked(action: Action, old: Entry, rivals: list[Entry], texts: list[str], speech: Speech) -> bool | None:
     """Whether the amount or day said picks this entry from its rivals, or None when neither tells."""
-    amounts = exact(spoken_numbers(texts)) - {action.amount_paise}
+    amounts = _amounts(texts, speech) - {action.amount_paise}
     # A day said while moving an entry to another day may be the new one.
     days = _days(texts, old, speech) if action.day in (None, old.day) else set()
     # Only an entry of the day that was said, whatever else fits.
@@ -212,7 +221,7 @@ def _pointed_at(action: Action, old: Entry, speech: Speech) -> bool:
 def answered(speech: Speech) -> Entry | None:
     """The one entry that the amount or day said picks from several of a name, so that nobody need ask which one."""
     named = [e for e in speech.entries if any(find_name(name, text) for name in speech.names(e) for text in speech.texts)]
-    amounts = exact(speech.numbers)
+    amounts = _amounts(speech.texts, speech)
     alike = [e for e in named if any(e.id != one.id and plain(e.item) == plain(one.item) for one in named)]
     days = set().union(*(_days(speech.texts, e, speech) for e in alike))
     picked = [e for e in alike if (e.amount_paise in amounts or not amounts) and (e.day in days or not days)]

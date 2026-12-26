@@ -241,3 +241,12 @@ def test_a_doubted_price_is_not_saved_after_a_no_or_for_another_amount(store, an
     handle(store, first, mine, "tea do sau saath", "hi-IN", "r1", NOW)
     second = FakeSarvam(replies=[add("tea", amount), low, add("tea", amount), ask("Kitna?")])
     assert handle(store, second, mine, answer, "hi-IN", "r2", NOW).kind == "ask"
+
+
+def test_a_price_in_words_beside_one_in_digits_can_be_confirmed(store):
+    mine = store.create_visitor("hi-IN")[1]
+    both = done(dict(type="add", item="chai", amount=40), dict(type="add", item="auto", amount=50))
+    first = FakeSarvam(replies=[both, same(amount=0.5, correction=0), both, ask("Kya auto 50 ka tha?")])
+    assert handle(store, first, mine, "chai 40, auto pachaas", "hi-IN", "r1", NOW).kind == "ask"
+    second = FakeSarvam(replies=[both, same(amount=0.5, correction=0)])
+    assert handle(store, second, mine, "haan", "hi-IN", "r2", NOW).kind == "saved"

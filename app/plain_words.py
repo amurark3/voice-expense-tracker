@@ -3,6 +3,8 @@
 A word that is missing here costs one check or one question. A word that does not belong here could cost a wrong save, so
 "first", "all" and "every" are left out on purpose, and so is every word that is also the name of something people pay
 for: "kar" is a tax, "kadha" a drink, "nai" a barber and "vali" an earring."""
+import re
+
 from app.speech import NOT_WORDS, in_order, is_day, is_money
 
 _LATIN = """
@@ -50,6 +52,17 @@ def only_points(text: str) -> bool:
     """Whether no word of the text could be the name of a thing."""
     words = in_order(text)
     return bool(words) and all(map(_says_nothing, words))
+
+
+def clauses(text: str) -> list[str]:
+    """The parts of a sentence between commas, stops and words for "and"."""
+    parts = []
+    for part in re.split(r"[,.;:!?।॥|\n]+", text):
+        words = [""]
+        for word in in_order(part):
+            words = [*words, ""] if word in AND_WORDS else [*words[:-1], f"{words[-1]} {word}".strip()]
+        parts += words
+    return [part for part in parts if part]
 
 
 def says_and(text: str) -> bool:

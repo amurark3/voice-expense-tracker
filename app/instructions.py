@@ -2,6 +2,7 @@
 import json
 from datetime import date, timedelta
 
+from app.goal_words import GOAL_FIRST, GOAL_RULES
 from app.rules import CATEGORIES, week_start
 from app.speech import entry_line, shown_as
 from app.store import Entry
@@ -32,11 +33,18 @@ LOOKUP_SCHEMA = _object(
     required=["start", "end"],
     start={"type": "string"}, end={"type": "string"},
     category=_nullable("string"), item=_nullable("string"))
+GOAL_SCHEMA = _object(
+    required=["kind"],
+    kind={"type": "string", "enum": ["set", "remove", "status", "afford"]},
+    saving=_nullable("number"), money=_nullable("number"), price=_nullable("number"),
+    item=_nullable("string"), category=_nullable("string"))
 SCHEMA = _object(
+    required=["status", "question", "lookup", "actions"],
     status={"type": "string", "enum": ["done", "ask", "off_topic", "not_found"]},
     question=_nullable("string"),
     lookup={"anyOf": [LOOKUP_SCHEMA, {"type": "null"}]},
-    actions={"type": "array", "items": ACTION_SCHEMA})
+    actions={"type": "array", "items": ACTION_SCHEMA},
+    goal={"anyOf": [GOAL_SCHEMA, {"type": "null"}]})
 
 QUESTION_SCHEMA = _object(question={"type": "string"})
 
@@ -48,6 +56,7 @@ First decide what the speech is:
 - A question about past spending (how much, what was spent): status "done", actions empty, lookup filled.
   A question is never a reason to ask back. No matching entry is fine; code does the adding up.
   Only telling that something was bought or paid for is not a question: without an amount, the status is "ask".
+{goal_first}
 - A new expense, also one whose price they corrected while telling it, or a correction or removal of
   an entry: status "done", actions filled.
 - A correction or removal of an expense that is none of the recent entries below: status "not_found", with question
@@ -66,7 +75,7 @@ First decide what the speech is:
 - Asking to change or remove an expense is always on topic, whether it is in the list or not. When it names a thing
   that can be bought or paid for and that is not in the list, the status is "not_found", never "off_topic".
 
-Reply fields, all always present:
+Reply fields, all always present except goal, which is described further below:
 - status: "done", "ask", "off_topic" or "not_found".
 - question: null when status is "done".
 - lookup: null unless the speech is a question about past spending.
@@ -114,6 +123,7 @@ Actions:
   A trip, event or project named at the end of an expense, to file it under, is such a category.
   It is a new category unless it matches an own category word for word. Never add one expense twice.
 
+{goal_rules}
 When to ask:
 - Ask when a new expense has no amount.
 - Ask when a change or delete matches two or more recent entries and the person gave no day or amount
@@ -161,7 +171,7 @@ def instructions(language: str, entries: list[Entry], customs: list[str], today:
         language=LANGUAGE_NAMES.get(language, language),
         today=today.isoformat(), weekday=today.strftime("%A"), ranges=_ranges(today),
         categories="\n".join(f"- {key}: {about}" for key, about in CATEGORIES.items()),
-        customs=json.dumps(own, ensure_ascii=False),
+        customs=json.dumps(own, ensure_ascii=False), goal_first=GOAL_FIRST, goal_rules=GOAL_RULES,
         entries="\n".join(entry_line(entry, shown) for entry in entries) or "none")
 
 

@@ -1,17 +1,25 @@
 """One turn of the conversation: what was said becomes saved changes, an answer or a question."""
-from dataclasses import dataclass
-from datetime import datetime, timedelta
+from dataclasses import asdict, dataclass, replace
+from datetime import date, datetime, timedelta
 
 from app.answers import answer
+from app.goal_request import GoalRequest, answered, is_called_off, joined, retold
+from app.goal_signs import names_a_box, was_not_bought
+from app.goal_talk import Step, called_off, respond, usual_since, which_gullak
 from app.i18n import strings
 from app.interpret import Understood, interpret
 from app.rules import INDIA
 from app.store import Change, Gone
+from app.wording import fit
 
 MAX_QUESTIONS = 3
 QUESTION_LASTS = timedelta(minutes=5)
 REACH = timedelta(days=14)
 MAX_ENTRIES = 50
+
+
+NOTHING_SAVED = "Nothing was written down."
+CALLED_OFF = Understood([], None, None, goal=GoalRequest("called_off"))
 
 
 @dataclass(frozen=True)
@@ -24,8 +32,12 @@ class Result:
     transcript: str | None = None
 
 
+def _is_recent(talk: dict | None, now: datetime) -> bool:
+    return bool(talk) and now - datetime.fromisoformat(talk["at"]) < QUESTION_LASTS
+
+
 def _is_open(talk: dict | None, now: datetime) -> bool:
-    return bool(talk and talk["question"]) and now - datetime.fromisoformat(talk["at"]) < QUESTION_LASTS
+    return bool(talk and talk["question"]) and _is_recent(talk, now)
 
 
 def open_question(store, list_id: int, now: datetime) -> str | None:
@@ -52,9 +64,9 @@ def _read(request_id: str, result: dict | None, saved) -> Result | None:
     return Result(**result, batch_id=batch_id, changes=tuple(changes))
 
 
-def _outcome(understood: Understood, text: str, earlier: list[dict], asked: int, now: datetime):
-    """The result to keep, and the conversation that stays open."""
-    result = {"kind": "saved" if understood.actions else "answered", "transcript": text}
+def _outcome(understood: Understood, text: str, earlier: list[dict], asked: int, now: datetime, changes: bool = False):
+    """The result to keep, and the conversation that stays open. changes: whether something else is saved."""
+    result = {"kind": "saved" if understood.actions or changes else "answered", "transcript": text}
     if understood.question is None:
         return result, None
     if asked >= MAX_QUESTIONS:
@@ -67,11 +79,94 @@ def _outcome(understood: Understood, text: str, earlier: list[dict], asked: int,
     return {**result, "kind": "ask", "question": understood.question}, talk
 
 
+def _ended_goal_turn(understood: Understood, step: Step, text: str, earlier: list[dict], asked: int, now: datetime):
+    """The same for a turn about the savings goal, whose question comes from code."""
+    if understood.actions:
+        # They are saved now, so the conversation goes on about the goal alone.
+        text_kept, earlier, asked = retold(understood.goal), [], 0
+    else:
+        text_kept = text
+    result, talk = _outcome(replace(understood, question=step.question), text_kept, earlier, asked, now, bool(step.change))
+    if talk is None and understood.goal.kind == "afford" and not step.question:
+        # No question is open, but what comes next may be about this purchase. Its price is left out, so that the one
+        # they pay in the end is the only one said.
+        about = [{"role": "user", "content": retold(understood.goal)}, {"role": "assistant", "content": NOTHING_SAVED}]
+        return {**result, "transcript": text}, {"question": None, "at": now.isoformat(), "checked": about}
+    return {**result, "transcript": text}, talk and {
+        **talk, "goal": step.waiting and asdict(step.waiting), "which_entry": step.which_entry}
+
+
 def _after_not_found(talk: dict | None) -> dict | None:
     """The question that stays open. One about which entry is meant is over; any other counts once more."""
     if not talk or talk.get("which_entry") or talk["asked"] >= MAX_QUESTIONS:
         return None
     return {**talk, "asked": talk["asked"] + 1}
+
+
+def _waiting(talk: dict | None) -> GoalRequest | None:
+    """The goal that the open question is about."""
+    return GoalRequest(**talk["goal"]) if talk and talk.get("goal") else None
+
+
+def _put_off(talk: dict | None) -> dict | None:
+    """The conversation with our question about a goal, also when a question about a price came in between."""
+    return talk if _waiting(talk) else talk and talk.get("later")
+
+
+def _still_asked(talk: dict | None, now: datetime) -> dict | None:
+    """Our question about a goal, which stays open when they tell of an expense first. It counts once more."""
+    talk = _put_off(talk)
+    if _waiting(talk) is None or talk["asked"] >= MAX_QUESTIONS:
+        return None
+    return {**talk, "asked": talk["asked"] + 1, "at": now.isoformat()}
+
+
+def _understand(store, sarvam, list_id: int, text: str, language: str, talk: dict | None, today: date,
+                checked: list[dict]) -> Understood:
+    """checked: the purchase they asked about just before, when no question is open."""
+    waiting = _waiting(talk)
+    if is_called_off(text, waiting, None) or checked and was_not_bought(text):
+        return CALLED_OFF
+    amount = answered(text, waiting)
+    if amount:
+        return Understood([], None, None, goal=amount)
+    # Only names that are known already, so that nothing waits for a translation.
+    customs, shown = store.vocabulary(list_id, language, today - REACH)
+    understood = interpret(sarvam, text, language, store.entries(list_id, today - REACH, MAX_ENTRIES),
+                           customs, store.learned(list_id), talk["messages"] if talk else checked, today,
+                           correcting=bool(talk and (talk.get("correcting") or talk.get("which_entry"))), shown=shown,
+                           doubted=frozenset(talk.get("doubted", ()) if talk else ()), waiting=_waiting(_put_off(talk)))
+    if is_called_off(text, waiting, understood.goal):
+        return CALLED_OFF
+    return replace(understood, goal=joined(waiting, understood.goal)) if understood.goal else understood
+
+
+def _ended(understood: Understood, step: Step, text: str, talk: dict | None, now: datetime):
+    """The result to keep, and the conversation that stays open."""
+    earlier, asked = (talk["messages"], talk["asked"]) if talk else ([], 0)
+    if understood.goal:
+        return _ended_goal_turn(understood, step, text, earlier, asked, now)
+    result, still_open = _outcome(understood, text, earlier, asked, now)
+    if still_open and understood.doubted and _put_off(talk):
+        still_open = {**still_open, "later": _put_off(talk)}
+    before = _still_asked(talk, now) if understood.actions else None
+    return ({**result, "kind": "ask", "question": before["question"]}, before) if before else (result, still_open)
+
+
+def _step(store, list_id: int, goal: GoalRequest | None, language: str, today: date, asks_which: bool = False) -> Step:
+    """asks_which: whether a gullak in the list may be the one to remove."""
+    if goal is None:
+        return Step()
+    if goal.kind == "called_off":
+        return called_off(language)
+    if goal.kind == "remove" and asks_which:
+        bought = next((e.item for e in store.entries(list_id, today - REACH, MAX_ENTRIES) if names_a_box(e.item)), None)
+        if bought:
+            return which_gullak(store.shown_names(list_id, language, [bought]).get(bought, bought), language)
+    state = store.goal(list_id)
+    # Only someone without a goal is told what they usually spend.
+    entries = store.entries_between(list_id, usual_since(today), today) if goal.kind == "afford" and goal.price else []
+    return respond(goal, state, entries, language, today)
 
 
 def handle(store, sarvam, list_id: int, text: str, language: str, request_id: str, now: datetime,
@@ -82,16 +177,11 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
         before = repeated(store, list_id, request_id)
         if before:
             return before
-    talk = store.get_talk(list_id)
-    talk = talk if _is_open(talk, now) else None
-    earlier, asked = (talk["messages"], talk["asked"]) if talk else ([], 0)
+    last = store.get_talk(list_id)
+    talk = last if _is_open(last, now) else None
+    checked = last["checked"] if _is_recent(last, now) and last.get("checked") else []
     today = now.astimezone(INDIA).date()
-    # Only names that are known already, so that nothing waits for a translation.
-    customs, shown = store.vocabulary(list_id, language, today - REACH)
-    understood = interpret(sarvam, text, language, store.entries(list_id, today - REACH, MAX_ENTRIES),
-                           customs, store.learned(list_id), earlier, today,
-                           correcting=bool(talk and (talk.get("correcting") or talk.get("which_entry"))), shown=shown,
-                           doubted=frozenset(talk.get("doubted", ()) if talk else ()))
+    understood = _understand(store, sarvam, list_id, text, language, talk, today, checked)
     fixed = "off_topic" if understood.off_topic else "not_found" if understood.not_found else None
     if fixed:
         # Nothing is saved, and most questions that are open stay so.
@@ -99,23 +189,28 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
         result = {"kind": fixed, "transcript": text, "answer": strings(language)[fixed],
                   "question": talk and talk["question"]}
         return _read(request_id, *store.end_turn(list_id, request_id, version, result, talk, [], store.edits(list_id)))
-    result, still_open = _outcome(understood, text, earlier, asked, now)
+    step = _step(store, list_id, understood.goal, language, today, not (talk and talk.get("which_entry")))
+    result, still_open = _ended(understood, step, text, talk, now)
+    answers = bool(understood.lookup or step.answer)
 
     def said() -> tuple[str, int]:
         """The answer, and the number of edits it is based on."""
         edits = store.edits(list_id)
+        # Worked out again unless it confirms a change, so that it counts everything up to now.
+        goal = step if step.change or step.question else _step(store, list_id, understood.goal, language, today)
         # A change that was just saved must be confirmed at once, so then only names known already are translated.
-        return answer(sarvam, store, list_id, understood.lookup, language, today,
-                      not understood.actions), edits
+        spent = understood.lookup and answer(sarvam, store, list_id, understood.lookup, language, today,
+                                             not understood.actions)
+        return fit([*filter(None, (goal.answer, spent))]), edits
 
     edits = None
-    if understood.lookup and not understood.actions:
+    if answers and not understood.actions:
         text_said, edits = said()
         result = {**result, "answer": text_said}
-    ended = store.end_turn(list_id, request_id, version, result, still_open, understood.actions, edits)
+    ended = store.end_turn(list_id, request_id, version, result, still_open, understood.actions, edits, step.change)
     # Raises when the turn was cancelled, before anything is answered.
     done = _read(request_id, *ended)
-    if understood.lookup and understood.actions:
+    if answers and understood.actions:
         # Answered only now, so that it counts what was just saved.
         store.add_answer(list_id, request_id, version + 1, *said())
         return repeated(store, list_id, request_id)

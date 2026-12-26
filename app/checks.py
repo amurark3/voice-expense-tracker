@@ -10,6 +10,7 @@ from app.wording import plain
 
 OLD_AFTER = timedelta(days=31)
 YEAR = timedelta(days=365)
+UNSAID_PRICE = "They did not clearly say an amount you used."
 
 
 def unsaid(actions: list[Action], speech: Speech) -> set[int]:
@@ -22,7 +23,7 @@ def unused(actions: list[Action], speech: Speech) -> list[Spoken]:
     targets = [speech.entry(a) for a in actions if a.type != "add"]
     names = [f"{a.item or ''} {a.category or ''}" for a in actions] + [e.item for e in targets]
     used = ({a.amount_paise for a in actions if a.amount_paise is not None}
-            | {e.amount_paise for e in targets} | exact(spoken_numbers(names)))
+            | {e.amount_paise for e in targets} | exact(spoken_numbers(names)) | speech.elsewhere)
     if targets and len(targets) == len(actions):
         # "Remove the one for 130, keep the one for 110": the other price tells two of a name apart.
         alike = {plain(e.item) for e in targets}
@@ -30,7 +31,7 @@ def unused(actions: list[Action], speech: Speech) -> list[Spoken]:
     return [number for number in speech.numbers if not exact([number]) & used]
 
 
-def _near(number: Spoken, paise: int) -> bool:
+def near(number: Spoken, paise: int) -> bool:
     """Whether a fraction in words could turn this number into that amount, as "saadhe" makes 3 hazaar 3500."""
     whole = max(number.values) * 100
     return number.unit and 0.75 * whole <= paise < 2 * whole
@@ -40,7 +41,7 @@ def _unexplained(actions: list[Action], speech: Speech) -> tuple[set[int], list[
     """Amounts not said and numbers not used, once those a fraction explains are paired off."""
     amounts, numbers = unsaid(actions, speech), unused(actions, speech)
     for paise in sorted(amounts):
-        said = next((number for number in numbers if _near(number, paise)), None)
+        said = next((number for number in numbers if near(number, paise)), None)
         if said:
             amounts, numbers = amounts - {paise}, [number for number in numbers if number is not said]
     return amounts, numbers
@@ -153,10 +154,10 @@ def refusal(first: list[Action], second: list[Action], speech: Speech) -> str:
         return "It is not clear what they want saved, changed or removed."
     amounts, numbers = _unexplained(second, speech)
     # Without any digits the amount may have been said in words, but a copy must be asked about, once.
-    if not speech.numbers:
+    if not exact(speech.numbers) - speech.elsewhere:
         amounts = amounts & {e.amount_paise for e in speech.entries} if not speech.talk else set()
     if amounts:
-        return "They did not clearly say an amount you used."
+        return UNSAID_PRICE
     # Only the latest message counts, or a price taken back earlier would be asked about for ever.
     latest = spoken_numbers([speech.text])
     if second and any(number.marked and number in latest for number in numbers):
