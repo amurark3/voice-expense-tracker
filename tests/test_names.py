@@ -85,13 +85,13 @@ def test_the_model_names_the_thing_before_it_picks_an_entry():
 def test_everything_about_the_names_is_asked_in_one_request_without_the_reply():
     sarvam, result = said("छाता हटा दो", delete("छाता"), same(1.0), entries=[entry("umbrella")])
     [(state, questions)] = sarvam.decided
-    assert result.actions and questions.keys() == {"same_1", "other_1", "named"} and "message" not in state
+    assert result.actions and questions.keys() == {"same_1", "other_1"} and "message" not in state
     assert '"छाता"' in questions["same_1"] and '"umbrella"' in questions["same_1"]
     assert '"छाता हटा दो"' in questions["other_1"] and '"umbrella"' in questions["other_1"]
 
 
 @pytest.mark.parametrize("chances,saved", [
-    (same(0.8), True), (same(0.79), False), (same(1.0, other=0.49), True), (same(1.0, other=0.5), False)])
+    (same(0.7), True), (same(0.69), False), (same(1.0, other=0.49), True), (same(1.0, other=0.5), False)])
 def test_the_limits(chances, saved):
     rest = [] if saved else [delete("ब्रेड"), chances, ask("कौन सा?")]
     assert bool(said("ब्रेड हटा दो", delete("ब्रेड"), chances, *rest)[1].actions) is saved
@@ -142,7 +142,7 @@ def test_each_entry_is_checked_and_one_wrong_one_is_enough():
     both = done(*(dict(type="delete", entry_id=e.id, said_item=e.item) for e in (BREAD, MILK)))
     entries = [BREAD, MILK, RENT]
     sarvam, result = said("bread aur milk hatao", both, same(), entries=entries)
-    assert len(result.actions) == 2 and sarvam.decided[0][1].keys() == {"other_1", "other_2"}
+    assert len(result.actions) == 2 and sarvam.decided[0][1].keys() == {"other_1", "other_2", "also"}
     wrong = {**same(), "other_2": 0.9}
     assert said("bread aur milk powder hatao", both, wrong, both, wrong, ask(WHICH), entries=entries)[1].question == WHICH
 
@@ -162,7 +162,7 @@ def test_a_reply_with_very_many_entries_is_asked_about_without_a_check():
 # Pointing
 
 @pytest.mark.parametrize("text,entry_id,saved", [
-    ("last wala hata do", 9, True), ("40 wala hata do", 1, True), ("woh wala hata do", 1, False)])
+    ("yaar 900 wala uda do", 9, True), ("yaar 40 wala uda do", 1, True), ("yaar woh wala uda do", 1, False)])
 def test_without_a_name_the_amount_or_the_order_picks_the_entry(text, entry_id, saved):
     rest = [] if saved else [ask(WHICH)]
     sarvam, result = said(text, delete(None, entry_id), same(nameless=1), *rest)
@@ -177,13 +177,15 @@ def test_a_message_that_names_something_does_not_point(named, saved):
 
 
 def test_a_pointer_given_as_a_name_points_at_once():
-    pointing = same(0.1, other=0.9, named=0.15)
-    sarvam, result = said("last wala hata do", delete("last wala", 9), pointing)
-    assert result.actions and len(sarvam.asked) == len(sarvam.decided) == 1
+    sarvam, result = said("last wala hata do", delete("last wala", 9))
+    assert result.actions and len(sarvam.asked) == 1 and sarvam.decided == []
     # But only to the entry that the order or an amount picks, and only while nothing is named.
-    assert said("last wala hata do", delete("last wala", 1), pointing, ask(WHICH))[1].question == WHICH
-    unsure = same(0.1, other=0.9, named=0.16)
-    sarvam, result = said("last entry hata do", delete("last entry", 9), unsure, delete(None, 9), same(nameless=1))
+    assert said("last wala hata do", delete("last wala", 1), ask(WHICH))[1].question == WHICH
+    unsure = same(0.1, other=0.9, named=0.1)
+    text = "last vaali cheez hata do"
+    sarvam, result = said(text, delete("last vaali cheez", 9), unsure, ask(WHICH))
+    assert result.question == WHICH
+    sarvam, result = said("last entry hata do", delete("juice", 9), unsure, delete(None, 9))
     assert result.actions and "said_item" in sarvam.asked[1][-1]["content"]
 
 
@@ -253,7 +255,7 @@ def test_the_second_look_at_not_found_may_find_the_entry():
 def test_off_topic_is_looked_at_again_when_an_entry_may_be_meant(chance, looks):
     sarvam, result = said("juice hata do", off_topic(), same(correction=chance), *([not_found()] if looks else []))
     assert result.not_found is looks and result.off_topic is not looks
-    assert sarvam.decided[0][1].keys() == {"correction"}
+    assert sarvam.decided[0][1].keys() == {"correction", "named"}
 
 
 @pytest.mark.parametrize("before", [

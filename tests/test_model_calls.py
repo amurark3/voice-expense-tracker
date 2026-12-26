@@ -92,7 +92,7 @@ def test_the_check_of_an_entry_leaves_all_three_chat_calls():
     wrong = done(dict(type="change", entry_id=7, amount=1500, said_item="auto"))
     sarvam = FakeSarvam(replies=[wrong, same(True), wrong, ask("Kitna?")])
     assert run(sarvam, text="auto wala 120 nahi 150 tha").question == "Kitna?"
-    assert (len(sarvam.asked), len(sarvam.decided)) == (3, 1)
+    assert (len(sarvam.asked), len(sarvam.decided)) == (3, 2)
 
 
 def test_a_name_never_costs_more_than_three_chat_calls_and_one_check():
