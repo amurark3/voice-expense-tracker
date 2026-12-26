@@ -25,6 +25,11 @@ def result_view(result: Result) -> dict:
             "answer": result.answer, **changes_view(result.batch_id, result.changes)}
 
 
+def names_view(language: str | None, shown: dict[str, str]) -> dict:
+    """How names are shown in one language. The page shows any other name as it was said."""
+    return {"language": language, "shown": shown}
+
+
 def _by_category(entries: list[Entry]) -> list[dict]:
     sums = {c: sum(e.amount_paise for e in entries if e.category == c) for c in {e.category for e in entries}}
     # Equal amounts go by name, so that the order does not jump about.
@@ -34,9 +39,11 @@ def _by_category(entries: list[Entry]) -> list[dict]:
 def week_view(store, list_id: int | None, language: str | None, question: str | None, today: date) -> dict:
     monday = week_start(today)
     known = list_id is not None
-    entries = store.entries_between(list_id, min(today - REACH, monday), today) if known else []
+    since = min(today - REACH, monday)
+    entries = store.entries_between(list_id, since, today) if known else []
+    customs, names = store.vocabulary(list_id, language, since) if known else ([], {})
     week = [e for e in entries if e.day >= monday]
     return {"language": language, "today": today.isoformat(),
             "total": sum(e.amount_paise for e in week) / 100, "categories": _by_category(week),
             "entries": [entry_view(e) for e in entries],
-            "customs": store.customs(list_id) if known else [], "question": question}
+            "customs": customs, "question": question, "names": names_view(language, names)}

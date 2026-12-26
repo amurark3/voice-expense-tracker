@@ -236,7 +236,8 @@ def test_the_longest_answer_still_says_the_names(language):
     asked, category = "q" * 60, "Z" * 30
     names = [asked, *(f"{letter * 60}" for letter in "abcd")]
     entries = [Entry(n, 1, names[n % 5], 99_999_950, category, TODAY, False, 1) for n in range(12_345)]
-    store = SimpleNamespace(entries_between=lambda *_: entries)
+    store = SimpleNamespace(entries_between=lambda *_: entries, shown_names=lambda *_: {},
+                            claim_names=lambda *_: [])
     text = answer(FakeSarvam(replies=[matching(**dict.fromkeys(names, 1))]), store, 1,
                   Lookup(date(2025, 9, 20), date(2026, 11, 20), category, asked), language, TODAY)
     assert len(text) <= 350 and all(letter * 30 in text for letter in "abc") and "dddd" not in text

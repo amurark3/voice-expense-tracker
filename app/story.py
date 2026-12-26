@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from app.i18n import LANGUAGES, category_label, strings
-from app.summary import Facts
+from app.summary import Facts, with_names
 from app.wording import fit, sentence, units, untagged
 
 FOLDER = Path(__file__).parent / "stories"
@@ -150,9 +150,12 @@ def _is_long(parts: list[tuple]) -> bool:
     return figures + sum(units(name) for _, _, names in parts for name in names.values()) > MANY
 
 
-def write_story(facts: Facts, language: str, pick: Pick | None = None) -> str:
-    """The story with its tags: a greeting, the total, one notable thing and a goodbye."""
-    choose, lines, words = pick or _steady(facts), script(language), strings(language)
+def write_story(facts: Facts, language: str, pick: Pick | None = None, names: dict[str, str] | None = None) -> str:
+    """The story with its tags: a greeting, the total, one notable thing and a goodbye.
+
+    names: how names are shown in this language."""
+    facts = with_names(facts, names or {})
+    choose, lines, words = pick or _steady(facts), script(language), strings(language, names)
     gentle = "" if facts.everyday else "_gentle"
     # Nobody laughs about a week that cost more, or right after a hard one.
     is_calm = _rose(facts) or _was_hard(facts)

@@ -1,11 +1,11 @@
 """The weekly summary: figures from code, put into sentence templates."""
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
 
 from app.i18n import category_label, strings
-from app.rules import week_start
+from app.rules import CATEGORIES, week_start
 from app.store import Entry
 from app.wording import fit, money, plain, sentence
 
@@ -111,7 +111,19 @@ def _tip(facts: Facts, words: dict[str, str]) -> list[str]:
     return []
 
 
-def write_summary(facts: Facts, language: str) -> str:
-    words = strings(language)
+def told_names(facts: Facts) -> list[str]:
+    """The names a text about the week may use, besides the app's own categories."""
+    custom = facts.top_category if facts.top_category not in CATEGORIES else None
+    return [name for name in (facts.repeat_item, custom) if name]
+
+
+def with_names(facts: Facts, names: dict[str, str]) -> Facts:
+    """The item as the page shows it. Categories stay keys and get their names from strings()."""
+    return replace(facts, repeat_item=names.get(facts.repeat_item, facts.repeat_item))
+
+
+def write_summary(facts: Facts, language: str, names: dict[str, str] | None = None) -> str:
+    """names: how names are shown in this language."""
+    words, facts = strings(language, names), with_names(facts, names or {})
     total = sentence(words["spent_total"], {"total": facts.total}, period=words["period_this_week"])
     return fit([total, *_change(facts, words), _top(facts, words), *_tip(facts, words)])

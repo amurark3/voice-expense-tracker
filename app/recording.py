@@ -99,7 +99,9 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
     def said() -> tuple[str, int]:
         """The answer, and the number of edits it is based on."""
         edits = store.edits(list_id)
-        return answer(sarvam, store, list_id, understood.lookup, language, today), edits
+        # A change that was just saved must be confirmed at once, so then only names known already are translated.
+        return answer(sarvam, store, list_id, understood.lookup, language, today,
+                      not understood.actions), edits
 
     edits = None
     if understood.lookup and not understood.actions:

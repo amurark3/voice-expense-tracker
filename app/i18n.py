@@ -16,10 +16,11 @@ def _load(code: str) -> dict[str, str]:
     return json.loads((FOLDER / f"{code}.json").read_text(encoding="utf-8"))
 
 
-def strings(code: str) -> dict[str, str]:
+def strings(code: str, names: dict[str, str] | None = None) -> dict[str, str]:
+    """names: how the categories people made up are shown in this language."""
     if code not in LANGUAGES:
         raise KeyError(code)
-    return dict(_load(code))
+    return {**{f"cat_{name}": shown for name, shown in (names or {}).items()}, **_load(code)}
 
 
 def placeholders(template: str) -> list[str]:
@@ -28,5 +29,5 @@ def placeholders(template: str) -> list[str]:
 
 
 def category_label(key: str, words: dict[str, str]) -> str:
-    """A category the user made up has no translation and is shown as they said it."""
+    """A category the user made up is shown as they said it, unless the words hold its form in this language."""
     return words.get(f"cat_{key}", key)

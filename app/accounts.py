@@ -38,7 +38,7 @@ def _link(db, account: str, list_id: int) -> None:
 
 
 def _delete_list(db, list_id: int) -> None:
-    for table in ("entries", "batches", "talks", "results", "spoken"):
+    for table in ("entries", "batches", "talks", "results", "spoken", "shown_names"):
         db.execute(f"DELETE FROM {table} WHERE list_id=?", (list_id,))
     db.execute("DELETE FROM lists WHERE id=?", (list_id,))
 
@@ -96,6 +96,9 @@ class Accounts(Database):
         moved = db.execute("UPDATE entries SET list_id=? WHERE list_id=?", (target, source)).rowcount
         if moved:
             self._entries_changed(db, target)
+        db.execute("INSERT INTO shown_names (list_id, name, language, shown, tries, tried)"
+                   " SELECT ?, name, language, shown, tries, tried FROM shown_names WHERE list_id=?"
+                   " ON CONFLICT (list_id, name, language) DO NOTHING", (target, source))
         _delete_list(db, source)
 
     def start_list(self, account: str, language: str) -> int:

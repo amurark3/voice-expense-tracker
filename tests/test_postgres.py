@@ -18,7 +18,8 @@ from tests.calls import BASE, code, join, record
 from tests.fakes import CHAI, FakeSarvam, done
 from tests.test_store import DAY, add, edit
 
-TABLES = {"lists", "accounts", "visitors", "entries", "batches", "talks", "results", "usage", "daily_keys", "spoken"}
+TABLES = {"lists", "accounts", "visitors", "entries", "batches", "talks", "results", "usage", "daily_keys", "spoken",
+          "shown_names"}
 
 
 def at_once(count, work):

@@ -6,16 +6,17 @@ from fastapi import APIRouter, Depends, Form, Path, Query, Request, Response, Up
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
 from app.caller import Anyone, Caller, Visitor, keep_token
+from app.equivalents import MAX_ASKED, learn_names
 from app.errors import ApiError
 from app.i18n import LANGUAGES
-from app.limits import count_by_hand, count_new_visitor
+from app.limits import count, count_by_hand, count_new_visitor
 from app.month import month_view
 from app.recording import open_question
-from app.rules import OTHER, Action, validate
+from app.rules import MAX_ITEM, OTHER, Action, validate
 from app.sarvam import AUDIO_TYPES
 from app.store import Entry
 from app.turns import Work, take_turn
-from app.views import changes_view, ok, result_view, week_view
+from app.views import changes_view, names_view, ok, result_view, week_view
 
 router = APIRouter(prefix="/api")
 MAX_TYPED = 500
@@ -31,6 +32,7 @@ def _offered(code: str) -> str:
 Id = Annotated[int, Path(ge=1, lt=2 ** 63)]
 # Postgres cannot store a zero character.
 RequestId = Annotated[str, StringConstraints(min_length=1, max_length=64, pattern=r"^[^\x00]+$")]
+Name = Annotated[str, StringConstraints(min_length=1, max_length=MAX_ITEM, pattern=r"^[^\x00]+$")]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_TYPED)]
 Amount = Annotated[float, Field(strict=True)]
 
@@ -42,6 +44,10 @@ class Language(BaseModel):
 class Sentence(BaseModel):
     text: Text
     request_id: RequestId
+
+
+class Names(BaseModel):
+    names: Annotated[list[Name], Field(min_length=1, max_length=MAX_ASKED)]
 
 
 class NewEntry(BaseModel):
@@ -78,7 +84,17 @@ def week(caller: Anyone):
 
 @router.get("/month")
 def month(caller: Visitor, month: Annotated[str | None, Query(pattern=MONTH)] = None):
-    return ok(month_view(caller.store, caller.list_id, month, caller.today))
+    return ok(month_view(caller.store, caller.list_id, month, caller.today, caller.language))
+
+
+@router.post("/names")
+def names(work: Working, caller: Visitor, body: Names):
+    """How names on this list are shown in its language. The page asks only after it has shown them as they are."""
+    used = caller.store.used_names(caller.list_id, body.names)
+    with work.one("names", caller.list_id):
+        learn_names(caller.sarvam, caller.store, caller.list_id, caller.language, used,
+                    allow=lambda: count(caller, "names", caller.settings.names_per_day))
+    return ok(names_view(caller.language, caller.store.shown_names(caller.list_id, caller.language, used)))
 
 
 @router.put("/settings")

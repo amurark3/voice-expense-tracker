@@ -3,13 +3,14 @@ from app.accounts import Accounts
 from app.database import Gone, Unavailable
 from app.entries import Change, Entry, UndoConflict
 from app.rules import today_india
+from app.shown_names import ShownNames
 from app.talks import Talks
 from app.usage import Usage
 
 __all__ = ["Change", "Entry", "Gone", "Store", "Unavailable", "UndoConflict"]
 
 
-class Store(Accounts, Talks, Usage):
+class Store(Accounts, Talks, Usage, ShownNames):
     def set_language(self, list_id: int, language: str) -> None:
         with self._change(list_id) as db:
             db.execute("UPDATE lists SET language=? WHERE id=?", (language, list_id))

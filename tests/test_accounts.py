@@ -133,11 +133,12 @@ def test_forgetting_leaves_nothing(store, signed_in):
     store.set_talk(mine, {"question": "?"})
     store.save_speech(mine, "a", b"mp3")
     store.end_turn(mine, "r", 1, {"kind": "answered"}, None, [])
+    store.save_names(mine, "en-IN", {"chai": "Tea"}, 1)
     tokens = [store.sign_in(ANNA, token), store.sign_in(ANNA, "")] if signed_in else [token]
     store.forget(*store.visitor(tokens[0])[::2])
     assert [store.visitor(t) for t in tokens] == [None] * len(tokens)
     assert [count(store, t) for t in ("lists", "accounts", "visitors", "entries", "batches", "talks", "results",
-                                      "spoken")] == [1, 1, 1, 1, 1, 0, 0, 0]
+                                      "spoken", "shown_names")] == [1, 1, 1, 1, 1, 0, 0, 0, 0]
     assert items(store, store.visitor(other).list_id) == ["petrol"]
     with pytest.raises(Gone):
         store.apply(mine, [add()], "late")

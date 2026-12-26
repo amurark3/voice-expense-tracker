@@ -1,5 +1,6 @@
 import json
 
+from app.equivalents import OPENING
 from app.sarvam import Heard, SarvamUnavailable
 
 
@@ -48,12 +49,14 @@ class FakeSarvam:
     """Gives its replies in order, to ask() and decide() alike.
 
     decide() is unavailable when the next reply is one for ask(), so only tests about it need to prepare any.
+    Requests for how names are shown are unavailable too, unless names holds them: a dict, or a function of the request.
     """
 
-    def __init__(self, heard="chai 40", replies=(), fail=False):
+    def __init__(self, heard="chai 40", replies=(), fail=False, names=None):
         self.heard, self.replies, self.fail = heard, list(replies), fail
         self.listened, self.asked, self.spoken, self.timeouts = [], [], [], []
         self.models, self.decided = [], []
+        self.names, self.named = names, []
 
     def _check(self):
         if self.fail:
@@ -72,10 +75,20 @@ class FakeSarvam:
 
     def ask(self, messages, schema=None, timeout=None, model=None):
         self._check()
+        if messages and messages[0]["content"].startswith(OPENING):
+            return self._names(json.loads(messages[1]["content"]), messages, model)
         self.asked.append(messages)
         self.timeouts.append(timeout)
         self.models.append(model)
         return self._reply()
+
+    def _names(self, wanted, messages, model):
+        self.named.append((list(wanted.values()), messages[0]["content"], model))
+        if self.names is None:
+            raise SarvamUnavailable("no names prepared")
+        if callable(self.names):
+            return self.names(wanted)
+        return json.dumps({number: self.names.get(name, name) for number, name in wanted.items()})
 
     def decide(self, state, questions):
         self._check()

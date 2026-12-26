@@ -1,8 +1,9 @@
 """Daily counts, the key that hides network addresses, and the clearing of old rows."""
 import secrets
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 
 from app.database import Database
+from app.rules import INDIA
 
 FREE_RETRIES = 2
 KEPT_DAYS = timedelta(days=2)
@@ -27,6 +28,10 @@ def _delete_old(db, today: date) -> None:
     db.execute("DELETE FROM daily_keys WHERE day<?", ((today - timedelta(1)).isoformat(),))
     for table in ("batches", "results", "usage", "spoken"):
         db.execute(f"DELETE FROM {table} WHERE day<?", ((today - KEPT_DAYS).isoformat(),))
+    # Names no entry has any more, because the entry was deleted or the name was only asked about.
+    db.execute("DELETE FROM shown_names WHERE tried<? AND NOT EXISTS (SELECT 1 FROM entries e"
+               " WHERE e.list_id=shown_names.list_id AND shown_names.name IN (e.item, e.category))",
+               (int(datetime.combine(today - KEPT_DAYS, time(), INDIA).timestamp()),))
     db.execute("DELETE FROM visitors WHERE used<?", ((today - BROWSER_DAYS).isoformat(),))
 
 

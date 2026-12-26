@@ -17,12 +17,14 @@ class Settings:
     recordings_per_day: int = 40
     summaries_per_day: int = 10
     stories_per_day: int = 3
+    # Requests for how names are shown in the language of the page, each for many names.
+    names_per_day: int = 60
     # Without it, summaries are plain.
     story_voice_model: str | None = field(default=None, repr=False)
     by_hand_per_day: int = 200
     edits_per_day: int = 300
-    # These two apply separately to recordings, speech, summaries and stories,
-    # so a day can reach four times the number.
+    # These two apply separately to recordings, speech, summaries, stories and names,
+    # so a day can reach five times the number.
     network_per_day: int = 200
     global_per_day: int = 500
     # Every single request to Sarvam counts here, whatever it was for.
@@ -67,6 +69,7 @@ def load_settings() -> Settings:
         recordings_per_day=int(env.get("RECORDINGS_PER_DAY", default.recordings_per_day)),
         summaries_per_day=int(env.get("SUMMARIES_PER_DAY", default.summaries_per_day)),
         stories_per_day=int(env.get("STORIES_PER_DAY", default.stories_per_day)),
+        names_per_day=int(env.get("NAMES_PER_DAY", default.names_per_day)),
         story_voice_model=setting(env, "STORY_VOICE_MODEL"),
         by_hand_per_day=int(env.get("BY_HAND_PER_DAY", default.by_hand_per_day)),
         edits_per_day=int(env.get("EDITS_PER_DAY", default.edits_per_day)),

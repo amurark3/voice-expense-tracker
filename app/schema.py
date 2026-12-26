@@ -32,6 +32,10 @@ CREATE TABLE IF NOT EXISTS spoken (
   list_id {int} NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, day {day} NOT NULL,
   text TEXT NOT NULL, audio {bytes} NOT NULL,
   PRIMARY KEY(list_id, kind));
+CREATE TABLE IF NOT EXISTS shown_names (
+  list_id {int} NOT NULL, name TEXT NOT NULL, language TEXT NOT NULL,
+  shown TEXT, tries {int} NOT NULL, tried {int} NOT NULL,
+  PRIMARY KEY(list_id, name, language));
 """
 
 # AUTOINCREMENT, because the number of a deleted list, entry or batch must never come back.

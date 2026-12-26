@@ -13,7 +13,7 @@ from app.recording import speakable
 from app.rules import week_start
 from app.sarvam import SarvamUnavailable
 from app.story import shown, write_story
-from app.summary import week_facts, write_summary
+from app.summary import told_names, week_facts, write_summary
 from app.views import ok
 
 router = APIRouter(prefix="/api")
@@ -69,7 +69,8 @@ def summary(request: Request, caller: Visitor):
     if facts is None:
         return ok(None)
     key, is_story = _summary_key(request, caller)
-    text = write_story(facts, caller.language) if is_story else write_summary(facts, caller.language)
+    names = caller.store.shown_names(caller.list_id, caller.language, told_names(facts))
+    text = (write_story if is_story else write_summary)(facts, caller.language, names=names)
     saved = caller.store.saved_summary(caller.list_id, key)
     if saved is None or saved[0] != text:
         caller.store.save_summary(caller.list_id, key, text, NO_SOUND_YET)

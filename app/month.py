@@ -2,8 +2,8 @@
 from calendar import monthrange
 from datetime import date, timedelta
 
-from app.rules import InvalidAction
-from app.views import entry_view
+from app.rules import CATEGORIES, InvalidAction
+from app.views import entry_view, names_view
 
 LISTED = 500
 STARTED_BY = 3  # the day of a month by which someone's first expense must be there, or that month is only a part
@@ -54,10 +54,11 @@ def _before(found, start: date, first: date, today: date) -> float | None:
     return sum(amounts) / 100 if amounts else None
 
 
-def month_view(store, list_id: int, asked: str | None, today: date) -> dict:
+def month_view(store, list_id: int, asked: str | None, today: date, language: str) -> dict:
     first = _first_day(asked, today)
     before = _month_before(first)
     found = store.month(list_id, (first, min(_month_end(first), today)), before, LISTED + 1)
+    names = {*(e.item for e in found.entries[:LISTED]), *(c for c in found.categories if c not in CATEGORIES)}
     last_month = today.replace(day=1) - timedelta(1)
     return {"month": _name(first), "today": today.isoformat(), "total": sum(found.days.values()) / 100,
             "days": [{"date": day, "amount": found.days[day] / 100} for day in sorted(found.days)],
@@ -67,4 +68,5 @@ def month_view(store, list_id: int, asked: str | None, today: date) -> dict:
             "entries": [entry_view(e) for e in found.entries[:LISTED]], "more": len(found.entries) > LISTED,
             "previous": _before(found, before[0], first, today),
             # The month before this one is always open, so that a new visitor can fill it in.
-            "first": _name(min(found.earliest or last_month, last_month)), "last": _name(today)}
+            "first": _name(min(found.earliest or last_month, last_month)), "last": _name(today),
+            "names": names_view(language, store.shown_names(list_id, language, sorted(names)))}
