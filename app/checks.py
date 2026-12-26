@@ -20,11 +20,11 @@ def unused(actions: list[Action], speech: Speech) -> list[Spoken]:
     targets = [speech.entry(a) for a in actions if a.type != "add"]
     names = [f"{a.item or ''} {a.category or ''}" for a in actions] + [e.item for e in targets]
     used = ({a.amount_paise for a in actions if a.amount_paise is not None}
-            | {e.amount_paise for e in targets} | exact(spoken_numbers(names)))
+            | {e.amount_paise for e in targets} | exact(spoken_numbers(names)) | speech.elsewhere)
     return [number for number in speech.numbers if not exact([number]) & used]
 
 
-def _near(number: Spoken, paise: int) -> bool:
+def near(number: Spoken, paise: int) -> bool:
     """Whether a fraction in words could turn this number into that amount, as "saadhe" makes 3 hazaar 3500."""
     whole = max(number.values) * 100
     return number.unit and 0.75 * whole <= paise < 2 * whole
@@ -34,7 +34,7 @@ def _unexplained(actions: list[Action], speech: Speech) -> tuple[set[int], list[
     """Amounts not said and numbers not used, once those a fraction explains are paired off."""
     amounts, numbers = _unsaid(actions, speech), unused(actions, speech)
     for paise in sorted(amounts):
-        said = next((number for number in numbers if _near(number, paise)), None)
+        said = next((number for number in numbers if near(number, paise)), None)
         if said:
             amounts, numbers = amounts - {paise}, [number for number in numbers if number is not said]
     return amounts, numbers

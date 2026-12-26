@@ -1,0 +1,149 @@
+"""What is said about a savings goal. Code does every sum and writes every sentence."""
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
+
+from app.goal_request import GoalRequest
+from app.goals import GoalChange
+from app.gullak import (
+    Days, Goal, Outcome, Standing, buying, is_possible, month_end, new_goal, standing, with_saving)
+from app.i18n import strings
+from app.store import Entry
+from app.summary import EVERYDAY
+from app.wording import fit, money, sentence
+
+State = tuple[Goal, Days] | None
+# Only here may he advise against something. For any other spending, such as medicine or fees, he gives the numbers.
+OPTIONAL = {"chai_snacks", "eating_out", "clothes_shopping", "personal_care", "entertainment", "home_items", "trips"}
+# How far back to look for what someone usually spends, and how much there must be to call it usual.
+USUAL_DAYS, LEAST_DAYS, LEAST_WRITTEN = 28, 14, 7
+VERDICTS = {"today": "goal_can", "daily": "goal_can_but", "nothing": "goal_can_but", "takes": "goal_cannot", "beyond": None}
+
+
+@dataclass(frozen=True)
+class Step:
+    """What a request leads to: a question, or an answer with or without a change."""
+    question: str | None = None
+    answer: str | None = None
+    change: GoalChange | None = None
+    waiting: GoalRequest | None = None  # what is known while the question is open
+
+
+def _day(day: date, words: dict[str, str]) -> str:
+    return words["date_short"].format(day=day.day, month=words[f"month_{day.month}"])
+
+
+def _say(words: dict[str, str], key: str, until: date | None = None, **paise: int) -> str:
+    dates = {"date": _day(until, words)} if until else {}
+    return sentence(words[key], {name: money(amount) for name, amount in paise.items()}, **dates)
+
+
+def running(state: State, today: date) -> Standing | None:
+    """How the goal stands, or None when there is none for today."""
+    return standing(*state, today) if state and state[0].first <= today <= state[0].last else None
+
+
+def note(state: State, language: str, today: date) -> str | None:
+    """What an expense just saved means for today. Nothing without a goal for today."""
+    now = running(state, today)
+    return _left(now, strings(language)) if now else None
+
+
+def _left(now: Standing, words: dict[str, str]) -> str:
+    if now.is_used_up:
+        return (_say(words, "goal_used_up", now.goal.last, amount=now.safe) if now.safe
+                else _say(words, "goal_all_gone", now.goal.last))
+    if now.left_today < 0 and now.tomorrow is not None:
+        return _say(words, "goal_over", amount=-now.left_today, daily=now.tomorrow)
+    return _say(words, "goal_left", amount=max(0, now.left_today))
+
+
+def _ended(now: Standing, words: dict[str, str]) -> str:
+    if now.holds == now.goal.saving:
+        return _say(words, "goal_reached", saving=now.goal.saving)
+    return _say(words, "goal_partly", amount=now.holds, saving=now.goal.saving) if now.holds else words["goal_none_left"]
+
+
+def how_it_goes(state: State, language: str, today: date) -> str:
+    words = strings(language)
+    if state is None:
+        return f"{words['goal_none']} {words['goal_invite']}"
+    now = standing(*state, today)
+    if now.is_over:
+        return f"{_ended(now, words)} {words['goal_next']}"
+    if now.is_used_up:
+        return _left(now, words)
+    full = (_say(words, "goal_holds", amount=now.holds, saving=now.goal.saving) if today > now.goal.first
+            else words["goal_empty"])
+    return f"{full} {_left(now, words)}"
+
+
+def _setting(request: GoalRequest, state: State, words: dict[str, str], today: date) -> Step:
+    now, until = running(state, today), month_end(today)
+    saving = request.saving or (now.goal.saving if now and request.money else None)
+    if saving is None:
+        return Step(_say(words, "goal_ask_saving", until), waiting=request)
+    if request.money is None and now is None:
+        return Step(_say(words, "goal_ask_money", until), waiting=request)
+    if request.money is None:
+        planned, days, has = with_saving(now.goal, saving), state[1], now.goal.money - now.spent
+    else:
+        planned, days, has = new_goal(request.money, saving, today), {}, request.money
+    if not is_possible(planned, days, today):
+        return Step(_say(words, "goal_too_big", money=max(0, has), saving=saving), waiting=replace(request, saving=None))
+    share = standing(planned, days, today).share
+    return Step(answer=_say(words, "goal_set", until, saving=saving, daily=share),
+                change=GoalChange(today, saving, request.money))
+
+
+def _numbers(result: Outcome, now: Standing, words: dict[str, str], advises: bool) -> str:
+    if result.kind == "takes" and not advises:
+        return _say(words, "goal_then_safe", amount=result.safe)
+    key = "goal_beyond" if result.kind == "beyond" else f"goal_then_{result.kind}"
+    return _say(words, key, now.goal.last, amount=result.amount)
+
+
+def _usual(entries: list[Entry], today: date) -> int | None:
+    """What everyday things cost a day, or None when the book does not hold enough to tell."""
+    if not entries:
+        return None
+    count = (today - min(e.day for e in entries)).days + 1
+    if count < LEAST_DAYS or len({e.day for e in entries}) < LEAST_WRITTEN:
+        return None
+    return sum(e.amount_paise for e in entries if e.category in EVERYDAY) // count // 100 * 100 or None
+
+
+def _without_goal(price: int, entries: list[Entry], words: dict[str, str], today: date) -> str:
+    usual = _usual(entries, today)
+    if usual is None:
+        return f"{words['goal_not_sure']} {words['goal_offer']}"
+    count = round(price / usual)
+    compared = (sentence(words["goal_usual_days"], {"count": str(count)}) if count > 1
+                else words["goal_usual_same" if price >= usual else "goal_usual_less"])
+    return f"{_say(words, 'goal_usual', amount=usual)} {compared} {words['goal_offer']}"
+
+
+def usual_since(today: date) -> date:
+    return today - timedelta(USUAL_DAYS - 1)
+
+
+def _affording(request: GoalRequest, state: State, entries: list[Entry], words: dict[str, str], today: date) -> Step:
+    if request.price is None:
+        return Step(words["goal_ask_price"], waiting=request)
+    now = running(state, today)
+    if now is None:
+        return Step(answer=_without_goal(request.price, entries, words, today))
+    result, advises = buying(now, request.price), request.category in OPTIONAL
+    verdict = VERDICTS[result.kind] if advises else None
+    return Step(answer=fit([*([words[verdict]] if verdict else []), _numbers(result, now, words, advises)]))
+
+
+def respond(request: GoalRequest, state: State, entries: list[Entry], language: str, today: date) -> Step:
+    """entries: those since usual_since(), needed only to say whether something can be afforded without a goal."""
+    words = strings(language)
+    if request.kind == "set":
+        return _setting(request, state, words, today)
+    if request.kind == "afford":
+        return _affording(request, state, entries, words, today)
+    if request.kind == "remove" and state:
+        return Step(answer=words["goal_removed"], change=GoalChange(today))
+    return Step(answer=how_it_goes(state, language, today))

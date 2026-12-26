@@ -69,6 +69,7 @@ class Speech:
     entries: list[Entry]
     today: date
     language: str
+    elsewhere: frozenset[int] = frozenset()  # amounts in paise that belong to a savings goal
 
     @property
     def texts(self) -> list[str]:

@@ -65,7 +65,7 @@ def week_start(day: date) -> date:
     return day - timedelta(days=day.weekday())
 
 
-def _amount(value) -> int | None:
+def paise_of(value) -> int | None:
     if value is None:
         return None
     if isinstance(value, bool):
@@ -141,7 +141,7 @@ def _one(raw: dict, allowed: set[int], customs: list[str], today: date,
 
     named = raw.get("user_named_category") is True
     item = _text(raw.get("item"))[:MAX_ITEM] or None
-    amount = _amount(raw.get("amount"))
+    amount = paise_of(raw.get("amount"))
     category = _category(raw.get("category"), named, customs, shown)
     day = _day(raw.get("date"), today)
     by_user = named and category is not None
