@@ -1,0 +1,28 @@
+/* A phone held sideways: the list on the left, the slip and the mic on the right, both clear of the notch. */
+@media (min-width: 37.5em) and (max-height: 29.99em) {
+  :root { --column: 100vw; --panel: 17rem; }
+  html { scroll-padding-bottom: 0; background: var(--page); }
+  /* The cloth runs on behind the notch. One flat colour, painted past the edges. */
+  .menu { border-image: conic-gradient(var(--cloth-pressed) 0 0) fill 0 / 0 / 0 100vw; }
+  .cover { border-image: conic-gradient(var(--cloth) 0 0) fill 0 / 0 / 0 100vw; padding-bottom: var(--s4); }
+  .views { padding-right: var(--panel); }
+  .week-line ~ .categories { display: none; }
+  .pages, .month-pages { padding-bottom: var(--s5); }
+
+  .dock {
+    inset: var(--menu) 0 0 auto;
+    justify-content: flex-end;
+    width: calc(var(--panel) + var(--safe-right));
+    max-height: none;
+    padding-right: var(--safe-right);
+    border-top: 0;
+    border-left: 1px solid var(--fold);
+    transform: none;
+  }
+  .hint { display: none; }
+  /* The words scroll, their buttons stay. */
+  .dock > .slip.filled { display: flex; flex-direction: column; overflow: hidden; }
+  #slip-words { min-height: 0; overflow-y: auto; }
+  #slip-actions { flex: none; }
+  .slip-text, .changes { max-height: none; }
+}

@@ -177,3 +177,80 @@ def test_the_form_says_what_is_missing(tmp_path, item, amount, category, said):
       byId('entry-form').on.submit({{ preventDefault() {{}} }});
       report(byId('entry-error').textContent);
     """) == said
+
+
+def test_a_form_that_is_open_changes_its_language_and_keeps_what_was_typed(tmp_path):
+    around = {**ENTRY_AROUND,
+              "i18n.js": "export const t = (key) => `${globalThis.code} ${key}`;",
+              "names.js": "export const shownName = (name) => `${globalThis.code} ${name}`, askForNames = () => {}, chooseName = null;"}
+    assert run(tmp_path, "entry.js", around, """
+      const { byId } = await import('./dom.js');
+      const week = { today: '2026-12-25', customs: [] };
+      globalThis.code = 'en';
+      const sheet = part.createEntrySheet({});
+      byId('entry-sheet').open = true;
+      sheet.open({ id: 1, item: 'chai', amount: 40, category: 'fuel', date: '2026-12-24' }, week);
+      byId('entry-amount').value = '55';
+      byId('entry-category').value = 'trips';
+      globalThis.code = 'hi';
+      sheet.redraw(week);
+      const untouched = byId('entry-item').value;
+      byId('entry-item').value = 'my words';
+      globalThis.code = 'ta';
+      sheet.redraw(week);
+      report([byId('entry-title').textContent, untouched, byId('entry-item').value, byId('entry-amount').value, byId('entry-category').value]);
+    """) == ["ta edit_title", "hi chai", "my words", "55", "trips"]
+
+
+MONTH_PAGE_AROUND = {
+    "chart.js": "export const createDayChart = () => () => {}, categoryBar = (share) => ({ share: share.category });",
+    "dom.js": """const node = (id) => ({ id, dataset: {}, style: { setProperty() {} }, classList: { toggle() {} }, children: [], textContent: '',
+        appendChild: (child) => child, replaceChildren(...all) { this.children = all; }, append() {}, setAttribute() {}, removeAttribute() {},
+        contains: () => true, querySelectorAll: () => [], focus() { document.activeElement = this; } });
+      const nodes = {};
+      export const byId = (id) => (nodes[id] ??= node(id));
+      export const el = (tag, attributes, ...children) => { const one = node(attributes.class ?? tag); one.children = children; if (attributes.role) nodes.news = one; return one; };
+      export const button = ({ key }) => node(key), icon = () => node('icon');""",
+    "format.js": FORMAT, "i18n.js": WORDS, "names.js": NAMES,
+    "labels.js": "export const categoryNode = (tag, name) => ({ textContent: name });",
+    "week.js": "export const LONG_AMOUNT = 9, day = () => ({}), row = day;",
+}
+MONTH_PAGE_START = """
+  globalThis.document = { activeElement: { dataset: {} } };
+  const { byId } = await import('./dom.js');
+  const found = (count, first = '2026-01') => ({ month: '2026-12', first, last: '2026-12', today: '2026-12-25', total: 100, previous: null, entries: [{ date: '2026-12-25', category: 'c0', amount: 100 }],
+    days: [], categories: Array.from({ length: count }, (_, n) => ({ category: `c${n}`, amount: 100 - n })) });
+  const chosen = { day: null, category: null, all: false };
+"""
+
+
+def month_drawing(folder, script):
+    shutil.copy(STATIC / "sums.js", folder / "sums.js")
+    return run(folder, "monthpage.js", MONTH_PAGE_AROUND, MONTH_PAGE_START + script)
+
+
+def test_a_chosen_category_is_told_to_screen_readers(tmp_path):
+    assert month_drawing(tmp_path, """
+      const page = part.createMonthPage({ isRoomy: () => false });
+      page.draw(found(2), chosen);
+      page.draw(found(2), { ...chosen, category: 'c1' });
+      report(byId('news').textContent);
+    """) == "c1, 99"
+
+
+@pytest.mark.parametrize("roomy,count,shown", [(False, 9, 6), (True, 9, 9), (True, 30, 14), (False, 6, 6)])
+def test_a_wide_screen_shows_more_categories(tmp_path, roomy, count, shown):
+    assert month_drawing(tmp_path, f"""
+      part.createMonthPage({{ isRoomy: () => {json.dumps(roomy)} }}).draw(found({count}), chosen);
+      report(byId('month-split').children[1].children.length);
+    """) == shown
+
+
+def test_the_focus_goes_to_the_name_when_there_is_no_earlier_month(tmp_path):
+    assert month_drawing(tmp_path, """
+      const page = part.createMonthPage({ isRoomy: () => false });
+      page.draw(found(2), chosen);
+      byId('month-before').focus();
+      page.draw(found(2, '2026-12'), chosen);
+      report(document.activeElement.id);
+    """) == "month-name"

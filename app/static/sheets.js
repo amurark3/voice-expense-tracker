@@ -34,11 +34,16 @@ function followKeyboard() {
   view.addEventListener('scroll', lift);
 }
 
-export function openHelp() {
+/** Also called after a change of language, for when it is open. */
+export function drawHelp() {
   byId('help-body').textContent = microphoneHelp();
   byId('help-link').hidden = !insideAnotherApp();
   byId('page-link').value = window.location.href;
   byId('copy-link').textContent = t('copy_link');
+}
+
+export function openHelp() {
+  drawHelp();
   openSheet('help-sheet');
 }
 

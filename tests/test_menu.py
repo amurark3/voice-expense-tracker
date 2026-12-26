@@ -37,8 +37,24 @@ def test_clear_filter_is_written_in_the_script_of_each_language():
 
 
 def test_the_scripts_and_the_styles_change_at_the_same_width():
-    width = re.search(r"matchMedia\('\(min-width: ([\d.]+em)\)'\)", script_text()).group(1)
-    assert f"@media (min-width: {width})" in (STATIC / "desk.css").read_text(encoding="utf-8")
+    condition = re.search(r"matchMedia\('(\(min-width: [^']+)'\)", script_text()).group(1)
+    assert "min-height" in condition, "a phone held sideways is not a desk"
+    assert f"@media {condition} {{" in (STATIC / "desk.css").read_text(encoding="utf-8")
+
+
+def test_the_menu_is_announced_as_a_menu_and_the_name_stands_on_the_cover():
+    assert 'data-i18n-label="menu"' in NAV.search(html()).group(0)
+    assert re.search(r'<header id="cover".*?lettering\.svg.*?</header>', html(), re.S)
+
+
+@pytest.mark.parametrize("code", LANGUAGES)
+def test_each_failure_has_words_of_its_own(code):
+    words = strings(code)
+    assert len({words[key] for key in ("err_story", "err_language", "err_unavailable", "err_start")}) == 4
+
+
+def test_words_that_nothing_shows_are_gone():
+    assert not {"settings", "picker_title", "picker_hint"} & strings("en-IN").keys()
 
 
 MENU_AROUND = {

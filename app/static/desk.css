@@ -1,6 +1,6 @@
 /* Wider than a phone: the same book, opened flat. The week lies on the left page and the month on the right. */
-/* The width at which month.js shows the month beside the week. */
-@media (min-width: 47.5em) {
+/* The size at which month.js shows the month beside the week. */
+@media (min-width: 47.5em) and (min-height: 30em) {
   :root { --column: 95rem; --edge: 28px; --left: minmax(0, 11fr); --right: minmax(0, 13fr); }
   .book { display: grid; grid-template: auto auto 1fr / var(--left) var(--right); }
   .views, #month { display: contents; }
@@ -21,8 +21,14 @@
   .month-turn h2 { order: -1; padding-right: var(--s2); text-align: left; }
   .month-cover .total { margin-top: 0; }
   .month-cover { display: flex; flex-direction: column; }
-  .days { flex: 1; }
-  .days { --plot: 128px; }
+  .days { --plot: 120px; flex: 1; }
+  .days:not(:has(.day-column)) { --plot: 24px; }
+  .cover-name { display: none; }
+  .week-label { position: static; width: auto; height: auto; clip-path: none; }
+  /* As tall as the month's cover beside it, and filled. */
+  #cover { display: flex; flex-direction: column; }
+  .categories { flex: 1; grid-auto-rows: minmax(1.75rem, 1fr); font-size: var(--text-m); }
+  .categories li:nth-child(n + 4) { display: grid; }
   .day-column { width: 8px; }
   .day-slot[aria-pressed="true"] .day-column, .day-slot:not(.future):hover .day-column { width: 10px; }
   /* The week beside it lists the same expenses, so here they wait until something is chosen. */
@@ -50,7 +56,7 @@
   .slip.filled { grid-area: 1 / 1 / -1 / 1; margin-right: -1px; margin-bottom: calc(-1 * (env(safe-area-inset-bottom) + var(--s3))); border-right: 1px solid var(--fold); border-bottom: 0; }
 
   /* Sheets lie in the middle of the desk. */
-  .sheet { inset: 0; width: min(34rem, 100vw - 4rem); height: fit-content; max-height: calc(100dvh - 4rem); margin: auto; padding: var(--s4) var(--edge) var(--s5); }
+  .sheet { inset: 0; width: min(34rem, 100vw - 4rem - var(--safe-left) - var(--safe-right)); height: fit-content; max-height: calc(100dvh - 4rem); margin: auto; padding: var(--s4) var(--edge) var(--s5); }
   .sheet .languages { margin-inline: calc(-1 * var(--s3)); }
 
   /* First visit: the cover on the left, the languages on the right. */
@@ -66,7 +72,7 @@
 }
 
 /* Room for the spine: menu above, slip and mic below, both always in sight. */
-@media (min-width: 68.75em) {
+@media (min-width: 68.75em) and (min-height: 40em) {
   :root { --side: clamp(20rem, 24vw, 23rem); --above: 0px; }
   html { scroll-padding-bottom: 0; }
   .book { grid-template: auto 1fr / var(--side) var(--left) var(--right); }
@@ -105,14 +111,27 @@
   #slip-actions { flex: none; }
   .slip.filled ~ .hint { display: none; }
   .dock :is(.slip-text, .changes) { max-height: none; }
+
+  /* Speaking is the main act, so the mic stands above the two other ways. */
+  .dock-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dock-row > .mic { grid-area: 1 / 1 / auto / -1; justify-self: center; width: 120px; height: 120px; margin: var(--s2); }
+  .dock-row > .side-button { grid-row: 2; min-height: 56px; }
+  #open-add { grid-column: 2; }
+  .dock-row > #drop { grid-column: 1 / -1; justify-self: center; }
+  .mic-icon .icon { width: 52px; height: 52px; }
 }
 
-/* A phone held sideways. */
-@media (min-width: 47.5em) and (max-height: 30em) {
-  .hint { display: none; }
+/* A lower screen leaves the room to what the slip says. */
+@media (min-width: 68.75em) and (min-height: 40em) and (max-height: 56em) {
+  .slip.filled ~ .dock-row { grid-template-columns: minmax(0, 1fr) 92px minmax(0, 1fr); }
+  .slip.filled ~ .dock-row > * { grid-row: 1; }
+  .slip.filled ~ .dock-row > .mic { grid-column: 2; width: 84px; height: 84px; margin: var(--s1); }
+  .slip.filled ~ .dock-row > #open-add { grid-column: 3; }
+  .slip.filled ~ .dock-row > #drop { grid-column: 1; }
+  .slip.filled ~ .dock-row .mic-icon .icon { width: 36px; height: 36px; }
 }
 
-@media (min-width: 68.75em) and (forced-colors: active) {
+@media (min-width: 68.75em) and (min-height: 40em) and (forced-colors: active) {
   .menu-entry[aria-current]::after { width: 4px; background: Highlight; }
   .dock, .dock:has(.slip.filled) { border: 1px solid; }
 }

@@ -2,8 +2,8 @@
 .sheet {
   position: fixed;
   inset: auto 0 var(--keyboard);
-  width: 100%;
-  max-width: var(--column);
+  width: calc(100% - var(--safe-left) - var(--safe-right));
+  max-width: min(var(--column), 35rem);
   max-height: calc(100dvh - var(--keyboard) - 40px);
   margin: 0 auto;
   padding: var(--s2) var(--edge) calc(env(safe-area-inset-bottom) + var(--s4));

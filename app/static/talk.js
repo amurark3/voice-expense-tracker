@@ -255,7 +255,7 @@ export function createTalk({ refresh, openAdd, openEntry, onNoVisitor, whereItWe
 
   function summaryFailed(code) {
     if (code === 'no_visitor') startOver();
-    else showNote(`err_${code}`, LOST.includes(code) ? [retryAction(summary.hear)] : []);
+    else showNote(code === 'unavailable' ? 'err_story' : `err_${code}`, LOST.includes(code) ? [retryAction(summary.hear)] : []);
   }
 
   /** The server knows whether a question is still open, for example after a reload or five minutes. */

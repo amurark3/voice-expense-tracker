@@ -44,8 +44,8 @@ function revealTouched() {
   requestAnimationFrame(() => {
     const box = row.getBoundingClientRect();
     const dock = byId('dock').getBoundingClientRect();
-    // On a big screen the dock stands beside the list and covers none of it.
-    const isBeside = dock.right <= box.left;
+    // On a big screen, or a phone held sideways, the dock stands beside the list and covers none of it.
+    const isBeside = dock.right <= box.left || dock.left >= box.right;
     const hidden = box.bottom - (isBeside ? window.innerHeight : dock.top);
     if (hidden > 0) window.scrollBy({ top: hidden + 12, behavior: calm ? 'auto' : 'smooth' });
   });
