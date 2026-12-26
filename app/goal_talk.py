@@ -148,15 +148,20 @@ def usual_since(today: date) -> date:
     return today - timedelta(USUAL_DAYS - 1)
 
 
+def advice(request: GoalRequest, now: Standing) -> str | None:
+    """Which text says whether to buy it, or None where only the numbers are given."""
+    return _verdict(buying(now, request.price), now) if request.category in OPTIONAL else None
+
+
 def _affording(request: GoalRequest, state: State, entries: list[Entry], words: dict[str, str], today: date) -> Step:
     if request.price is None:
         return Step(words["goal_ask_price"], waiting=request)
     now = running(state, today)
     if now is None:
         return Step(answer=_without_goal(request.price, entries, words, today))
-    result, advises = buying(now, request.price), request.category in OPTIONAL
-    verdict = _verdict(result, now) if advises else None
-    return Step(answer=fit([*([words[verdict]] if verdict else []), _numbers(result, now, words, advises)]))
+    result, verdict = buying(now, request.price), advice(request, now)
+    return Step(answer=fit([*([words[verdict]] if verdict else []),
+                            _numbers(result, now, words, request.category in OPTIONAL)]))
 
 
 def called_off(language: str) -> Step:

@@ -192,12 +192,12 @@ def test_without_a_goal_there_is_an_invitation(say, kind):
 
 @pytest.mark.parametrize("spent,later,said", [
     (0, 0, "Your piggy bank is new. The first money goes in tomorrow. 1000 rupees left for today."),
-    (300, 3, "There are 1000 of 2000 rupees in your piggy bank. 1675 rupees left for today."),
+    (300, 3, "Going by your book, there are 1000 of 2000 rupees in your piggy bank. 1675 rupees left for today."),
     (7600, 3, "The spending money until 31 December is used up. 1400 rupees of your savings are still safe."),
     (9000, 3, "The money you had until 31 December is used up."),
-    (300, 7, "You did it! All 2000 rupees stayed in the piggy bank. Shall we fill it again this month? "
+    (300, 7, "You did it! Going by your book, all 2000 rupees stayed in the piggy bank. Shall we fill it again this month? "
              "Tell me how much you want to save."),
-    (7600, 7, "1400 of 2000 rupees stayed in the piggy bank. That is a good start. Shall we fill it again this month? "
+    (7600, 7, "Going by your book, 1400 of 2000 rupees stayed in the piggy bank. That is a good start. Shall we fill it again this month? "
               "Tell me how much you want to save."),
     (9500, 7, "Nothing stayed in the piggy bank this time. Never mind, a new month is a new start. "
               "Shall we fill it again this month? Tell me how much you want to save.")])
@@ -317,7 +317,7 @@ GOAL_TEXTS = [key for key in strings("en-IN") if key.startswith("goal_") or key 
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_every_language_has_the_same_gaps_and_no_english(language):
     words, english = strings(language), strings("en-IN")
-    assert len(GOAL_TEXTS) == 44
+    assert len(GOAL_TEXTS) == 45
     for key in GOAL_TEXTS:
         assert sorted(placeholders(words[key])) == sorted(placeholders(english[key])), key
         bare = words[key].format(**{name: "" for name in placeholders(words[key])})

@@ -64,6 +64,15 @@ nahi nahin abhi_nahi
 રહેવા_દો છોડો જવા_દો ના નહીં હમણાં_નહીં ಬೇಡ ಬಿಡಿ ಬಿಡು ಇಲ್ಲ ಈಗ_ಬೇಡ വേണ്ട വിട്ടേക്ക് ഇപ്പോൾ_വേണ്ട ഇല്ല
 ਰਹਿਣ_ਦਿਓ ਰਹਿਣ_ਦੋ ਛੱਡੋ ਨਹੀਂ ਜਾਣ_ਦਿਓ ଥାଉ ଛାଡ଼ନ୍ତୁ ଛାଡ଼ ନାହିଁ ନା ଦରକାର_ନାହିଁ
 """
+# Said alone after asking about a purchase: nothing is to be written, and nothing in the list is wrong.
+NOT_BOUGHT = """
+i_didn't_buy_it i_didnt_buy_it i_did_not_buy_it didn't_buy_it i_didn't_buy_them i_am_not_buying_it i'm_not_buying_it not_buying_it
+i_won't_buy_it maine_nahi_liya maine_nahi_kharida nahi_liya nahi_kharida nahi_lunga nahi_lungi
+मैंने_नहीं_लिया मैंने_नहीं_खरीदा नहीं_लिया नहीं_लिए नहीं_खरीदा नहीं_खरीदे नहीं_लूँगा नहीं_लूंगा नहीं_लूँगी नहीं_लूंगी
+আমি_কিনিনি কিনিনি নিইনি কিনব_না நான்_வாங்கல வாங்கல நான்_வாங்கலை வாங்கலை நான்_வாங்கவில்லை నేను_కొనలేదు కొనలేదు తీసుకోలేదు
+मी_घेतलं_नाही घेतलं_नाही विकत_घेतलं_नाही घेतले_नाहीत મેં_નથી_લીધું નથી_લીધું નથી_ખરીદ્યું ನಾನು_ತಗೊಂಡಿಲ್ಲ ತಗೊಂಡಿಲ್ಲ ಕೊಂಡಿಲ್ಲ
+ഞാൻ_വാങ്ങിയില്ല വാങ്ങിയില്ല ਮੈਂ_ਨਹੀਂ_ਲਿਆ ਨਹੀਂ_ਲਿਆ ਨਹੀਂ_ਖਰੀਦਿਆ ମୁଁ_କିଣିନି କିଣିନି ନେଇନି
+"""
 
 
 def _pattern(entry: str) -> str:
@@ -79,7 +88,8 @@ def _signs(*lists: str) -> re.Pattern:
 
 
 _WISH, _MAY_WISH = _signs(SAVE, BUY), _signs(SAVE, BUY, CAN)
-_BOX, _GOAL, _NEVER_MIND = _signs(BOX), _signs(BOX, GOAL), _signs(NEVER_MIND)
+_BOX, _GOAL = _signs(BOX), _signs(BOX, GOAL)
+_NEVER_MIND, _NOT_BOUGHT = _signs(NEVER_MIND), _signs(NEVER_MIND, NOT_BOUGHT)
 
 
 def wishes(text: str) -> bool:
@@ -100,5 +110,13 @@ def names_a_box(text: str) -> bool:
     return bool(_BOX.search(plain(text)))
 
 
+def _alone(signs: re.Pattern, text: str) -> bool:
+    return bool(signs.fullmatch(" ".join(plain(text).replace("’", "'").strip(" .,!।?").split())))
+
+
 def never_mind(text: str) -> bool:
-    return bool(_NEVER_MIND.fullmatch(" ".join(plain(text).strip(" .,!।?").split())))
+    return _alone(_NEVER_MIND, text)
+
+
+def was_not_bought(text: str) -> bool:
+    return _alone(_NOT_BOUGHT, text)

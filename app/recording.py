@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta
 
 from app.answers import answer
 from app.goal_request import GoalRequest, answered, is_called_off, joined, retold
-from app.goal_signs import names_a_box
+from app.goal_signs import names_a_box, was_not_bought
 from app.goal_talk import Step, called_off, respond, usual_since, which_gullak
 from app.i18n import strings
 from app.interpret import Understood, interpret
@@ -18,6 +18,7 @@ REACH = timedelta(days=14)
 MAX_ENTRIES = 50
 
 
+NOTHING_SAVED = "Nothing was written down."
 CALLED_OFF = Understood([], None, None, goal=GoalRequest("called_off"))
 
 
@@ -31,8 +32,12 @@ class Result:
     transcript: str | None = None
 
 
+def _is_recent(talk: dict | None, now: datetime) -> bool:
+    return bool(talk) and now - datetime.fromisoformat(talk["at"]) < QUESTION_LASTS
+
+
 def _is_open(talk: dict | None, now: datetime) -> bool:
-    return bool(talk and talk["question"]) and now - datetime.fromisoformat(talk["at"]) < QUESTION_LASTS
+    return bool(talk and talk["question"]) and _is_recent(talk, now)
 
 
 def open_question(store, list_id: int, now: datetime) -> str | None:
@@ -81,6 +86,11 @@ def _ended_goal_turn(understood: Understood, step: Step, text: str, earlier: lis
     else:
         text_kept = text
     result, talk = _outcome(replace(understood, question=step.question), text_kept, earlier, asked, now, bool(step.change))
+    if talk is None and understood.goal.kind == "afford" and not step.question:
+        # No question is open, but what comes next may be about this purchase. Its price is left out, so that the one
+        # they pay in the end is the only one said.
+        about = [{"role": "user", "content": retold(understood.goal)}, {"role": "assistant", "content": NOTHING_SAVED}]
+        return {**result, "transcript": text}, {"question": None, "at": now.isoformat(), "checked": about}
     return {**result, "transcript": text}, talk and {
         **talk, "goal": step.waiting and asdict(step.waiting), "which_entry": step.which_entry}
 
@@ -104,9 +114,11 @@ def _still_asked(talk: dict | None, now: datetime) -> dict | None:
     return {**talk, "asked": talk["asked"] + 1, "at": now.isoformat()}
 
 
-def _understand(store, sarvam, list_id: int, text: str, language: str, talk: dict | None, today: date) -> Understood:
+def _understand(store, sarvam, list_id: int, text: str, language: str, talk: dict | None, today: date,
+                checked: list[dict]) -> Understood:
+    """checked: the purchase they asked about just before, when no question is open."""
     waiting = _waiting(talk)
-    if is_called_off(text, waiting, None):
+    if is_called_off(text, waiting, None) or checked and was_not_bought(text):
         return CALLED_OFF
     amount = answered(text, waiting)
     if amount:
@@ -114,7 +126,7 @@ def _understand(store, sarvam, list_id: int, text: str, language: str, talk: dic
     # Only names that are known already, so that nothing waits for a translation.
     customs, shown = store.vocabulary(list_id, language, today - REACH)
     understood = interpret(sarvam, text, language, store.entries(list_id, today - REACH, MAX_ENTRIES),
-                           customs, store.learned(list_id), talk["messages"] if talk else [], today,
+                           customs, store.learned(list_id), talk["messages"] if talk else checked, today,
                            correcting=bool(talk and (talk.get("correcting") or talk.get("which_entry"))), shown=shown,
                            waiting=waiting)
     if is_called_off(text, waiting, understood.goal):
@@ -156,10 +168,11 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
         before = repeated(store, list_id, request_id)
         if before:
             return before
-    talk = store.get_talk(list_id)
-    talk = talk if _is_open(talk, now) else None
+    last = store.get_talk(list_id)
+    talk = last if _is_open(last, now) else None
+    checked = last["checked"] if _is_recent(last, now) and last.get("checked") else []
     today = now.astimezone(INDIA).date()
-    understood = _understand(store, sarvam, list_id, text, language, talk, today)
+    understood = _understand(store, sarvam, list_id, text, language, talk, today, checked)
     fixed = "off_topic" if understood.off_topic else "not_found" if understood.not_found else None
     if fixed:
         # Nothing is saved, and most questions that are open stay so.

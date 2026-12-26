@@ -194,7 +194,8 @@ def test_the_slip_writes_amounts_as_the_page_does(tmp_path):
         export const el = node, button = () => ({}), icon = () => ({}), byId = (id) => (places[id] ??= node(id));""",
               "i18n.js": "export const t = (key) => key; export const fill = (key, gaps) => `${key} ${Object.values(gaps).join(' ')}`;",
               "labels.js": "export const categoryNode = null, categoryPair = null, nameNode = null, namePair = null;",
-              "names.js": "export const shownName = String, askForNames = () => {};", "sound.js": "export const soundComing = () => null;"}
+              "names.js": "export const shownName = String, askForNames = () => {};", "sound.js": "export const soundComing = () => null;",
+              "loader.js": "export const during = null;"}
     shutil.copy(STATIC / "format.js", tmp_path / "format.js")
     assert run(tmp_path, "slip.js", around, """
       globalThis.document = { activeElement: null };
