@@ -4,12 +4,12 @@ from datetime import date, datetime, timedelta
 
 from app.answers import answer
 from app.goal_request import GoalRequest, answered, is_called_off, joined, retold
-from app.goal_signs import names_a_box, names_a_goal, was_not_bought
+from app.goal_signs import names_a_box, names_a_goal, never_mind, was_not_bought
 from app.goal_talk import Step, called_off, respond, usual_since, which_gullak
 from app.i18n import strings
 from app.interpret import Understood, interpret
 from app.rules import INDIA
-from app.speech import tokens
+from app.speech import NOT_WORDS, tokens
 from app.store import Change, Gone
 from app.wording import fit
 
@@ -146,6 +146,8 @@ def _understand(store, sarvam, list_id: int, text: str, language: str, talk: dic
                 checked: list[dict]) -> Understood:
     """checked: the purchase they asked about just before, when no question is open."""
     waiting = _waiting(talk)
+    if talk and talk.get("doubted") and never_mind(text) and not tokens([text]) & NOT_WORDS:
+        return CALLED_OFF
     if is_called_off(text, waiting, None) or checked and was_not_bought(text):
         return CALLED_OFF
     amount = answered(text, waiting)

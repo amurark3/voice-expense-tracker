@@ -332,3 +332,14 @@ def test_payment_needs_no_check(text):
     fake = FakeSarvam(replies=[add("boots", 1500), DOWN])
     assert interpret(fake, text, "en-IN", [], [], {}, [], TODAY).actions
     assert len(fake.asked) == 1 and not fake.decided
+
+
+def test_a_fresh_wish_can_be_answered_after_a_price_question(store, mine, say, both_open):
+    fake = FakeSarvam(replies=[add("bag", 250), checks(paid=0), wish("afford", item="bag", price=250)])
+    result = say(fake, "May I buy a bag for 250?", "a3")
+    assert result.kind == "answered" and not result.changes and not store.entries(mine, DAY)
+
+
+def test_leave_it_cancels_the_price_without_a_model(store, mine, say, both_open):
+    result = say(FakeSarvam(), "rehne do", "a3")
+    assert not result.changes and not store.entries(mine, DAY)

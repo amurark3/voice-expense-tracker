@@ -9,8 +9,9 @@ from app.goal_signs import may_wish, names_a_goal, never_mind, wishes
 from app.goal_words import (
     ABOUT_GOAL, COUNT_ONLY, NOT_PLANNED, ONLY_PLANNED, PAID, PAID_FOR, PLANNED, PUT_AWAY, SAID, SAID_IN_ANSWER, SAYS)
 from app.names import closeness, find_name
+from app.plain_words import clauses
 from app.rules import CATEGORIES, Action, MAX_ITEM, InvalidAction, own_category, paise_of
-from app.speech import NOT_WORDS, NUMBER, Speech, exact, spoken_numbers, tokens
+from app.speech import NOT_WORDS, NUMBER, Speech, exact, in_order, spoken_numbers, tokens
 from app.wording import money, plain
 
 KINDS = ("set", "remove", "status", "afford")
@@ -141,7 +142,11 @@ def _only_wished(decide: Decide, result, speech: Speech, adds: list[Action]) -> 
     paid = decide({**_sees(speech), "purchases": purchases}, PAID).get("paid")
     if paid is None:
         # An ordinary expense must not depend on the check, but a plain wish is never saved.
-        return bool(result.goal) or wishes(told) or any(a.amount_paise in speech.elsewhere for a in adds)
+        if result.goal or wishes(told) or any(a.amount_paise in speech.elsewhere for a in adds):
+            return True
+        # A modal in a separate aside need not hold up "chai 40". A longer question can be a wish.
+        return ("?" in speech.text and len(in_order(speech.text)) > 2
+                or any(may_wish(part) and spoken_numbers([part]) for part in clauses(told)))
     return paid <= PAID_FOR
 
 

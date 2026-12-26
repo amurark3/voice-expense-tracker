@@ -5,15 +5,26 @@ from app.goal_signs import wish_start
 from app.names import find_name
 from app.plain_words import AND_WORDS
 from app.rules import Action
-from app.speech import NUMBER, exact, spoken_numbers
+from app.speech import NUMBER, exact, is_day, spoken_numbers
 from app.wording import plain
 
 # Preserve decimals and grouped digits when separating requests.
-_BREAK = re.compile(r"(?<!\d)[,.]|[,.](?!\d)|[;!?।॥|\n]|(?<!\S)(?:" + "|".join(AND_WORDS) + r")(?!\S)")
+_BREAK = re.compile(r"(?<!\d)[,.]|[,.](?!\d)|[;!?।॥|\n]|(?<!\S)(?:" + "|".join(AND_WORDS - {"or"}) + r")(?!\S)")
 _FROM = re.compile(r"\S+\s+(?:se|से)\s*$")
 # These introduce their object. With a final verb ("2000 bachane hain"), its amount comes before it.
 _START = re.compile(r"(?:[a-z]+\s+(?:i|we)\b|afford\b|(?:to\s+)?save\b|(?:put|set|keep)\b|want\b|planning\b)")
-_HAVE = re.compile(r"\bi have\b")
+_HAVE = re.compile(r"(?<!\S)(?:i have|mere paas|मेरे पास)(?!\S)")
+
+
+def _with_day(part: str, start: int) -> int:
+    """A day leading a request, including one before a price or a word for 'from'."""
+    since = _FROM.search(part[:start])
+    if since:
+        return since.start()
+    before = part[:start].split()
+    if before and is_day(before[-1]):
+        return part.rindex(before[-1], 0, start)
+    return start
 
 
 def _split(part: str) -> tuple[str, str]:
@@ -25,20 +36,28 @@ def _split(part: str) -> tuple[str, str]:
     if wish is None:
         return part, ""
     if _START.match(part[wish:]):
-        return part[:wish], part[wish:]
+        start = _with_day(part, wish)
+        return part[:start], part[start:]
     amounts = list(NUMBER.finditer(part[:wish]))
     if not amounts:
         return "", part
-    start = amounts[-1].start()
-    since = _FROM.search(part[:start])
-    if since:
-        start = since.start()
+    start = _with_day(part, amounts[-1].start())
     return part[:start], part[start:]
 
 
 def parts(text: str) -> tuple[list[str], list[str]]:
     pairs = [_split(part.strip()) for part in _BREAK.split(plain(text)) if part.strip()]
     return [a for a, _ in pairs if a.strip()], [b for _, b in pairs if b.strip()]
+
+
+def ambiguous_day(text: str) -> bool:
+    """Between two requests with no boundary, the day could end one or begin the next."""
+    for part in _BREAK.split(plain(text)):
+        entry, goal = _split(part.strip())
+        words = goal.split()
+        if entry.strip() and words and is_day(words[0]) and not _FROM.match(goal):
+            return True
+    return False
 
 
 def expenses(texts: list[str]) -> list[str]:

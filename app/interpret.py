@@ -476,9 +476,9 @@ def _unsafe(model: _Model, first: Understood, second: Understood, speech: Speech
 
 def _saved_or_asked(model: _Model, messages: list[dict], parse, first: Understood, speech: Speech) -> Understood:
     """The reply itself, once its amounts, dates and lookup are ones the person can have meant."""
-    if _unconfirmed(first.actions, speech):
-        return _ask_user(model, messages, NOT_CLEAR, speech)
     unplanned = goal_doubt(model.decide, first, speech)
+    if not unplanned and _unconfirmed(first.actions, speech):
+        return _ask_user(model, messages, NOT_CLEAR, speech)
     seen = beside(speech, first.goal)
     # The price of a mere wish is not worth a check.
     heard = None if unplanned else _heard(model, first.actions, seen)

@@ -6,7 +6,7 @@ import pytest
 from app.interpret import interpret
 from tests.fakes import CHAI, FakeSarvam, ask, wish
 from tests.test_goal_meets_expenses import DOWN, TEA, checks
-from tests.test_names import TODAY, WHICH, entry
+from tests.test_names import TODAY, WHICH, add, cost, entry
 
 
 def read(text, reply, *answers, entries=(TEA,)):
@@ -101,7 +101,6 @@ def test_goal_only_day_cannot_move_an_expense():
 
 
 def test_repeated_wish_cannot_become_paid_by_filling_the_goal():
-    from tests.test_names import add
     reply = wish("afford", dict(type="add", item="bag", amount=500), price=1000)
     result = read("can I buy a bag for 500 or 1000", add("bag", 500), checks(), reply, ask(WHICH))
     assert not result.actions and result.question
@@ -118,7 +117,49 @@ def test_the_price_check_in_words_sees_only_the_expense():
 
 
 def test_an_expense_is_not_the_goal_even_when_the_model_omits_the_goal():
-    from tests.test_names import cost
     result = read("shoes 900 and I want to save 1500", cost("shoes", 900, 3), checks(correction=0),
                   ask(WHICH), entries=[entry("shoes", 3, 1500)])
     assert result.question and not result.actions
+
+
+@pytest.mark.parametrize("text", [
+    "delete tea and today can I buy a coat", "delete tea, today can I buy a coat",
+    "tea hata do aur aaj 500 ke joote le loon", "tea hata do aaj 500 ke joote le loon"])
+def test_day_before_the_goal_is_not_a_selection(text):
+    reply = wish("afford", dict(type="delete", entry_id=9, said_item="tea"), item="coat")
+    teas = [TEA, entry("tea", 8, 40, TODAY - timedelta(1))]
+    result = read(text, reply, checks(), ask(WHICH), entries=teas)
+    assert not result.actions and result.question
+
+
+def test_an_alternative_is_not_a_payment():
+    reply = wish("afford", CHAI, item="coffee", price=60)
+    result = read("can I buy coffee for 60 or chai for 40", reply, checks(), reply, ask("Did you buy chai?"))
+    assert not result.actions and result.question
+
+
+def test_explicit_money_does_not_pick_an_entry():
+    reply = wish("set", dict(type="delete", entry_id=9, said_item="tea"), money=40)
+    result = read("tea hata do mere paas 40 hain", reply, checks(), ask(WHICH), entries=[TEA, entry("tea", 8, 80)])
+    assert not result.actions and result.question
+
+
+def test_final_entry_day_is_not_lost_before_another_request():
+    reply = wish("afford", dict(type="delete", entry_id=9, said_item="tea"), item="boots")
+    result = read("delete tea yesterday can I buy boots", reply, checks(), ask(WHICH))
+    assert not result.actions and result.question
+
+
+def test_an_unrecognized_goal_phrase_does_not_release_its_amount():
+    reply = wish("set", dict(type="delete", entry_id=9, said_item="tea"), saving=40)
+    result = read("delete tea earmark 40 for later", reply, checks(), ask(WHICH), entries=[TEA, entry("tea", 8, 80)])
+    assert not result.actions and result.question
+
+
+@pytest.mark.parametrize("text", [
+    "May I have a watch for 1500", "Could we possibly buy a watch for 1500",
+    "Would it be fine to get a watch for 1500?", "१५०० की घड़ी ठीक रहेगी?"])
+def test_uncertain_question_in_an_outage(text):
+    reply = add("watch", 1500)
+    result = read(text, reply, DOWN, reply, ask("Did you pay for it?"))
+    assert not result.actions and result.question
