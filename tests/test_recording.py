@@ -9,7 +9,7 @@ from app.recording import handle, open_question, repeated, speakable
 from app.rules import INDIA, Action
 from app.sarvam import SarvamUnavailable
 from app.store import Gone
-from tests.fakes import CHAI, FakeSarvam, ask, done, looking
+from tests.fakes import CHAI, FakeSarvam, ask, done, looking, same
 
 NOW = datetime(2026, 12, 25, 20, 0, tzinfo=INDIA)
 DAY = NOW.date()
@@ -33,7 +33,7 @@ def test_question_then_answer(store, mine, say):
              ((9000, DAY - timedelta(1)), (12000, DAY))]
     store.apply(mine, autos, "seed")
     old = store.entries(mine, DAY - timedelta(1))[-1]
-    sarvam = FakeSarvam(replies=[ask("Aaj wala ya kal wala?"), done(dict(type="delete", entry_id=old.id))])
+    sarvam = FakeSarvam(replies=[ask("Aaj wala ya kal wala?"), done(dict(type="delete", entry_id=old.id)), same(True)])
     first = say(sarvam, "auto hata do", "r1")
     assert (first.kind, first.question) == ("ask", "Aaj wala ya kal wala?")
     assert open_question(store, mine, NOW) == speakable(store, mine, NOW) == "Aaj wala ya kal wala?"

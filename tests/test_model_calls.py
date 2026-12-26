@@ -96,7 +96,7 @@ def test_the_check_of_an_entry_leaves_all_three_chat_calls():
 
 
 def test_a_sentence_never_costs_more_than_three_chat_calls_and_one_check():
-    sarvam = FakeSarvam(replies=["{oops", DELETE, same(False), ask(""), ask("Kaunsa?")])
+    sarvam = FakeSarvam(replies=["{oops", DELETE, same(0.5), ask(""), ask("Kaunsa?")])
     with pytest.raises(NotUnderstood):
         run(sarvam, text="juice hata do")
     assert (len(sarvam.asked), len(sarvam.decided)) == (3, 1)
@@ -104,5 +104,5 @@ def test_a_sentence_never_costs_more_than_three_chat_calls_and_one_check():
 
 def test_a_refused_busy_request_does_not_use_up_a_call(monkeypatch):
     ticking(monkeypatch, *range(20))
-    sarvam = FakeSarvam(replies=[DELETE, same(False), BUSY, ask("Kaunsa?")])
+    sarvam = FakeSarvam(replies=[DELETE, same(0.5), BUSY, ask("Kaunsa?")])
     assert run(sarvam, text="juice hata do").question == "Kaunsa?"

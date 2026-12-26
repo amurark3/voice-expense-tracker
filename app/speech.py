@@ -21,6 +21,8 @@ THOUSANDS = _words("hazaar hazar hajar thousand k हज़ार हजार �
 LAKHS = _words("lakh lakhs lac लाख লাখ লক্ষ લાખ ਲੱਖ லட்ச లక్ష ಲಕ್ಷ ലക്ഷ ଲକ୍ଷ")
 SCALE = {**dict.fromkeys(THOUSANDS, 1000), **dict.fromkeys(LAKHS, 100_000)}
 SEPARATORS = r"""\s,.!?।;:'"()/-"""
+PAUSE = re.compile(r"[,.!?।;:()\"\n]+")
+NEARBY = 2
 UNITS = "|".join(sorted(map(re.escape, SCALE), key=len, reverse=True))
 # Word stems, so that endings such as "rupaye" and "rupees" match too.
 RUPEES = _nfc("rup|taka|रुप|रूप|টাকা|রুপি|ரூபா|రూపా|ರೂಪಾ|രൂപ|રૂપિ|રુપિ|ਰੁਪ|ଟଙ୍କା")
@@ -120,13 +122,39 @@ def exact(numbers: list[Spoken]) -> set[int]:
     return {round(value * 100) for number in numbers for value in number.values}
 
 
+def _in_order(text: str) -> list[str]:
+    return [token for token in re.split(f"[{SEPARATORS}]+", _nfc(text)) if token]
+
+
 def tokens(texts: list[str]) -> set[str]:
-    return {token for text in texts for token in re.split(f"[{SEPARATORS}]+", _nfc(text)) if token}
+    return {token for text in texts for token in _in_order(text)}
 
 
 def named(entry: Entry, text: str) -> bool:
     name = tokens([entry.item])
     return bool(name) and name <= tokens([text])
+
+
+def _may_belong(word: str) -> bool:
+    """Whether a word beside a name could be more of that name: not a number or a day."""
+    return not any(char.isdigit() for char in word) and word not in TODAY_WORDS | YESTERDAY_WORDS | DAY_BEFORE_WORDS
+
+
+def words_around(entry: Entry, text: str) -> str:
+    """The words in which the entry's name was said, when a word beside it could make it a longer name."""
+    if not named(entry, text):
+        return ""
+    name, found = _in_order(entry.item), False
+    for words in map(_in_order, PAUSE.split(text)):
+        for start in range(len(words) - len(name) + 1):
+            end = start + len(name)
+            if words[start:end] != name:
+                continue
+            found = True
+            if any(map(_may_belong, [*words[:start][-1:], *words[end:][:1]])):
+                return " ".join([*words[:start][-NEARBY:], *name, *words[end:][:NEARBY]])
+    # A name said in pieces is not clearly that name.
+    return "" if found else " ".join(_in_order(text))
 
 
 def days_said(texts: list[str], today: date) -> set[date]:

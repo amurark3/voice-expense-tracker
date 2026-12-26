@@ -72,6 +72,7 @@
   "this_week": "This week",
   "gave_up": "Sorry, I couldn't follow that. Nothing was saved. You can type it instead.",
   "off_topic": "I'm here to keep your accounts. Just tell me what you spent, like: chai 40, auto 120.",
+  "not_found": "I don't see that in your recent expenses. To add it, just say it with its price, like: biscuits 30.",
   "err_no_visitor": "Choose your language to begin.",
   "err_not_found": "That expense is not here any more.",
   "err_undo_conflict": "You changed this later, so it can't be undone.",

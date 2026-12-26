@@ -16,7 +16,7 @@ MAX_ENTRIES = 50
 
 @dataclass(frozen=True)
 class Result:
-    kind: str  # saved, answered, ask, gave_up or off_topic
+    kind: str  # saved, answered, ask, gave_up, off_topic or not_found
     question: str | None = None
     answer: str | None = None
     batch_id: int | None = None
@@ -34,7 +34,7 @@ def open_question(store, list_id: int, now: datetime) -> str | None:
 
 
 def speakable(store, list_id: int, now: datetime) -> str | None:
-    """The latest answer, the open question, or both when an off-topic sentence came before the reply."""
+    """The latest answer, the open question, or both when a fixed sentence came before the reply."""
     return " ".join(filter(None, (store.last_answer(list_id), open_question(store, list_id, now)))) or None
 
 
@@ -79,8 +79,10 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
     today = now.astimezone(INDIA).date()
     understood = interpret(sarvam, text, language, store.entries(list_id, today - REACH, MAX_ENTRIES),
                            store.customs(list_id), store.learned(list_id), earlier, today)
-    if understood.off_topic:
-        result = {"kind": "off_topic", "transcript": text, "answer": strings(language)["off_topic"],
+    fixed = "off_topic" if understood.off_topic else "not_found" if understood.not_found else None
+    if fixed:
+        # Nothing is saved, and a question that is open stays so.
+        result = {"kind": fixed, "transcript": text, "answer": strings(language)[fixed],
                   "question": talk and talk["question"]}
         return _read(request_id, *store.end_turn(list_id, request_id, version, result, talk, [], store.edits(list_id)))
     result, still_open = _outcome(understood, text, earlier, asked, now)

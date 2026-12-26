@@ -32,7 +32,7 @@ LOOKUP_SCHEMA = _object(
     start={"type": "string"}, end={"type": "string"},
     category=_nullable("string"), item=_nullable("string"))
 SCHEMA = _object(
-    status={"type": "string", "enum": ["done", "ask", "off_topic"]},
+    status={"type": "string", "enum": ["done", "ask", "off_topic", "not_found"]},
     question=_nullable("string"),
     lookup={"anyOf": [LOOKUP_SCHEMA, {"type": "null"}]},
     actions={"type": "array", "items": ACTION_SCHEMA})
@@ -48,6 +48,9 @@ First decide what the speech is:
   A question is never a reason to ask back. No matching entry is fine; code does the adding up.
 - A new expense, also one whose price they corrected while telling it, or a correction or removal of
   an entry: status "done", actions filled.
+- A correction or removal of an expense that is none of the recent entries below: status "not_found", with question
+  and lookup null and actions empty. Never use a similar entry, or one with the same amount, in its place. When the
+  speech also holds something else to save or look up, the status is "ask": ask which expense they want to correct.
 - Not possible to act without one more detail: status "ask".
 - Anything that is not about this person's own expenses: status "off_topic", with question and lookup null and
   actions empty. That is the weather, jokes, news, general knowledge, homework, other people's accounts, advice on
@@ -57,9 +60,10 @@ First decide what the speech is:
 - When the speech holds both, leave out the part that is off topic and handle the rest as if it were said alone.
 - Every expense is on topic, however unusual: a wedding gift, a bribe, a fine, alcohol, cigarettes, a donation,
   medicines, a loan repaid. Never judge or refuse one. A short answer to your own question is on topic too.
+- Asking to change or remove an expense is always on topic, whether it is in the list or not.
 
 Reply fields, all always present:
-- status: "done", "ask" or "off_topic".
+- status: "done", "ask", "off_topic" or "not_found".
 - question: null when status is "done".
 - lookup: null unless the speech is a question about past spending.
 - actions: what to save. Empty when nothing is to be saved.
@@ -74,10 +78,13 @@ Actions:
   Saying that something was bought or paid for is an "add", even when a similar entry exists.
 - "change": correct an existing entry, only when the person says it is wrong or asks to alter it.
   Give its entry_id and only the fields that change; all others null.
-  When they correct a price they have only just said and no recent entry is for that very thing, it is an "add".
+  When they tell of a new purchase and correct its price while saying it, and no recent entry is for that very
+  thing, it is an "add". When they only say that a price is wrong, of a thing not in the list, it is "not_found".
 - "delete": remove an existing entry. Give its entry_id.
 - A correction or removal that says no thing, amount or day is about the latest entry: the one with the highest id.
-- Only the recent entries listed below exist. A different product is a different entry, even in the same category.
+- Only the recent entries listed below exist. A different product is a different entry, even in the same category
+  or when its name contains the name of an entry: "paper plates" are not "paper".
+  An entry said in another spelling, script or language, or by a nickname, is still that entry.
 - item is a short name of what was bought or paid for, in the person's words. It is never a field name.
 - amount is a plain number with Indian number words worked out, including fractions, hazaar and lakh.
   For a new expense, use only an amount said in this conversation. If none was said, the status is "ask",
@@ -147,6 +154,8 @@ def instructions(language: str, entries: list[Entry], customs: list[str], today:
 
 # How likely a yes must be before the app acts on it. Anything less counts as unsure.
 SURE = 0.8
+# The same, for an entry to change or delete whose name was not said word for word.
+CLEARLY_SAME = 0.9
 # How unlikely it must be before the app doubts an entry whose name was said.
 SURELY_NOT = 0.2
 KINDS = "another spelling, script, language or everyday word for it, its singular or plural, "
@@ -154,6 +163,12 @@ SAME_THING = ("Does the message name, perhaps among other things, the same thing
               "{before}? The same thing is " + KINDS + "or a shorter or fuller name for it. "
               "A different product is not the same thing, even if its name contains this one, it is similar "
               "or it is used together with it.")
+LONGER_NAME = ("The message has the words {words}. In them, is {name} only a part of the longer name of another product or "
+               "service, as \"paper\" is in \"paper plates\"? It is not when the other words only ask for something, point "
+               "to the expense or are polite, or tell its order, price, day, size, brand, shop or seller, or when all of "
+               "them together are a fuller name or a nickname for the same thing.")
+ANY_OTHER = ("Does the message name, perhaps among other things, the same thing as any of these expenses: {names}"
+             "{before}? The same thing is " + KINDS + "or a shorter or fuller name for it.")
 NAMELESS = ("Does the message leave out what was bought or paid for, and only point to an expense by its order, "
             "amount or day{answers}? An amount, a day or a heading to file an expense under is not a thing bought.")
 CORRECTION = ("Does the person say that an expense already written down is wrong or should be altered or removed, "
@@ -170,13 +185,22 @@ def _quoted(name: str) -> str:
     return json.dumps(name, ensure_ascii=False)
 
 
-def about_questions(names: list[str], unnamed: bool, repriced: bool, talking: bool) -> dict[str, str]:
-    """Yes/no questions on what a sentence is about, for a fresh look at it."""
+def about_questions(names: dict[str, str], others: list[str], *, unnamed: bool, priced: bool,
+                    talking: bool) -> dict[str, str]:
+    """Yes/no questions on what a sentence is about, for a fresh look at it.
+
+    names holds each entry to change, with the words it was said in if they could be a longer name."""
     before = ", or do the earlier messages when the message itself names nothing" if talking else ""
-    asked = {f"same_{number}": SAME_THING.format(name=_quoted(name), before=before)
-             for number, name in enumerate(names, 1)}
-    nameless = {"nameless": NAMELESS.format(answers=", or only answer a question" if talking else "")} if unnamed else {}
-    return {**asked, **nameless, **({"correction": CORRECTION} if repriced else {})}
+    asked = {}
+    for number, (name, words) in enumerate(names.items(), 1):
+        asked[f"same_{number}"] = SAME_THING.format(name=_quoted(name), before=before)
+        if words:
+            asked[f"longer_{number}"] = LONGER_NAME.format(name=_quoted(name), words=_quoted(words))
+    if others:
+        asked["other"] = ANY_OTHER.format(names=json.dumps(others, ensure_ascii=False), before=before)
+    if unnamed:
+        asked["nameless"] = NAMELESS.format(answers=", or only answer a question" if talking else "")
+    return {**asked, **({"correction": CORRECTION} if priced else {})}
 
 
 def item_questions(names: list[str]) -> dict[str, str]:

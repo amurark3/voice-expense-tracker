@@ -21,10 +21,16 @@ def off_topic(stray=None):
     return json.dumps({"status": "off_topic", "question": stray, "actions": [], "lookup": None})
 
 
-def same(*chances, nameless=False, correction=True):
-    """How likely the sentence means each entry not named in it, names nothing, and is a correction."""
-    return {"nameless": nameless, "correction": correction,
-            **{f"same_{n}": chance for n, chance in enumerate(chances, 1)}}
+def not_found():
+    return json.dumps({"status": "not_found", "question": None, "actions": [], "lookup": None})
+
+
+def same(*chances, nameless=False, correction=True, longer=False, other=False):
+    """How likely the sentence means each entry, only has its name inside a longer one, means another entry,
+    names nothing, and is a correction."""
+    return {"nameless": nameless, "correction": correction, "other": other,
+            **{f"same_{n}": chance for n, chance in enumerate(chances, 1)},
+            **{f"longer_{n}": longer for n in range(1, len(chances) + 1)}}
 
 
 def matching(**chances):

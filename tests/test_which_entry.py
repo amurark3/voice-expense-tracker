@@ -26,8 +26,10 @@ def said(text, *replies, entries=(CHAI,), talk=()):
     return sarvam, result
 
 
-def twins(text, *replies, talk=()):
-    return said(text, *replies, entries=(AUTO, OLD_AUTO), talk=talk)
+def twins(text, reply, *rest, talk=()):
+    """Two entries called auto, for a sentence that clearly means that name."""
+    return said(text, reply, *(rest if rest and isinstance(rest[0], dict) else (same(True), *rest)),
+                entries=(AUTO, OLD_AUTO), talk=talk)
 
 
 def delete(*entry_ids):
@@ -48,8 +50,9 @@ def asked(question, *earlier):
     ("juice Goa mein daalo", done(dict(type="change", entry_id=1, category="Goa", user_named_category=True))),
     ("juice 50 ka tha", done(dict(type="change", entry_id=1, item="juice", amount=50)))])
 def test_a_different_thing_is_never_changed_or_deleted(text, reply):
-    _, result = said(text, reply, same(False), ask("Kaunsa?"))
-    assert (result.question, result.actions) == ("Kaunsa?", [])
+    _, result = said(text, reply, same(False))
+    assert result.not_found and result.actions == []
+    assert said(text, reply, same(0.5), ask("Kaunsa?"))[1].question == "Kaunsa?"
 
 
 @pytest.mark.parametrize("text,reply", [("चाय हटा दो", delete(1)), ("चाय 40 नहीं, 50 की थी", cost(1, 50))])
@@ -59,21 +62,20 @@ def test_the_same_thing_in_another_script_is_accepted(text, reply):
 
 
 @pytest.mark.parametrize("text,reply", [
-    ("Chai hata do", delete(1)), ("chai 40 nahi, 50 thi", cost(1, 50)), ("chai hata do", delete(1))])
-def test_a_name_in_the_sentence_is_enough_while_the_check_is_unavailable(text, reply):
+    ("Chai", delete(1)), ("chai 40 nahi, 50 thi", cost(1, 50)), ("aaj chai 40 nahi, 50 thi", cost(1, 50))])
+def test_a_name_said_by_itself_is_enough_while_the_check_is_unavailable(text, reply):
     sarvam, result = said(text, reply, SarvamUnavailable("down"))
     assert result.actions[0].entry_id == 1 and len(sarvam.decided) == 1
 
 
 @pytest.mark.parametrize("chance,saved", [(1.0, True), (0.5, True), (0.21, True), (0.2, False), (0.0, False)])
 @pytest.mark.parametrize("text,reply", [
-    ("chai patti hata do", delete(1)), ("chai patti 40 nahi 45", cost(1, 45)),
-    ("chai patti Goa mein daalo", done(dict(type="change", entry_id=1, category="Goa", user_named_category=True)))])
+    ("chai wali hata do", delete(1)), ("chai wali 40 nahi 45", cost(1, 45)),
+    ("chai ko Goa mein daalo", done(dict(type="change", entry_id=1, category="Goa", user_named_category=True)))])
 def test_a_name_in_the_sentence_is_doubted_only_on_a_clear_no(text, reply, chance, saved):
-    rest = [] if saved else [ask("Kaunsa?")]
-    sarvam, result = said(text, reply, same(chance), *rest)
-    assert (bool(result.actions), result.question) == (saved, None if saved else "Kaunsa?")
-    assert sarvam.decided[0][1].keys() == {"same_1"}
+    sarvam, result = said(text, reply, same(chance))
+    assert (bool(result.actions), result.not_found) == (saved, not saved)
+    assert sarvam.decided[0][1].keys() - {"correction"} == {"same_1", "longer_1"}
 
 
 def test_a_clear_no_about_a_name_said_is_not_excused_by_pointing_at_it():
@@ -86,7 +88,7 @@ def test_a_clear_no_about_a_name_said_is_not_excused_by_pointing_at_it():
 def test_all_entries_are_checked_in_one_call_whether_named_or_not():
     sarvam, result = said("chai aur पेट्रोल hata do", delete(1, 9), same(0.5, 0.9), entries=(CHAI, PETROL))
     assert len(result.actions) == 2
-    assert sarvam.decided[0][1].keys() == {"same_1", "same_2", "nameless"}
+    assert sarvam.decided[0][1].keys() == {"same_1", "longer_1", "same_2", "nameless"}
 
 
 def test_new_expenses_are_never_checked():
@@ -101,7 +103,7 @@ def test_the_check_sees_the_sentence_and_not_the_reply():
     assert '"chai"' in questions["same_1"] and len(sarvam.asked) == 1
 
 
-@pytest.mark.parametrize("chance,saved", [(0.8, True), (0.79, False), (0.5, False), (0.0, False)])
+@pytest.mark.parametrize("chance,saved", [(0.9, True), (0.89, False), (0.5, False), (0.21, False)])
 @pytest.mark.parametrize("text,entry,reply", [
     ("டீசல் 500 இல்ல, 550", PETROL, cost(9, 550)), ("દહીં 40 નહીં, 50", CHAI, cost(1, 50))])
 def test_anything_but_a_clear_yes_is_asked_about(text, entry, reply, chance, saved):
@@ -119,8 +121,8 @@ def test_nothing_is_changed_while_the_check_is_unavailable(text, reply):
 
 def test_in_a_conversation_the_last_sentence_is_checked_too():
     talk = asked("Kitna tha?", "chai galat hai")
-    sarvam, result = said("chhodo, juice hata do", delete(1), same(False), ask("Kaunsa?"), talk=talk)
-    assert result.question == "Kaunsa?"
+    sarvam, result = said("chhodo, juice hata do", delete(1), same(False), talk=talk)
+    assert result.not_found
     assert sarvam.decided[0][0] == {"earlier": talk, "message": "chhodo, juice hata do"}
 
 
@@ -241,7 +243,7 @@ def test_agreeing_to_a_question_about_the_amount_is_enough():
 def test_a_new_amount_without_the_old_one_must_be_a_correction(text):
     sarvam, result = said(text, cost(1, 50), same(True))
     assert result.actions[0].amount_paise == 5000
-    assert sarvam.decided[0][1].keys() == {"same_1", "correction"}
+    assert sarvam.decided[0][1].keys() - {"longer_1"} == {"same_1", "correction"}
 
 
 @pytest.mark.parametrize("text,answer", [
@@ -285,7 +287,7 @@ def test_the_amount_said_picks_an_entry_before_the_day():
     "ಎಂಟ್ರಿ 7?", "ಎಂಟ್ರಿ ೭?", "7 number wala?", "Entry 7 hataun?", "entry no. 7?", "Auto #7?", "एंट्री नंबर 7?",
     "ஐடி 7?", "எண்ட்ரி (7) வேண்டுமா?"])
 def test_a_question_may_not_show_an_entry_id(question):
-    _, result = twins("auto hata do", ask(question), ask(WHICH))
+    _, result = said("auto hata do", ask(question), ask(WHICH), entries=(AUTO, OLD_AUTO))
     assert result.question == WHICH
 
 
@@ -293,4 +295,4 @@ def test_a_question_may_not_show_an_entry_id(question):
     "Aapke 7 auto hain, kaunsa?", "7 December wala?", "₹7 wala?", "7 entries hain, kaunsi?", "November 7 wala?",
     "எண்ணெய் 7 வாங்கினீர்களா?", "Entry 40 wali?"])
 def test_an_ordinary_number_in_a_question_may_equal_an_id(question):
-    assert twins("auto hata do", ask(question))[1].question == question
+    assert said("auto hata do", ask(question), entries=(AUTO, OLD_AUTO))[1].question == question

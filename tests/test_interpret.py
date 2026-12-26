@@ -7,7 +7,7 @@ from app.instructions import SCHEMA
 from app.interpret import Lookup, NotUnderstood, interpret
 from app.sarvam import SarvamUnavailable
 from app.store import Entry
-from tests.fakes import CHAI, FakeSarvam, ask, done, looking, same
+from tests.fakes import CHAI, FakeSarvam, ask, done, looking, not_found, same
 
 TODAY = date(2026, 12, 25)
 AUTO = Entry(7, 1, "auto", 12000, "local_travel", TODAY, False, 1)
@@ -47,7 +47,7 @@ def test_no_actions_is_not_done():
 
 
 def changed(change, text="auto 120 nahi 150 tha"):
-    return run(FakeSarvam(replies=[done(change)]), text=text).actions[0]
+    return run(FakeSarvam(replies=[done(change), same(True)]), text=text).actions[0]
 
 
 def test_field_name_as_item_is_dropped():
@@ -145,10 +145,10 @@ def test_retry_tells_the_model_why_without_changing_the_first_messages():
 
 
 @pytest.mark.parametrize("empty", [done(), done(dict(type="delete", entry_id=99))])
-def test_a_request_about_something_not_listed_is_asked_about(empty):
-    sarvam = FakeSarvam(replies=[empty, ask("Kaunsa kharcha?")])
-    assert run(sarvam, text="lassi wali entry hata do").question == "Kaunsa kharcha?"
-    assert "not in the list, ask which expense they mean" in sarvam.asked[1][-1]["content"]
+def test_a_request_about_something_not_listed_is_not_found(empty):
+    sarvam = FakeSarvam(replies=[empty, not_found()])
+    assert run(sarvam, text="lassi wali entry hata do").not_found
+    assert 'not in the list, the status is "not_found"' in sarvam.asked[1][-1]["content"]
 
 
 def test_sarvam_failure_is_not_swallowed():
@@ -198,7 +198,7 @@ def test_reply_shape_requires_the_top_fields_but_lets_actions_be_short():
 
 def test_short_actions_are_accepted():
     reply = {"status": "done", "question": None, "lookup": None, "actions": [{"type": "delete", "entry_id": 7}]}
-    assert run(FakeSarvam(replies=[json.dumps(reply)]), text="auto hata do").actions[0].type == "delete"
+    assert run(FakeSarvam(replies=[json.dumps(reply), same(True)]), text="auto hata do").actions[0].type == "delete"
 
 
 def test_lookup_needs_only_its_dates():
@@ -208,7 +208,7 @@ def test_lookup_needs_only_its_dates():
 def renamed(learned, category, old_by_user=False):
     old = Entry(7, 1, "auto", 12000, "local_travel", TODAY, old_by_user, 1)
     reply = done(dict(type="change", entry_id=7, item="petrol", category=category))
-    sarvam = FakeSarvam(replies=[reply])
+    sarvam = FakeSarvam(replies=[reply, same(True)])
     return interpret(sarvam, "auto nahi petrol tha", "hi-IN", [old], ["Goa trip"], learned, [], TODAY).actions[0]
 
 
@@ -252,7 +252,7 @@ def test_question_with_an_iso_date_is_bad(question):
 DELETE = done(dict(type="delete", entry_id=7))
 
 
-@pytest.mark.parametrize("replies", [["{oops"] * 2, [DELETE, same(False), "{private words", "{private words"]])
+@pytest.mark.parametrize("replies", [["{oops"] * 2, [DELETE, same(0.5), "{private words", "{private words"]])
 def test_not_understood_holds_no_model_text(replies):
     with pytest.raises(NotUnderstood) as caught:
         run(FakeSarvam(replies=replies), text="juice hata do")
@@ -296,4 +296,4 @@ def test_a_question_over_200_characters_is_bad():
 
 def test_a_long_question_after_a_doubt_is_bad_too():
     with pytest.raises(NotUnderstood):
-        run(FakeSarvam(replies=[DELETE, same(False), ask("a" * 201), ask("a" * 201)]), text="juice hata do")
+        run(FakeSarvam(replies=[DELETE, same(0.5), ask("a" * 201), ask("a" * 201)]), text="juice hata do")

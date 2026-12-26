@@ -15,6 +15,7 @@ import { markTouched } from './week.js';
 const DONE_FOR = 2500;
 const QUESTION_LASTS = 5 * 60 * 1000 + 2000;
 const LOST = ['offline', 'unavailable', 'busy'];
+const FIXED = ['off_topic', 'not_found']; // one fixed sentence, and nothing saved
 const BY_HAND = ['offline', 'unavailable', 'limit'];
 
 /** refresh() reloads the list; openEntry(entry) and openAdd() open the form; onNoVisitor() starts over; whereItWent(changes) says what is out of sight. */
@@ -85,12 +86,12 @@ export function createTalk({ refresh, openAdd, openEntry, onNoVisitor, whereItWe
   }
 
   function show(result) {
-    // After something off topic an open question is still waiting for its answer.
+    // After a fixed sentence an open question is still waiting for its answer.
     setQuestion(result.question);
-    const offTopic = result.kind === 'off_topic';
-    if (!offTopic) learnFrom(result);
+    const fixed = FIXED.includes(result.kind);
+    if (!fixed) learnFrom(result);
     if (question) {
-      showQuestion(offTopic ? 'off_topic' : null);
+      showQuestion(fixed ? result.kind : null);
       rest();
     } else if (result.kind === 'gave_up') {
       showNote('gave_up', [typeAction(openTyped), formAction(openAdd)]);
@@ -98,7 +99,7 @@ export function createTalk({ refresh, openAdd, openEntry, onNoVisitor, whereItWe
     } else {
       if (result.kind === 'saved') showChanges(result);
       else setSlip(answerSlip({ said: result.transcript, text: result.answer }, dismiss));
-      (offTopic ? rest : done)();
+      (fixed ? rest : done)();
     }
     if (result.question || result.answer) say(getSpeech);
   }

@@ -119,7 +119,7 @@ def test_a_question_is_asked_while_the_check_is_unavailable():
 
 def test_a_sentence_never_costs_a_second_check():
     delete = done(dict(type="delete", entry_id=AUTO.id))
-    sarvam = FakeSarvam(replies=[delete, same(False), ask("Kaunsa?"), {"about_expense": 0.0}])
+    sarvam = FakeSarvam(replies=[delete, same(0.5), ask("Kaunsa?"), {"about_expense": 0.0}])
     assert run(sarvam, text="juice hata do").question == "Kaunsa?" and len(sarvam.decided) == 1
 
 
