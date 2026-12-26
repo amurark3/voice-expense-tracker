@@ -13,7 +13,7 @@ DOM = "export const el = () => ({ style: { setProperty() {} } });"
 WORDS = "export const t = (key) => key; export const fill = (key) => key;"
 FORMAT = "export const dayName = String, rupees = String;"
 LABELS = "export const categoryNode = () => ({}), nameNode = categoryNode;"
-NAMES = "export const shownName = String, askForNames = () => {}, learnNames = askForNames;"
+NAMES = "export const shownName = String, askForNames = () => {}, learnNames = askForNames, chooseName = askForNames;"
 SOUND_AROUND = {
     "player.js": """export const createPlayer = () => ({
       unlock() {}, stop() {}, play: async (sound) => { globalThis.played = sound; } });""",

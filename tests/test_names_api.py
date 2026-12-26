@@ -1,11 +1,16 @@
 """Every place where the server gives a name in the language of the page."""
+import contextlib
+import re
 import threading
 
 import pytest
+from fastapi.testclient import TestClient
 
+from app.errors import ApiError
 from app.rules import today_india
-from tests.calls import BlockedSarvam, code, join, usage, write
-from tests.fakes import FakeSarvam, done, looking
+from app.turns import AT_ONCE, NAMES_AT_ONCE, Work
+from tests.calls import BASE, BlockedSarvam, code, join, usage, write
+from tests.fakes import CHAI, FakeSarvam, done, looking
 from tests.test_story_api import FakePerformer
 
 EN, HI = "en-IN", "hi-IN"
@@ -159,7 +164,7 @@ def test_an_answer_that_follows_a_change_waits_for_no_names(english):
 def test_the_week_is_told_in_the_names_of_the_page(english, performer):
     client = english()
     client.app.state.performer = performer
-    for amount in (60, 70, 80):
+    for amount in (80, 90, 100):
         spend(client, "chai nashta", amount, "chai_snacks")
     ask(client, "chai nashta")
     told = client.post("/api/summary").json()["data"]
@@ -191,3 +196,135 @@ def test_an_item_called_like_a_category_does_not_rename_the_category(english):
     spend(client, "groceries", 500, "groceries")
     ask(client, "groceries")
     assert "Odd" not in client.post("/api/summary").json()["data"]["text"]
+
+
+def test_names_leave_every_slot_for_saving(english):
+    sarvam = BlockedSarvam("ask", names=WORDS)
+    first = english(sarvam)
+    clients = [first, *(TestClient(first.app, base_url=BASE) for _ in range(19))]
+    for client in clients:
+        join(client, EN)
+        spend(client)
+    replies = []
+    threads = [threading.Thread(target=lambda c=client: replies.append(ask(c, "rashan"))) for client in clients]
+    for thread in threads:
+        thread.start()
+    sarvam.wait_for(NAMES_AT_ONCE)
+    assert spend(first, "auto")["item"] == "auto"
+    with contextlib.ExitStack() as stack:
+        for who in range(AT_ONCE):
+            stack.enter_context(first.app.state.work.one("turn", f"voice {who}"))
+    sarvam.gate.set()
+    for thread in threads:
+        thread.join()
+    refused = [code(reply, 503) for reply in replies if reply.status_code != 200]
+    assert refused and set(refused) == {"unavailable"}
+
+
+def test_twenty_voices_fit_beside_the_names():
+    work = Work()
+    with contextlib.ExitStack() as stack:
+        for who in range(NAMES_AT_ONCE):
+            stack.enter_context(work.one("names", who))
+        with pytest.raises(ApiError):
+            work.one("names", "one more").__enter__()
+        for who in range(AT_ONCE):
+            stack.enter_context(work.one("turn", who))
+
+
+@pytest.mark.parametrize("ceiling,allowed", [(1, 0), (3, 2), (30, 20)])
+def test_names_leave_a_third_of_the_daily_ceiling(english, ceiling, allowed):
+    client = english(FakeSarvam(names=WORDS, replies=[done(CHAI)]), sarvam_calls_per_day=ceiling)
+    spend(client)
+    today = today_india()
+    for _ in range(allowed):
+        assert client.app.state.store.use("sarvam", "", today, ceiling)
+    assert code(ask(client, "rashan"), 429) == "limit"
+    assert write(client).status_code == 200
+
+
+def edit(client, entry, request="edit", **fields):
+    reply = client.patch(f"/api/entries/{entry['id']}", json={**fields, "request_id": request})
+    assert reply.status_code == 200
+    return reply.json()["data"]
+
+
+def test_a_corrected_name_is_shown_as_it_was_typed(english):
+    client = english(FakeSarvam(names={"baingan": "Eggplant", "Brinjal": "Eggplant"}))
+    entry = spend(client, "baingan")
+    ask(client, "baingan")
+    edit(client, entry, item="Brinjal")
+    assert ask(client, "Brinjal").json()["data"]["shown"] == {"Brinjal": "Brinjal"}
+    assert week(client)["names"]["shown"] == {"Brinjal": "Brinjal"}
+
+
+def test_a_correction_beats_a_translation_that_was_there_first(english):
+    client = english(FakeSarvam(names={"baingan": "Eggplant", "Brinjal": "Eggplant"}))
+    entry = spend(client, "baingan")
+    spend(client, "Brinjal")
+    ask(client, "Brinjal", "baingan")
+    edit(client, entry, item="Brinjal")
+    assert week(client)["names"]["shown"] == {"Brinjal": "Brinjal"}
+
+
+def test_typing_the_stored_word_brings_it_back(english):
+    client = english()
+    entry = spend(client)
+    ask(client, "rashan")
+    assert edit(client, entry, item="rashan")["changes"] == []
+    assert week(client)["names"]["shown"] == {"rashan": "rashan"}
+
+
+def test_a_category_typed_as_a_correction_is_shown_as_it_was_typed(english):
+    client = english(FakeSarvam(names={"Daaru": "Alcohol", "Booze": "Alcohol"}))
+    entry = spend(client, "beer", 300, "Daaru")
+    ask(client, "Daaru")
+    edit(client, entry, category="Booze")
+    ask(client, "Booze")
+    assert week(client)["names"]["shown"]["Booze"] == "Booze"
+
+
+def test_picking_an_own_category_keeps_how_it_is_shown(english):
+    client = english()
+    spend(client, "beer", 300, "Daaru")
+    entry = spend(client, "rashan")
+    ask(client, "Daaru")
+    edit(client, entry, category="Daaru")
+    assert week(client)["names"]["shown"]["Daaru"] == "Alcohol"
+
+
+@pytest.mark.parametrize("typed", ["Alcohol", " alcohol", "Daaru", "DAARU"])
+def test_the_shown_name_of_an_own_category_finds_it(english, typed):
+    client = english()
+    spend(client, "beer", 300, "Daaru")
+    entry = spend(client, "petrol", 200, "fuel")
+    ask(client, "Daaru")
+    assert spend(client, "wine", 200, typed)["category"] == "Daaru"
+    assert edit(client, entry, category=typed)["changes"][0]["after"]["category"] == "Daaru"
+    assert week(client)["customs"] == ["Daaru"]
+
+
+def test_two_items_shown_alike_are_told_apart_in_an_answer(english):
+    client = english(FakeSarvam(names={"rashan": "Groceries", "kirana": "Groceries"}))
+    spend(client, "rashan", 300), spend(client, "kirana", 200)
+    told = asked_about(client, [])
+    assert "ashan" in told and "kirana" in told and "Groceries" not in told
+
+
+def test_a_failure_while_answering_does_not_keep_the_page_from_asking(english):
+    client = english(FakeSarvam())
+    spend(client)
+    asked_about(client, [])
+    client.app.state.sarvam._sarvam.names = WORDS
+    assert ask(client, "rashan").json()["data"]["shown"] == {"rashan": "Groceries"}
+
+
+def test_the_story_stays_the_same_when_a_name_arrives(english):
+    client = english()
+    client.app.state.performer = FakePerformer()
+    for amount in (80, 90, 100):
+        spend(client, "chai nashta", amount, "chai_snacks")
+    before = client.post("/api/summary").json()["data"]["text"]
+    ask(client, "chai nashta")
+    after = client.post("/api/summary").json()["data"]["text"]
+    assert after == re.sub("chai nashta", "Tea and snacks", before, flags=re.IGNORECASE) != before

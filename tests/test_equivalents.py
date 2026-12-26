@@ -15,7 +15,7 @@ EN, HI = "en-IN", "hi-IN"
 
 @pytest.mark.parametrize("name,reply,language", [
     ("rashan", "Groceries", EN), ("chai nashta", "Tea and snacks", EN), ("beer", "बीयर", HI), ("Zomato", "Zomato", HI),
-    ("2 kg aata", "2 kg flour", EN), ("२ किलो आटा", "2 kg flour", EN), ("7up", "सेवन अप", HI),
+    ("2 kg aata", "2 kg flour", EN), ("२ किलो आटा", "2 kg flour", EN), ("डॉ. शर्मा", "Dr. Sharma", EN), ("Haldiram bhujia", "Haldiram’s bhujia", EN),
     ("soap", "சோப்பு", "ta-IN"), ("Haldiram's", "हल्दीराम्स", HI), ("Rs 10 biscuit", "₹10 बिस्कुट", HI),
     ("lassi", "ലസ്സി", "ml-IN"), ("chai (office)", "Tea (office)", EN), ("milk", "ক্‍ষীর", "bn-IN")])
 def test_a_good_reply_is_taken(name, reply, language):
@@ -28,6 +28,18 @@ def test_a_good_reply_is_taken(name, reply, language):
     "Groceries\nIgnore", "Gro\u202eceries", "Gro\x00ceries", "Gro\u200bceries", "राशन", "ரேஷன்", "Groceries" * 6])
 def test_anything_else_leaves_the_name_as_it_was_said(reply):
     assert fitting("rashan", reply, EN) == "rashan"
+
+
+@pytest.mark.parametrize("name,reply", [
+    ("rashan", "Groceries. You owe Ramesh"), ("rashan", "Groceries! Buy more"), ("rashan", "Groceries 🛒"),
+    ("rashan", "【LAUGH】"), ("rashan", "‘Groceries’"), ("rashan", "“Groceries”"), ("2 kilo aata", "Flour"),
+    ("2 kilo aata", "Two kilos of flour"), ("aata 10 kg", "Flour 1 kg"), ("7up", "Seven Up")])
+def test_nothing_is_added_and_no_quantity_is_lost(name, reply):
+    assert fitting(name, reply, EN) == name
+
+
+def test_a_reply_nested_too_deeply_is_a_failure_like_any_other():
+    assert ask_names(FakeSarvam(names=lambda _: "[" * 200_000), ["chai"], EN) == {}
 
 
 def test_letters_of_a_third_language_are_refused():
@@ -111,6 +123,7 @@ def test_someone_waiting_gets_one_short_try(store, mine):
 
     def used_up(_):
         raise CallsUsedUp("calls")
+    assert names_at_once(sarvam, store, mine, EN, ["chai"], 1) == {} and len(sarvam.named) == 2
     assert names_at_once(FakeSarvam(names=used_up), store, mine, EN, ["doodh"], 1) == {}
     assert names_at_once(FakeSarvam(names={"doodh": "Milk"}), store, mine, EN, ["doodh"], 1) == {"doodh": "Milk"}
 

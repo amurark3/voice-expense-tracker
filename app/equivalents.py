@@ -9,7 +9,7 @@ from collections.abc import Callable
 
 from app.errors import ApiError
 from app.instructions import LANGUAGE_NAMES
-from app.metered import CallsUsedUp
+from app.metered import CallsUsedUp, Metered
 from app.rules import MAX_ITEM
 from app.sarvam import BACKUP_MODEL, MAIN_MODEL, SarvamUnavailable
 
@@ -32,6 +32,10 @@ LATIN = "A-Za-z\u00c0-\u024f"
 JOINERS = "\u200c\u200d"  # some Indian letters need them
 # Signs of markup, of a second meaning or of an explanation.
 SIGNS = set("<>{}[]()*`|:;=/\\_#\"~^@")
+ALLOWED = set("’")  # as in "Haldiram’s"
+UNUSUAL = {"So", "Sk", "Ps", "Pe", "Pi", "Pf"}  # pictures, brackets and quotation marks of any kind
+# Text after the end of a sentence. Short words before the stop are titles, such as "Dr. Sharma".
+NEXT_SENTENCE = re.compile(r"\S{4,}[.!?;।॥]\s+\S")
 RUPEES = re.compile(r"₹|\b(?:rs|inr|rupees?|rupaye|rupaiya)\b", re.IGNORECASE)
 
 OPENING = "You write the names in a person's list of expenses for a page in"
@@ -72,6 +76,16 @@ def _digits(text: str) -> Counter:
     return Counter(unicodedata.decimal(char) for char in text if char.isdecimal())
 
 
+def _odd_signs(text: str) -> set[str]:
+    return {char for char in text if char in SIGNS or unicodedata.category(char) in UNUSUAL and char not in ALLOWED}
+
+
+def _adds_or_loses(name: str, text: str) -> bool:
+    """Whether a quantity, an amount, a sentence or an explanation came in, or a quantity was lost."""
+    return (_digits(text) != _digits(name) or bool(_odd_signs(text) - set(name))
+            or any(sign.search(text) and not sign.search(name) for sign in (NEXT_SENTENCE, RUPEES)))
+
+
 def _is_readable(text: str, language: str) -> bool:
     """Only letters of the page's script or Latin ones, at least one of them, and no hidden signs."""
     letters = [char for char in text if unicodedata.category(char)[0] in "LM"]
@@ -86,8 +100,7 @@ def fitting(name: str, reply, language: str) -> str:
         return name
     text = unicodedata.normalize("NFC", reply.strip())
     if (not _is_readable(text, language) or len(text) > min(MAX_ITEM, GROWS * len(name) + SPARE)
-            or _digits(text) - _digits(name) or (SIGNS & set(text)) - set(name)
-            or RUPEES.search(text) and not RUPEES.search(name)):
+            or _adds_or_loses(name, text)):
         return name
     return " ".join(text.split())
 
@@ -107,7 +120,7 @@ def ask_names(sarvam, names: list[str], language: str, models=PATIENT) -> dict[s
             return _read(sarvam.ask(messages, schema, seconds, model), names, language)
         except CallsUsedUp:
             raise
-        except (SarvamUnavailable, ValueError, TypeError) as error:
+        except (SarvamUnavailable, ValueError, TypeError, RecursionError) as error:
             # Only the type, because the message may hold what someone wrote.
             log.warning("%s while naming in another language", type(error).__name__)
     return {}
@@ -119,17 +132,23 @@ def _has_letters(name: str) -> bool:
 
 def learn_names(sarvam, store, list_id: int, language: str, names: list[str], models=PATIENT,
                 allow: Callable[[], None] = lambda: None) -> None:
-    """Asks once for the names not known yet. allow() may refuse with an ApiError before anything is paid for."""
+    """Asks once for the names not known yet. allow() may refuse with an ApiError before anything is paid for.
+
+    Names use only a part of the day's requests to Sarvam. The rest is kept for saving expenses."""
     now = int(time.time())
     claimed = store.claim_names(list_id, language, list(filter(_has_letters, names))[:MAX_ASKED], now)
     if not claimed:
         return
+    careful = sarvam.sparing() if isinstance(sarvam, Metered) else sarvam
     try:
         allow()
-        shown = ask_names(sarvam, claimed, language, models)
+        shown = ask_names(careful, claimed, language, models)
     except (ApiError, CallsUsedUp):
         store.release_names(list_id, language, claimed)
         raise
+    if not shown and models is QUICK:
+        # So short a try says little. The page may still ask with more patience.
+        store.release_names(list_id, language, claimed)
     store.save_names(list_id, language, shown, now)
 
 

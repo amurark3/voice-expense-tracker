@@ -23,9 +23,10 @@ def _marks(values: list[str]) -> str:
 
 
 def _may_try(row, now: int) -> bool:
-    if row is None or row["tries"] < 1:
+    if row is None:
         return True
-    return row["shown"] is None and row["tries"] <= len(WAITS) and now >= row["tried"] + WAITS[row["tries"] - 1]
+    tries = row["tries"]
+    return row["shown"] is None and tries <= len(WAITS) and (tries < 1 or now >= row["tried"] + WAITS[tries - 1])
 
 
 class ShownNames(Database):
@@ -76,16 +77,25 @@ class ShownNames(Database):
         return claimed
 
     def release_names(self, list_id: int, language: str, names: list[str]) -> None:
-        """Takes back a claim, because nothing was asked after all."""
+        """Takes back a claim as if it had never been made. The wait before it was over already."""
         with self._change(list_id) as db:
-            db.execute("UPDATE shown_names SET tries=tries-1 WHERE list_id=? AND language=? AND tries>0"
+            db.execute("UPDATE shown_names SET tries=tries-1, tried=0 WHERE list_id=? AND language=? AND tries>0"
                        f" AND name IN ({_marks(names)})", (list_id, language, *names))
 
     def save_names(self, list_id: int, language: str, shown: dict[str, str], now: int) -> None:
+        """Keeps translations. They never replace a form the person chose."""
+        self._keep(list_id, language, shown, now, by_user=False)
+
+    def choose_names(self, list_id: int, language: str, names: list[str], now: int) -> None:
+        """The person wrote these names on a page in this language, so they are shown there as they are."""
+        self._keep(list_id, language, {name: name for name in names}, now, by_user=True)
+
+    def _keep(self, list_id: int, language: str, shown: dict[str, str], now: int, by_user: bool) -> None:
         if not shown:
             return
         with self._change(list_id) as db:
-            db.execute("INSERT INTO shown_names (list_id, name, language, shown, tries, tried) VALUES "
-                       f"{','.join(['(?,?,?,?,1,?)'] * len(shown))} ON CONFLICT (list_id, name, language)"
-                       " DO UPDATE SET shown=excluded.shown",
-                       [value for name, text in shown.items() for value in (list_id, name, language, text, now)])
+            db.execute("INSERT INTO shown_names (list_id, name, language, shown, tries, tried, by_user) VALUES "
+                       f"{','.join(['(?,?,?,?,1,?,?)'] * len(shown))} ON CONFLICT (list_id, name, language)"
+                       " DO UPDATE SET shown=excluded.shown, by_user=excluded.by_user"
+                       " WHERE excluded.by_user>=shown_names.by_user",
+                       [value for name, text in shown.items() for value in (list_id, name, language, text, now, int(by_user))])

@@ -11,21 +11,25 @@ from app.sarvam import SarvamUnavailable
 
 # Requests share 40 threads. The rest stay free for reading and editing.
 AT_ONCE = 20
+# Beside those 20, so that names, which nobody waits for, never keep an expense from being saved.
+NAMES_AT_ONCE = 5
 
 
 class Work:
     def __init__(self):
         self._guard = threading.Lock()
         self._slots = threading.Semaphore(AT_ONCE)
+        self._few = {"names": threading.Semaphore(NAMES_AT_ONCE)}
         self._busy = set()
 
     @contextmanager
     def one(self, kind: str, who: int | str):
         """Refuses at once instead of waiting, because waiting would hold a thread."""
+        slots = self._few.get(kind, self._slots)
         with self._guard:
             if (kind, who) in self._busy:
                 raise ApiError("busy")
-            if not self._slots.acquire(blocking=False):
+            if not slots.acquire(blocking=False):
                 raise ApiError("unavailable")
             self._busy.add((kind, who))
         try:
@@ -33,7 +37,7 @@ class Work:
         finally:
             with self._guard:
                 self._busy.discard((kind, who))
-                self._slots.release()
+                slots.release()
 
 
 def take_turn(work: Work, caller: Caller, request_id: str, hear: Callable[[], str]) -> Result:

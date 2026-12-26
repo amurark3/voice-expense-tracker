@@ -4,6 +4,8 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
+from app.wording import plain
+
 INDIA = ZoneInfo("Asia/Kolkata")
 MAX_RUPEES = 1_000_000
 MAX_ITEM = 60
@@ -97,7 +99,16 @@ def _text(value) -> str:
     return " ".join((value or "").replace("\0", " ").split())
 
 
-def _category(value, named: bool, customs: list[str]) -> str | None:
+def own_category(name: str, customs: list[str], shown: dict[str, str] | None = None) -> str | None:
+    """The category the person made up that has this name, as it is stored or as the page shows it.
+
+    shown: stored name -> name on the page. When both fit, the stored name wins."""
+    wanted, forms = plain(name.strip()), shown or {}
+    stored = next((c for c in customs if plain(c) == wanted), None)
+    return stored or next((c for c in customs if c in forms and plain(forms[c]) == wanted), None)
+
+
+def _category(value, named: bool, customs: list[str], shown: dict[str, str] | None) -> str | None:
     name = _text(value)
     if not name:
         return None
@@ -105,13 +116,14 @@ def _category(value, named: bool, customs: list[str]) -> str | None:
     if key in CATEGORIES:
         return key
     short = name[:MAX_CATEGORY].strip()
-    known = next((c for c in customs if c.casefold() == short.casefold()), None)
+    known = own_category(name, customs, shown) or own_category(short, customs)
     if known:
         return known
     return short if named else None
 
 
-def _one(raw: dict, allowed: set[int], customs: list[str], today: date) -> Action:
+def _one(raw: dict, allowed: set[int], customs: list[str], today: date,
+         shown: dict[str, str] | None) -> Action:
     if not isinstance(raw, dict):
         raise InvalidAction("action")
     kind = raw.get("type")
@@ -128,7 +140,7 @@ def _one(raw: dict, allowed: set[int], customs: list[str], today: date) -> Actio
     named = raw.get("user_named_category") is True
     item = _text(raw.get("item"))[:MAX_ITEM] or None
     amount = _amount(raw.get("amount"))
-    category = _category(raw.get("category"), named, customs)
+    category = _category(raw.get("category"), named, customs, shown)
     day = _day(raw.get("date"), today)
     by_user = named and category is not None
 
@@ -141,7 +153,9 @@ def _one(raw: dict, allowed: set[int], customs: list[str], today: date) -> Actio
     return Action("change", entry_id, item, amount, category, day, by_user)
 
 
-def validate(raw: list[dict], allowed_ids: set[int], customs: list[str], today: date) -> list[Action]:
+def validate(raw: list[dict], allowed_ids: set[int], customs: list[str], today: date,
+             shown: dict[str, str] | None = None) -> list[Action]:
+    """shown: how the page shows the person's own categories, so that they are found by that name too."""
     if not isinstance(raw, list):
         raise InvalidAction("actions")
-    return [_one(action, allowed_ids, customs, today) for action in raw]
+    return [_one(action, allowed_ids, customs, today, shown) for action in raw]

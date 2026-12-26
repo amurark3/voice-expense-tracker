@@ -12,7 +12,7 @@ from app.i18n import LANGUAGES
 from app.limits import count, count_by_hand, count_new_visitor
 from app.month import month_view
 from app.recording import open_question
-from app.rules import MAX_ITEM, OTHER, Action, validate
+from app.rules import CATEGORIES, MAX_ITEM, OTHER, Action, validate
 from app.sarvam import AUDIO_TYPES
 from app.store import Entry
 from app.turns import Work, take_turn
@@ -153,8 +153,24 @@ def _fields(body: NewEntry | Edit) -> dict:
 
 
 def _validated(caller: Caller, raw: dict) -> list[Action]:
-    customs = caller.store.customs(caller.list_id) if raw.get("category") else []
-    return validate([raw], {raw.get("entry_id")}, customs, caller.today)
+    category, customs, shown = raw.get("category"), [], {}
+    if category and category not in CATEGORIES:
+        customs = caller.store.customs(caller.list_id)
+        shown = caller.store.shown_names(caller.list_id, caller.language, customs)
+    return validate([raw], {raw.get("entry_id")}, customs, caller.today, shown)
+
+
+def _typed_names(caller: Caller, action: Action) -> list[str]:
+    """The names typed as a correction. They are right for this page, so no translation may take their place."""
+    typed = [action.item] if action.item else []
+    if action.category and action.category not in CATEGORIES:
+        # One that was there already may only have been picked, under the name the page gives it.
+        typed += [] if action.category in caller.store.customs(caller.list_id) else [action.category]
+    return typed
+
+
+def _keep_wording(caller: Caller, typed: list[str]) -> None:
+    caller.store.choose_names(caller.list_id, caller.language, typed, int(caller.now.timestamp()))
 
 
 def _changes_nothing(action: Action, entry: Entry) -> bool:
@@ -169,10 +185,14 @@ def _edit(caller: Caller, raw: dict, request_id: str) -> dict:
     [action] = _validated(caller, raw)
     done = caller.store.batch(caller.list_id, request_id)
     if done is None:
-        if _changes_nothing(action, caller.store.entry(caller.list_id, action.entry_id)):
+        entry = caller.store.entry(caller.list_id, action.entry_id)
+        typed = _typed_names(caller, action)
+        if _changes_nothing(action, entry):
+            _keep_wording(caller, typed)
             return ok(changes_view(None, ()))
         count_by_hand(caller, "edit", caller.settings.edits_per_day)
         done = caller.store.apply(caller.list_id, [action], request_id)
+        _keep_wording(caller, typed)
     return ok(changes_view(*done))
 
 

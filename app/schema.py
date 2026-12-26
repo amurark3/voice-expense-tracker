@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS spoken (
   PRIMARY KEY(list_id, kind));
 CREATE TABLE IF NOT EXISTS shown_names (
   list_id {int} NOT NULL, name TEXT NOT NULL, language TEXT NOT NULL,
-  shown TEXT, tries {int} NOT NULL, tried {int} NOT NULL,
+  shown TEXT, tries {int} NOT NULL, tried {int} NOT NULL, by_user {int} NOT NULL DEFAULT 0,
   PRIMARY KEY(list_id, name, language));
 """
 

@@ -2,6 +2,8 @@
 from app.rules import today_india
 from app.sarvam import BACKUP_MODEL, Heard, SarvamUnavailable
 
+SPARING = 2, 3  # the part of the day's requests that may be used up before the less important ones stop
+
 
 class CallsUsedUp(SarvamUnavailable):
     """Handled like an outage everywhere, but reported as a limit."""
@@ -10,6 +12,11 @@ class CallsUsedUp(SarvamUnavailable):
 class Metered:
     def __init__(self, sarvam, store, per_day: int):
         self._sarvam, self._store, self._per_day = sarvam, store, per_day
+
+    def sparing(self) -> "Metered":
+        """For what is only nice to have. It counts on the same number, but stops earlier."""
+        part, whole = SPARING
+        return Metered(self._sarvam, self._store, self._per_day * part // whole)
 
     def _count(self) -> None:
         if not self._store.use("sarvam", "", today_india(), self._per_day):

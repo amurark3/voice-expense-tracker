@@ -3,12 +3,12 @@ import { translateNames } from './api.js';
 import { language } from './i18n.js';
 
 const AT_ONCE = 40; // as many as the server takes
-const REST = 60 * 1000; // after a failure
+const REST = 60 * 1000; // after a failure, for the language that was asked for
 const HUSH = 300; // ms in which a screen reader would still notice a change
 const known = new Map(); // language -> Map of the name as it was said -> as it is shown
 const asked = new Map(); // language -> Set of names, so that each is asked about only once
 let asking = false;
-let restsUntil = 0;
+const rests = new Map(); // language -> until when, after a failed request
 let listener = () => {};
 
 const of = (all, code, empty) => all.get(code) ?? all.set(code, empty()).get(code);
@@ -22,6 +22,13 @@ export function onNames(job) {
   listener = job;
 }
 
+/** For a line with two names: where both are shown alike, only the words that were said tell them apart. */
+export const shownBeside = (name, other) =>
+  (shownName(name).toLowerCase() === shownName(other).toLowerCase() ? name : shownName(name));
+
+/** A name the person wrote on this page stays as it is here. The server keeps it the same way. */
+export const chooseName = (name) => knownNow().set(name, name);
+
 /** What the server knows already. Taken in before drawing, so that nothing has to change afterwards. */
 export function learnNames({ language: code, shown } = {}) {
   if (!code) return;
@@ -30,6 +37,8 @@ export function learnNames({ language: code, shown } = {}) {
 }
 
 const marked = () => [...document.querySelectorAll('[data-name]')];
+
+const textOf = ({ dataset: { name, unlike } }) => (unlike ? shownBeside(name, unlike) : shownName(name));
 
 function missing() {
   const names = new Set(marked().map((node) => node.dataset.name));
@@ -48,18 +57,27 @@ function hushed(regions) {
 
 /** Only the words change. What has the focus, what is open and what was typed stay as they are. */
 function changeInPlace() {
-  const changed = marked().filter((node) => node.textContent !== shownName(node.dataset.name));
+  const changed = marked().filter((node) => node.textContent !== textOf(node));
   if (!changed.length) return;
   hushed(new Set(changed.map((node) => node.closest('[aria-live]')).filter(Boolean)));
-  for (const node of changed) node.textContent = shownName(node.dataset.name);
+  for (const node of changed) node.textContent = textOf(node);
   listener();
 }
 
-/** Asks for the names on the page that are not known yet. Called after anything was drawn. */
+/** Once more by itself, but only once, so that a long outage is not asked about for ever. */
+function restFrom(code) {
+  if (!rests.has(code)) setTimeout(askForNames, REST);
+  rests.set(code, performance.now() + REST);
+}
+
+/** Brings the names on the page up to date and asks for those not known yet. Called after anything was drawn. */
 export async function askForNames() {
-  if (asking || !language() || performance.now() < restsUntil) return;
+  if (!language()) return;
+  changeInPlace();
+  if (asking || performance.now() < (rests.get(language()) ?? 0)) return;
   const names = missing();
   if (!names.length) return;
+  const code = language();
   const mine = askedNow();
   asking = true;
   for (const name of names) mine.add(name);
@@ -69,10 +87,10 @@ export async function askForNames() {
   } catch {
     // The names stay as they were said, which is always right.
     for (const name of names) mine.delete(name);
-    restsUntil = performance.now() + REST;
+    restFrom(code);
   } finally {
     asking = false;
   }
-  // The rest of a long list, or what was drawn meanwhile.
+  // The rest of a long list, what was drawn meanwhile, or another language.
   askForNames();
 }

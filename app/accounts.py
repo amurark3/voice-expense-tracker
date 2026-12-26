@@ -96,9 +96,10 @@ class Accounts(Database):
         moved = db.execute("UPDATE entries SET list_id=? WHERE list_id=?", (target, source)).rowcount
         if moved:
             self._entries_changed(db, target)
-        db.execute("INSERT INTO shown_names (list_id, name, language, shown, tries, tried)"
-                   " SELECT ?, name, language, shown, tries, tried FROM shown_names WHERE list_id=?"
-                   " ON CONFLICT (list_id, name, language) DO NOTHING", (target, source))
+        db.execute("INSERT INTO shown_names (list_id, name, language, shown, tries, tried, by_user)"
+                   " SELECT ?, name, language, shown, tries, tried, by_user FROM shown_names WHERE list_id=?"
+                   " ON CONFLICT (list_id, name, language) DO UPDATE SET shown=excluded.shown, by_user=excluded.by_user"
+                   " WHERE excluded.by_user>shown_names.by_user OR shown_names.shown IS NULL", (target, source))
         _delete_list(db, source)
 
     def start_list(self, account: str, language: str) -> int:

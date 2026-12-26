@@ -5,7 +5,7 @@ import { byId, el, newId } from './dom.js';
 import { CATEGORIES, readAmount } from './format.js';
 import { t } from './i18n.js';
 import { categoryNode } from './labels.js';
-import { askForNames, shownName } from './names.js';
+import { askForNames, chooseName, shownName } from './names.js';
 import { closeSheet, openSheet } from './sheets.js';
 
 const NEW = 'new category';
@@ -115,7 +115,12 @@ export function createEntrySheet({ onDone, onFailed }) {
       closeSheet('entry-sheet');
       return;
     }
-    run(JSON.stringify(fields), (id) => (entry ? editEntry(entry.id, fields, id) : addEntry(fields, id)));
+    run(JSON.stringify(fields), async (id) => {
+      const result = await (entry ? editEntry(entry.id, fields, id) : addEntry(fields, id));
+      // A corrected name is right for this page, also when a translation says otherwise.
+      if (entry && fields.item) chooseName(fields.item);
+      return result;
+    });
   });
   field('delete').addEventListener('click', () => run('delete', (id) => deleteEntry(entry.id, id)));
   field('category').addEventListener('change', () => {

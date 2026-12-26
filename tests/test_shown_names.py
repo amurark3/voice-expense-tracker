@@ -110,3 +110,34 @@ def test_names_without_an_entry_are_cleared_after_some_days(store, mine):
     assert len(rows(store)) == 3
     store.daily_key(today_india() + timedelta(4))
     assert {row[1] for row in rows(store)} == {"rashan", "Daaru"}
+
+
+def test_a_name_the_person_chose_is_never_replaced_nor_asked_about(store, mine):
+    store.claim_names(mine, EN, ["rashan"], NOW)  # a translation is on its way
+    store.choose_names(mine, EN, ["rashan"], NOW)
+    store.save_names(mine, EN, {"rashan": "Groceries"}, NOW)
+    assert store.shown_names(mine, EN, ["rashan"]) == {"rashan": "rashan"}
+    store.release_names(mine, EN, ["rashan"])
+    assert store.claim_names(mine, EN, ["rashan"], NOW + 10 ** 7) == []
+
+
+def test_a_choice_survives_a_merge(store):
+    theirs = store.visitor(store.sign_in("anna", store.create_visitor(EN)[0])).list_id
+    store.save_names(theirs, EN, {"chai": "Tea", "beer": "Beer"}, NOW)
+    store.claim_names(theirs, EN, ["doodh"], NOW)
+    token, source = store.create_visitor(EN)
+    store.choose_names(source, EN, ["chai"], NOW)
+    store.save_names(source, EN, {"beer": "Ale", "doodh": "Milk"}, NOW)
+    store.sign_in("anna", token)
+    names = ["chai", "beer", "doodh"]
+    assert store.shown_names(theirs, EN, names) == {"chai": "chai", "beer": "Beer", "doodh": "Milk"}
+    store.save_names(theirs, EN, {"chai": "Tea"}, NOW)
+    assert store.shown_names(theirs, EN, ["chai"]) == {"chai": "chai"}
+
+
+def test_a_release_gives_back_the_wait_too(store, mine):
+    store.claim_names(mine, EN, ["rashan"], NOW)
+    later = NOW + WAITS[0]
+    for _ in range(3):
+        assert store.claim_names(mine, EN, ["rashan"], later) == ["rashan"]
+        store.release_names(mine, EN, ["rashan"])

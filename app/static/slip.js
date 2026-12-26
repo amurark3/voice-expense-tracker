@@ -2,7 +2,7 @@
 import { button, byId, el, icon } from './dom.js';
 import { dayName, rupees } from './format.js';
 import { t } from './i18n.js';
-import { categoryNode, nameNode } from './labels.js';
+import { categoryNode, categoryPair, nameNode, namePair } from './labels.js';
 import { askForNames } from './names.js';
 import { soundComing } from './sound.js';
 
@@ -28,10 +28,10 @@ function changedLines({ before, after }) {
   if (before.amount !== after.amount) {
     lines.push([nameNode('bdi', after.item), ...fromTo(words(rupees(before.amount), 'money'), words(rupees(after.amount), 'money'))]);
   }
-  if (before.item !== after.item) lines.push(fromTo(nameNode('span', before.item), nameNode('span', after.item)));
+  if (before.item !== after.item) lines.push(fromTo(...namePair(before.item, after.item)));
   if (before.category !== after.category) {
     lines.push([before.amount === after.amount ? nameNode('bdi', after.item) : null,
-      ...fromTo(categoryNode('span', before.category), categoryNode('span', after.category))]);
+      ...fromTo(...categoryPair(before.category, after.category))]);
   }
   if (before.date !== after.date) {
     lines.push([before.amount === after.amount ? nameNode('bdi', after.item) : null,

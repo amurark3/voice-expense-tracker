@@ -45,10 +45,13 @@ def _by_item(entries: list[Entry]) -> list[tuple[str, int]]:
 
 
 def _biggest(entries: list[Entry], words: dict[str, str], names: Names) -> str:
-    items = [(names.get(name, name), paise) for name, paise in _by_item(entries)]
+    items = _by_item(entries)
+    shown = [names.get(name, name) for name, _ in items[:2]]
     if len(items) == 1:
-        return sentence(words["all_on"], what=items[0][0])
-    (item, paise), (item2, paise2) = items[:2]
+        return sentence(words["all_on"], what=shown[0])
+    (said, paise), (said2, paise2) = items[:2]
+    # Shown alike, only the words that were said tell them apart.
+    item, item2 = (said, said2) if plain(shown[0]) == plain(shown[1]) else shown
     return sentence(words["answer_top"], {"amount": money(paise), "amount2": money(paise2)}, item=item, item2=item2)
 
 

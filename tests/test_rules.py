@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from app.rules import InvalidAction, validate, week_start
+from app.rules import InvalidAction, own_category, validate, week_start, own_category
 
 TODAY = date(2026, 12, 25)
 
@@ -129,3 +129,11 @@ def test_unmatched_category_on_an_add_is_other():
 def test_change_with_only_an_unmatched_category_is_nothing_to_change():
     with pytest.raises(InvalidAction):
         one(type="change", entry_id=7, ids=[7], item=None, amount=None, category="Zebra")
+
+
+@pytest.mark.parametrize("said,found", [
+    ("Daaru", "Daaru"), ("daaru", "Daaru"), ("ALCOHOL", "Daaru"), ("Farm", "Farm"), ("Goa trip", None), ("", None)])
+def test_an_own_category_is_found_by_either_name(said, found):
+    # "Farm" is both a stored name and how another one is shown. The stored name wins.
+    shown = {"Daaru": "Alcohol", "Khet": "Farm"}
+    assert own_category(said, ["Khet", "Daaru", "Farm"], shown) == found

@@ -15,6 +15,9 @@ NAMES_AROUND = {
     "api.js": "export const translateNames = (names) => { sent.push(names); return answer(names); };",
 }
 PAGE = """
+  const realTimeout = globalThis.setTimeout;
+  // A long rest must not keep Node from ending.
+  globalThis.setTimeout = (job, ms) => { const timer = realTimeout(job, ms); if (ms > 1000) timer.unref(); return timer; };
   globalThis.sent = [];
   globalThis.code = 'en-IN';
   const pause = (ms = 5) => new Promise((resolve) => { setTimeout(resolve, ms); });
@@ -93,7 +96,7 @@ def test_names_of_another_language_never_mix(tmp_path):
 
 def saved_from_form(folder, changes):
     around = {**ENTRY_AROUND,
-              "names.js": "export const shownName = (name) => (name === 'rashan' ? 'Groceries' : name), askForNames = () => {};",
+              "names.js": "export const shownName = (name) => (name === 'rashan' ? 'Groceries' : name), askForNames = () => {}, chooseName = (name) => { globalThis.chosen = name; };",
               "api.js": """export const addEntry = null, deleteEntry = null;
                 export const editEntry = async (id, fields) => { globalThis.fields = fields; return {}; };"""}
     return run(folder, "entry.js", around, f"""
@@ -104,7 +107,7 @@ def saved_from_form(folder, changes):
       Object.entries({json.dumps(changes)}).forEach(([name, value]) => {{ byId(`entry-${{name}}`).value = value; }});
       byId('entry-form').on.submit({{ preventDefault() {{}} }});
       await new Promise((resolve) => {{ setTimeout(resolve, 5); }});
-      report([shown, globalThis.fields ?? null]);
+      report([shown, globalThis.fields ?? null, globalThis.chosen ?? null]);
     """)
 
 
@@ -112,22 +115,74 @@ def saved_from_form(folder, changes):
     ({}, None), ({"amount": "50"}, {"amount": 50}), ({"item": "Vegetables"}, {"item": "Vegetables"}),
     ({"item": " Groceries ", "amount": "50"}, {"amount": 50})])
 def test_the_form_shows_the_page_s_word_and_sends_only_what_was_typed(tmp_path, changes, sent):
-    assert saved_from_form(tmp_path, changes) == ["Groceries", sent]
+    assert saved_from_form(tmp_path, changes) == ["Groceries", sent, (sent or {}).get("item")]
 
 
-@pytest.mark.parametrize("other,example", [("milk", True), ("kirana", False)])
-def test_the_example_says_the_name_on_the_page_when_it_is_the_only_one(tmp_path, other, example):
+@pytest.mark.parametrize("newest,other,example", [("auto", "milk", True), ("rashan", "milk", False), ("Groceries", "rashan", False)])
+def test_the_example_uses_only_a_name_that_voice_knows_too(tmp_path, newest, other, example):
     around = {"dom.js": "const hint = {}; export const byId = () => hint;",
               "i18n.js": "export const t = (key) => key, fill = (key, values) => `${key} ${values.item}`;",
               "memory.js": "export const recall = () => null, remember = () => {};",
-              "names.js": "export const shownName = (name) => ({ rashan: 'Groceries', kirana: 'Groceries' }[name] ?? name);"}
+              "names.js": "export const shownName = (name) => (name === 'rashan' ? 'Groceries' : name);"}
     text = run(tmp_path, "lessons.js", around, f"""
       const {{ byId }} = await import('./dom.js');
       const entry = (id, item) => ({{ id, item, amount: 40, date: 'today' }});
-      part.teachFrom([entry(2, 'rashan'), entry(1, '{other}')], 'today');
+      part.teachFrom([entry(2, '{newest}'), entry(1, '{other}')], 'today');
       report(byId('hint').textContent);
     """)
-    assert ("Groceries" in text) == example and "rashan" not in text
+    assert (f"try_change {newest}" in text) == example and ("try_ask" in text) != example
+
+
+def test_two_names_shown_alike_on_one_line_keep_the_words_that_were_said(tmp_path):
+    assert names(tmp_path, """
+      nodes[0].dataset.unlike = 'kirana';
+      globalThis.answer = async () => ({ language: 'en-IN', shown: { rashan: 'Groceries', kirana: 'Groceries' } });
+      nodes.push(node('kirana'));
+      nodes[4].dataset.unlike = 'rashan';
+      part.askForNames();
+      await pause();
+      report([nodes[0].text, nodes[4].text, nodes[2].text, part.shownBeside('rashan', 'milk')]);
+    """) == ["rashan", "kirana", "Groceries", "Groceries"]
+
+
+def test_a_name_the_person_typed_is_shown_at_once_and_not_asked_about(tmp_path):
+    assert names(tmp_path, """
+      part.learnNames({ language: 'en-IN', shown: { rashan: 'Groceries', chai: 'Tea' } });
+      part.chooseName('rashan');
+      part.askForNames();
+      await pause();
+      report([part.shownName('rashan'), nodes[0].text, nodes[1].text, sent.length]);
+    """) == ["rashan", "rashan", "Tea", 0]
+
+
+def test_another_language_is_asked_for_right_after_a_failure(tmp_path):
+    assert names(tmp_path, """
+      globalThis.answer = async () => {
+        if (sent.length > 1) return { language: 'hi-IN', shown: { rashan: 'राशन' } };
+        globalThis.code = 'hi-IN';
+        throw { code: 'unavailable' };
+      };
+      part.askForNames();
+      await pause();
+      report([sent.length, nodes[0].text]);
+    """) == [2, "राशन"]
+
+
+def test_a_failed_request_is_tried_once_more_by_itself(tmp_path):
+    assert names(tmp_path, """
+      const timers = [];
+      const wait = globalThis.setTimeout;
+      globalThis.setTimeout = (job, ms) => (ms > 1000 ? timers.push(job) : wait(job, ms));
+      let now = 0;
+      globalThis.performance = { now: () => now };
+      globalThis.answer = async () => { throw { code: 'unavailable' }; };
+      part.askForNames();
+      await pause();
+      now += 61000;
+      timers[0]();
+      await pause();
+      report([sent.length, timers.length]);
+    """) == [2, 1]
 
 
 def test_names_are_only_drawn_as_nodes_that_can_change_in_place():

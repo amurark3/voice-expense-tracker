@@ -154,8 +154,9 @@ def write_story(facts: Facts, language: str, pick: Pick | None = None, names: di
     """The story with its tags: a greeting, the total, one notable thing and a goodbye.
 
     names: how names are shown in this language."""
-    facts = with_names(facts, names or {})
-    choose, lines, words = pick or _steady(facts), script(language), strings(language, names)
+    # Chosen by the facts as they are stored, so that a name found later changes only the name.
+    choose, facts = pick or _steady(facts), with_names(facts, names or {})
+    lines, words = script(language), strings(language, names)
     gentle = "" if facts.everyday else "_gentle"
     # Nobody laughs about a week that cost more, or right after a hard one.
     is_calm = _rose(facts) or _was_hard(facts)
