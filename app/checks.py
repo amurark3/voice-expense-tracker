@@ -3,17 +3,20 @@ import json
 from collections import Counter
 from datetime import date, timedelta
 
+from app.instructions import HEARD
 from app.rules import Action
 from app.speech import Speech, Spoken, exact, named, spoken_numbers, tokens
+from app.wording import plain
 
 OLD_AFTER = timedelta(days=31)
 YEAR = timedelta(days=365)
+UNSAID_PRICE = "They did not clearly say an amount you used."
 
 
-def _unsaid(actions: list[Action], speech: Speech) -> set[int]:
+def unsaid(actions: list[Action], speech: Speech) -> set[int]:
     """Amounts this reply would write that are neither among the numbers said nor already on the entry."""
     new = {a.amount_paise for a in actions if a.type == "add" or a.amount_paise != speech.entry(a).amount_paise}
-    return new - {None} - exact(speech.numbers)
+    return new - {None} - exact(speech.numbers) - speech.confirmed
 
 
 def unused(actions: list[Action], speech: Speech) -> list[Spoken]:
@@ -21,6 +24,10 @@ def unused(actions: list[Action], speech: Speech) -> list[Spoken]:
     names = [f"{a.item or ''} {a.category or ''}" for a in actions] + [e.item for e in targets]
     used = ({a.amount_paise for a in actions if a.amount_paise is not None}
             | {e.amount_paise for e in targets} | exact(spoken_numbers(names)) | speech.elsewhere)
+    if targets and len(targets) == len(actions):
+        # "Remove the one for 130, keep the one for 110": the other price tells two of a name apart.
+        alike = {plain(e.item) for e in targets}
+        used |= {e.amount_paise for e in speech.entries if plain(e.item) in alike}
     return [number for number in speech.numbers if not exact([number]) & used]
 
 
@@ -32,7 +39,7 @@ def near(number: Spoken, paise: int) -> bool:
 
 def _unexplained(actions: list[Action], speech: Speech) -> tuple[set[int], list[Spoken]]:
     """Amounts not said and numbers not used, once those a fraction explains are paired off."""
-    amounts, numbers = _unsaid(actions, speech), unused(actions, speech)
+    amounts, numbers = unsaid(actions, speech), unused(actions, speech)
     for paise in sorted(amounts):
         said = next((number for number in numbers if near(number, paise)), None)
         if said:
@@ -51,15 +58,21 @@ def _old_dates(actions: list[Action], speech: Speech) -> list[date]:
     return sorted({a.day for a in actions if a.type == "add" and unsaid(a.day)})
 
 
-def _amount_doubt(actions: list[Action], speech: Speech) -> str:
-    numbers = speech.numbers
-    # More expenses than numbers: one price was probably counted for each of several things.
-    repeated = sum(a.type == "add" for a in actions) > len(numbers)
-    if not actions or not (repeated or _unsaid(actions, speech) or unused(actions, speech)):
+def _amount_doubt(actions: list[Action], speech: Speech, heard: float | None) -> str:
+    numbers, in_words = speech.numbers, unsaid(actions, speech)
+    sure = heard is not None and heard >= HEARD
+    # More expenses than prices: one was probably counted for each of several things.
+    repeated = sum(a.type == "add" for a in actions) > len(numbers) + (len(in_words) if sure else 0) + len(
+        speech.confirmed)
+    if not actions or not (repeated or in_words and not sure or unused(actions, speech)):
         return ""
+    if heard is not None and in_words and not sure and not unused(actions, speech):
+        taken = ", ".join(f"{paise / 100:g}" for paise in sorted(in_words))
+        return (f"You took a price said in words for {taken}, which does not seem to be what they said. Work out the number "
+                "words again, one after the other, and correct the amount.")
     # A number before a unit may carry a fraction, so quoting its digits would mislead.
-    plain = ", ".join(f"{max(n.values):g}" for n in numbers if not n.unit)
-    quoted = f"The numbers the person said include: {plain}. " if plain else ""
+    digits = ", ".join(f"{max(n.values):g}" for n in numbers if not n.unit)
+    quoted = f"The numbers the person said include: {digits}. " if digits else ""
     return (f"{quoted}Every price they said needs its own action, except a price they took back or corrected: "
             "that is not an expense. One price for several things together is one action. Every amount you save "
             "must be one they said, in digits or in words, never added up or copied from an entry. "
@@ -98,9 +111,10 @@ def not_found_doubt(speech: Speech, names: list[str]) -> str:
             'Otherwise repeat "not_found".')
 
 
-def doubts(result, speech: Speech) -> str:
-    """What the model should check again before this is used, or nothing."""
-    found = (_amount_doubt(result.actions, speech), _date_doubt(result.actions, speech),
+def doubts(result, speech: Speech, heard: float | None = None) -> str:
+    """What the model should check again before this is used, or nothing. heard: how sure it is that every price
+    that is not in digits is the one said in words, or None when nobody knows."""
+    found = (_amount_doubt(result.actions, speech, heard), _date_doubt(result.actions, speech),
              _lookup_doubt(result.lookup, speech))
     return "\n".join(filter(None, found))
 
@@ -140,10 +154,10 @@ def refusal(first: list[Action], second: list[Action], speech: Speech) -> str:
         return "It is not clear what they want saved, changed or removed."
     amounts, numbers = _unexplained(second, speech)
     # Without any digits the amount may have been said in words, but a copy must be asked about, once.
-    if not speech.numbers:
+    if not exact(speech.numbers) - speech.elsewhere:
         amounts = amounts & {e.amount_paise for e in speech.entries} if not speech.talk else set()
     if amounts:
-        return "They did not clearly say an amount you used."
+        return UNSAID_PRICE
     # Only the latest message counts, or a price taken back earlier would be asked about for ever.
     latest = spoken_numbers([speech.text])
     if second and any(number.marked and number in latest for number in numbers):

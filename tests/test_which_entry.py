@@ -93,7 +93,7 @@ def test_all_entries_are_checked_in_one_call_whether_named_or_not():
     reply = delete(1, 9, said=("chai", "पेट्रोल"))
     sarvam, result = said("chai aur पेट्रोल hata do", reply, same(0.5, 0.8), entries=(CHAI, PETROL))
     assert len(result.actions) == 2 and len(sarvam.decided) == 1
-    assert sarvam.decided[0][1].keys() == {"other_1", "same_2", "other_2"}
+    assert sarvam.decided[0][1].keys() == {"other_1", "same_2", "other_2", "also"}
 
 
 def test_new_expenses_are_never_checked():
@@ -108,7 +108,7 @@ def test_the_check_sees_the_names_and_then_the_sentence_but_never_the_reply():
     assert state == {"message": "चाय 50 की थी"} and questions.keys() == {"correction"} and len(sarvam.asked) == 1
 
 
-@pytest.mark.parametrize("chance,saved", [(0.8, True), (0.79, False), (0.5, False), (0.21, False)])
+@pytest.mark.parametrize("chance,saved", [(0.7, True), (0.69, False), (0.5, False), (0.21, False)])
 @pytest.mark.parametrize("text,entry,reply", [
     ("டீசல் 500 இல்ல, 550", PETROL, cost(9, 550, "டீசல்")), ("દહીં 40 નહીં, 50", CHAI, cost(1, 50, "દહીં"))])
 def test_anything_but_a_clear_yes_is_asked_about(text, entry, reply, chance, saved):
@@ -125,7 +125,7 @@ def test_nothing_is_changed_while_the_check_is_unavailable(text, reply):
 
 
 @pytest.mark.parametrize("text,entry,reply", [
-    ("wo 120 नहीं, 110 था", AUTO, cost(7, 110)), ("500 wala hata do", PETROL, delete(9))])
+    ("yaar 120 नहीं, 110 था", AUTO, cost(7, 110)), ("yaar 500 wala uda do", PETROL, delete(9))])
 @pytest.mark.parametrize("chance,saved", [(0.86, True), (0.84, False)])
 def test_only_a_sentence_that_names_nothing_may_point_by_an_amount(text, entry, reply, chance, saved):
     rest = [] if saved else [ask(WHICH_ONE)]
@@ -278,7 +278,7 @@ def test_a_new_amount_without_the_old_one_must_be_a_correction(text):
 
 @pytest.mark.parametrize("text,answer", [
     ("chai 50 ki pi", same(True, correction=False)), ("चाय 50 की पी", same(True, correction=False)),
-    ("chai 50 ki pi", same(True, correction=0.6))])
+    ("chai 50 ki pi", same(True, correction=0.29))])
 def test_a_new_purchase_never_changes_an_old_entry(text, answer):
     sarvam, result = said(text, cost(1, 50, text.split()[0]), answer, ask("नया खर्चा?"))
     assert result.question == "नया खर्चा?"
@@ -310,9 +310,11 @@ def test_a_true_match_in_another_script_is_not_blocked(text, reply, answer):
     assert said(text, reply, answer, entries=(CHAI, PETROL))[1].actions
 
 
-def test_the_amount_said_picks_an_entry_before_the_day():
-    _, result = said("aaj chai 40 nahi 50", cost(1, 50, "chai"), same(), entries=(replace(CHAI, day=YESTERDAY),))
-    assert result.actions[0].amount_paise == 5000
+def test_an_entry_of_another_day_is_not_picked_by_its_amount():
+    reply = cost(1, 50, "chai")
+    entries = (replace(CHAI, day=YESTERDAY), replace(CHAI, id=2, amount_paise=9000))
+    assert said("aaj chai 40 nahi 50", reply, ask("Kaunsi?"), entries=entries)[1].question == "Kaunsi?"
+    assert said("aaj chai 40 nahi 50", reply, entries=entries[:1])[1].actions
 
 
 @pytest.mark.parametrize("question", [

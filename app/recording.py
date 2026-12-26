@@ -74,7 +74,8 @@ def _outcome(understood: Understood, text: str, earlier: list[dict], asked: int,
     messages = [*earlier, {"role": "user", "content": text},
                 {"role": "assistant", "content": understood.question}]
     talk = {"question": understood.question, "at": now.isoformat(), "messages": messages, "asked": asked + 1,
-            "which_entry": understood.which_entry, "correcting": understood.correcting}
+            "which_entry": understood.which_entry, "correcting": understood.correcting,
+            "doubted": sorted(understood.doubted)}
     return {**result, "kind": "ask", "question": understood.question}, talk
 
 
@@ -107,8 +108,14 @@ def _waiting(talk: dict | None) -> GoalRequest | None:
     return GoalRequest(**talk["goal"]) if talk and talk.get("goal") else None
 
 
+def _put_off(talk: dict | None) -> dict | None:
+    """The conversation with our question about a goal, also when a question about a price came in between."""
+    return talk if _waiting(talk) else talk and talk.get("later")
+
+
 def _still_asked(talk: dict | None, now: datetime) -> dict | None:
     """Our question about a goal, which stays open when they tell of an expense first. It counts once more."""
+    talk = _put_off(talk)
     if _waiting(talk) is None or talk["asked"] >= MAX_QUESTIONS:
         return None
     return {**talk, "asked": talk["asked"] + 1, "at": now.isoformat()}
@@ -128,7 +135,7 @@ def _understand(store, sarvam, list_id: int, text: str, language: str, talk: dic
     understood = interpret(sarvam, text, language, store.entries(list_id, today - REACH, MAX_ENTRIES),
                            customs, store.learned(list_id), talk["messages"] if talk else checked, today,
                            correcting=bool(talk and (talk.get("correcting") or talk.get("which_entry"))), shown=shown,
-                           waiting=waiting)
+                           doubted=frozenset(talk.get("doubted", ()) if talk else ()), waiting=_waiting(_put_off(talk)))
     if is_called_off(text, waiting, understood.goal):
         return CALLED_OFF
     return replace(understood, goal=joined(waiting, understood.goal)) if understood.goal else understood
@@ -140,6 +147,8 @@ def _ended(understood: Understood, step: Step, text: str, talk: dict | None, now
     if understood.goal:
         return _ended_goal_turn(understood, step, text, earlier, asked, now)
     result, still_open = _outcome(understood, text, earlier, asked, now)
+    if still_open and understood.doubted and _put_off(talk):
+        still_open = {**still_open, "later": _put_off(talk)}
     before = _still_asked(talk, now) if understood.actions else None
     return ({**result, "kind": "ask", "question": before["question"]}, before) if before else (result, still_open)
 

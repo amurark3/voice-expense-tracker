@@ -174,7 +174,7 @@ def test_a_goal_is_kept_while_the_check_is_down():
 
 @pytest.mark.parametrize("first", [off_topic(), ask("How much do you have?")])
 def test_a_wish_found_off_topic_or_asked_about_is_looked_at_again(first):
-    checks = [{"correction": 0}] if "off_topic" in first else []
+    checks = [{"correction": 0, "named": 0}] if "off_topic" in first else []
     result = run(FakeSarvam(replies=[first, *checks, wish("set")]), text="I want to save money")
     assert result.goal == GoalRequest("set")
 

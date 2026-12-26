@@ -172,7 +172,7 @@ def test_a_message_with_an_entrys_name_never_only_points(text, name, latest):
 def test_a_short_word_is_no_name_that_starts_with_it():
     reply = delete("the last one", 7)
     entries = [entry(7, "theatre", 500), RASHAN]
-    assert said("delete the last one", reply, same(0.05, other=0.95, named=0.02), entries=entries)[1].actions
+    assert said("delete the last one", reply, same(nameless=1), entries=entries)[1].actions
 
 
 @pytest.mark.parametrize("name,item", [("grocery", "Grocery"), ("the groceries", "the groceries"), ("groceries", "Groceries")])
@@ -209,3 +209,9 @@ def test_entries_shown_alike_are_asked_about_in_another_script_too():
     for picked in (2, 3):
         assert said("ग्रॉसरी हटा दो", delete("ग्रॉसरी", picked), same(1.0), ask("कौन सा?"), entries=both)[1].question == "कौन सा?"
     assert said("कल की ग्रॉसरी हटा दो", delete("ग्रॉसरी", 3), same(1.0), entries=both)[1].actions
+
+
+@pytest.mark.parametrize("text,name", [("vegetable was 90, not 80", "vegetable"), ("veggies was 90, not 80", "veggies")])
+def test_the_check_is_asked_with_the_name_on_the_page(text, name):
+    sarvam, result = said(text, change(1, name, amount=90), same(1.0))
+    assert result.actions and 'something other than "Vegetables" itself' in sarvam.decided[0][1]["other_1"]

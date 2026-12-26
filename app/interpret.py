@@ -5,21 +5,23 @@ from dataclasses import dataclass, replace
 from datetime import date
 from functools import partial
 
-from app.checks import doubts, not_found_doubt, refusal
+from app.checks import UNSAID_PRICE, doubts, not_found_doubt, refusal, unsaid
 from app.goal_request import GoalRequest, amounts_of, beside, goal_doubt, only_said, read_goal, without_wishes
 from app.goal_words import NOT_CLEAR, ONLY_PLANNED
 from app.instructions import (  # noqa: F401
-    ABOUT_EXPENSE, ASKS, CLEARLY_CORRECTION, CLEARLY_ELSE, CORRECTION, LANGUAGE_NAMES, NAMES_ONLY, NOT_ASKING,
-    NOT_CORRECTION, QUESTION_SCHEMA, SCHEMA, SURELY_NOT, entry_questions, instructions)
+    ABOUT_EXPENSE, ASKS, CLEARLY_CORRECTION, CLEARLY_ELSE, CORRECTION, LANGUAGE_NAMES, MAYBE_CORRECTION, NAMES_ONLY,
+    NOT_ASKING, NOT_CORRECTION, NOT_HEARD, ONLY_POINTS, QUESTION_SCHEMA, SCHEMA, SURELY_NOT, amount_questions,
+    entry_questions, instructions, named_question)
 from app.metered import CallsUsedUp
 from app.names import find_name, only_corrects
 from app.questions import clean_question
 from app.rules import CATEGORIES, MAX_ITEM, OTHER, Action, InvalidAction, own_category, validate
 from app.sarvam import BACKUP_MODEL, DECIDE_SECONDS, MAIN_MODEL, SarvamUnavailable
-from app.speech import Speech, exact, spoken_numbers
+from app.speech import Speech, entry_line, exact, spoken_numbers
 from app.store import Entry
 from app.wording import plain
-from app.which import MAX_QUESTIONS, Doubt, entry_doubt, listed_names, new_or_not, questions, targets
+from app.which import (
+    MAX_QUESTIONS, Doubt, answered, entry_doubt, listed_names, named_too, new_or_not, questions, targets)
 
 ATTEMPTS = 2
 MAX_CALLS = 3
@@ -57,6 +59,8 @@ class Understood:
     which_entry: bool = False  # the question is about which entry to change or remove
     goal: GoalRequest | None = None
     correcting: bool = False  # the question may be about a change or removal, so its answer may buy nothing unchecked
+    doubted: frozenset[int] = frozenset()  # the question is whether these prices, said in words, are right
+    goal_alone: bool = False  # no other use for a number, even before we drop purchases that were only wishes
 
 
 ALTERING = ("Check before they are told that you only do expenses. They seem to ask to change or remove something. If it could "
@@ -154,7 +158,7 @@ def _parse(reply: str, speech: Speech, customs: list[str], learned: dict[str, st
     goal = read_goal(data.get("goal"), customs, speech.shown)
     if goal and not data.get("actions") and not data.get("lookup"):
         # Its missing amounts are asked for by code, whatever status or question the model gave.
-        return Understood([], None, None, goal=goal)
+        return Understood([], None, None, goal=goal, goal_alone=True)
     if data["status"] == "ask":
         return Understood([], clean_question(data.get("question"), speech), None)
     if data["status"] == "off_topic":
@@ -269,7 +273,8 @@ def _entry_doubt(model: _Model, actions: list[Action], speech: Speech) -> Doubt:
     chances = model.decide(NAMES_ONLY, asked) if len(asked) <= MAX_QUESTIONS else {}
     doubt = entry_doubt(found, asked, chances, speech)
     unclear = "" if doubt != Doubt() else new_or_not(found, speech)
-    if unclear and model.decide(_message(speech), CORRECTION).get("correction", 0) < CLEARLY_CORRECTION:
+    limit = MAYBE_CORRECTION if named_too(found) else CLEARLY_CORRECTION
+    if unclear and model.decide(_message(speech), CORRECTION).get("correction", 0) < limit:
         return Doubt(ask=unclear)
     return doubt
 
@@ -290,8 +295,15 @@ def _review(model: _Model, result: Understood, speech: Speech, looked: bool = Fa
         return Doubt(not_found_doubt(speech, names),
                      f"They named {json.dumps(names, ensure_ascii=False)}. Ask which entry they mean." if names else "")
     if result.off_topic:
-        chance = 0 if looked else model.decide(_message(speech), CORRECTION).get("correction", 0)
-        return Doubt(ALTERING if chance > NOT_CORRECTION else "", known=chance >= CLEARLY_CORRECTION)
+        chances = {} if looked else model.decide(_message(speech), CORRECTION | named_question(speech.whole))
+        chance = chances.get("correction", 0)
+        # Without a name, as in "remove everything", nothing can be missing from the list.
+        known = chance >= CLEARLY_CORRECTION and chances.get("named", 0) > ONLY_POINTS
+        return Doubt(ALTERING if chance > NOT_CORRECTION else "", known=known)
+    if result.question:
+        entry = None if looked else answered(speech)
+        return Doubt(entry and f"If you ask which entry they mean: what they said picks this one:\n"
+                               f"{entry_line(entry, speech.shown)}\nThen act on it. Repeat any other question." or "", known=False)
     return _entry_doubt(model, result.actions, speech)
 
 
@@ -307,7 +319,7 @@ def _purchases_beyond(reply: str, actions: list[Action]) -> bool:
     except (TypeError, AttributeError):
         return False
     nothing_to_do = not kinds and not data.get("lookup")
-    altering = data.get("status") == "not_found" or data.get("status") == "off_topic" and nothing_to_do
+    altering = data.get("status") in ("not_found", "ask") or data.get("status") == "off_topic" and nothing_to_do
     return ((altering or bool({"change", "delete"} & set(kinds)))
             and sum(a.type == "add" for a in actions) > kinds.count("add"))
 
@@ -364,13 +376,15 @@ def _checked(model: _Model, result: Understood, speech: Speech, off_topic: bool 
 
 def interpret(sarvam, text: str, language: str, entries: list[Entry], customs: list[str], learned: dict[str, str],
               talk: list[dict], today: date, correcting: bool = False,
-              shown: dict[str, str] | None = None, waiting: GoalRequest | None = None) -> Understood:
+              shown: dict[str, str] | None = None, doubted: frozenset[int] = frozenset(),
+              waiting: GoalRequest | None = None) -> Understood:
     """correcting: the open question may be about a change or removal. shown: how the page shows the stored names.
-    waiting: the savings goal that our open question is about."""
-    speech, model = beside(Speech(text, talk, entries, today, language, shown or {}), waiting), _Model(sarvam)
+    doubted: the prices that the open question is about. waiting: the savings goal that it is about."""
+    speech = beside(Speech(text, talk, entries, today, language, shown or {}, doubted), waiting)
+    model = _Model(sarvam)
     result = _checked(model, _understood(model, speech, customs, learned, correcting), speech)
     if result.goal:
-        return replace(result, goal=only_said(model.decide, result.goal, speech))
+        return replace(result, goal=only_said(model.decide, result.goal, speech, waiting, alone=result.goal_alone))
     return replace(result, correcting=True) if correcting and result.question else result
 
 
@@ -381,7 +395,7 @@ def _understood(model: _Model, speech: Speech, customs: list[str], learned: dict
                 *speech.talk, {"role": "user", "content": speech.text}]
     parse, start = partial(_parse, speech=speech, customs=customs, learned=learned), len(messages)
     result, messages = _valid_reply(model, messages, parse)
-    doubt = _review(model, result, speech)
+    doubt = _review(model, result, beside(speech, result.goal))
     if doubt.look:
         off_topic, altering = result.off_topic, bool(result.actions)
         result, messages = _valid_reply(model, [*messages, {"role": "user", "content": doubt.look}], parse)
@@ -389,7 +403,7 @@ def _understood(model: _Model, speech: Speech, customs: list[str], learned: dict
         result = _checked(model, result, speech, off_topic=True) if off_topic else result
         if altering and result.question:
             return replace(result, which_entry=True)
-        doubt = _review(model, result, speech, looked=True)
+        doubt = _review(model, result, beside(speech, result.goal), looked=True)
     replies = [message["content"] for message in messages[start:-1] if message["role"] == "assistant"]
     if not _may_be_bought(model, replies, result.actions, speech, correcting):
         return _ask_which(model, messages, "It is not clear whether they tell of a new expense or want one that is "
@@ -397,6 +411,27 @@ def _understood(model: _Model, speech: Speech, customs: list[str], learned: dict
     if doubt.ask:
         return _ask_which(model, messages, doubt.ask, speech)
     return _saved_or_asked(model, messages, parse, result, speech)
+
+
+def _heard(model: _Model, actions: list[Action], speech: Speech) -> float | None:
+    """How sure it is that every price that is not in digits is the one said in words, or None if nobody knows."""
+    asked = amount_questions(speech.whole, sorted(unsaid(actions, speech)))
+    return min(model.decide(NAMES_ONLY, asked).values(), default=None) if len(asked) <= MAX_QUESTIONS else None
+
+
+def _ask_price(model: _Model, messages: list[dict], prices: set[int], speech: Speech) -> Understood:
+    """Asks about prices said in words. The person can then confirm them, however unsure the check stays."""
+    named = " and ".join(f"{paise / 100:g}" for paise in sorted(prices))
+    reason = f"It is not clear which amount they said. Ask whether it was {named} rupees, in figures."
+    return replace(_ask_user(model, messages, reason, speech), doubted=frozenset(prices))
+
+
+def _misheard(model: _Model, first: Understood, second: Understood, heard: float | None, speech: Speech) -> set[int]:
+    """The prices of the second look that are clearly not the ones said in words."""
+    beside_goal = beside(speech, second.goal)
+    prices = unsaid(second.actions, beside_goal)
+    again = heard if prices == unsaid(first.actions, beside(speech, first.goal)) else _heard(model, second.actions, beside_goal)
+    return prices if again is not None and again < NOT_HEARD else set()
 
 
 def _unsafe(model: _Model, first: Understood, second: Understood, speech: Speech, unplanned: str) -> str:
@@ -415,16 +450,24 @@ def _unsafe(model: _Model, first: Understood, second: Understood, speech: Speech
 def _saved_or_asked(model: _Model, messages: list[dict], parse, first: Understood, speech: Speech) -> Understood:
     """The reply itself, once its amounts, dates and lookup are ones the person can have meant."""
     unplanned = goal_doubt(model.decide, first, speech)
-    doubt = "\n".join(filter(None, (doubts(first, beside(speech, first.goal)), _telling(model, first, speech), unplanned)))
+    seen = beside(speech, first.goal)
+    # The price of a mere wish is not worth a check.
+    heard = None if unplanned else _heard(model, first.actions, seen)
+    doubt = "\n".join(filter(None, (doubts(first, seen, heard), _telling(model, first, speech), unplanned)))
     if not doubt:
         return first
     check = {"role": "user", "content": f"Check before this is saved. {doubt}"}
     second, messages = _valid_reply(model, [*messages, check], parse)
     if second.not_found and first.lookup and not first.actions:
         return first
-    unsure = _review(model, second, speech, looked=True).ask if unplanned else ""
+    unsure = _review(model, second, beside(speech, second.goal), looked=True).ask if unplanned else ""
     if unsure:
         # What the look at the goal brought up is checked like any other reply.
         return _ask_which(model, messages, unsure, speech)
     unsafe = "" if second.question or second.goal and not second.actions else _unsafe(model, first, second, speech, unplanned)
+    if second.actions and unsafe in ("", UNSAID_PRICE) and (heard is not None or unplanned):
+        misheard = (unsaid(second.actions, beside(speech, second.goal)) if unsafe
+                    else _misheard(model, first, second, heard, speech))
+        if misheard:
+            return _ask_price(model, messages, misheard, speech)
     return _ask_user(model, messages, unsafe, speech) if unsafe else second
