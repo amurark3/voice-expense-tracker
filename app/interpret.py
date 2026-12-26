@@ -10,6 +10,7 @@ from app.instructions import (  # noqa: F401
     ABOUT_EXPENSE, ASKS, CLEARLY_CORRECTION, CORRECTION, ELSE, LANGUAGE_NAMES, NAMES_ONLY, NOT_ASKING, NOT_CORRECTION,
     QUESTION_SCHEMA, SCHEMA, SURELY_NOT, entry_questions, instructions)
 from app.metered import CallsUsedUp
+from app.names import find_name, only_corrects
 from app.questions import clean_question
 from app.rules import CATEGORIES, MAX_ITEM, OTHER, Action, InvalidAction, validate
 from app.sarvam import BACKUP_MODEL, DECIDE_SECONDS, MAIN_MODEL, SarvamUnavailable
@@ -297,9 +298,20 @@ def _only_agreed(actions: list[Action], speech: Speech, correcting: bool) -> boo
     return bool(speech.talk and prices) and (correcting or not prices <= new)
 
 
+def _corrected_while_telling(actions: list[Action], speech: Speech) -> bool:
+    """Whether they say only a thing that is not listed and two prices, and it is bought at the later one."""
+    prices = [round(max(number.values) * 100) for number in spoken_numbers([speech.text])]
+    if speech.talk or len(actions) != 1 or len(prices) != 2 or actions[0].amount_paise != prices[1]:
+        return False
+    name = find_name(actions[0].item or "", speech.text)
+    return bool(name) and not listed_names(speech) and only_corrects(name, speech.text)
+
+
 def _may_be_bought(model: _Model, replies: list[str], actions: list[Action], speech: Speech, correcting: bool) -> bool:
     """Whether no correction or removal has become a purchase."""
     if not (any(_purchases_beyond(reply, actions) for reply in replies) or _only_agreed(actions, speech, correcting)):
+        return True
+    if _corrected_while_telling(actions, speech):
         return True
     return model.decide(_message(speech), CORRECTION).get("correction", 1) <= NOT_CORRECTION
 

@@ -341,3 +341,71 @@ def test_an_old_entry_is_picked_by_its_day():
     old = entry("bread", 4, 40, TODAY - timedelta(1))
     assert said("kal wali bread hata do", delete("bread", 4), same(), entries=[BREAD, old])[1].actions
     assert said("bread hata do", delete("bread", 4), same(), ask(WHICH), entries=[BREAD, old])[1].question == WHICH
+
+
+def test_two_prices_of_an_unlisted_thing_are_a_purchase_corrected_while_speaking():
+    for text in ("bus 20, nahi 25", "aaj bus 20 no 25"):
+        sarvam, result = said(text, not_found(), add("bus", 25), add("bus", 25))
+        assert result.actions[0].amount_paise == 2500 and sarvam.decided == []
+
+
+@pytest.mark.parametrize("text,reply", [
+    ("bus 20 nahi 25 wali hata do", add("bus", 25)), ("bus 20 nahi 25 tha", add("bus", 25)), ("bus 20, nahi 25", add("bus", 20)),
+    ("bus 25", add("bus", 25)), ("rent 20, nahi 25", add("rent", 25)), ("bus 20 juice 25", add("bus", 25))])
+def test_anything_less_plain_after_not_found_is_still_checked(text, reply):
+    before = [same()] if "rent" in text else []
+    assert said(text, not_found(), *before, reply, same(correction=0.94), ask(WHICH))[1].question == WHICH
+
+
+# A doubt about the name counts even when the message seems to name nothing
+
+@pytest.mark.parametrize("text,reply", [
+    ("the towel was 45, not 35", cost("soap", 45)), ("gamla hata do", delete("shoes", 4))])
+@pytest.mark.parametrize("chances", [same(1.0, other=0.92, named=0.03), same(1.0, other=0.7, named=0.0)])
+def test_something_else_is_never_taken_for_pointing(text, reply, chances):
+    entries = [entry("soap", 1, 35), entry("shoes", 4, 900)]
+    assert said(text, reply, chances, reply, chances, ask(WHICH), entries=entries)[1].question == WHICH
+
+
+def test_a_name_that_is_not_the_entrys_is_never_taken_for_pointing():
+    reply, chances = cost("तौलिया", 45), same(0.1, other=0.3, named=0.03)
+    assert said("the towel was 45, not 40", reply, chances, reply, chances, ask(WHICH))[1].question == WHICH
+
+
+# Guards that were tested before the questions were rebuilt
+
+def test_a_purchase_and_a_removal_after_a_missed_removal_are_asked_about():
+    both = done(dict(type="add", item="juice", amount=40), dict(type="delete", entry_id=1, said_item="bread"))
+    _, result = said("juice 40 aur bread hata do", not_found(), same(), both, same(), ask(WHICH))
+    assert result.question == WHICH
+
+
+def test_a_second_look_at_off_topic_may_find_the_entry():
+    assert said("bread hata do", off_topic(), same(), delete("bread"), same())[1].actions[0].entry_id == 1
+
+
+@pytest.mark.parametrize("other,denied", [(0.95, True), (0.1, False)])
+def test_a_word_that_only_starts_like_a_listed_name_rests_on_the_check(other, denied):
+    rest = [] if denied else [not_found(), ask(WHICH)]
+    assert said("chairs hata do", not_found(), same(other=other), *rest, entries=[entry("chair")])[1].not_found is denied
+
+
+def test_an_answer_after_we_asked_which_entry_does_not_buy(store):
+    # Asked during an outage, so only the kind of our question tells that the answer may be about a removal.
+    mine = store.create_visitor("hi-IN")[1]
+    handle(store, FakeSarvam(replies=[add("bread", 40)]), mine, "bread 40", "hi-IN", "r0", NOW)
+    [bread] = store.entries(mine, TODAY)
+    first = FakeSarvam(replies=[delete("bread", bread.id), DOWN, ask(WHICH)])
+    assert handle(store, first, mine, "bread hata do", "hi-IN", "r1", NOW).kind == "ask"
+    second = FakeSarvam(replies=[add("juice", 50), same(), ask("Naya?")])
+    assert handle(store, second, mine, "50 wala", "hi-IN", "r2", NOW).question == "Naya?"
+
+
+def test_a_talk_about_a_removal_stays_one(store):
+    mine = store.create_visitor("hi-IN")[1]
+    first = FakeSarvam(replies=[ask("Kaunsa juice?"), same(about_expense=1)])
+    second = FakeSarvam(replies=[ask("Kitne wala?"), same(about_expense=1, correction=0)])
+    third = FakeSarvam(replies=[add("juice", 50), same(), ask("Naya?")])
+    turns = [(first, "juice hata do"), (second, "chhota wala"), (third, "50 wala")]
+    results = [handle(store, sarvam, mine, text, "hi-IN", f"r{n}", NOW) for n, (sarvam, text) in enumerate(turns)]
+    assert [result.question for result in results] == ["Kaunsa juice?", "Kitne wala?", "Naya?"]

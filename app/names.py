@@ -1,7 +1,7 @@
 """The name the person gave to the thing they want changed or removed, checked against what was said."""
 import unicodedata
 
-from app.speech import DAY_BEFORE_WORDS, TODAY_WORDS, YESTERDAY_WORDS, in_order
+from app.speech import DAY_BEFORE_WORDS, NOT_WORDS, TODAY_WORDS, YESTERDAY_WORDS, in_order
 
 # In Malayalam a name may end in one of these, which its other forms do not keep.
 CHILLU = "ൺൻർൽൾൿ"
@@ -55,10 +55,20 @@ def closeness(name: str, given: str) -> int:
     return 2 if same_words(name, given) else int(_is_form(one, other) or _is_form(other, one))
 
 
-def says_more(name: str, text: str) -> bool:
-    """Whether the text has another word than this name, numbers and days, which could make it another thing."""
+def _other_words(name: str, text: str) -> set[str]:
+    """The words beside this name, numbers and days."""
     words, sought = in_order(text), in_order(name)
     start = next((n for n in range(len(words)) if words[n:n + len(sought)] == sought), len(words))
     rest = [*words[:start], *words[start + len(sought):]]
     days = TODAY_WORDS | YESTERDAY_WORDS | DAY_BEFORE_WORDS
-    return any(word not in days and not next(filter(str.isalnum, word), "").isdigit() for word in rest)
+    return {word for word in rest if word not in days and not next(filter(str.isalnum, word), "").isdigit()}
+
+
+def says_more(name: str, text: str) -> bool:
+    """Whether the text has another word than this name, numbers and days, which could make it another thing."""
+    return bool(_other_words(name, text))
+
+
+def only_corrects(name: str, text: str) -> bool:
+    """Whether it says no more than this name and prices with a "not" between them."""
+    return _other_words(name, text) <= NOT_WORDS

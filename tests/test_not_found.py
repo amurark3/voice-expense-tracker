@@ -60,7 +60,7 @@ BUS = dict(type="add", item="bus", amount=25, category="local_travel")
 
 
 def test_a_price_makes_the_model_look_again_so_that_a_purchase_is_not_lost():
-    sarvam, result = said("bus 20, nahi 25", not_found(), done(BUS), {"correction": 0.1}, done(BUS))
+    sarvam, result = said("bus 20, nahi 25", not_found(), done(BUS), done(BUS))
     assert [a.amount_paise for a in result.actions] == [2500]
     assert "settled on" in sarvam.asked[1][-1]["content"] and len(sarvam.asked) == 3
 
@@ -137,10 +137,18 @@ def test_a_name_with_another_word_beside_it_is_not_enough_while_the_check_is_una
                 ask(ANSWER))[1].question == ANSWER
 
 
-@pytest.mark.parametrize("text", ["paper 40 45", "Paper, 40, 45", "kal paper 40 45", "paper ₹40 ₹45"])
+@pytest.mark.parametrize("text", ["paper 40 nahi 45", "Paper, 40 nahi, 45", "kal paper 40 nahi 45", "paper ₹40 nahi ₹45"])
 def test_a_name_beside_only_numbers_and_days_needs_no_check(text):
     _, result = said(text, cost(1, 45, "paper"), entries=[Entry(1, 1, "paper", 4000, "home_items", date(2026, 12, 24), False, 1)])
     assert result.actions[0].entry_id == 1
+
+
+@pytest.mark.parametrize("text,amount", [
+    ("paper 40 plates 45", 45), ("paper plates 40 nahi 45", 45), ("juice 40 nahi 45, paper", 45), ("paper nahi 45", 45),
+    ("paper 40 nahi 45 tha", 45)])
+def test_any_other_word_or_no_old_amount_still_needs_an_answer(text, amount):
+    down = SarvamUnavailable("down")
+    assert said(text, cost(1, amount, "paper"), down, ask(ANSWER))[1].question == ANSWER
 
 
 @pytest.fixture

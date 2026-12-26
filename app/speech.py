@@ -43,6 +43,8 @@ YESTERDAY_WORDS = _words(
 DAY_BEFORE_WORDS = _words(
     "parson parso parsu paramdivse monna munthanal minnanju परसों परवा पोरवा পরশু முந்தாநாள் முந்தாநேத்து మొన్న પરમદિવસે "
     "ಮೊನ್ನೆ മിനിഞ്ഞാന്ന് ਪਰਸੋਂ ପଅରଦିନ")
+# Between two prices, these say that the first one was wrong.
+NOT_WORDS = _words("nahi nahin nai no not alla illa kadu नहीं नही না নয় இல்ல இல்லை కాదు ಅಲ್ಲ അല്ല નહીં નહિ ਨਹੀਂ ନୁହେଁ ନାହିଁ")
 
 ENTRY_WORDS = _nfc("entry|एंट्री|एन्ट्री|এন্ট্রি|என்ட்ரி|எண்ட்ரி|ఎంట్రీ|ಎಂಟ್ರಿ|എൻട്രി|એન્ટ્રી|ਐਂਟਰੀ|ଏଣ୍ଟ୍ରି|"
                    "आईडी|আইডি|ஐடி|ఐడి|ಐಡಿ|ഐഡി|આઈડી|ਆਈਡੀ|ଆଇଡି")

@@ -5,7 +5,7 @@ from datetime import date
 
 from app.checks import unused
 from app.instructions import ELSE, NAMED, SAME, entry_questions, named_question
-from app.names import closeness, find_name, same_words, says_more
+from app.names import closeness, find_name, only_corrects, same_words, says_more
 from app.rules import Action
 from app.speech import Speech, days_said, entry_line, exact, spoken_numbers
 from app.store import Entry
@@ -43,6 +43,13 @@ def targets(actions: list[Action], speech: Speech) -> list[Target]:
     return [_target(action, speech) for action in actions if action.type != "add"]
 
 
+def _corrects_plainly(target: Target, speech: Speech) -> bool:
+    """Whether they say only the entry's name, its amount and a new one, so that nothing else can be meant."""
+    action, old = target.action, target.entry
+    return (not speech.talk and action.amount_paise not in (None, old.amount_paise)
+            and {action.amount_paise, old.amount_paise} <= exact(speech.numbers) and only_corrects(old.item, speech.text))
+
+
 def questions(found: list[Target], speech: Speech) -> dict[str, str]:
     """What to ask about the entries, all in one request. Nothing for a listed name that was said and no more."""
     asked = {}
@@ -50,7 +57,7 @@ def questions(found: list[Target], speech: Speech) -> dict[str, str]:
         if target.name:
             same = same_words(target.name, target.entry.item)
             asked |= entry_questions(number, speech.whole, target.entry.item, None if same else target.name,
-                                     says_more(target.entry.item, speech.whole))
+                                     says_more(target.entry.item, speech.whole) and not _corrects_plainly(target, speech))
     if not all(target.heard for target in found):
         asked |= named_question(speech.whole)
     return asked
@@ -73,12 +80,14 @@ def _target_doubt(number: int, target: Target, asked: dict[str, str], chances: d
         return _something_else(target, "The name they said is another entry's, and not")
     if any(key not in chances for key in (f"same_{number}", f"other_{number}", "named") if key in asked):
         return Doubt(ask="It is not clear which entry they mean. Ask which one.")
+    other = chances.get(f"same_{number}", 1) < SAME or chances.get(f"other_{number}", 0) >= ELSE
     names_it = target.heard or chances["named"] >= NAMED
+    # Whatever the message seems to name, a doubt about the name given comes first.
+    if other or names_it and not target.name:
+        return _something_else(target, "They seem to mean something other than the entry")
     if not names_it:
         return Doubt() if _pointed_at(target.action, target.entry, speech) else Doubt(
             ask="It is not clear which entry they mean. Ask which one.")
-    if not target.name or chances.get(f"same_{number}", 1) < SAME or chances.get(f"other_{number}", 0) >= ELSE:
-        return _something_else(target, "They seem to mean something other than the entry")
     if not _which_of_a_name(target.action, target.entry, speech):
         listed = "\n".join(map(entry_line, [target.entry, *_same_name(target.entry, speech.entries)]))
         return Doubt(ask=f"It is not clear that they mean one of these:\n{listed}\nAsk which one, by its day or amount.")
