@@ -22,8 +22,8 @@ export const questionSlip = (text, note, more, onCancel) => ({
 });
 
 /** Loud when words alone altered an expense, because they may have been misheard. went: a day the list does not show. */
-export const changeSlip = ({ transcript = null, answer = null, changes }, { byHand, went, onEdit, onUndo, onClose }) => ({
-  said: transcript, changes, note: went?.note, text: answer, onEdit,
+export const changeSlip = ({ transcript = null, answer = null, goal_note: left = null, changes }, { byHand, went, onEdit, onUndo, onClose }) => ({
+  said: transcript, changes, note: went?.note, left, text: answer, onEdit,
   loud: !byHand && changes.some((change) => change.before),
   actions: () => [undoAction(onUndo), ...(went ? [monthAction(() => { onClose(); went.open(); })] : []), ...(currentSlip()?.text ? soundAction() : []), closeAction(onClose)],
 });

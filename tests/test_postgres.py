@@ -19,7 +19,7 @@ from tests.fakes import CHAI, FakeSarvam, done
 from tests.test_store import DAY, add, edit
 
 TABLES = {"lists", "accounts", "visitors", "entries", "batches", "talks", "results", "usage", "daily_keys", "spoken",
-          "shown_names"}
+          "shown_names", "goals"}
 
 
 def at_once(count, work):
@@ -248,4 +248,4 @@ def test_round_trips_stay_few(postgres, monkeypatch):
     count(lambda: client.get("/api/week"))
     counts = {"recording": count(lambda: record(client)), "week": count(lambda: client.get("/api/week")),
               "edit": count(lambda: client.patch("/api/entries/1", json={"amount": 5, "request_id": "m"}))}
-    assert counts["week"] <= 4 and counts["edit"] <= 13 and counts["recording"] <= 24
+    assert counts["week"] <= 5 and counts["edit"] <= 14 and counts["recording"] <= 25

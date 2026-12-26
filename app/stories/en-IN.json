@@ -90,6 +90,34 @@
     "All of it went to one place: {category}.",
     "There is just one name on the page: {category}."
   ],
+  "gullak_new": [
+    "There is a new piggy bank beside my ledger. I am looking after it.",
+    "Your new piggy bank sits beside me. It is light now, but wait and see."
+  ],
+  "gullak_holds": [
+    "In your piggy bank there are {amount} rupees, out of {saving}.",
+    "I looked into your piggy bank. {amount} of {saving} rupees are there."
+  ],
+  "gullak_daily": [
+    "In your piggy bank, {amount} rupees. And this, {item}: one less a day adds {extra}.",
+    "{amount} rupees in your piggy bank. {item}, one less a day, and {extra} more go in."
+  ],
+  "gullak_once": [
+    "In your piggy bank, {amount} rupees. And this, {item}: just one less puts in {extra} more.",
+    "{amount} rupees in your piggy bank. {item}, just one less, and {extra} more go in."
+  ],
+  "gullak_reached": [
+    "<happy>The piggy bank is full, all {saving} rupees!</happy> Shall we fill a new one?",
+    "<happy>Well done! All {saving} rupees stayed in the piggy bank.</happy> Shall we begin again?"
+  ],
+  "gullak_reached_gentle": [
+    "The piggy bank is full, all {saving} rupees. Shall we fill a new one?",
+    "All {saving} rupees stayed in the piggy bank. Shall we begin again?"
+  ],
+  "gullak_partly": [
+    "The piggy bank kept {amount} of {saving} rupees. A good start. Once more?",
+    "In the piggy bank {amount} rupees stayed, out of {saving}. Shall we begin again?"
+  ],
   "closing": [
     "<whisper>Don't worry, this stays between us.</whisper>",
     "<happy>Now, some tea for me! [LAUGH]</happy> Write that down too.",

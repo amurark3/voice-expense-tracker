@@ -4,6 +4,7 @@ from dataclasses import asdict, dataclass, replace
 from datetime import date
 
 from app.database import Database, Gone
+from app.goals import GoalChange, change_goal, undo_goal
 from app.rules import CATEGORIES, Action, today_india
 
 
@@ -61,13 +62,18 @@ def _entry(row) -> Entry:
     return Entry(**{**data, "day": date.fromisoformat(data["day"]), "by_user": bool(data["by_user"])})
 
 
-def _dump(changes: list[Change]) -> str:
-    return json.dumps([asdict(c) for c in changes], default=str)
+def _dump(changes: list[Change], *notes: dict) -> str:
+    """notes: what happened to the savings goal."""
+    return json.dumps([*(asdict(c) for c in changes), *notes], default=str)
 
 
 def _load(text: str) -> list[Change]:
     return [Change(*(_entry(c[side]) if c[side] else None for side in ("before", "after")))
-            for c in json.loads(text)]
+            for c in json.loads(text) if "goal" not in c]
+
+
+def _goal_notes(text: str) -> list[dict]:
+    return [c["goal"] for c in json.loads(text) if "goal" in c]
 
 
 def saved_batch(row, request_id: str) -> tuple[int, list[Change]] | None:
@@ -153,11 +159,13 @@ class Entries(Database):
         with self._db() as db:
             return _find(db, list_id, entry_id)
 
-    def apply(self, list_id: int, actions: list[Action], request_id: str) -> tuple[int, list[Change]]:
+    def apply(self, list_id: int, actions: list[Action], request_id: str,
+              goal: GoalChange | None = None) -> tuple[int, list[Change]]:
         with self._change(list_id) as db:
-            return self._apply(db, list_id, actions, request_id)
+            return self._apply(db, list_id, actions, request_id, goal)
 
-    def _apply(self, db, list_id: int, actions: list[Action], request_id: str) -> tuple[int, list[Change]]:
+    def _apply(self, db, list_id: int, actions: list[Action], request_id: str,
+               goal: GoalChange | None = None) -> tuple[int, list[Change]]:
         started = db.execute("INSERT INTO batches (list_id, request_id, changes, day) VALUES (?,?,'[]',?)"
                              " ON CONFLICT (list_id, request_id) DO NOTHING RETURNING id",
                              (list_id, request_id, today_india().isoformat())).fetchone()
@@ -165,7 +173,9 @@ class Entries(Database):
             return self._batch(db, list_id, request_id)
         batch_id = started[0]
         changes = [self._apply_one(db, list_id, a, batch_id) for a in actions]
-        db.execute("UPDATE batches SET changes=? WHERE id=?", (_dump(changes), batch_id))
+        # After the entries: what was bought in the same breath is no longer in the money they have.
+        notes = [change_goal(db, list_id, goal, batch_id)] if goal else []
+        db.execute("UPDATE batches SET changes=? WHERE id=?", (_dump(changes, *notes), batch_id))
         self._entries_changed(db, list_id)
         return batch_id, changes
 
@@ -210,6 +220,8 @@ class Entries(Database):
                 return
             for change in _net(_load(row["changes"])):
                 self._undo_one(db, list_id, change)
+            if not all(undo_goal(db, list_id, note) for note in _goal_notes(row["changes"])):
+                raise UndoConflict
             self._entries_changed(db, list_id)
             db.execute("UPDATE batches SET undone=1 WHERE id=?", (batch_id,))
 

@@ -1,4 +1,5 @@
 """The API. Plain functions, so that Sarvam and the database never hold up the event loop."""
+from collections.abc import Callable
 from dataclasses import replace
 from typing import Annotated
 
@@ -8,6 +9,9 @@ from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 from app.caller import Anyone, Caller, Visitor, keep_token
 from app.equivalents import MAX_ASKED, learn_names
 from app.errors import ApiError
+from app.goal_page import goal_view, planned_change
+from app.goal_talk import note
+from app.goals import GoalChange
 from app.i18n import LANGUAGES
 from app.limits import count, count_by_hand, count_new_visitor
 from app.month import month_view
@@ -16,7 +20,7 @@ from app.rules import CATEGORIES, MAX_ITEM, OTHER, Action, validate
 from app.sarvam import AUDIO_TYPES
 from app.store import Entry
 from app.turns import Work, take_turn
-from app.views import changes_view, names_view, ok, result_view, week_view
+from app.views import changes_view, names_view, noted, ok, result_view, week_view
 
 router = APIRouter(prefix="/api")
 MAX_TYPED = 500
@@ -58,6 +62,12 @@ class NewEntry(BaseModel):
     date: str | None = None
 
 
+class NewGoal(BaseModel):
+    request_id: RequestId
+    saving: Amount
+    money: Amount | None = None  # may be left out to change only the amount to save
+
+
 class Edit(BaseModel):
     request_id: RequestId
     item: Text | None = None
@@ -79,7 +89,9 @@ def week(caller: Anyone):
     if caller.list_id is not None:
         question = open_question(caller.store, caller.list_id, caller.now)
     shown = week_view(caller.store, caller.list_id, caller.language, question, caller.today)
-    return ok({**shown, "sign_in": caller.supabase is not None, "signed_in": caller.signed_in})
+    # The cover shows how full the gullak is, or the invitation to start one.
+    savings = goal_view(caller.store.goal(caller.list_id), caller.language, caller.today) if caller.language else None
+    return ok({**shown, "savings": savings, "sign_in": caller.supabase is not None, "signed_in": caller.signed_in})
 
 
 @router.get("/month")
@@ -112,6 +124,12 @@ def settings(body: Language, caller: Anyone, response: Response):
     return ok({"language": body.language})
 
 
+def _with_note(caller: Caller, view: dict) -> dict:
+    if not view["changes"]:
+        return view
+    return noted(view, note(caller.store.goal(caller.list_id), caller.today))
+
+
 @router.post("/recordings")
 def recordings(work: Working, caller: Visitor, audio: UploadFile, request_id: Annotated[RequestId, Form()]):
     sound = audio.file.read()
@@ -126,12 +144,12 @@ def recordings(work: Working, caller: Visitor, audio: UploadFile, request_id: An
         except ValueError:
             raise ApiError("bad_audio") from None
 
-    return ok(result_view(take_turn(work, caller, request_id, hear)))
+    return ok(_with_note(caller, result_view(take_turn(work, caller, request_id, hear))))
 
 
 @router.post("/sentences")
 def sentences(work: Working, caller: Visitor, body: Sentence):
-    return ok(result_view(take_turn(work, caller, body.request_id, lambda: body.text)))
+    return ok(_with_note(caller, result_view(take_turn(work, caller, body.request_id, lambda: body.text))))
 
 
 @router.post("/entries")
@@ -145,7 +163,7 @@ def add(caller: Visitor, body: NewEntry):
     if done is None:
         count_by_hand(caller, "by_hand", caller.settings.by_hand_per_day)
         done = caller.store.apply(caller.list_id, [action], body.request_id)
-    return ok(changes_view(*done))
+    return ok(_with_note(caller, changes_view(*done)))
 
 
 def _fields(body: NewEntry | Edit) -> dict:
@@ -193,7 +211,7 @@ def _edit(caller: Caller, raw: dict, request_id: str) -> dict:
         count_by_hand(caller, "edit", caller.settings.edits_per_day)
         done = caller.store.apply(caller.list_id, [action], request_id)
         _keep_wording(caller, typed)
-    return ok(changes_view(*done))
+    return ok(_with_note(caller, changes_view(*done)))
 
 
 @router.patch("/entries/{entry_id}")
@@ -204,6 +222,35 @@ def edit(entry_id: Id, caller: Visitor, body: Edit):
 @router.delete("/entries/{entry_id}")
 def delete(entry_id: Id, caller: Visitor, request_id: Annotated[RequestId, Query()]):
     return _edit(caller, {"type": "delete", "entry_id": entry_id}, request_id)
+
+
+@router.get("/goal")
+def goal(caller: Visitor):
+    return ok(goal_view(caller.store.goal(caller.list_id), caller.language, caller.today))
+
+
+def _change_goal(caller: Caller, request_id: str, work_out: Callable[[], GoalChange | None]) -> dict:
+    """work_out() gives the change, or None when everything is as it should be."""
+    done = caller.store.batch(caller.list_id, request_id)
+    if done is None:
+        change = work_out()
+        if change is None:
+            return ok(changes_view(None, ()))
+        count_by_hand(caller, "edit", caller.settings.edits_per_day)
+        done = caller.store.apply(caller.list_id, [], request_id, change)
+    return ok(changes_view(*done))
+
+
+@router.put("/goal")
+def set_goal(caller: Visitor, body: NewGoal):
+    """Works without Sarvam, like the form for expenses."""
+    return _change_goal(caller, body.request_id, lambda: planned_change(
+        caller.store.goal(caller.list_id), body.saving, body.money, caller.today))
+
+
+@router.delete("/goal")
+def remove_goal(caller: Visitor, request_id: Annotated[RequestId, Query()]):
+    return _change_goal(caller, request_id, lambda: GoalChange(caller.today) if caller.store.goal(caller.list_id) else None)
 
 
 @router.post("/batches/{batch_id}/undo")
