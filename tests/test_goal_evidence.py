@@ -1,0 +1,124 @@
+"""A price or day needs its own occurrence on the right side of a mixed request."""
+from datetime import timedelta
+
+import pytest
+
+from app.interpret import interpret
+from tests.fakes import CHAI, FakeSarvam, ask, wish
+from tests.test_goal_meets_expenses import DOWN, TEA, checks
+from tests.test_names import TODAY, WHICH, entry
+
+
+def read(text, reply, *answers, entries=(TEA,)):
+    fake = FakeSarvam(replies=[reply, *answers])
+    return interpret(fake, text, "en-IN", list(entries), [], {}, [], TODAY)
+
+
+@pytest.mark.parametrize("text", [
+    "I have 9000 and want to save 2000", "I have 9000 and want to save two thousand",
+    "मेरे पास ९००० हैं और दो हज़ार बचाने हैं", "আমার কাছে ৯০০০ আছে ২০০০ জমাতে চাই"])
+@pytest.mark.parametrize("check", [checks(), DOWN])
+def test_saving_is_not_payment(text, check):
+    reply = wish("set", dict(type="add", amount=2000, item="gold"), money=9000)
+    result = read(text, reply, check, reply, ask("Did you pay for gold?"))
+    assert not result.actions and result.question
+
+
+@pytest.mark.parametrize("text", [
+    "kal wali tea hata do 2000 bachane hain", "yesterday's tea delete it save 2000",
+    "कल वाली चाय हटा दो २००० बचाने हैं", "delete yesterday's tea and save 2000"])
+def test_entry_day_survives_a_goal(text):
+    name = "चाय" if "चाय" in text else "tea"
+    reply = wish("set", dict(type="delete", entry_id=9, said_item=name), saving=2000)
+    result = read(text, reply, checks(), ask(WHICH), entries=[entry(name, 9)])
+    assert not result.actions and result.question
+
+
+@pytest.mark.parametrize("price", [None, 600])
+@pytest.mark.parametrize("text", [
+    "delete tea can I buy boots today for 600", "delete tea, can I buy boots today for 600",
+    "delete tea and can I buy boots today for 600"])
+def test_goal_day_never_selects_tea(text, price):
+    reply = wish("afford", dict(type="delete", entry_id=9, said_item="tea"), item="boots", price=price)
+    teas = [TEA, entry("tea", 8, 40, TODAY - timedelta(1))]
+    result = read(text, reply, checks(), ask(WHICH), entries=teas)
+    assert not result.actions and result.question
+
+
+@pytest.mark.parametrize("saving", [None, 1500])
+def test_goal_is_not_the_old_price(saving):
+    reply = wish("set", dict(type="change", entry_id=3, said_item="shoes", amount=900), saving=saving)
+    result = read("I bought shoes for 900 and want to save 1500", reply, checks(correction=0.01),
+                  ask(WHICH), entries=[entry("shoes", 3, 1500)])
+    assert result.question and not result.actions
+
+
+@pytest.mark.parametrize("text", [
+    "Chai 40, can I buy a pen for 40", "chai 40 can I buy a pen for 40", "can I buy a pen for 40 and chai 40",
+    "chai 40 और ४० की कलम ले लूँ", "chai ৪০ আর ৪০ টাকায় কলম কিনতে পারি"])
+def test_equal_prices_are_separate(text):
+    reply = wish("afford", CHAI, dict(type="add", item="pen", amount=40), price=40, item="pen")
+    result = read(text, reply, checks())
+    assert [a.item for a in result.actions] == ["chai"] and result.goal.price == 4000
+
+
+@pytest.mark.parametrize("text,reply", [
+    ("chai 40 and can I buy a pen", wish("afford", CHAI, price=40, item="pen")),
+    ("chai 40 and I want to save", wish("set", CHAI, saving=40))])
+def test_entry_cannot_fill_a_goal(text, reply):
+    result = read(text, reply, checks())
+    assert [a.item for a in result.actions] == ["chai"]
+    assert result.goal.price is result.goal.saving is None
+
+
+def test_goal_cannot_supply_a_new_price():
+    reply = wish("set", dict(type="change", entry_id=9, amount=2000, said_item="tea"), saving=2000)
+    result = read("correct tea and save 2000", reply, checks(correction=1), ask(WHICH))
+    assert not result.actions and result.question
+
+
+def test_unpriced_question_has_its_own_day():
+    reply = wish("afford", dict(type="delete", entry_id=9, said_item="tea"), item="boots")
+    teas = [TEA, entry("tea", 8, 40, TODAY - timedelta(1))]
+    result = read("delete tea, can I buy boots today", reply, checks(), ask(WHICH), entries=teas)
+    assert not result.actions and result.question
+
+
+@pytest.mark.parametrize("text", [
+    "save 2000 delete yesterday's tea", "kal wali tea hata do do hazaar bachane hain",
+    "कल वाली चाय हटा दो दो हज़ार बचाने हैं"])
+def test_a_day_cannot_disappear_with_the_wish(text):
+    name = "चाय" if "चाय" in text else "tea"
+    reply = wish("set", dict(type="delete", entry_id=9, said_item=name), saving=2000)
+    result = read(text, reply, checks(), ask(WHICH), entries=[entry(name, 9)])
+    assert result.question and not result.actions
+
+
+def test_goal_only_day_cannot_move_an_expense():
+    reply = wish("afford", dict(type="change", entry_id=9, said_item="tea", date=str(TODAY - timedelta(1))))
+    result = read("correct tea can I buy yesterday's paper", reply, checks(), ask(WHICH))
+    assert result.question and not result.actions
+
+
+def test_repeated_wish_cannot_become_paid_by_filling_the_goal():
+    from tests.test_names import add
+    reply = wish("afford", dict(type="add", item="bag", amount=500), price=1000)
+    result = read("can I buy a bag for 500 or 1000", add("bag", 500), checks(), reply, ask(WHICH))
+    assert not result.actions and result.question
+
+
+def test_the_price_check_in_words_sees_only_the_expense():
+    reply = wish("set", dict(type="add", item="tea", amount=250), saving=2000)
+    fake = FakeSarvam(replies=[reply, checks()])
+    interpret(fake, "tea dhai sau aur do hazaar bachane hain", "en-IN", [], [], {}, [], TODAY)
+    price = next(q["amount_1"] for _, q in fake.decided if "amount_1" in q)
+    assert "dhai sau" in price and "do hazaar" not in price
+    saving = next(q["said_saving"] for _, q in fake.decided if "said_saving" in q)
+    assert "save" in saving
+
+
+def test_an_expense_is_not_the_goal_even_when_the_model_omits_the_goal():
+    from tests.test_names import cost
+    result = read("shoes 900 and I want to save 1500", cost("shoes", 900, 3), checks(correction=0),
+                  ask(WHICH), entries=[entry("shoes", 3, 1500)])
+    assert result.question and not result.actions

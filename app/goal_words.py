@@ -26,7 +26,8 @@ PAID = {"paid": "Does the person tell of money that they have already spent, pai
 PLANNED = {"planned": "Does the person want to save money from now on, or say how much money they have to spend, and not tell "
                       "of money that they have already put into gold, a deposit or other savings?"}
 SAYS = "Does the person say the amount of {amount} rupees, in digits or in words of any language?"
-COUNT_ONLY = {"price": "Count only the price of the purchase they are considering.",
+COUNT_ONLY = {"money": "Count only the total they have available.",
+              "price": "Count only the price of the purchase they are considering.",
               "saving": "Count only what they want to save."}
 
 ONLY_PLANNED = ("They seem to ask whether they can buy something, or to speak of money they want to save or still have, and not "

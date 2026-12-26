@@ -96,6 +96,7 @@ class Speech:
     shown: dict[str, str] = field(default_factory=dict)  # a name as it was said -> as the page shows it
     doubted: frozenset[int] = frozenset()  # the prices that our last question was about
     elsewhere: frozenset[int] = frozenset()  # amounts in paise that belong to a savings goal
+    expense_texts: tuple[str, ...] | None = None
     proposal: str = ""  # the actions behind a price question
 
     @property
@@ -113,7 +114,7 @@ class Speech:
 
     @property
     def numbers(self) -> list[Spoken]:
-        return spoken_numbers(self.texts)
+        return spoken_numbers(self.texts if self.expense_texts is None else self.expense_texts)
 
     @property
     def confirmed(self) -> frozenset[int]:

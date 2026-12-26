@@ -121,3 +121,8 @@ def never_mind(text: str) -> bool:
 
 def was_not_bought(text: str) -> bool:
     return _alone(_NOT_BOUGHT, text)
+
+
+def wish_start(text: str) -> int | None:
+    """Where a wish starts in normalized text, including an English modal before the verb."""
+    return min((m.start() for pattern in (_WISH, _ASK_BUY) if (m := pattern.search(text))), default=None)

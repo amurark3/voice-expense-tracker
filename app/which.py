@@ -4,11 +4,11 @@ from dataclasses import dataclass
 from datetime import date
 
 from app.checks import unused
-from app.goal_signs import wishes
+from app.goal_parts import expenses
 from app.instructions import (
     ALSO, ELSE, ONLY_POINTS, SAME, THIS_ONE, also_question, entry_questions, named_question, this_question)
 from app.names import closeness, find_name, is_named, only_corrects, same_words, says_more, without
-from app.plain_words import clauses, only_points, says_and
+from app.plain_words import only_points, says_and
 from app.rules import Action
 from app.speech import Speech, days_said, entry_line, exact, spoken_numbers
 from app.store import Entry
@@ -103,7 +103,20 @@ def _something_else(target: Target, about: str) -> Doubt:
                  f"{about} {item}. Ask which entry they mean, or whether it is a new expense.")
 
 
+def _borrowed(target: Target, speech: Speech) -> bool:
+    """If only the goal mentions the target, the split may have swallowed an entry date. Ask."""
+    entry_words = list(speech.expense_texts)
+    if target.name and any(find_name(target.name, t) for t in speech.texts) and not any(
+            find_name(target.name, t) for t in entry_words):
+        return True
+    if target.action.day in days_said(speech.texts, speech.today) - days_said(entry_words, speech.today):
+        return True
+    return target.action.amount_paise in exact(spoken_numbers(speech.texts)) - exact(speech.numbers)
+
+
 def _target_doubt(number: int, target: Target, asked: dict[str, str], chances: dict[str, float], speech: Speech) -> Doubt:
+    if speech.expense_texts is not None and _borrowed(target, speech):
+        return Doubt(ask="Ask for the entry, its day and price separately from the goal.")
     if target.name and _fits_another(target, speech):
         return _something_else(target, "The name they said is another entry's, and not")
     if any(key not in chances for key in (f"same_{number}", f"other_{number}", f"this_{number}", "named") if key in asked):
@@ -168,14 +181,14 @@ def _reprices(action: Action, speech: Speech) -> bool:
 def _days(texts: list[str], entry: Entry, speech: Speech) -> set[date]:
     """The days that were said, apart from one in the entry's own name, such as "sunday market", or one from which on
     they want to save."""
-    if speech.elsewhere:
-        texts = [", ".join(part for part in clauses(text) if not wishes(part)) for text in texts]
+    if speech.expense_texts is not None:
+        texts = expenses(texts)
     return days_said([without(speech.names(entry), text) for text in texts], speech.today)
 
 
 def _amounts(texts: list[str], speech: Speech) -> set[int]:
     """The amounts that were said, apart from those of a savings goal."""
-    return exact(spoken_numbers(texts)) - speech.elsewhere
+    return exact(spoken_numbers(expenses(texts) if speech.expense_texts is not None else texts))
 
 
 def _picked(action: Action, old: Entry, rivals: list[Entry], texts: list[str], speech: Speech) -> bool | None:
