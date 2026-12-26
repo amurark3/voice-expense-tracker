@@ -454,7 +454,8 @@ def _misheard(model: _Model, first: Understood, second: Understood, heard: float
 
 def _unsafe(model: _Model, first: Understood, second: Understood, speech: Speech, unplanned: str) -> str:
     """Why the second look must not be saved, or nothing."""
-    if second.goal and second.goal.kind == "remove" and (first.actions or not names_a_goal(speech.text)):
+    # Only a failed search for the named gullak can be reinterpreted as removing the goal.
+    if second.goal and second.goal.kind == "remove" and not (first.not_found and names_a_goal(speech.text)):
         return NOT_CLEAR
     if second.question or second.goal and not second.actions:
         return ""

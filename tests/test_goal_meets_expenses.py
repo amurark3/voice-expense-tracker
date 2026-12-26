@@ -343,3 +343,18 @@ def test_a_fresh_wish_can_be_answered_after_a_price_question(store, mine, say, b
 def test_leave_it_cancels_the_price_without_a_model(store, mine, say, both_open):
     result = say(FakeSarvam(), "rehne do", "a3")
     assert not result.changes and not store.entries(mine, DAY)
+
+
+def test_buying_a_box_cannot_remove_the_goal_on_retry(store, mine, say):
+    store.apply(mine, [], "g", SET)
+    fake = FakeSarvam(replies=[wish("status"), checks(paid=1), wish("remove"), ask("Did you buy a box?")])
+    result = say(fake, "I bought a gullak for 150")
+    assert result.question and store.goal(mine) and not result.changes
+
+
+def test_yes_cannot_confirm_a_price_we_never_asked(store, mine, say):
+    reply = add("tea", 250)
+    fake = FakeSarvam(replies=[reply, checks(amount=0), reply, ask("How much was the tea?")])
+    assert say(fake, "tea dhai sau").question
+    result = say(FakeSarvam(replies=[reply, checks(), ask("Was that 250?")]), "yes", "answer")
+    assert not result.changes and not store.entries(mine, DAY)

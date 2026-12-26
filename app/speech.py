@@ -123,7 +123,7 @@ class Speech:
             return frozenset()
         answer = " ".join(in_order(self.text))
         if answer in _words("yes yeah haan han हाँ हां হয় হ্যাঁ ஆம் అవును हो હા ಹೌದು അതെ ਹਾਂ ହଁ") or answer == "haan ji":
-            return self.doubted
+            return self.doubted & exact(spoken_numbers([self.question]))
         before = " ".join(in_order(self.texts[-2])) if len(self.texts) > 1 else ""
         if answer and (before == answer or before.endswith(" " + answer)) and len(answer.split()) >= 2:
             return self.doubted
