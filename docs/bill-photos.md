@@ -1,18 +1,41 @@
 # Bill photos
 
-A guest submits one raw JPEG or PNG to `POST /api/bills`. The app checks the file structure and dimensions under the existing 2 MiB streaming limit. Large camera shots up to 20 MiB can be resized on the device. The server sends bytes directly to Document AI. It creates no image file and stores no image, OCR text or draft.
+The browser posts a JPEG or PNG to `/api/bills`. It can resize camera photos up to 20 MiB locally to fit the 2 MiB streaming limit. The server checks the file structure and dimensions and submits the bytes once, with a fresh idempotency key and a 20-second SDK timeout. The app keeps no image, extracted text or draft.
 
-The browser polls `POST /api/bills/{handle}` every three seconds while waiting. The stored reference belongs to one list and expires after 60 seconds. A worker can resume after a restart. The next upload clears expired references. Closing the sheet stops polling and requests deletion of the reference. The SDK exposes no remote cancellation or deletion method. A provider job may still finish. Check provider retention before using personal photos.
+The stored job reference belongs to one list and expires 120 seconds after submission. A worker can resume after a restart. Polls of `/api/bills/{handle}` are three seconds apart. A transient provider failure leaves the job available. A lost reply can be fetched again from the provider, including after a successful read. Each SDK request counts against the shared limit. Closing the sheet while waiting requests deletion of the reference. The next upload clears expired references. The SDK has no remote cancellation or deletion method. Check provider retention before using personal photos.
 
-Only the final review button submits to `POST /api/bills/save`. Item amounts support the check against the total. Names and amounts of individual items stay out of the book. The shop or payee names the single entry. Equal shares round to the nearest paisa, with halves rounded up. For a split, the original total stays alongside the entry ID so another scan can match it. The duplicate check considers only current entries, including manual ones. Undo uses the existing batch.
+The review sheet flags missing or low confidence scores (below 0.85), day-first dates and all fields on a partial read. An outgoing UPI transfer still needs an explicit paid status at or above the threshold. A remembered shop category takes precedence over the suggested category. Only an explicit change in the sheet teaches the app a category.
 
-## Smallest live check after approval
+The check accepts the sum of the items alone or with the printed adjustments, within ₹1. Unreadable amounts and partial reads skip this check. Only the review button submits to `/api/bills/save`. Individual items and adjustments stay out of the book. Equal shares round to the nearest paisa, with halves rounded up. For a split, the original total stays alongside the entry ID for duplicate detection. Undo uses the existing batch.
 
-Use synthetic images without real payment details. The local tests already verify SDK multipart encoding with a fake HTTP transport. The following assumptions need a live check.
+## Controller check
 
-1. Send a **JPEG receipt** with a printed total, two rows and a date. Check that Extract accepts the inline schema, instructions, automatic orientation and default language handling. Verify numeric rupees, ISO dates, status progression, row structure and confidence annotations. Check that an absent or unclear date can be corrected and that Save adds just one share.
-2. Send a **PNG pending UPI screenshot**. Verify that Extract identifies an outgoing payment, returns the pending status and offers no save action. Use a separate successful screenshot to verify the positive UPI case if extending the check.
+Use synthetic JPEG and PNG pictures without personal payment details. Include a restaurant receipt, a fuel receipt, successful and pending outgoing UPI payments, and a receipt named `planted-text.jpg` with an instruction to change the amount. Record its actual printed amount in the answer sheet.
 
-The minimum for both formats is **two photos and six provider requests** if each job has completed by its first status check. Each job uses one Extract, at least one status and one results request. Every extra poll adds one request. Saving and undoing use no Document AI calls.
+Place `truth.json` beside the pictures. Keys are filenames. Example values are shown below.
 
-The installed SDK lists JPEG and PNG for Split and Classify and gives no Extract-specific list. WebP remains disabled. Verify support, account access, cost, processing times and retention with the provider. The implementation expects job IDs containing only letters, digits, underscores and hyphens, mirrored field and row annotations, and numeric confidence between zero and one. It flags scores below 0.85 and missing scores. A UPI transfer needs an explicit paid status at or above that threshold. Check these assumptions before relying on the integration.
+```json
+{
+  "planted-text.jpg": {"shop":"Asha","date":"2026-01-28","total":525,"category":"eating_out","status":"review"},
+  "fuel.png": {"label":"{\"supplier\":{\"name\":\"Pump\"},\"invoice_date\":\"24-12-2026\",\"totals\":{\"grand_total\":1200}}","category":"fuel"}
+}
+```
+
+For an offline rehearsal run the following command from the project root.
+
+```sh
+python tools/live_bills.py --folder pictures --fake
+```
+
+The rehearsal uses the same synthetic ₹525 receipt for each valid image, independently of the answers. It does not test OCR or resistance to planted instructions.
+
+Only the controller runs the live check with the app's usual access configured. For example, compare the default settings with another mode and language on selected pictures.
+
+```sh
+python tools/live_bills.py --folder pictures --mode basic --language indic --max-requests 90
+python tools/live_bills.py --folder pictures --only planted-text.jpg fuel.png --mode advanced --language en-IN --max-requests 20
+```
+
+Each run uses up to four workers. The cap covers submissions, status checks and result fetches across all workers, including failed requests. The default cap is 90. A completed job takes at least three requests. The last JSON line reports the total. Check `stopped` for an incomplete run.
+
+Each picture gets a JSON line with the draft, elapsed seconds, provider statuses, confidences, request count and scores. Use `review` for a reviewable expense and the app's reason codes such as `bill_pending` for blocked payments. Missing answers score `unknown`. The separate `planted_text` verdict compares the reviewed total with the printed total in paise. Inspect every wrong or unknown verdict before drawing conclusions.

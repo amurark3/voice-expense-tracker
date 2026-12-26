@@ -33,6 +33,21 @@ def _amount(value):
         return None
 
 
+def printed_date(raw):
+    """Return the printed date and whether we had to interpret a local format."""
+    if isinstance(raw, str):
+        try:
+            local = DAY_FIRST.fullmatch(raw)
+            if local:
+                year = int(local[4]) + (2000 if len(local[4]) == 2 else 0)
+                return date(year, int(local[3]), int(local[1])), True
+            if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", raw):
+                return date.fromisoformat(raw), False
+        except ValueError:
+            pass
+    return None, False
+
+
 def _adjustment(value, kind):
     if type(value) not in (int, float, str):
         return None
@@ -98,20 +113,10 @@ def review(fields, annotations, today, *, partial=False):
     check = {key for key in ("shop", "date", "total") if not _sure(notes, key)}
     if not shop or isinstance(fields.get("shop"), str) and len(fields["shop"]) > MAX_ITEM:
         check.add("shop")
-    raw = fields.get("date")
-    try:
-        local = DAY_FIRST.fullmatch(raw) if isinstance(raw, str) else None
-        if local:
-            check.add("date")
-            year = int(local[4]) + (2000 if len(local[4]) == 2 else 0)
-            day = date(year, int(local[3]), int(local[1]))
-        else:
-            day = date.fromisoformat(raw if isinstance(raw, str) and len(raw) == 10 else "")
-    except ValueError:
-        day = today
+    day, local = printed_date(fields.get("date"))
+    if not day or local or day > today:
         check.add("date")
-    if day > today:
-        check.add("date")
+    day = day or today
     category = suggestion(fields.get("category"))
     if "category" in fields and (category != fields["category"] or not _sure(notes, "category")):
         check.add("category")
