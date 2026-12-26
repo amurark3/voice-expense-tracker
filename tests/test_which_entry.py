@@ -73,8 +73,8 @@ def test_a_name_said_by_itself_is_enough_while_the_check_is_unavailable(text, re
     ("chai wali hata do", delete(1)), ("chai wali 40 nahi 45", cost(1, 45)),
     ("chai ko Goa mein daalo", done(dict(type="change", entry_id=1, category="Goa", user_named_category=True)))])
 def test_a_name_in_the_sentence_is_doubted_only_on_a_clear_no(text, reply, chance, saved):
-    sarvam, result = said(text, reply, same(chance))
-    assert (bool(result.actions), result.not_found) == (saved, not saved)
+    sarvam, result = said(text, reply, same(chance), *([] if saved else [ask("Kaunsa?")]))
+    assert (bool(result.actions), result.question) == (saved, None if saved else "Kaunsa?")
     assert sarvam.decided[0][1].keys() - {"correction"} == {"same_1", "longer_1"}
 
 
@@ -117,6 +117,28 @@ def test_nothing_is_changed_while_the_check_is_unavailable(text, reply):
     for error in (SarvamUnavailable("down"), SarvamUnavailable("busy", retryable=True)):
         sarvam, result = said(text, reply, error, ask(WHICH_ONE))
         assert (result.question, len(sarvam.decided)) == (WHICH_ONE, 1)
+
+
+@pytest.mark.parametrize("text,entry,reply", [
+    ("मेट्रो 120 नहीं, 110 था", AUTO, cost(7, 110)), ("500 wala hata do", PETROL, delete(9))])
+@pytest.mark.parametrize("chance,saved", [(0.9, True), (0.89, False)])
+def test_only_a_sentence_that_very_clearly_names_nothing_may_point_by_an_amount(text, entry, reply, chance, saved):
+    rest = [] if saved else [ask(WHICH_ONE)]
+    _, result = said(text, reply, same(0.4, nameless=chance), *rest, entries=(entry,))
+    assert bool(result.actions) is saved
+
+
+DOWN = SarvamUnavailable("down")
+
+
+@pytest.mark.parametrize("question,text,saved", [
+    ("Kya chai hatani hai?", "haan", True), ("Kya chai 40 wali?", "haan ji", True),
+    ("Kaunsa kharcha?", "haan", False), ("Chai ya petrol?", "haan", False),
+    ("Kya chai hatani hai?", "chai patti", False)])
+def test_agreeing_is_enough_while_the_check_is_unavailable_if_we_asked_about_one_entry(question, text, saved):
+    rest = [] if saved else [ask("Kaunsa?")]
+    _, result = said(text, delete(1), DOWN, *rest, entries=(CHAI, PETROL), talk=asked(question, "chai hata do"))
+    assert bool(result.actions) is saved
 
 
 def test_in_a_conversation_the_last_sentence_is_checked_too():

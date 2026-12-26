@@ -78,8 +78,8 @@ Actions:
   Saying that something was bought or paid for is an "add", even when a similar entry exists.
 - "change": correct an existing entry, only when the person says it is wrong or asks to alter it.
   Give its entry_id and only the fields that change; all others null.
-  When they tell of a new purchase and correct its price while saying it, and no recent entry is for that very
-  thing, it is an "add". When they only say that a price is wrong, of a thing not in the list, it is "not_found".
+  When they tell of a new purchase and correct its price while saying it ("soap 30, no, 35"), and no recent entry
+  is for that very thing, it is an "add". When they only say that a price is wrong, of a thing not in the list, it is "not_found".
 - "delete": remove an existing entry. Give its entry_id.
 - A correction or removal that says no thing, amount or day is about the latest entry: the one with the highest id.
 - Only the recent entries listed below exist. A different product is a different entry, even in the same category
@@ -152,12 +152,19 @@ def instructions(language: str, entries: list[Entry], customs: list[str], today:
         entries="\n".join(map(entry_line, entries)) or "none")
 
 
-# How likely a yes must be before the app acts on it. Anything less counts as unsure.
-SURE = 0.8
-# The same, for an entry to change or delete whose name was not said word for word.
-CLEARLY_SAME = 0.9
-# How unlikely it must be before the app doubts an entry whose name was said.
-SURELY_NOT = 0.2
+# How likely a yes must be before the app acts on it. Anything between a yes and a no counts as unsure.
+SURE = 0.8  # an item counts in a sum
+CLEARLY_SAME = 0.9  # an entry is meant though its name was not said word for word
+CLEARLY_NAMELESS = 0.9  # nothing is named, so an amount, a day or the order may pick the entry
+CLEARLY_LONGER = 0.8  # the name said is part of another product's name
+CLEARLY_CORRECTION = 0.8  # a new amount is a correction and not a purchase
+# How unlikely, for a clear no.
+SURELY_NOT = 0.2  # a question of ours is about an expense
+NOT_LONGER = 0.2  # the name said is part of another product's name
+SAID_NOT_SAME = 0.2  # an entry is meant though its name was said: the person is asked
+UNSAID_NOT_SAME = 0.2  # an entry is meant whose name was not said: it is something else
+NOT_NAMELESS = 0.2  # nothing is named
+NO_OTHER = 0.2  # another entry is meant
 KINDS = "another spelling, script, language or everyday word for it, its singular or plural, "
 SAME_THING = ("Does the message name, perhaps among other things, the same thing as the expense written down as {name}"
               "{before}? The same thing is " + KINDS + "or a shorter or fuller name for it. "

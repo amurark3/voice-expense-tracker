@@ -4,6 +4,7 @@ import re
 import unicodedata
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
+from itertools import takewhile
 
 from app.rules import Action
 from app.store import Entry
@@ -21,7 +22,8 @@ THOUSANDS = _words("hazaar hazar hajar thousand k हज़ार हजार �
 LAKHS = _words("lakh lakhs lac लाख লাখ লক্ষ લાખ ਲੱਖ லட்ச లక్ష ಲಕ್ಷ ലക്ഷ ଲକ୍ଷ")
 SCALE = {**dict.fromkeys(THOUSANDS, 1000), **dict.fromkeys(LAKHS, 100_000)}
 SEPARATORS = r"""\s,.!?।;:'"()/-"""
-PAUSE = re.compile(r"[,.!?।;:()\"\n]+")
+# Not a comma: "chai, patti" may still be one name.
+PAUSE = re.compile(r"[.!?।;:()\"\n]+")
 NEARBY = 2
 UNITS = "|".join(sorted(map(re.escape, SCALE), key=len, reverse=True))
 # Word stems, so that endings such as "rupaye" and "rupees" match too.
@@ -151,8 +153,10 @@ def words_around(entry: Entry, text: str) -> str:
             if words[start:end] != name:
                 continue
             found = True
-            if any(map(_may_belong, [*words[:start][-1:], *words[end:][:1]])):
-                return " ".join([*words[:start][-NEARBY:], *name, *words[end:][:NEARBY]])
+            before = list(takewhile(_may_belong, reversed(words[:start])))[:NEARBY]
+            after = list(takewhile(_may_belong, words[end:]))[:NEARBY]
+            if before or after:
+                return " ".join([*reversed(before), *name, *after])
     # A name said in pieces is not clearly that name.
     return "" if found else " ".join(_in_order(text))
 

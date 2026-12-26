@@ -61,8 +61,16 @@ def _outcome(understood: Understood, text: str, earlier: list[dict], asked: int,
         return {**result, "kind": "gave_up"}, None
     messages = [*earlier, {"role": "user", "content": text},
                 {"role": "assistant", "content": understood.question}]
-    talk = {"question": understood.question, "at": now.isoformat(), "messages": messages, "asked": asked + 1}
+    talk = {"question": understood.question, "at": now.isoformat(), "messages": messages, "asked": asked + 1,
+            "which_entry": understood.which_entry}
     return {**result, "kind": "ask", "question": understood.question}, talk
+
+
+def _after_not_found(talk: dict | None) -> dict | None:
+    """The question that stays open. One about which entry is meant is over; any other counts once more."""
+    if not talk or talk.get("which_entry") or talk["asked"] >= MAX_QUESTIONS:
+        return None
+    return {**talk, "asked": talk["asked"] + 1}
 
 
 def handle(store, sarvam, list_id: int, text: str, language: str, request_id: str, now: datetime,
@@ -81,7 +89,8 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
                            store.customs(list_id), store.learned(list_id), earlier, today)
     fixed = "off_topic" if understood.off_topic else "not_found" if understood.not_found else None
     if fixed:
-        # Nothing is saved, and a question that is open stays so.
+        # Nothing is saved, and most questions that are open stay so.
+        talk = _after_not_found(talk) if understood.not_found else talk
         result = {"kind": fixed, "transcript": text, "answer": strings(language)[fixed],
                   "question": talk and talk["question"]}
         return _read(request_id, *store.end_turn(list_id, request_id, version, result, talk, [], store.edits(list_id)))

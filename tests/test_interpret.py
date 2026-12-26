@@ -148,7 +148,7 @@ def test_retry_tells_the_model_why_without_changing_the_first_messages():
 def test_a_request_about_something_not_listed_is_not_found(empty):
     sarvam = FakeSarvam(replies=[empty, not_found()])
     assert run(sarvam, text="lassi wali entry hata do").not_found
-    assert 'not in the list, the status is "not_found"' in sarvam.asked[1][-1]["content"]
+    assert '"not_found"' in sarvam.asked[1][-1]["content"]
 
 
 def test_sarvam_failure_is_not_swallowed():

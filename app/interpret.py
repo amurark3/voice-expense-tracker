@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 from functools import partial
 
-from app.checks import doubts, refusal
+from app.checks import doubts, not_found_doubt, refusal
 from app.instructions import (  # noqa: F401
     ABOUT_EXPENSE, LANGUAGE_NAMES, QUESTION_SCHEMA, SCHEMA, SURELY_NOT, instructions)
 from app.metered import CallsUsedUp
@@ -45,6 +45,7 @@ class Understood:
     lookup: Lookup | None
     off_topic: bool = False
     not_found: bool = False
+    which_entry: bool = False  # the question is about which entry to change or remove
 
 
 OFF_TOPIC = Understood([], None, None, off_topic=True)
@@ -107,7 +108,12 @@ def _actions(raw, entries: list[Entry], customs: list[str], learned: dict[str, s
     if not isinstance(raw, list) or not all(isinstance(a, dict) for a in raw):
         raise InvalidAction("actions")
     cleaned = [{**a, "item": _name(a.get("item"))} for a in raw]
-    checked = validate(cleaned, {e.id for e in entries}, customs, today)
+    try:
+        checked = validate(cleaned, {e.id for e in entries}, customs, today)
+    except InvalidAction as error:
+        if str(error) != "unknown entry":
+            raise
+        raise InvalidAction('unknown entry; the status is "not_found" for an expense not in the list') from error
     return [_adjust(action, entries, learned) for action in checked]
 
 
@@ -128,14 +134,14 @@ def _parse(reply: str, speech: Speech, customs: list[str], learned: dict[str, st
     actions = _actions(data.get("actions"), speech.entries, customs, learned, speech.today)
     lookup = _lookup(data.get("lookup"), customs, speech.today)
     if not actions and lookup is None:
-        raise InvalidAction('done with nothing to do; the status is "off_topic" if it is not about their expenses')
+        raise InvalidAction('done with nothing to do; the status is "off_topic" if it is not about their expenses, '
+                            'and "not_found" to change or remove an expense that is not in the list')
     return Understood(actions, None, lookup)
 
 
-def _correction(reply: str, reason: Exception, schema: dict) -> list[dict]:
-    hint = ' To change or remove an expense that is not in the list, the status is "not_found".' if schema is SCHEMA else ""
+def _correction(reply: str, reason: Exception) -> list[dict]:
     return [{"role": "assistant", "content": reply},
-            {"role": "user", "content": f"That reply was rejected ({reason}). Reply again, following the rules.{hint}"}]
+            {"role": "user", "content": f"That reply was rejected ({reason}). Reply again, following the rules."}]
 
 
 class _Model:
@@ -186,7 +192,7 @@ def _valid_reply(model: _Model, messages: list[dict], parse, schema: dict = SCHE
             return parse(reply), [*messages, {"role": "assistant", "content": reply}]
         except (ValueError, TypeError) as error:
             rejected = str(error)
-            messages = [*messages, *_correction(str(reply), error, schema)]
+            messages = [*messages, *_correction(str(reply), error)]
     raise NotUnderstood(rejected)
 
 
@@ -217,7 +223,7 @@ def _wrong_entry(model: _Model, messages: list[dict], actions: list[Action], spe
     if not_listed(actions, about, speech):
         return NOT_FOUND
     unclear = unsettled(actions, about, speech)
-    return _ask_user(model, messages, unclear, speech) if unclear else None
+    return replace(_ask_user(model, messages, unclear, speech), which_entry=True) if unclear else None
 
 
 def _checked(model: _Model, result: Understood, speech: Speech) -> Understood:
@@ -242,6 +248,10 @@ def _understood(model: _Model, speech: Speech, customs: list[str], learned: dict
                 *speech.talk, {"role": "user", "content": speech.text}]
     parse = partial(_parse, speech=speech, customs=customs, learned=learned)
     first, messages = _valid_reply(model, messages, parse)
+    missed = not_found_doubt(speech) if first.not_found else ""
+    if missed:
+        order = {"role": "user", "content": f"Check before they are told that it is not there. {missed}"}
+        first, messages = _valid_reply(model, [*messages, order], parse)
     instead = _wrong_entry(model, messages, first.actions, speech)
     if instead:
         return instead
@@ -250,5 +260,7 @@ def _understood(model: _Model, speech: Speech, customs: list[str], learned: dict
         return first
     check = {"role": "user", "content": f"Check before this is saved. {doubt}"}
     second, messages = _valid_reply(model, [*messages, check], parse)
+    if second.not_found and first.lookup and not first.actions:
+        return first
     unsafe = "" if second.question else refusal(first.actions, second.actions, speech)
     return _ask_user(model, messages, unsafe, speech) if unsafe else second

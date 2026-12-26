@@ -86,9 +86,9 @@ export function createTalk({ refresh, openAdd, openEntry, onNoVisitor, whereItWe
   }
 
   function show(result) {
-    // After a fixed sentence an open question is still waiting for its answer.
-    setQuestion(result.question);
     const fixed = FIXED.includes(result.kind);
+    // After a fixed sentence an open question still waits, and still ends when it would have.
+    if (!fixed || result.question !== question) setQuestion(result.question);
     if (!fixed) learnFrom(result);
     if (question) {
       showQuestion(fixed ? result.kind : null);

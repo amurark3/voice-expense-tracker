@@ -4,7 +4,9 @@ from dataclasses import dataclass
 from datetime import date
 
 from app.checks import unused
-from app.instructions import CLEARLY_SAME, SURE, SURELY_NOT, about_questions
+from app.instructions import (
+    CLEARLY_CORRECTION, CLEARLY_LONGER, CLEARLY_NAMELESS, CLEARLY_SAME, NO_OTHER, NOT_LONGER, NOT_NAMELESS,
+    SAID_NOT_SAME, UNSAID_NOT_SAME, about_questions)
 from app.rules import Action
 from app.speech import Speech, days_said, entry_line, exact, named, spoken_numbers, words_around
 from app.store import Entry
@@ -13,33 +15,45 @@ from app.store import Entry
 @dataclass(frozen=True)
 class About:
     """What a fresh look at the sentence is sure of."""
-    # Entry names, in casefold.
-    same: frozenset[str] = frozenset()
-    different: frozenset[str] = frozenset()
-    whole: frozenset[str] = frozenset()  # said by itself, not as part of a longer name
-    nameless: bool = False
-    correction: bool = False
-    nothing_else: bool = False  # it names something, and none of the other entries
+    # For each entry name, in casefold: True when it is meant, False when another thing is, None when unsure.
+    meant: dict[str, bool | None]
+    nameless: bool  # it names nothing and only points at an entry
+    correction: bool
+    nothing_else: bool  # it names something, and none of the entries left alone
+
+
+def _said_name_meant(same: float | None, longer: float | None, words: str) -> bool | None:
+    """For a name that was said. Only a longer name makes it another thing, never a low chance of being the same."""
+    if words and (longer is None or longer > NOT_LONGER):
+        disagree = same is None or same >= CLEARLY_SAME
+        return False if longer is not None and longer >= CLEARLY_LONGER and not disagree else None
+    return None if same is not None and same <= SAID_NOT_SAME else True
+
+
+def _unsaid_name_meant(same: float | None) -> bool | None:
+    if same is None or UNSAID_NOT_SAME < same < CLEARLY_SAME:
+        return None
+    return same >= CLEARLY_SAME
+
+
+def _only_one_asked_about(entry: Entry, speech: Speech) -> bool:
+    asked = {e.item.casefold() for e in speech.entries if named(e, speech.question)}
+    return asked == {entry.item.casefold()}
 
 
 def read_about(chances: dict[str, float], actions: list[Action], speech: Speech) -> About:
-    names = [e.item for e in _changed(actions, speech)]
-
-    def those(key: str, fits) -> frozenset[str]:
-        return frozenset(name.casefold() for number, name in enumerate(names, 1)
-                         if f"{key}_{number}" in chances and fits(chances[f"{key}_{number}"]))
-
-    def no(chance: float) -> bool:
-        return chance <= SURELY_NOT
-
-    def yes(chance: float) -> bool:
-        return chance >= SURE
-
-    return About(
-        same=those("same", lambda chance: chance >= CLEARLY_SAME),
-        different=those("same", no) | those("longer", yes), whole=those("longer", no),
-        nameless=yes(chances.get("nameless", 0)), correction=yes(chances.get("correction", 0)),
-        nothing_else=no(chances.get("nameless", 0)) and no(chances.get("other", 0)))
+    """Without any chances, because the check is down, a reply may still agree to our question about one entry."""
+    changed = _changed(actions, speech)
+    meant = {}
+    for number, entry in enumerate(changed, 1):
+        same, longer = chances.get(f"same_{number}"), chances.get(f"longer_{number}")
+        said = named(entry, speech.text)
+        meant[entry.item.casefold()] = (_said_name_meant(same, longer, words_around(entry, speech.text)) if said
+                                        else _unsaid_name_meant(same))
+    nameless, other = chances.get("nameless", 0), chances.get("other", 0)
+    agreed = not chances and all(_only_one_asked_about(entry, speech) for entry in changed)
+    return About(meant, nameless >= CLEARLY_NAMELESS or agreed, chances.get("correction", 0) >= CLEARLY_CORRECTION,
+                 nameless <= NOT_NAMELESS and other <= NO_OTHER)
 
 
 def _same_name(entry: Entry, others: list[Entry]) -> list[Entry]:
@@ -111,22 +125,13 @@ def _pointed_at(action: Action, old: Entry, speech: Speech) -> bool:
     return latest and not days_said([speech.text], speech.today) and not unused([action], speech)
 
 
-def _is_meant(old: Entry, about: About, speech: Speech) -> bool:
-    """Whether the sentence names this entry. Its name inside a longer one is not enough."""
-    name = old.item.casefold()
-    if not named(old, speech.text):
-        return name in about.same
-    return name not in about.different and (name in about.whole or not words_around(old, speech.text))
-
-
 def _doubt(action: Action, about: About, speech: Speech) -> str:
     old = speech.entry(action)
-    literal = named(old, speech.text)
-    if _is_meant(old, about, speech):
+    if about.meant[old.item.casefold()]:
         if not _which_of_a_name(action, old, speech):
             listed = "\n".join(map(entry_line, [old, *_same_name(old, speech.entries)]))
             return f"It is not clear that they mean one of these:\n{listed}\nAsk which one, by its day or amount."
-    elif literal or not about.nameless:
+    elif named(old, speech.text) or not about.nameless:
         return (f"It is not clear that they mean the entry {json.dumps(old.item, ensure_ascii=False)}. "
                 "Ask which entry they mean, or whether it is a new expense.")
     elif not _pointed_at(action, old, speech):
@@ -146,6 +151,8 @@ def not_listed(actions: list[Action], about: About, speech: Speech) -> bool:
     def is_other(action: Action) -> bool:
         if action.type == "add" or action.amount_paise is not None and not about.correction:
             return False
-        return speech.entry(action).item.casefold() in about.different - about.same
+        return about.meant[speech.entry(action).item.casefold()] is False
 
-    return bool(actions) and about.nothing_else and all(map(is_other, actions))
+    # Picking every one of several entries is about "everything", not about one missing thing.
+    everything = 1 < len(speech.entries) == len({a.entry_id for a in actions})
+    return bool(actions) and about.nothing_else and not everything and all(map(is_other, actions))
