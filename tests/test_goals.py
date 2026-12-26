@@ -50,6 +50,14 @@ def test_changes_to_what_was_there_before_do_not_count(store, mine):
     assert spent(store, mine) == {}
 
 
+def test_an_older_expense_that_comes_back_does_not_count(store, mine):
+    entry = store.apply(mine, [add("old")], "a")[1][0].after
+    gone, _ = store.apply(mine, [edit(entry.id, type="delete")], "b")
+    store.apply(mine, [], "g", SET)
+    store.undo(mine, gone)
+    assert spent(store, mine) == {} and [e.item for e in store.entries(mine, date.min)] == ["old"]
+
+
 def test_corrections_deletions_and_undo_count_at_once(store, mine):
     store.apply(mine, [], "g", SET)
     batch, [change] = store.apply(mine, [add(paise=5000)], "a")

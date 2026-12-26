@@ -41,13 +41,21 @@ def _write(db, list_id: int, goal: Goal | None) -> None:
                     goal.batch))
 
 
-def _changed(db, old: Goal | None, change: GoalChange, batch_id: int) -> Goal | None:
+def _next_number(db, list_id: int) -> int:
+    """Takes the number the next entry would get. Every earlier entry has a lower one, also one that is deleted now and
+    comes back, and so do those of a list that joins at a sign-in."""
+    number = db.execute("INSERT INTO entries (list_id, item, amount_paise, category, day, by_user, version)"
+                        " VALUES (?,'',0,'',?,0,0) RETURNING id", (list_id, date.min.isoformat())).fetchone()[0]
+    db.execute("DELETE FROM entries WHERE id=?", (number,))
+    return number
+
+
+def _changed(db, list_id: int, old: Goal | None, change: GoalChange, batch_id: int) -> Goal | None:
     if change.saving is None:
         return None
     if change.money is not None:
-        # Numbers of entries rise across all lists, so this also holds for those that join at a sign-in.
-        latest = db.execute("SELECT COALESCE(MAX(id), 0) FROM entries").fetchone()[0]
-        return replace(new_goal(change.money, change.saving, change.today), after_entry=latest, batch=batch_id)
+        return replace(new_goal(change.money, change.saving, change.today), after_entry=_next_number(db, list_id),
+                       batch=batch_id)
     if old is None or change.today > old.last:
         raise Gone("goal")
     return replace(with_saving(old, change.saving), batch=batch_id)
@@ -64,7 +72,7 @@ def _load(data: dict | None) -> Goal | None:
 def change_goal(db, list_id: int, change: GoalChange, batch_id: int) -> dict:
     """Makes the change and returns the note of it for the batch."""
     old = _read(db, list_id)
-    new = _changed(db, old, change, batch_id)
+    new = _changed(db, list_id, old, change, batch_id)
     _write(db, list_id, new)
     # Without an entry before or after, versions of the app that know no goals pass over it.
     return {"before": None, "after": None, "goal": {"before": _dump(old), "after": _dump(new)}}
