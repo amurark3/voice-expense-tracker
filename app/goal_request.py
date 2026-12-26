@@ -4,12 +4,14 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from app.checks import near
+from app.goal_parts import expenses, parts, separate
 from app.goal_signs import may_wish, names_a_goal, never_mind, wishes
 from app.goal_words import (
     ABOUT_GOAL, COUNT_ONLY, NOT_PLANNED, ONLY_PLANNED, PAID, PAID_FOR, PLANNED, PUT_AWAY, SAID, SAID_IN_ANSWER, SAYS)
 from app.names import closeness, find_name
+from app.plain_words import clauses
 from app.rules import CATEGORIES, Action, MAX_ITEM, InvalidAction, own_category, paise_of
-from app.speech import NOT_WORDS, NUMBER, Speech, exact, spoken_numbers, tokens
+from app.speech import NOT_WORDS, NUMBER, Speech, exact, in_order, spoken_numbers, tokens
 from app.wording import money, plain
 
 KINDS = ("set", "remove", "status", "afford")
@@ -54,12 +56,12 @@ def amounts_of(goal: GoalRequest | None) -> frozenset[int]:
     return frozenset({goal.saving, goal.money, goal.price} - {None}) if goal else frozenset()
 
 
-def without_wishes(actions: list[Action], goal: GoalRequest | None) -> list[Action]:
+def without_wishes(actions: list[Action], goal: GoalRequest | None, text: str) -> list[Action]:
     """The actions less any purchase that is only the goal, or the thing they ask about, told a second time."""
     if goal is None:
         return actions
     return [a for a in actions if a.type != "add" or not (
-        a.amount_paise in amounts_of(goal) or goal.item and closeness(goal.item, a.item))]
+        a.amount_paise in amounts_of(goal) and not separate(a, text) or goal.item and closeness(goal.item, a.item))]
 
 
 def is_called_off(text: str, waiting: GoalRequest | None, goal: GoalRequest | None) -> bool:
@@ -99,9 +101,12 @@ def answered(text: str, waiting: GoalRequest | None) -> GoalRequest | None:
         return None
 
 
-def beside(speech: Speech, goal: GoalRequest | None) -> Speech:
+def beside(speech: Speech, goal: GoalRequest | None, editing: bool = False) -> Speech:
     """The speech for someone who looks at the expenses only: the amounts of the goal are not theirs to explain."""
-    return replace(speech, elsewhere=speech.elsewhere | amounts_of(goal))
+    if not goal and not (editing and wishes(speech.text)):
+        return speech
+    scoped = tuple(expenses(speech.texts))
+    return replace(speech, expense_texts=scoped, elsewhere=speech.elsewhere | amounts_of(goal))
 
 
 def _sees(speech: Speech) -> dict:
@@ -127,16 +132,21 @@ def _only_wished(decide: Decide, result, speech: Speech, adds: list[Action]) -> 
     """Whether these purchases may be something they only want or ask about."""
     told = _told_in(speech, adds)
     if result.goal:
-        # With an amount of its own the goal is told apart from what was bought. "How is my gullak" needs none.
-        sure = amounts_of(result.goal) or result.goal.kind in ("status", "remove") and not may_wish(told)
+        sure = (all(separate(a, speech.text) for a in adds)
+                or result.goal.kind in ("status", "remove") and not may_wish(told))
     else:
         sure = not may_wish(told) and not (result.lookup is None and "?" in speech.text)
     if sure:
         return False
-    paid = decide(_sees(speech), PAID).get("paid")
+    purchases = [{"item": a.item, "rupees": a.amount_paise / 100} for a in adds]
+    paid = decide({**_sees(speech), "purchases": purchases}, PAID).get("paid")
     if paid is None:
         # An ordinary expense must not depend on the check, but a plain wish is never saved.
-        return bool(result.goal) or wishes(told) or any(a.amount_paise in speech.elsewhere for a in adds)
+        if result.goal or wishes(told) or any(a.amount_paise in speech.elsewhere for a in adds):
+            return True
+        # A modal in a separate aside need not hold up "chai 40". A longer question can be a wish.
+        return ("?" in speech.text and len(in_order(speech.text)) > 2
+                or any(may_wish(part) and spoken_numbers([part]) for part in clauses(told)))
     return paid <= PAID_FOR
 
 
@@ -156,7 +166,8 @@ def goal_doubt(decide: Decide, result, speech: Speech) -> str:
 
 
 def _was_said(paise: int, speech: Speech) -> bool:
-    return paise in exact(speech.numbers) or any(near(number, paise) for number in speech.numbers)
+    numbers = spoken_numbers(speech.texts)
+    return paise in exact(numbers) or any(near(number, paise) for number in numbers)
 
 
 def _was_asked_for(name: str, goal: GoalRequest, waiting: GoalRequest | None) -> bool:
@@ -178,6 +189,9 @@ def _left_out(decide: Decide, goal: GoalRequest, text: str) -> GoalRequest:
         return goal
     if len(numbers) != 1 or tokens([text]) & (NOT_WORDS | {"nai", "kadu"}):
         return goal
+    if numbers[0].unit and tokens([text]) & tokens(["saadhe sadhe sava sawa paune साढ़े सवा पौने"]):
+        # The digit is only part of the amount. Ask instead of proposing the whole thousands.
+        return goal
     try:
         paise = paise_of(max(numbers[0].values))
     except InvalidAction:
@@ -195,9 +209,19 @@ def only_said(decide: Decide, goal: GoalRequest, speech: Speech, waiting: GoalRe
 
     One that answers our question is believed more easily, or a price in words could be asked about for ever."""
     given = {name: getattr(goal, name) for name in NEEDS.get(goal.kind, ()) if getattr(goal, name) is not None}
+    entries, goals = parts(speech.text)
+    misplaced = exact(spoken_numbers(entries)) - exact(spoken_numbers(goals)) if goals else set()
+    if alone and goal.kind == "afford" and misplaced and not any(find_name(goal.item or "", t) for t in entries):
+        # Even a reply that omitted the expense cannot use its price for a different item.
+        if goal.price is None or goal.price in misplaced:
+            return replace(goal, price=None)
+    if not alone and misplaced:
+        goal = replace(goal, **{name: None for name, value in given.items() if value in misplaced})
+        given = {name: value for name, value in given.items() if value not in misplaced}
     unheard = {name: paise for name, paise in given.items() if not _was_said(paise, speech)}
     # Said in words, perhaps. Code reads only digits.
-    chances = decide(_sees(speech), {f"said_{name}": SAYS.format(amount=money(paise)) for name, paise in unheard.items()})
+    questions = {f"said_{name}": f"{SAYS.format(amount=money(paise))} {COUNT_ONLY[name]}" for name, paise in unheard.items()}
+    chances = decide(_sees(speech), questions)
     made_up = {name: None for name in unheard
                if chances.get(f"said_{name}", 0) < (SAID_IN_ANSWER if _was_asked_for(name, goal, waiting) else SAID)}
     checked = replace(goal, **made_up)

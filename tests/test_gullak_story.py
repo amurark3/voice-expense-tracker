@@ -164,3 +164,17 @@ def test_the_story_names_the_cut_in_the_language_of_the_page(visit):  # noqa: F8
 def spend_on(client, item, amount):
     sent = {"item": item, "amount": amount, "category": "chai_snacks", "request_id": item}
     assert client.post("/api/entries", json=sent).status_code == 200
+
+
+@pytest.mark.parametrize("language,protect", [
+    ("en-IN", "safe"), ("hi-IN", "बच"), ("bn-IN", "বাঁচ"), ("mr-IN", "वाच"), ("gu-IN", "બચ"),
+    ("pa-IN", "ਬਚ"), ("od-IN", "ବଞ୍ଚ"), ("ta-IN", "மிச்ச"), ("te-IN", "మిగు"),
+    ("kn-IN", "ಉಳಿ"), ("ml-IN", "മിച്ച")])
+def test_skipping_protects_what_is_left(language, protect):
+    daily = [entry("samosa", 40, ago=n) for n in range(5)]
+    for bought, extra in [(daily, "240"), (daily[:1], "40")]:
+        told = line(bought, state(8600))
+        assert told.numbers == {"amount": "1400", "extra": extra}
+        for words in script(language)[told.part]:
+            assert protect in words, words
+        assert line(bought, state(9990)).numbers == {"amount": "10", "extra": "10"}

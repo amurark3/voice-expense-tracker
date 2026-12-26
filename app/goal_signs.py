@@ -25,11 +25,11 @@ keep_# want_to_keep rakhne_hain rakhne_hai rakhna_hai rakhna_chah* jama_karne ja
 ସଞ୍ଚୟ_କରିବ* ସଞ୍ଚିବି ବଞ୍ଚାଇବ* ରଖିବି ରଖିବାକୁ ଜମାଇବ* ଜମା_କରିବ*
 """
 BUY = """
-afford can_i_buy can_we_buy can_i_spend can_we_spend can_i_get can_i_take could_i_buy should_i_buy should_we_buy should_i_get
+afford
 want_to_buy planning_to_buy thinking_of_buying ok_to_buy okay_to_buy ok_to_spend okay_to_spend too_much_for le_sakt*
 kharid_sakt* kharch_kar_sakt* le_lun le_lu le_loon kharidun kharidu kharid_lun kharid_lu lena_chah* kharidna_chah* lene_hain
 lene_hai lena_hai leni_hai kharidne_hain kharidne_hai kharidna_hai kharidni_hai theek_rahega theek_rahenge
-ले_सक* खरीद_सक* ख़रीद_सक* खर्च_कर_सक* ले_लूँ ले_लूं खरीदूँ खरीदूं खरीद_लूँ खरीद_लूं लेना_चाह* खरीदना_चाह* लेने_हैं लेने_है लेना_है लेनी_है
+लूँ लूं ले_सक* खरीद_सक* ख़रीद_सक* खर्च_कर_सक* ले_लूँ ले_लूं खरीदूँ खरीदूं खरीद_लूँ खरीद_लूं लेना_चाह* खरीदना_चाह* लेने_हैं लेने_है लेना_है लेनी_है
 लेनी_हैं खरीदने_हैं खरीदने_है खरीदना_है खरीदनी_है
 কিনতে_পার* কিনতে_চাই কিনব কিনবো নিতে_পারি নিতে_চাই নেব নেবো কেনা_যাবে কেনা_যায় খরচ_করতে_পার* খরচ_করব
 வாங்கலாமா வாங்கணும் வாங்கணுமா வாங்கட்டுமா வாங்க_முடியுமா செலவு_பண்ணலாமா செலவு_செய்யலாமா செலவழிக்கலாமா
@@ -87,6 +87,7 @@ def _signs(*lists: str) -> re.Pattern:
     return re.compile(f"(?<!{_LETTER})(?:{entries})(?!{_LETTER})")
 
 
+_ASK_BUY = re.compile(r"\b(?:can|could|may|should|shall|might)\s+(?:i|we)\s+(?:buy|get|take|spend|order|pay)\b")
 _WISH, _MAY_WISH = _signs(SAVE, BUY), _signs(SAVE, BUY, CAN)
 _BOX, _GOAL = _signs(BOX), _signs(BOX, GOAL)
 _NEVER_MIND, _NOT_BOUGHT = _signs(NEVER_MIND), _signs(NEVER_MIND, NOT_BOUGHT)
@@ -94,11 +95,11 @@ _NEVER_MIND, _NOT_BOUGHT = _signs(NEVER_MIND), _signs(NEVER_MIND, NOT_BOUGHT)
 
 def wishes(text: str) -> bool:
     """Whether they plainly want to save, or ask about or plan a purchase."""
-    return bool(_WISH.search(plain(text)))
+    return bool(_WISH.search(plain(text)) or _ASK_BUY.search(plain(text)))
 
 
 def may_wish(text: str) -> bool:
-    return bool(_MAY_WISH.search(plain(text)))
+    return bool(_MAY_WISH.search(plain(text)) or _ASK_BUY.search(plain(text)))
 
 
 def names_a_goal(text: str) -> bool:
@@ -120,3 +121,8 @@ def never_mind(text: str) -> bool:
 
 def was_not_bought(text: str) -> bool:
     return _alone(_NOT_BOUGHT, text)
+
+
+def wish_start(text: str) -> int | None:
+    """Where a wish starts in normalized text, including an English modal before the verb."""
+    return min((m.start() for pattern in (_WISH, _ASK_BUY) if (m := pattern.search(text))), default=None)

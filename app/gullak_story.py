@@ -37,7 +37,7 @@ def _treats(entries: list[Entry], today: date) -> list[list[Entry]]:
 
 
 def _cut(entries: list[Entry], now: Standing) -> Cut | None:
-    """What leaving it out brings: more to spend, or money back in the gullak once the goal has been cut into."""
+    """What leaving it out brings: more to spend, or protection against a further loss from the gullak."""
     today, days_to_come, missing = now.today, (now.goal.last - now.today).days, now.goal.saving - now.safe
     treats = _treats(entries, today)
     if not treats or days_to_come < 1:
@@ -52,7 +52,7 @@ def _cut(entries: list[Entry], now: Standing) -> Cut | None:
         part, brings = "gullak_daily", each * days_to_come
     else:
         part, brings = "gullak_once", each
-    return Cut(f"{part}_back", item, min(brings, missing)) if missing else Cut(part, item, brings)
+    return Cut(f"{part}_back", item, min(brings, missing, now.safe)) if missing else Cut(part, item, brings)
 
 
 def gullak_line(state: State, entries: list[Entry], today: date, is_hard: bool) -> Line | None:

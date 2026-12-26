@@ -85,6 +85,22 @@ class Spoken:
     unit: bool = False  # said with a thousand or lakh, so a fraction in words may belong to it
 
 
+# Someone who agrees says one of the first, and nothing besides but the second and the price itself.
+YES = _words("yes yeah yep yup ok okay correct right haan han ha sahi barobar हाँ हां हा सही ठीक हो होय बरोबर হ্যাঁ হ্যা হাঁ ঠিক ஆம் ஆமா ஆமாம் சரி "
+             "అవును ఔను సరే హా હા હાં બરાબર સાચું ಹೌದು ಹೂಂ ಸರಿ അതെ അതേ ശരി ਹਾਂ ਹਾਂਜੀ ਠੀਕ ਸਹੀ ହଁ ଠିକ୍ ଠିକ")
+_BESIDE_YES = _words("ji jee hai it was is that that's its it's thats bilkul rupees rupaye rs जी है हैं बिल्कुल बिलकुल आहे रुपये रुपए আছে টাকা రూపాయలు అండి "
+                     "છે જી રૂપિયા ರೂಪಾಯಿ രൂപ ਜੀ ਹੈ ਰੁਪਏ ଅଛି ଆଜ୍ଞା ଟଙ୍କା ரூபாய்")
+
+
+def _is_yes(text: str, asked: frozenset[int]) -> bool:
+    """Whether it is a yes and nothing more. Another price, or anything else they want, is not."""
+    numbers = spoken_numbers([text])
+    if exact(numbers) - asked:
+        return False
+    said = {token for token in tokens([text]) if not token.isdigit()}
+    return bool(said & YES) and said <= YES | _BESIDE_YES
+
+
 @dataclass(frozen=True)
 class Speech:
     """What was said, and what it was said about."""
@@ -96,6 +112,8 @@ class Speech:
     shown: dict[str, str] = field(default_factory=dict)  # a name as it was said -> as the page shows it
     doubted: frozenset[int] = frozenset()  # the prices that our last question was about
     elsewhere: frozenset[int] = frozenset()  # amounts in paise that belong to a savings goal
+    expense_texts: tuple[str, ...] | None = None
+    proposal: str = ""  # the actions behind a price question
 
     @property
     def texts(self) -> list[str]:
@@ -112,12 +130,21 @@ class Speech:
 
     @property
     def numbers(self) -> list[Spoken]:
-        return spoken_numbers(self.texts)
+        return spoken_numbers(self.texts if self.expense_texts is None else self.expense_texts)
 
     @property
     def confirmed(self) -> frozenset[int]:
-        """The prices we asked about, unless the answer has a word for no in it."""
-        return frozenset() if tokens([self.text]) & (NOT_WORDS | {"nai", "kadu"}) else self.doubted
+        """A yes or a repetition of the proposed price in the person's own words."""
+        if not self.doubted or not self.talk or "?" in self.text or tokens([self.text]) & (NOT_WORDS | {"nai", "kadu"}):
+            return frozenset()
+        answer = " ".join(in_order(self.text))
+        asked = self.doubted & exact(spoken_numbers([self.question]))
+        if _is_yes(self.text, asked):
+            return asked
+        before = " ".join(in_order(self.texts[-2])) if len(self.texts) > 1 else ""
+        if answer and (before == answer or before.endswith(" " + answer)) and len(answer.split()) >= 2:
+            return self.doubted
+        return frozenset()
 
     def entry(self, action: Action) -> Entry:
         return next(e for e in self.entries if e.id == action.entry_id)
