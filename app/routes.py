@@ -89,7 +89,9 @@ def week(caller: Anyone):
     if caller.list_id is not None:
         question = open_question(caller.store, caller.list_id, caller.now)
     shown = week_view(caller.store, caller.list_id, caller.language, question, caller.today)
-    return ok({**shown, "sign_in": caller.supabase is not None, "signed_in": caller.signed_in})
+    # The cover shows how full the gullak is, or the invitation to start one.
+    savings = goal_view(caller.store.goal(caller.list_id), caller.language, caller.today) if caller.language else None
+    return ok({**shown, "savings": savings, "sign_in": caller.supabase is not None, "signed_in": caller.signed_in})
 
 
 @router.get("/month")
@@ -125,7 +127,7 @@ def settings(body: Language, caller: Anyone, response: Response):
 def _with_note(caller: Caller, view: dict) -> dict:
     if not view["changes"]:
         return view
-    return noted(view, note(caller.store.goal(caller.list_id), caller.language, caller.today))
+    return noted(view, note(caller.store.goal(caller.list_id), caller.today))
 
 
 @router.post("/recordings")

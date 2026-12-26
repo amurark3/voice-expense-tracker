@@ -14,6 +14,7 @@ GOAL_RULES = """The goal, which is null or left out for everything else:
 - kind "afford": they ask whether they can or should spend on something. Give price, item, and category as for an expense.
 - Give only amounts they said. When one is missing, leave it out and never ask for it: the status stays "done".
 - Money already put into gold, a deposit, SIP or chit fund is an "add" under savings_gold and no goal.
+  Buying a gullak or piggy bank ("gullak kharida 150") is an "add" like any other purchase.
 """
 
 # Beginnings of words in Latin letters, and parts of words in the Indian scripts, where endings are joined on.
@@ -44,8 +45,9 @@ SAYS = "Does the person say the amount of {amount} rupees, in digits or in words
 ONLY_PLANNED = ("They seem to ask whether they can buy something, or to speak of money they want to save or still have, and not "
                 "to tell of money they have spent. Then nothing may be added: fill goal instead. For anything they did pay "
                 "for, repeat its action.")
-PUT_AWAY = ("They seem to tell of money that they have already put into savings, which is an expense under savings_gold, and "
-            "not of a goal. Then add it and leave goal out. If they do want to save from now on, repeat your reply.")
+PUT_AWAY = ("They seem to tell of money that they have already paid, and not of a goal: money put into savings is an expense "
+            "under savings_gold, and a gullak they bought is a purchase. Then add it and leave goal out. If they have not "
+            "paid anything yet, repeat your reply.")
 ABOUT_GOAL = ("They seem to speak of saving money, or of whether they can afford something. If so, the status is "
               '"done" with goal filled, even when an amount is missing. If not, repeat your reply.')
 NOT_CLEAR = "It is not clear whether they already paid for this, or only ask whether they can or want to."

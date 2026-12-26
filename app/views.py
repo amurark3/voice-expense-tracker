@@ -20,7 +20,7 @@ def changes_view(batch_id: int | None, changes) -> dict:
             "changes": [{"before": entry_view(c.before), "after": entry_view(c.after)} for c in changes]}
 
 
-def noted(view: dict, note: str | None) -> dict:
+def noted(view: dict, note: dict | None) -> dict:
     """note: what is left for today of the money for the month, once expenses were saved."""
     return {**view, "goal_note": note} if note and view["changes"] else view
 

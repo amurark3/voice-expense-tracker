@@ -52,34 +52,45 @@ def test_the_form_costs_nothing_from_sarvam(make):
     assert put(client).status_code == 200 and usage(client, "sarvam") == 0
 
 
+def note(text, **amounts):
+    return {"text": f"goal_slip_{text}", "amounts": amounts}
+
+
 def test_the_slip_says_what_is_left_for_today(client):
     assert "goal_note" not in spend(client, 10, "before")
     put(client)
     left = see(client)["goal"]["today"]["share"]
-    assert spend(client, 100)["goal_note"] == f"{_grouped(left - 100)} rupees left for today."
+    assert spend(client, 100)["goal_note"] == note("left", amount=left - 100) == see(client)["note"]
     said = write(client).json()["data"]
-    assert said["goal_note"] == f"{_grouped(left - 140)} rupees left for today." and said["answer"] is None
+    assert said["goal_note"] == note("left", amount=left - 140) and said["answer"] is None
     entry = said["changes"][0]["after"]["id"]
     changed = client.patch(f"/api/entries/{entry}", json={"amount": 50, "request_id": "e"}).json()["data"]
-    assert changed["goal_note"] == f"{_grouped(left - 150)} rupees left for today."
+    assert changed["goal_note"] == note("left", amount=left - 150)
     gone = client.delete(f"/api/entries/{entry}", params={"request_id": "d"}).json()["data"]
-    assert gone["goal_note"] == f"{_grouped(left - 100)} rupees left for today."
+    assert gone["goal_note"] == note("left", amount=left - 100)
 
 
-def _grouped(rupees):
-    text = str(int(rupees))
-    return text if len(text) < 5 else f"{text[:-3]},{text[-3:]}" if len(text) < 6 else f"{text[:-5]},{text[-5:-3]},{text[-3:]}"
+def test_the_week_carries_the_goal_or_the_invitation(client, make):
+    def week():
+        return client.get("/api/week").json()["data"]["savings"]
+
+    assert (week()["invite"], week()["goal"], week()["note"]) == (True, None, None)
+    put(client)
+    spend(client, 100)
+    assert week() == see(client) and not week()["invite"] and week()["goal"]["spent"] == 100
+    assert make().get("/api/week").json()["data"]["savings"] is None
 
 
-def test_over_and_used_up(client, monkeypatch):
+def test_over_and_used_up(client):
     put(client)
     first = today_india()
     if first == goal_page.month_end(first):
         pytest.skip("the last day has no tomorrow")
     share = see(client)["goal"]["today"]["share"]
-    note = spend(client, share + 80)["goal_note"]
-    assert note.startswith("80 rupees over today. From tomorrow it is")
-    assert "used up" in spend(client, 98_000, "s2")["goal_note"]
+    over = spend(client, share + 80)["goal_note"]
+    assert over["text"] == "goal_slip_over" and over["amounts"]["amount"] == 80 and over["amounts"]["daily"] >= 0
+    assert spend(client, 98_100 - share, "s2")["goal_note"] == note("used_up", amount=1820)
+    assert spend(client, 5000, "s3")["goal_note"] == note("all_gone")
 
 
 def test_changing_only_the_saving_with_the_money_as_the_form_shows_it(client):

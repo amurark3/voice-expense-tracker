@@ -42,19 +42,28 @@ def running(state: State, today: date) -> Standing | None:
     return standing(*state, today) if state and state[0].first <= today <= state[0].last else None
 
 
-def note(state: State, language: str, today: date) -> str | None:
-    """What an expense just saved means for today. Nothing without a goal for today."""
+def left(now: Standing) -> tuple[str, dict[str, int]]:
+    """What today still allows: which text says it, and the amounts in it."""
+    if now.is_used_up:
+        return ("used_up", {"amount": now.safe}) if now.safe else ("all_gone", {})
+    if now.left_today < 0 and now.tomorrow is not None:
+        return "over", {"amount": -now.left_today, "daily": now.tomorrow}
+    return "left", {"amount": max(0, now.left_today)}
+
+
+def note(state: State, today: date) -> dict | None:
+    """The same for the slip, which writes the amounts in the page's own way. Nothing without a goal for today."""
     now = running(state, today)
-    return _left(now, strings(language)) if now else None
+    if now is None:
+        return None
+    which, amounts = left(now)
+    return {"text": f"goal_slip_{which}", "amounts": {name: paise / 100 for name, paise in amounts.items()}}
 
 
 def _left(now: Standing, words: dict[str, str]) -> str:
-    if now.is_used_up:
-        return (_say(words, "goal_used_up", now.goal.last, amount=now.safe) if now.safe
-                else _say(words, "goal_all_gone", now.goal.last))
-    if now.left_today < 0 and now.tomorrow is not None:
-        return _say(words, "goal_over", amount=-now.left_today, daily=now.tomorrow)
-    return _say(words, "goal_left", amount=max(0, now.left_today))
+    """The same to be read aloud."""
+    which, amounts = left(now)
+    return _say(words, f"goal_{which}", now.goal.last, **amounts)
 
 
 def _ended(now: Standing, words: dict[str, str]) -> str:

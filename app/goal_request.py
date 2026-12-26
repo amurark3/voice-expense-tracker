@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from app.checks import near
 from app.goal_words import (
     ABOUT_GOAL, NOT_PLANNED, ONLY_PLANNED, PAID, PAID_FOR, PLANNED, PUT_AWAY, SAID, SAYS, may_plan)
-from app.rules import CATEGORIES, MAX_ITEM, InvalidAction, paise_of
+from app.rules import CATEGORIES, MAX_ITEM, InvalidAction, own_category, paise_of
 from app.speech import NUMBER, Speech, exact, spoken_numbers
 from app.wording import money, plain
 
@@ -30,7 +30,13 @@ class GoalRequest:
 NEEDS = {"set": ("saving", "money"), "afford": ("price",)}
 
 
-def read_goal(raw) -> GoalRequest | None:
+def _category(value, customs: list[str], shown: dict[str, str]) -> str | None:
+    """One of the app's, or one the person made up, by its stored name or by the one on the page."""
+    name = value if isinstance(value, str) else ""
+    return name if name in CATEGORIES else own_category(name, customs, shown)
+
+
+def read_goal(raw, customs: list[str], shown: dict[str, str]) -> GoalRequest | None:
     if raw is None:
         return None
     if not isinstance(raw, dict) or raw.get("kind") not in KINDS:
@@ -38,7 +44,7 @@ def read_goal(raw) -> GoalRequest | None:
     kind = raw["kind"]
     amounts = {name: paise_of(raw.get(name)) for name in NEEDS.get(kind, ()) if raw.get(name)}
     item = " ".join(str(raw.get("item") or "").split())[:MAX_ITEM] or None
-    category = raw.get("category") if raw.get("category") in CATEGORIES else None
+    category = _category(raw.get("category"), customs, shown)
     return GoalRequest(kind, **amounts, **({"item": item, "category": category} if kind == "afford" else {}))
 
 
@@ -83,11 +89,20 @@ def _sees(speech: Speech) -> dict:
     return {**({"earlier": speech.talk} if speech.talk else {}), "message": speech.text}
 
 
+def _tells_of_a_payment(decide: Decide, goal: GoalRequest, speech: Speech) -> bool:
+    """Whether a goal was heard in an expense, such as gold or a gullak that they bought."""
+    if goal.kind == "set":
+        return decide(_sees(speech), PLANNED).get("planned", 1) <= NOT_PLANNED
+    # Nothing was paid where no amount was said, and "can I" says itself that nothing was.
+    if not spoken_numbers([speech.text]) or goal.kind == "afford" and may_plan(speech.text):
+        return False
+    return decide(_sees(speech), PAID).get("paid", 0) > PAID_FOR
+
+
 def goal_doubt(decide: Decide, result, speech: Speech) -> str:
     """What the model should look at again when it may have taken a wish for an expense, or the other way round."""
     if result.goal:
-        planned = result.goal.kind != "set" or decide(_sees(speech), PLANNED).get("planned", 1) > NOT_PLANNED
-        return "" if planned or result.actions else PUT_AWAY
+        return PUT_AWAY if not result.actions and _tells_of_a_payment(decide, result.goal, speech) else ""
     adds = any(action.type == "add" for action in result.actions)
     if not (may_plan(speech.whole) or adds and result.lookup is None and "?" in speech.text):
         return ""

@@ -6,10 +6,10 @@ import pytest
 from app.goal_request import GoalRequest, answered
 from app.goal_words import may_plan
 from app.instructions import SCHEMA
-from app.interpret import NotUnderstood
+from app.interpret import NotUnderstood, interpret
 from app.sarvam import SarvamUnavailable
 from tests.fakes import CHAI, FakeSarvam, ask, done, looking, off_topic, wish
-from tests.test_interpret import run
+from tests.test_interpret import TODAY, run
 
 SHOES = dict(type="add", item="shoes", amount=1500, category="clothes_shopping")
 GOLD = dict(type="add", item="gold", amount=2000, category="savings_gold")
@@ -80,6 +80,24 @@ def test_money_put_into_gold_is_an_expense():
     sarvam = FakeSarvam(replies=[wish("set", saving=2000), {"planned": 0.05}, done(GOLD)])
     result = run(sarvam, text="gold mein 2000 bachaye")
     assert result.goal is None and result.actions[0].category == "savings_gold"
+
+
+@pytest.mark.parametrize("reply,checks", [
+    (done(dict(type="add", item="gullak", amount=150, category="home_items")), {"paid": 0.95}),
+    (wish("set", saving=150), {"planned": 0.05}), (wish("status"), {"paid": 0.95}), (wish("afford", price=150), {"paid": 0.95})])
+def test_a_gullak_that_was_bought_is_an_expense(reply, checks):
+    bought = done(dict(type="add", item="gullak", amount=150, category="home_items"))
+    text = "mitti ka dabba 150" if '"afford"' in reply else "gullak kharida 150"
+    result = run(FakeSarvam(replies=[reply, checks, bought]), text=text)
+    assert result.goal is None and result.actions[0].amount_paise == 15_000
+
+
+@pytest.mark.parametrize("named", ["Daaru", "Alcohol", "alcohol"])
+def test_an_own_category_is_known_by_the_name_on_the_page(named):
+    sarvam = FakeSarvam(replies=[wish("afford", price=500, item="Alcohol", category=named)])
+    goal = interpret(sarvam, "can I spend 500 on Alcohol", "en-IN", [], ["Daaru"], {}, [], TODAY,
+                     shown={"Daaru": "Alcohol"}).goal
+    assert (goal.category, goal.price) == ("Daaru", 50_000)
 
 
 def test_gold_taken_for_an_expense_at_once_is_saved_after_one_check():

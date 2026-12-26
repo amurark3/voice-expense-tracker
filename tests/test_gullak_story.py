@@ -136,3 +136,21 @@ def test_the_story_and_the_summary_tell_of_it(visit, performer):  # noqa: F811
     assert shown(text) == text
     client.post(f"/api/batches/{batch}/undo")
     assert read(client)["text"] == before
+
+
+def test_the_story_names_the_cut_in_the_language_of_the_page(visit):  # noqa: F811
+    client = visit(FakePerformer())
+    spend_on(client, "samosa", 30)
+    client.app.state.store.save_names(1, "hi-IN", {"samosa": "समोसा"}, 1)
+    put(client)
+    goal, _ = client.app.state.store.goal(1)
+    with client.app.state.store._db(write=True) as db:  # as if it had been set yesterday
+        db.execute("UPDATE goals SET first_day=?", ((goal.first - timedelta(1)).isoformat(),))
+    text = read(client)["text"]
+    if goal.first < goal.last:  # nothing can be cut on the last day
+        assert "समोसा" in text and "samosa" not in text
+
+
+def spend_on(client, item, amount):
+    sent = {"item": item, "amount": amount, "category": "chai_snacks", "request_id": item}
+    assert client.post("/api/entries", json=sent).status_code == 200

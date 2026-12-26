@@ -1,14 +1,14 @@
 // The slip above the mic: what was heard, exactly what changed, and what can be done about it.
 import { button, byId, el, icon } from './dom.js';
 import { dayName, rupees } from './format.js';
-import { t } from './i18n.js';
+import { fill, t } from './i18n.js';
 import { categoryNode, categoryPair, nameNode, namePair } from './labels.js';
 import { askForNames } from './names.js';
 import { soundComing } from './sound.js';
 
 /*
- * A slip has: said, changes, text, note, left (what the goal leaves for today; all optional), loud (needs a look),
- * onEdit(entry) for the changes, and actions: [{ key, label, picture, onClick }]. Words are translation keys, except said, text and left.
+ * A slip has: said, changes, text, note, left (what the goal leaves for today: { text, amounts }; all optional), loud (needs a look),
+ * onEdit(entry) for the changes, and actions: [{ key, label, picture, onClick }]. Words are translation keys, except said and text.
  */
 let shown = null;
 let today = null;
@@ -64,6 +64,9 @@ function change(one) {
   return el('li', {}, open);
 }
 
+const whatIsLeft = ({ text, amounts }) => fill(text,
+  Object.fromEntries(Object.entries(amounts).map(([name, amount]) => [name, rupees(amount)])));
+
 function drawWords() {
   const parts = [];
   if (shown?.said) parts.push(el('p', { class: 'said' }, el('span', { class: 'unseen' }, `${t('you_said')} `), `“${shown.said}”`));
@@ -73,7 +76,7 @@ function drawWords() {
     parts.push(list);
   }
   if (shown?.note) parts.push(el('p', { class: shown.text ? 'slip-note' : 'slip-text' }, t(shown.note)));
-  if (shown?.left) parts.push(el('p', { class: 'slip-text' }, shown.left));
+  if (shown?.left) parts.push(el('p', { class: 'slip-text' }, whatIsLeft(shown.left)));
   if (shown?.text) parts.push(el('p', { class: 'slip-text' }, shown.text));
   byId('slip-words').replaceChildren(...parts);
 }

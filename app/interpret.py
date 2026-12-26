@@ -151,7 +151,7 @@ def _parse(reply: str, speech: Speech, customs: list[str], learned: dict[str, st
     data = json.loads(reply)
     if not isinstance(data, dict) or data.get("status") not in ("done", "ask", "off_topic", "not_found"):
         raise InvalidAction("status")
-    goal = read_goal(data.get("goal"))
+    goal = read_goal(data.get("goal"), customs, speech.shown)
     if goal and not data.get("actions") and not data.get("lookup"):
         # Its missing amounts are asked for by code, whatever status or question the model gave.
         return Understood([], None, None, goal=goal)

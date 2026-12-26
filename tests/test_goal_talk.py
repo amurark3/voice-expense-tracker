@@ -108,6 +108,13 @@ def test_the_talk_after_a_saved_expense_is_about_the_goal_alone(store, mine, say
     assert "chai" not in str(store.get_talk(mine)) and "2000" in str(store.get_talk(mine))
 
 
+def test_an_ordinary_expense_costs_one_request_also_with_a_goal(store, mine, say):
+    store.apply(mine, [], "g", SET)
+    sarvam = FakeSarvam(replies=[done(CHAI)])
+    assert say(sarvam, "chai 40").changes
+    assert (len(sarvam.asked), sarvam.decided, sarvam.named, sarvam.spoken) == (1, [], [], [])
+
+
 def test_changing_only_the_saving(store, mine, say):
     store.apply(mine, [], "g", SET)
     spend(store, mine, 300)
@@ -174,6 +181,15 @@ def test_can_i_afford_it(store, mine, say, price, category, said):
     result = say(FakeSarvam(replies=[wish("afford", price=price, item="it", category=category)]), f"can I spend {price} on it")
     assert (result.kind, result.answer, result.changes, result.batch_id) == ("answered", said, (), None)
     assert store.entries(mine, DAY) == [] and speakable(store, mine, NOW) == said
+
+
+def test_an_own_category_gets_only_numbers(store, mine, say):
+    store.apply(mine, [Action("add", None, "beer", 100, "Daaru", DAY, True)], "a")
+    store.save_names(mine, "en-IN", {"Daaru": "Alcohol"}, 1)
+    store.apply(mine, [], "g", SET)
+    sarvam = FakeSarvam(replies=[wish("afford", price=7600, item="Alcohol", category="Alcohol")])
+    result = say(sarvam, "can I spend 7600 on Alcohol")
+    assert result.answer == "After that, 1400 rupees of your savings are still safe." and result.changes == ()
 
 
 def test_the_price_is_asked_for(store, mine, say):
@@ -254,7 +270,7 @@ GOAL_TEXTS = [key for key in strings("en-IN") if key.startswith("goal_") or key 
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_every_language_has_the_same_gaps_and_no_english(language):
     words, english = strings(language), strings("en-IN")
-    assert len(GOAL_TEXTS) == 34
+    assert len(GOAL_TEXTS) == 38
     for key in GOAL_TEXTS:
         assert sorted(placeholders(words[key])) == sorted(placeholders(english[key])), key
         bare = words[key].format(**{name: "" for name in placeholders(words[key])})
