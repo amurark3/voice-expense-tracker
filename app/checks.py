@@ -77,7 +77,7 @@ def _date_doubt(actions: list[Action], speech: Speech) -> str:
 def _lookup_doubt(lookup, speech: Speech) -> str:
     if lookup is None or lookup.category or lookup.item:
         return ""
-    names = sorted({e.item for e in speech.entries if named(e, speech.text)})
+    names = sorted({name for e in speech.entries for name in speech.names(e) if named(name, speech.text)})
     if not names:
         return ""
     return (f"The question seems to name {json.dumps(names, ensure_ascii=False)}. If it asks only about "
@@ -105,7 +105,7 @@ def doubts(result, speech: Speech) -> str:
 def _alike(action: Action, others: list[Action], speech: Speech) -> list[Action]:
     """The others that are about the same thing."""
     def name(one: Action) -> set[str]:
-        return tokens([one.item or "", speech.entry(one).item if one.type != "add" else ""])
+        return tokens([one.item or "", *(speech.names(speech.entry(one)) if one.type != "add" else [])])
 
     return [other for other in others if name(action) & name(other)]
 

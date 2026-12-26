@@ -16,11 +16,13 @@ LONGEST_NAMED = 36
 Names = dict[str, str]  # a name as it was said -> as it is shown in the language of the page
 
 
-def _asked_about(sarvam, entries: list[Entry], lookup: Lookup) -> list[Entry]:
+def _asked_about(sarvam, store, list_id: int, entries: list[Entry], lookup: Lookup, language: str) -> list[Entry]:
     in_category = [e for e in entries if lookup.category in (None, e.category)]
     if lookup.item is None:
         return in_category
-    counted = names_for(sarvam, lookup.item, [e.item for e in in_category])
+    items = [e.item for e in in_category]
+    shown = store.shown_names(list_id, language, list(dict.fromkeys(items))) if items else {}
+    counted = names_for(sarvam, lookup.item, items, shown)
     return [e for e in in_category if plain(e.item) in counted]
 
 
@@ -97,7 +99,8 @@ def _names(sarvam, store, list_id: int, language: str, wanted: list[str], may_as
 
 def answer(sarvam, store, list_id: int, lookup: Lookup, language: str, today: date, may_ask: bool = True) -> str:
     """may_ask: whether there is time to ask how names are shown in this language."""
-    entries = _asked_about(sarvam, store.entries_between(list_id, lookup.start, lookup.end), lookup)
+    entries = _asked_about(sarvam, store, list_id, store.entries_between(list_id, lookup.start, lookup.end), lookup,
+                           language)
     names = _names(sarvam, store, list_id, language, _to_name(entries, lookup), may_ask)
     words = strings(language, names)
     when = period(lookup.start, lookup.end, today, words)

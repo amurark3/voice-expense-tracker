@@ -2,12 +2,12 @@
 import json
 import re
 import unicodedata
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
 from app.rules import Action
 from app.store import Entry
-from app.wording import JOINERS
+from app.wording import JOINERS, plain
 
 
 def _nfc(text: str) -> str:
@@ -69,6 +69,7 @@ class Speech:
     entries: list[Entry]
     today: date
     language: str
+    shown: dict[str, str] = field(default_factory=dict)  # a name as it was said -> as the page shows it
 
     @property
     def texts(self) -> list[str]:
@@ -90,9 +91,19 @@ class Speech:
     def entry(self, action: Action) -> Entry:
         return next(e for e in self.entries if e.id == action.entry_id)
 
+    def names(self, entry: Entry) -> list[str]:
+        """What the entry is called: in the words that were said, and as the page shows it."""
+        return [entry.item, *shown_as(entry.item, self.shown).values()]
 
-def entry_line(entry: Entry) -> str:
-    return json.dumps({"id": entry.id, "item": entry.item, "rupees": entry.amount_paise / 100,
+
+def shown_as(name: str, shown: dict[str, str]) -> dict[str, str]:
+    """The name on the page, for the model, when it differs."""
+    form = shown.get(name, name)
+    return {} if plain(form) == plain(name) else {"shown_as": form}
+
+
+def entry_line(entry: Entry, shown: dict[str, str]) -> str:
+    return json.dumps({"id": entry.id, "item": entry.item, **shown_as(entry.item, shown), "rupees": entry.amount_paise / 100,
                        "date": entry.day.isoformat(), "category": entry.category}, ensure_ascii=False)
 
 
@@ -137,9 +148,9 @@ def tokens(texts: list[str]) -> set[str]:
     return {token for text in texts for token in in_order(text)}
 
 
-def named(entry: Entry, text: str) -> bool:
-    name = tokens([entry.item])
-    return bool(name) and name <= tokens([text])
+def named(name: str, text: str) -> bool:
+    words = tokens([name])
+    return bool(words) and words <= tokens([text])
 
 
 def days_said(texts: list[str], today: date) -> set[date]:

@@ -24,11 +24,10 @@ function nearby(amount) {
 /** Corrects the newest expense, if its name is easy to say and means only one entry. */
 function changeExample() {
   const newest = added.reduce((best, one) => (best && best.id > one.id ? best : one), null);
-  // Voice finds an entry by the words that were said, so a name shown differently would teach something that fails.
-  if (!newest || shownName(newest.item) !== newest.item) return null;
-  if (newest.item.length > LONGEST_NAME || !Number.isInteger(newest.amount)) return null;
+  const item = newest && shownName(newest.item);
+  if (!newest || item.length > LONGEST_NAME || !Number.isInteger(newest.amount)) return null;
   if (all.filter((one) => sameName(one, newest)).length > 1) return null;
-  return fill('try_change', { item: newest.item, old: newest.amount, new: nearby(newest.amount) });
+  return fill('try_change', { item, old: newest.amount, new: nearby(newest.amount) });
 }
 
 const EXAMPLES = { change: changeExample, ask: () => (added.length ? t('try_ask') : null) };

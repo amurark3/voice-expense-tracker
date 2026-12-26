@@ -85,9 +85,11 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
     talk = talk if _is_open(talk, now) else None
     earlier, asked = (talk["messages"], talk["asked"]) if talk else ([], 0)
     today = now.astimezone(INDIA).date()
+    # Only names that are known already, so that nothing waits for a translation.
+    customs, shown = store.vocabulary(list_id, language, today - REACH)
     understood = interpret(sarvam, text, language, store.entries(list_id, today - REACH, MAX_ENTRIES),
-                           store.customs(list_id), store.learned(list_id), earlier, today,
-                           correcting=bool(talk and (talk.get("correcting") or talk.get("which_entry"))))
+                           customs, store.learned(list_id), earlier, today,
+                           correcting=bool(talk and (talk.get("correcting") or talk.get("which_entry"))), shown=shown)
     fixed = "off_topic" if understood.off_topic else "not_found" if understood.not_found else None
     if fixed:
         # Nothing is saved, and most questions that are open stay so.

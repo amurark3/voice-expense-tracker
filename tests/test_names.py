@@ -85,13 +85,13 @@ def test_the_model_names_the_thing_before_it_picks_an_entry():
 def test_everything_about_the_names_is_asked_in_one_request_without_the_reply():
     sarvam, result = said("छाता हटा दो", delete("छाता"), same(1.0), entries=[entry("umbrella")])
     [(state, questions)] = sarvam.decided
-    assert result.actions and questions.keys() == {"same_1", "other_1"} and "message" not in state
+    assert result.actions and questions.keys() == {"same_1", "other_1", "named"} and "message" not in state
     assert '"छाता"' in questions["same_1"] and '"umbrella"' in questions["same_1"]
     assert '"छाता हटा दो"' in questions["other_1"] and '"umbrella"' in questions["other_1"]
 
 
 @pytest.mark.parametrize("chances,saved", [
-    (same(0.8), True), (same(0.79), False), (same(1.0, other=0.69), True), (same(1.0, other=0.7), False)])
+    (same(0.8), True), (same(0.79), False), (same(1.0, other=0.49), True), (same(1.0, other=0.5), False)])
 def test_the_limits(chances, saved):
     rest = [] if saved else [delete("ब्रेड"), chances, ask("कौन सा?")]
     assert bool(said("ब्रेड हटा दो", delete("ब्रेड"), chances, *rest)[1].actions) is saved
@@ -169,16 +169,30 @@ def test_without_a_name_the_amount_or_the_order_picks_the_entry(text, entry_id, 
     assert bool(result.actions) is saved and sarvam.decided[0][1].keys() == {"named"}
 
 
-@pytest.mark.parametrize("named,saved", [(0.69, True), (0.7, False)])
+@pytest.mark.parametrize("named,saved", [(0.15, True), (0.16, False)])
 def test_a_message_that_names_something_does_not_point(named, saved):
     rest = [] if saved else [cost(None, 950, 9), same(named=named), ask(WHICH)]
     chances = same(named=named)
     assert bool(said("the juice was 950, not 900", cost(None, 950, 9), chances, *rest)[1].actions) is saved
 
 
-def test_a_pointer_given_as_a_name_is_looked_at_again():
-    sarvam, result = said("last entry hata do", delete("last entry", 9), same(0.1), delete(None, 9), same(nameless=1))
+def test_a_pointer_given_as_a_name_points_at_once():
+    pointing = same(0.1, other=0.9, named=0.15)
+    sarvam, result = said("last wala hata do", delete("last wala", 9), pointing)
+    assert result.actions and len(sarvam.asked) == len(sarvam.decided) == 1
+    # But only to the entry that the order or an amount picks, and only while nothing is named.
+    assert said("last wala hata do", delete("last wala", 1), pointing, ask(WHICH))[1].question == WHICH
+    unsure = same(0.1, other=0.9, named=0.16)
+    sarvam, result = said("last entry hata do", delete("last entry", 9), unsure, delete(None, 9), same(nameless=1))
     assert result.actions and "said_item" in sarvam.asked[1][-1]["content"]
+
+
+def test_a_listed_name_or_one_nobody_said_never_points():
+    chances = same(1.0, other=0.9, named=0.03)
+    for name in ("bread", "breads", "तौलिया"):
+        reply = delete(name, 9)
+        entries = [BREAD, entry("rent", 9)]
+        assert said("bread wala hata do", reply, chances, reply, chances, ask(WHICH), entries=entries)[1].question == WHICH
 
 
 @pytest.mark.parametrize("nameless,saved", [(0, True), (1, False)])
@@ -217,7 +231,7 @@ def test_not_found_stands_when_code_finds_no_listed_name(text):
     assert result.not_found and sarvam.decided == [] and len(sarvam.asked) == 1
 
 
-@pytest.mark.parametrize("other,denied", [(0.7, True), (0.69, False)])
+@pytest.mark.parametrize("other,denied", [(0.5, True), (0.49, False)])
 def test_a_listed_name_that_was_said_is_not_denied_unless_something_else_is_meant(other, denied):
     rest = [] if denied else [not_found(), ask(WHICH)]
     sarvam, result = said("bread knife hata do", not_found(), same(other=other), *rest)
@@ -242,8 +256,18 @@ def test_off_topic_is_looked_at_again_when_an_entry_may_be_meant(chance, looks):
     assert sarvam.decided[0][1].keys() == {"correction"}
 
 
+@pytest.mark.parametrize("before", [
+    [off_topic(), same(correction=0.8)], [not_found()], [delete("juice"), same(0.1)], [delete("juice", 99), off_topic(), same()]])
+def test_off_topic_after_a_correction_was_seen_means_not_in_the_list(before):
+    assert kind(said("juice 45 tha, 40 nahi", *before, off_topic())[1]) == "not_found"
+
+
+def test_off_topic_after_that_is_no_denial_of_a_listed_name():
+    assert said("bread hata do", off_topic(), same(), off_topic(), ask(WHICH))[1].question == WHICH
+
+
 def test_a_second_off_topic_stands_and_an_outage_changes_nothing():
-    sarvam, result = said("yeh gaana hata do", off_topic(), same(), off_topic())
+    sarvam, result = said("yeh gaana hata do", off_topic(), same(correction=0.79), off_topic())
     assert result.off_topic and len(sarvam.decided) == 1
     assert said("yeh gaana hata do", off_topic(), DOWN)[1].off_topic
 
@@ -361,7 +385,7 @@ def test_anything_less_plain_after_not_found_is_still_checked(text, reply):
 
 @pytest.mark.parametrize("text,reply", [
     ("the towel was 45, not 35", cost("soap", 45)), ("gamla hata do", delete("shoes", 4))])
-@pytest.mark.parametrize("chances", [same(1.0, other=0.92, named=0.03), same(1.0, other=0.7, named=0.0)])
+@pytest.mark.parametrize("chances", [same(1.0, other=0.92, named=0.03), same(1.0, other=0.5, named=0.0)])
 def test_something_else_is_never_taken_for_pointing(text, reply, chances):
     entries = [entry("soap", 1, 35), entry("shoes", 4, 900)]
     assert said(text, reply, chances, reply, chances, ask(WHICH), entries=entries)[1].question == WHICH

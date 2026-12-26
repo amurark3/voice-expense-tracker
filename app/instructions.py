@@ -3,7 +3,7 @@ import json
 from datetime import date, timedelta
 
 from app.rules import CATEGORIES, week_start
-from app.speech import entry_line
+from app.speech import entry_line, shown_as
 from app.store import Entry
 
 LANGUAGE_NAMES = {
@@ -93,6 +93,8 @@ Actions:
 - Only the recent entries listed below exist. A different product is a different entry, even in the same category
   or when its name contains the name of an entry: "paper plates" are not "paper".
   An entry said in another spelling, script or language, or by a nickname, is still that entry.
+- "shown_as" is how the person's own page shows an item or a category. They may use either name for it, and saying the
+  shown one is never a request to rename it. In a question, use the shown one.
 - item is a short name of what was bought or paid for, in the person's words. It is never a field name.
 - amount is a plain number with Indian number words worked out, including fractions, hazaar and lakh.
   For a new expense, use only an amount said in this conversation. If none was said, the status is "ask",
@@ -151,20 +153,22 @@ def _ranges(today: date) -> str:
     return "\n".join([*ranges, *(f"- last {day.strftime('%A')}{also}: {day.isoformat()}" for day, also in days)])
 
 
-def instructions(language: str, entries: list[Entry], customs: list[str], today: date) -> str:
+def instructions(language: str, entries: list[Entry], customs: list[str], today: date,
+                 shown: dict[str, str]) -> str:
+    own = [{"name": name, **shown_as(name, shown)} if shown_as(name, shown) else name for name in customs]
     return INSTRUCTIONS.format(
         language=LANGUAGE_NAMES.get(language, language),
         today=today.isoformat(), weekday=today.strftime("%A"), ranges=_ranges(today),
         categories="\n".join(f"- {key}: {about}" for key, about in CATEGORIES.items()),
-        customs=json.dumps(customs, ensure_ascii=False),
-        entries="\n".join(map(entry_line, entries)) or "none")
+        customs=json.dumps(own, ensure_ascii=False),
+        entries="\n".join(entry_line(entry, shown) for entry in entries) or "none")
 
 
 # How likely a yes must be before the app acts on it. Anything between a yes and a no counts as unsure.
 SURE = 0.8  # an item counts in a sum
 SAME = 0.8  # the name said and the name of an entry are for the same thing
-ELSE = 0.7  # something other than the entry itself is meant
-NAMED = 0.7  # a thing is named, and not only pointed at
+ELSE = 0.5  # something other than the entry itself is meant
+ONLY_POINTS = 0.15  # a thing is named: up to here the message only points at an entry
 CLEARLY_CORRECTION = 0.8  # a new amount is a correction and not a purchase
 # How unlikely, for a clear no.
 SURELY_NOT = 0.2  # a question of ours is about an expense

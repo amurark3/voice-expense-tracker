@@ -126,7 +126,7 @@ def test_any_doubt_about_that_becomes_a_question(text, reply, answer):
     assert (result.question, result.not_found, result.actions) == (ANSWER, False, [])
 
 
-@pytest.mark.parametrize("other,saved", [(0.0, True), (0.69, True), (0.7, False), (0.9, False)])
+@pytest.mark.parametrize("other,saved", [(0.0, True), (0.49, True), (0.5, False), (0.9, False)])
 def test_a_name_with_another_word_beside_it_must_be_the_thing_itself(other, saved):
     _, result = said("paper wala hata do", delete(1, said="paper"), same(other=other), *([] if saved else [ask(ANSWER)]))
     assert bool(result.actions) is saved

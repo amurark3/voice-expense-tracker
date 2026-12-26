@@ -12,10 +12,11 @@ from app.instructions import (  # noqa: F401
 from app.metered import CallsUsedUp
 from app.names import find_name, only_corrects
 from app.questions import clean_question
-from app.rules import CATEGORIES, MAX_ITEM, OTHER, Action, InvalidAction, validate
+from app.rules import CATEGORIES, MAX_ITEM, OTHER, Action, InvalidAction, own_category, validate
 from app.sarvam import BACKUP_MODEL, DECIDE_SECONDS, MAIN_MODEL, SarvamUnavailable
 from app.speech import Speech, exact, spoken_numbers
 from app.store import Entry
+from app.wording import plain
 from app.which import MAX_QUESTIONS, Doubt, entry_doubt, listed_names, new_or_not, questions, targets
 
 ATTEMPTS = 2
@@ -28,6 +29,7 @@ BACKUP_NEEDS = 5
 # Once the checks have taken this long, no other is started: an answer is better than a longer wait.
 CHECKING_SECONDS = 2
 FIELD_NAMES = {"amount", "item", "category", "date"}
+NO_CATEGORY = {"all", "everything", "none", "null"}
 
 
 class NotUnderstood(Exception):
@@ -69,7 +71,15 @@ def _name(value) -> str | None:
     return None if name.casefold() in FIELD_NAMES or not name else name
 
 
-def _lookup(raw, customs: list[str], today: date) -> Lookup | None:
+def _category_asked(value, customs: list[str], shown: dict[str, str]) -> tuple[str | None, str | None]:
+    """The category that was asked about, or else its name, which may be that of an item."""
+    name = " ".join(str(value or "").split())
+    key = name.casefold().replace(" ", "_")
+    category = key if key in CATEGORIES else own_category(name, customs, shown)
+    return category, None if category or key in NO_CATEGORY else _name(name)
+
+
+def _lookup(raw, customs: list[str], shown: dict[str, str], today: date) -> Lookup | None:
     if raw is None:
         return None
     try:
@@ -79,9 +89,9 @@ def _lookup(raw, customs: list[str], today: date) -> Lookup | None:
         raise InvalidAction("lookup date") from error
     if start > end:
         raise InvalidAction("lookup range")
-    wanted = str(raw.get("category") or "").strip().casefold()
-    category = next((c for c in [*CATEGORIES, *customs] if c.casefold() == wanted), None)
-    return Lookup(start, end, category, _name(raw.get("item")))
+    category, unknown = _category_asked(raw.get("category"), customs, shown)
+    # An unknown category must not turn the answer into the total of everything.
+    return Lookup(start, end, category, _name(raw.get("item")) or unknown)
 
 
 def _adjust_add(action: Action, learned: dict[str, str]) -> Action:
@@ -91,8 +101,11 @@ def _adjust_add(action: Action, learned: dict[str, str]) -> Action:
     return action
 
 
-def _adjust_change(action: Action, old: Entry, learned: dict[str, str]) -> Action:
+def _adjust_change(action: Action, old: Entry, learned: dict[str, str], shown: dict[str, str]) -> Action:
     """The category moves only when the person named one or the item is now different."""
+    # Naming an entry as the page shows it never replaces the words that were said.
+    if action.item is not None and plain(action.item) == plain(shown.get(old.item, "")) != plain(old.item):
+        action = replace(action, item=None)
     renamed = action.item is not None and action.item.casefold() != old.item.casefold()
     moved = renamed or action.amount_paise not in (None, old.amount_paise) or action.day not in (None, old.day)
     # The model sometimes flags "other" on a correction that names no category.
@@ -107,25 +120,25 @@ def _adjust_change(action: Action, old: Entry, learned: dict[str, str]) -> Actio
     return replace(action, category=category, by_user=False)
 
 
-def _adjust(action: Action, entries: list[Entry], learned: dict[str, str]) -> Action:
+def _adjust(action: Action, entries: list[Entry], learned: dict[str, str], shown: dict[str, str]) -> Action:
     if action.type == "add":
         return _adjust_add(action, learned)
     if action.type == "change":
-        return _adjust_change(action, next(e for e in entries if e.id == action.entry_id), learned)
+        return _adjust_change(action, next(e for e in entries if e.id == action.entry_id), learned, shown)
     return action
 
 
-def _actions(raw, entries: list[Entry], customs: list[str], learned: dict[str, str], today: date) -> list[Action]:
+def _actions(raw, speech: Speech, customs: list[str], learned: dict[str, str]) -> list[Action]:
     if not isinstance(raw, list) or not all(isinstance(a, dict) for a in raw):
         raise InvalidAction("actions")
     cleaned = [{**a, "item": _name(a.get("item"))} for a in raw]
     try:
-        checked = validate(cleaned, {e.id for e in entries}, customs, today)
+        checked = validate(cleaned, {e.id for e in speech.entries}, customs, speech.today, speech.shown)
     except InvalidAction as error:
         if str(error) != "unknown entry":
             raise
         raise InvalidAction('unknown entry; the status is "not_found" for an expense not in the list') from error
-    return [_adjust(action, entries, learned) for action in checked]
+    return [_adjust(action, speech.entries, learned, speech.shown) for action in checked]
 
 
 def _parse(reply: str, speech: Speech, customs: list[str], learned: dict[str, str]) -> Understood:
@@ -142,8 +155,8 @@ def _parse(reply: str, speech: Speech, customs: list[str], learned: dict[str, st
         if data.get("actions") or data.get("lookup"):
             raise InvalidAction("not_found, but with something to do; ask which expense they want to correct")
         return NOT_FOUND
-    actions = _actions(data.get("actions"), speech.entries, customs, learned, speech.today)
-    lookup = _lookup(data.get("lookup"), customs, speech.today)
+    actions = _actions(data.get("actions"), speech, customs, learned)
+    lookup = _lookup(data.get("lookup"), customs, speech.shown, speech.today)
     if not actions and lookup is None:
         raise InvalidAction('done with nothing to do; the status is "off_topic" if it is not about their expenses, '
                             'and "not_found" to change or remove an expense that is not in the list')
@@ -267,8 +280,8 @@ def _review(model: _Model, result: Understood, speech: Speech, looked: bool = Fa
         return Doubt(not_found_doubt(speech, names),
                      f"They named {json.dumps(names, ensure_ascii=False)}. Ask which entry they mean." if names else "")
     if result.off_topic:
-        altering = not looked and model.decide(_message(speech), CORRECTION).get("correction", 0) > NOT_CORRECTION
-        return Doubt(ALTERING if altering else "")
+        chance = 0 if looked else model.decide(_message(speech), CORRECTION).get("correction", 0)
+        return Doubt(ALTERING if chance > NOT_CORRECTION else "", known=chance >= CLEARLY_CORRECTION)
     return _entry_doubt(model, result.actions, speech)
 
 
@@ -340,16 +353,18 @@ def _checked(model: _Model, result: Understood, speech: Speech, off_topic: bool 
 
 
 def interpret(sarvam, text: str, language: str, entries: list[Entry], customs: list[str], learned: dict[str, str],
-              talk: list[dict], today: date, correcting: bool = False) -> Understood:
-    """correcting: the open question may be about a change or removal."""
-    speech, model = Speech(text, talk, entries, today, language), _Model(sarvam)
+              talk: list[dict], today: date, correcting: bool = False,
+              shown: dict[str, str] | None = None) -> Understood:
+    """correcting: the open question may be about a change or removal. shown: how the page shows the stored names."""
+    speech, model = Speech(text, talk, entries, today, language, shown or {}), _Model(sarvam)
     result = _checked(model, _understood(model, speech, customs, learned, correcting), speech)
     return replace(result, correcting=True) if correcting and result.question else result
 
 
 def _understood(model: _Model, speech: Speech, customs: list[str], learned: dict[str, str],
                 correcting: bool) -> Understood:
-    messages = [{"role": "system", "content": instructions(speech.language, speech.entries, customs, speech.today)},
+    messages = [{"role": "system", "content": instructions(speech.language, speech.entries, customs, speech.today,
+                                                           speech.shown)},
                 *speech.talk, {"role": "user", "content": speech.text}]
     parse, start = partial(_parse, speech=speech, customs=customs, learned=learned), len(messages)
     result, messages = _valid_reply(model, messages, parse)
@@ -357,6 +372,7 @@ def _understood(model: _Model, speech: Speech, customs: list[str], learned: dict
     if doubt.look:
         off_topic, altering = result.off_topic, bool(result.actions)
         result, messages = _valid_reply(model, [*messages, {"role": "user", "content": doubt.look}], parse)
+        result = NOT_FOUND if result.off_topic and doubt.known else result
         result = _checked(model, result, speech, off_topic=True) if off_topic else result
         if altering and result.question:
             return replace(result, which_entry=True)
