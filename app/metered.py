@@ -22,6 +22,10 @@ class Metered:
         if not self._store.use("sarvam", "", today_india(), self._per_day):
             raise CallsUsedUp("calls")
 
+    def document(self, call):
+        self._count()
+        return call(self._sarvam.client)
+
     def listen(self, audio: bytes, content_type: str, language: str) -> Heard:
         self._count()
         return self._sarvam.listen(audio, content_type, language)

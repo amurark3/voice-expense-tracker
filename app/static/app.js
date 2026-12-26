@@ -1,5 +1,6 @@
 // Starts the page and connects its parts.
 import { getWeek, setLanguage } from './api.js';
+import { connectBills } from './bill.js';
 import { copyLink, insideAnotherApp, openElsewhere } from './device.js';
 import { byId, placeIcons } from './dom.js';
 import { createEntrySheet } from './entry.js';
@@ -267,6 +268,7 @@ function connect() {
   byId('hear').addEventListener('click', talk.hearWeek);
   byId('open-typed').addEventListener('click', () => openSheet('typed-sheet'));
   byId('open-add').addEventListener('click', openAdd);
+  connectBills({ openAdd, onDone: result => { talk.savedByHand(result); refresh(); } });
   connectMenu({ onWeek: month.close, onMonth: month.open, onLanguage: openLanguages });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) talk.leave();

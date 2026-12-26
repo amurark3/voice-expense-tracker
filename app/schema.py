@@ -17,6 +17,11 @@ CREATE TABLE IF NOT EXISTS entries (
   day {day} NOT NULL, by_user {int} NOT NULL, version {int} NOT NULL,
   chosen {int} NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS entries_by_day ON entries(list_id, day);
+CREATE TABLE IF NOT EXISTS bill_jobs (
+  handle TEXT PRIMARY KEY, list_id {int} NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+  remote TEXT NOT NULL, expires {int} NOT NULL, next_poll {int} NOT NULL);
+CREATE TABLE IF NOT EXISTS bill_totals (
+  entry_id {int} PRIMARY KEY, list_id {int} NOT NULL REFERENCES lists(id) ON DELETE CASCADE, total {int} NOT NULL);
 CREATE TABLE IF NOT EXISTS batches (
   id {id}, list_id {int} NOT NULL, request_id TEXT NOT NULL,
   changes TEXT NOT NULL, undone {int} NOT NULL DEFAULT 0, day {day} NOT NULL, UNIQUE(list_id, request_id));
