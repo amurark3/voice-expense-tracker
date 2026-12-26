@@ -5,7 +5,7 @@ from app.goal_signs import wish_start
 from app.names import find_name
 from app.plain_words import AND_WORDS
 from app.rules import Action
-from app.speech import NUMBER, exact, is_day, spoken_numbers
+from app.speech import NUMBER, Speech, days_said, exact, is_day, spoken_numbers
 from app.wording import plain
 
 # Preserve decimals and grouped digits when separating requests.
@@ -70,3 +70,12 @@ def separate(action: Action, text: str) -> bool:
     return bool(goals) and any(find_name(action.item or "", part) and (
         action.amount_paise in exact(spoken_numbers([part])) or not spoken_numbers([part])
         and action.amount_paise not in exact(spoken_numbers(goals))) for part in entries)
+
+
+def goal_date(actions: list[Action], speech: Speech) -> bool:
+    """A new expense defaults to today. An earlier day mentioned only for the goal cannot backdate it."""
+    dated = {a.day for a in actions if a.type == "add" and a.day != speech.today}
+    if not dated:
+        return False
+    entries, goals = parts(speech.text)
+    return bool(dated & (days_said(goals, speech.today) - days_said(entries, speech.today)))

@@ -163,3 +163,21 @@ def test_uncertain_question_in_an_outage(text):
     reply = add("watch", 1500)
     result = read(text, reply, DOWN, reply, ask("Did you pay for it?"))
     assert not result.actions and result.question
+
+
+@pytest.mark.parametrize("price", [None, 40])
+def test_omitting_the_entry_does_not_free_its_price(price):
+    result = read("chai 40 and can I buy a fan", wish("afford", price=price, item="fan"), checks())
+    assert result.goal.price is None
+
+
+@pytest.mark.parametrize("text", ["saadhe 3 hazaar ke joote le loon", "साढ़े ३ हज़ार का कोट ले लूँ"])
+def test_a_fraction_is_not_rounded_down_to_supply_a_price(text):
+    result = read(text, wish("afford"), checks())
+    assert result.goal.price in (None, 350_000)
+
+
+def test_a_goal_date_does_not_backdate_a_purchase():
+    reply = wish("set", {**CHAI, "date": str(TODAY - timedelta(1))}, saving=500)
+    result = read("chai 40 and save 500 from yesterday", reply, ask("Which day was the chai?"))
+    assert not result.actions and result.question

@@ -189,6 +189,9 @@ def _left_out(decide: Decide, goal: GoalRequest, text: str) -> GoalRequest:
         return goal
     if len(numbers) != 1 or tokens([text]) & (NOT_WORDS | {"nai", "kadu"}):
         return goal
+    if numbers[0].unit and tokens([text]) & tokens(["saadhe sadhe sava sawa paune साढ़े सवा पौने"]):
+        # The digit is only part of the amount. Ask instead of proposing the whole thousands.
+        return goal
     try:
         paise = paise_of(max(numbers[0].values))
     except InvalidAction:
@@ -207,8 +210,12 @@ def only_said(decide: Decide, goal: GoalRequest, speech: Speech, waiting: GoalRe
     One that answers our question is believed more easily, or a price in words could be asked about for ever."""
     given = {name: getattr(goal, name) for name in NEEDS.get(goal.kind, ()) if getattr(goal, name) is not None}
     entries, goals = parts(speech.text)
-    if not alone and goals:
-        misplaced = exact(spoken_numbers(entries)) - exact(spoken_numbers(goals))
+    misplaced = exact(spoken_numbers(entries)) - exact(spoken_numbers(goals)) if goals else set()
+    if alone and goal.kind == "afford" and misplaced and not any(find_name(goal.item or "", t) for t in entries):
+        # Even a reply that omitted the expense cannot use its price for a different item.
+        if goal.price is None or goal.price in misplaced:
+            return replace(goal, price=None)
+    if not alone and misplaced:
         goal = replace(goal, **{name: None for name, value in given.items() if value in misplaced})
         given = {name: value for name, value in given.items() if value not in misplaced}
     unheard = {name: paise for name, paise in given.items() if not _was_said(paise, speech)}

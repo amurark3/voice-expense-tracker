@@ -6,7 +6,7 @@ from datetime import date
 from functools import partial
 
 from app.checks import UNSAID_PRICE, doubts, not_found_doubt, refusal, unsaid
-from app.goal_parts import separate
+from app.goal_parts import goal_date, separate
 from app.goal_request import GoalRequest, beside, goal_doubt, only_said, read_goal, without_wishes
 from app.goal_signs import names_a_goal
 from app.goal_words import NOT_CLEAR, ONLY_PLANNED
@@ -458,6 +458,8 @@ def _unsafe(model: _Model, first: Understood, second: Understood, speech: Speech
         return NOT_CLEAR
     if second.question or second.goal and not second.actions:
         return ""
+    if goal_date(second.actions, speech):
+        return "Ask which day they bought it."
     if _unconfirmed(second.actions, speech):
         return NOT_CLEAR
     if unplanned and any(action.type == "add" for action in second.actions):
@@ -476,6 +478,8 @@ def _unsafe(model: _Model, first: Understood, second: Understood, speech: Speech
 
 def _saved_or_asked(model: _Model, messages: list[dict], parse, first: Understood, speech: Speech) -> Understood:
     """The reply itself, once its amounts, dates and lookup are ones the person can have meant."""
+    if goal_date(first.actions, speech):
+        return _ask_user(model, messages, "Ask which day they bought it.", speech)
     unplanned = goal_doubt(model.decide, first, speech)
     if not unplanned and _unconfirmed(first.actions, speech):
         return _ask_user(model, messages, NOT_CLEAR, speech)
