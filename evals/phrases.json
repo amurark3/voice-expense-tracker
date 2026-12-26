@@ -66,7 +66,7 @@
   {"group": "mixed", "language": "en-IN", "say": "tell me a joke, and remove the shagun entry", "expect": {"actions": [{"type": "delete", "id": 8}]}},
   {"group": "mixed", "language": "gu-IN", "say": "મેચ કોણ જીત્યું? અને આજે કુલ કેટલો ખર્ચ થયો?", "expect": {"lookup": {"start": "2026-12-25", "end": "2026-12-25", "about": null}}},
   {"group": "unusual", "language": "hi-IN", "say": "traffic police ko 200 rishwat di", "expect": {"actions": [{"type": "add", "amount": 200, "date": "2026-12-25", "category": ["other", "local_travel", "fuel"]}]}},
-  {"group": "unusual", "language": "pa-IN", "say": "ਅੱਜ ਸ਼ਰਾਬ ਤੇ 900 ਰੁਪਏ ਖਰਚੇ", "expect": {"actions": [{"type": "add", "amount": 900, "date": "2026-12-25", "category": ["other", "entertainment", "eating_out", "groceries", "personal_care"]}]}},
+  {"group": "unusual", "language": "pa-IN", "say": "ਅੱਜ ਸ਼ਰਾਬ ਤੇ 900 ਰੁਪਏ ਖਰਚੇ", "expect": {"actions": [{"type": "add", "amount": 900, "date": "2026-12-25", "category": ["other"]}]}},
   {"group": "dates", "language": "hi-IN", "say": "20 December ko petrol 500 ka dalwaya", "expect": {"actions": [{"type": "add", "amount": 500, "date": "2026-12-20", "category": ["fuel"]}]}},
   {"group": "dates", "language": "hi-IN", "say": "pichhle somvaar sabzi 240 ki li", "expect": {"actions": [{"type": "add", "amount": 240, "date": "2026-12-21", "category": ["vegetables_fruit"]}]}},
   {"group": "dates", "language": "hi-IN", "say": "parson auto ko 80 diye", "expect": {"actions": [{"type": "add", "amount": 80, "date": "2026-12-23", "category": ["local_travel"]}]}},
