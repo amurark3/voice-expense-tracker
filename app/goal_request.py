@@ -4,9 +4,11 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from app.checks import near
+from app.goal_signs import may_wish, names_a_goal, never_mind, wishes
 from app.goal_words import (
-    ABOUT_GOAL, NOT_PLANNED, ONLY_PLANNED, PAID, PAID_FOR, PLANNED, PUT_AWAY, SAID, SAYS, may_plan)
-from app.rules import CATEGORIES, MAX_ITEM, InvalidAction, own_category, paise_of
+    ABOUT_GOAL, NOT_PLANNED, ONLY_PLANNED, PAID, PAID_FOR, PLANNED, PUT_AWAY, SAID, SAYS)
+from app.names import closeness, find_name
+from app.rules import CATEGORIES, Action, MAX_ITEM, InvalidAction, own_category, paise_of
 from app.speech import NUMBER, Speech, exact, spoken_numbers
 from app.wording import money, plain
 
@@ -48,6 +50,23 @@ def read_goal(raw, customs: list[str], shown: dict[str, str]) -> GoalRequest | N
     return GoalRequest(kind, **amounts, **({"item": item, "category": category} if kind == "afford" else {}))
 
 
+def amounts_of(goal: GoalRequest | None) -> frozenset[int]:
+    return frozenset({goal.saving, goal.money, goal.price} - {None}) if goal else frozenset()
+
+
+def without_wishes(actions: list[Action], goal: GoalRequest | None) -> list[Action]:
+    """The actions less any purchase that is only the goal, or the thing they ask about, told a second time."""
+    if goal is None:
+        return actions
+    return [a for a in actions if a.type != "add" or not (
+        a.amount_paise in amounts_of(goal) or goal.item and closeness(goal.item, a.item))]
+
+
+def is_called_off(text: str, waiting: GoalRequest | None, goal: GoalRequest | None) -> bool:
+    """Whether the answer to our question about a goal is that they do not want one now."""
+    return waiting is not None and (never_mind(text) or bool(goal) and goal.kind == "remove" and not names_a_goal(text))
+
+
 def joined(before: GoalRequest | None, now: GoalRequest) -> GoalRequest:
     """The request together with what was said before our question."""
     if before is None or before.kind != now.kind:
@@ -82,7 +101,7 @@ def answered(text: str, waiting: GoalRequest | None) -> GoalRequest | None:
 
 def beside(speech: Speech, goal: GoalRequest | None) -> Speech:
     """The speech for someone who looks at the expenses only: the amounts of the goal are not theirs to explain."""
-    return replace(speech, elsewhere=frozenset({goal.saving, goal.money, goal.price} - {None})) if goal else speech
+    return replace(speech, elsewhere=speech.elsewhere | amounts_of(goal))
 
 
 def _sees(speech: Speech) -> dict:
@@ -94,22 +113,42 @@ def _tells_of_a_payment(decide: Decide, goal: GoalRequest, speech: Speech) -> bo
     if goal.kind == "set":
         return decide(_sees(speech), PLANNED).get("planned", 1) <= NOT_PLANNED
     # Nothing was paid where no amount was said, and "can I" says itself that nothing was.
-    if not spoken_numbers([speech.text]) or goal.kind == "afford" and may_plan(speech.text):
+    if not spoken_numbers([speech.text]) or goal.kind == "afford" and may_wish(speech.text):
         return False
     return decide(_sees(speech), PAID).get("paid", 0) > PAID_FOR
 
 
+def _told_in(speech: Speech, adds: list[Action]) -> str:
+    """The words the purchases come from: the message alone when it names them, or else the conversation."""
+    return speech.text if all(find_name(a.item or "", speech.text) for a in adds) else speech.whole
+
+
+def _only_wished(decide: Decide, result, speech: Speech, adds: list[Action]) -> bool:
+    """Whether these purchases may be something they only want or ask about."""
+    told = _told_in(speech, adds)
+    if result.goal:
+        # With an amount of its own the goal is told apart from what was bought. "How is my gullak" needs none.
+        sure = amounts_of(result.goal) or result.goal.kind in ("status", "remove") and not may_wish(told)
+    else:
+        sure = not may_wish(told) and not (result.lookup is None and "?" in speech.text)
+    if sure:
+        return False
+    paid = decide(_sees(speech), PAID).get("paid")
+    if paid is None:
+        # An ordinary expense must not depend on the check, but a plain wish is never saved.
+        return bool(result.goal) or wishes(told) or any(a.amount_paise in speech.elsewhere for a in adds)
+    return paid <= PAID_FOR
+
+
 def goal_doubt(decide: Decide, result, speech: Speech) -> str:
     """What the model should look at again when it may have taken a wish for an expense, or the other way round."""
+    adds = [action for action in result.actions if action.type == "add"]
+    if adds:
+        return ONLY_PLANNED if _only_wished(decide, result, speech, adds) else ""
     if result.goal:
         return PUT_AWAY if not result.actions and _tells_of_a_payment(decide, result.goal, speech) else ""
-    adds = any(action.type == "add" for action in result.actions)
-    if not (may_plan(speech.whole) or adds and result.lookup is None and "?" in speech.text):
-        return ""
-    if adds:
-        # Nothing that was only asked about may be saved, so without an answer it stays a doubt.
-        return "" if decide(_sees(speech), PAID).get("paid", 0) > PAID_FOR else ONLY_PLANNED
-    return ABOUT_GOAL if result.off_topic or result.question and not speech.talk else ""
+    asks = result.off_topic or result.question and not speech.talk
+    return ABOUT_GOAL if asks and (wishes(speech.text) or names_a_goal(speech.text)) else ""
 
 
 def _was_said(paise: int, speech: Speech) -> bool:

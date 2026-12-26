@@ -8,7 +8,7 @@ from app.i18n import LANGUAGES, placeholders, strings
 from app.recording import handle, open_question, speakable
 from app.rules import INDIA, Action
 from app.store import Gone
-from tests.fakes import CHAI, FakeSarvam, ask, done, looking, off_topic, wish
+from tests.fakes import CHAI, FakeSarvam, ask, done, looking, off_topic, same, wish
 
 NOW = datetime(2026, 12, 25, 20, 0, tzinfo=INDIA)
 DAY = NOW.date()
@@ -87,11 +87,55 @@ def test_the_questions_end_after_three(store, mine, say):
     assert kinds == ["ask", "ask", "ask", "gave_up"] and store.goal(mine) is None
 
 
-def test_another_expense_in_place_of_the_answer_is_saved(store, mine, say):
-    sarvam = FakeSarvam(replies=[wish("set", saving=2000), PLANNED, done(CHAI), PAID, done(CHAI)])
-    say(sarvam, "save 2000")
-    assert say(sarvam, "chai 40", "r2").changes and store.goal(mine) is None
-    assert open_question(store, mine, NOW) is None
+def test_an_expense_first_is_saved_at_the_usual_cost_and_the_question_stays(store, mine, say):
+    sarvam = FakeSarvam(replies=[wish("set", saving=2000), PLANNED, done(CHAI)])
+    first = say(sarvam, "save 2000")
+    second = say(sarvam, "chai 40", "r2")
+    assert (second.kind, second.question, len(second.changes)) == ("ask", first.question, 1)
+    assert (len(sarvam.asked), len(sarvam.decided)) == (2, 1) and "chai" not in str(store.get_talk(mine))
+    assert say(sarvam, "9000", "r3").kind == "saved" and store.goal(mine)[1] == {}
+
+
+def test_the_question_does_not_stay_for_ever(store, mine, say):
+    sarvam = FakeSarvam(replies=[wish("set", saving=2000), PLANNED, *[done(CHAI)] * 3])
+    kinds = [say(sarvam, text, f"r{n}").kind for n, text in enumerate(("save 2000", *["chai 40"] * 3))]
+    assert kinds == ["ask", "ask", "ask", "saved"] and open_question(store, mine, NOW) is None
+
+
+@pytest.mark.parametrize("text,replies", [("rehne do", []), ("no", []), ("I do not want that now", [wish("remove")])])
+def test_never_mind_ends_the_question_and_keeps_the_goal_there_is(store, mine, say, text, replies):
+    store.apply(mine, [], "g", GoalChange(DAY, 50_000, 900_000))
+    sarvam = FakeSarvam(replies=[wish("set", saving=8999), PLANNED, *replies])
+    assert say(sarvam, "save 8999").kind == "ask"
+    result = say(sarvam, text, "r2")
+    assert (result.kind, result.answer, result.batch_id) == ("answered", "All right, we'll leave it.", None)
+    assert open_question(store, mine, NOW) is None and store.goal(mine)[0].saving == 50_000
+
+
+def test_removing_the_gullak_asks_which_when_one_was_bought(store, mine, say):
+    store.apply(mine, [Action("add", None, "gullak", 15_000, "home_items", DAY)], "a")
+    store.apply(mine, [], "g", SET)
+    sarvam = FakeSarvam(replies=[wish("remove"), wish("remove")])
+    first = say(sarvam, "gullak hata do")
+    assert first.question == "Do you mean your savings goal, or this expense: gullak?" and store.goal(mine)
+    assert say(sarvam, "the goal", "r2").kind == "saved" and store.goal(mine) is None
+    assert len(store.entries(mine, DAY)) == 1
+
+
+def test_the_bought_gullak_can_be_the_one(store, mine, say):
+    entry = store.apply(mine, [Action("add", None, "gullak", 15_000, "home_items", DAY)], "a")[1][0].after
+    store.apply(mine, [], "g", SET)
+    delete = done(dict(type="delete", entry_id=entry.id, said_item="gullak"))
+    sarvam = FakeSarvam(replies=[wish("remove"), delete, same(1)])
+    say(sarvam, "gullak hata do")
+    assert say(sarvam, "the gullak I bought", "r2").changes and store.goal(mine) and store.entries(mine, DAY) == []
+
+
+def test_what_can_still_be_spent_after_a_day_that_is_over(store, mine, say):
+    store.apply(mine, [], "g", SET)
+    spend(store, mine, 3000)
+    result = say(FakeSarvam(replies=[wish("set", saving=1000), PLANNED]), "save 1000 only")
+    assert "spend 833 rupees a day" in result.answer
 
 
 def test_an_expense_beside_the_goal_is_saved_at_once(store, mine, say):
@@ -171,7 +215,10 @@ def test_how_it_is_going(store, mine, say, spent, later, said):
     (400, None, "After that, 600 rupees are left for today."),
     (4000, "clothes_shopping", "You can, but it will be a little tight. After that, it is 500 rupees a day until 31 December."),
     (4000, "school_tuition", "After that, it is 500 rupees a day until 31 December."),
-    (7000, "trips", "You can, but it will be a little tight. After that, nothing is left to spend until 31 December."),
+    (7000, "trips", "Better not this time. After that, nothing is left to spend until 31 December."),
+    (5600, "clothes_shopping", "Better not this time. After that, it is 233 rupees a day until 31 December."),
+    (5600, "health", "After that, it is 233 rupees a day until 31 December."),
+    (9000, "health", "After that, nothing of your savings is left."),
     (7600, "clothes_shopping", "Not without breaking the piggy bank. That would take 600 rupees out of it."),
     (7600, "health", "After that, 1400 rupees of your savings are still safe."),
     (9500, "clothes_shopping", "That is 500 rupees more than you have until 31 December."),
@@ -270,7 +317,7 @@ GOAL_TEXTS = [key for key in strings("en-IN") if key.startswith("goal_") or key 
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_every_language_has_the_same_gaps_and_no_english(language):
     words, english = strings(language), strings("en-IN")
-    assert len(GOAL_TEXTS) == 38
+    assert len(GOAL_TEXTS) == 44
     for key in GOAL_TEXTS:
         assert sorted(placeholders(words[key])) == sorted(placeholders(english[key])), key
         bare = words[key].format(**{name: "" for name in placeholders(words[key])})
