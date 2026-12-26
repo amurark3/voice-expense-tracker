@@ -108,8 +108,13 @@
 #month-day .filter { padding-top: var(--s1); border-top: 0; }
 .day-turn { display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; align-items: center; padding: 0 var(--s2); }
 .day-turn h2 { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--s3); }
-.month-actions { display: flex; flex-wrap: wrap; gap: var(--s2); padding: var(--s1) var(--edge) var(--s3); }
-.month-actions .button { flex: 1 1 8.5rem; min-width: min-content; padding-inline: var(--s2); font-size: 0.9375rem; }
+.month-actions { display: flex; gap: var(--s2); padding: var(--s1) var(--edge) var(--s3); }
+.month-actions .button { flex: 1 1 auto; min-width: min-content; padding-inline: var(--s2); font-size: 0.9375rem; }
+
+/* Very large text on a phone. */
+@media (max-width: 19em) {
+  .month-actions { flex-wrap: wrap; }
+}
 
 .split { margin-top: var(--s1); }
 .split-row {
