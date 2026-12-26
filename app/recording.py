@@ -4,11 +4,12 @@ from datetime import date, datetime, timedelta
 
 from app.answers import answer
 from app.goal_request import GoalRequest, answered, is_called_off, joined, retold
-from app.goal_signs import names_a_box, was_not_bought
+from app.goal_signs import names_a_box, names_a_goal, was_not_bought
 from app.goal_talk import Step, called_off, respond, usual_since, which_gullak
 from app.i18n import strings
 from app.interpret import Understood, interpret
 from app.rules import INDIA
+from app.speech import tokens
 from app.store import Change, Gone
 from app.wording import fit
 
@@ -75,7 +76,7 @@ def _outcome(understood: Understood, text: str, earlier: list[dict], asked: int,
                 {"role": "assistant", "content": understood.question}]
     talk = {"question": understood.question, "at": now.isoformat(), "messages": messages, "asked": asked + 1,
             "which_entry": understood.which_entry, "correcting": understood.correcting,
-            "doubted": sorted(understood.doubted)}
+            "doubted": sorted(understood.doubted), "proposal": understood.proposal}
     return {**result, "kind": "ask", "question": understood.question}, talk
 
 
@@ -121,6 +122,26 @@ def _still_asked(talk: dict | None, now: datetime) -> dict | None:
     return {**talk, "asked": talk["asked"] + 1, "at": now.isoformat()}
 
 
+def _ambiguous_box(result, entries, shown, text, talk):
+    """Either interpretation of a bare removal must lead to the same question, before saving any actions."""
+    remove = result.goal and result.goal.kind == "remove"
+    deleted = {a.entry_id for a in result.actions if a.type == "delete"}
+    if not remove and not deleted:
+        return None
+    for entry in entries:
+        name = shown.get(entry.item, entry.item)
+        if not (names_a_box(entry.item) or names_a_box(name)):
+            continue
+        if not remove and entry.id not in deleted:
+            continue
+        if remove and not deleted and talk and talk.get("which_entry") and names_a_goal(text) and not names_a_box(text):
+            return None
+        if not remove and tokens([text]) & {"bought", "purchase", "expense", "entry", "kharcha", "खर्चा", "खर्च"}:
+            return None
+        return name
+    return None
+
+
 def _understand(store, sarvam, list_id: int, text: str, language: str, talk: dict | None, today: date,
                 checked: list[dict]) -> Understood:
     """checked: the purchase they asked about just before, when no question is open."""
@@ -132,12 +153,17 @@ def _understand(store, sarvam, list_id: int, text: str, language: str, talk: dic
         return Understood([], None, None, goal=amount)
     # Only names that are known already, so that nothing waits for a translation.
     customs, shown = store.vocabulary(list_id, language, today - REACH)
-    understood = interpret(sarvam, text, language, store.entries(list_id, today - REACH, MAX_ENTRIES),
+    entries = store.entries(list_id, today - REACH, MAX_ENTRIES)
+    understood = interpret(sarvam, text, language, entries,
                            customs, store.learned(list_id), talk["messages"] if talk else checked, today,
                            correcting=bool(talk and (talk.get("correcting") or talk.get("which_entry"))), shown=shown,
-                           doubted=frozenset(talk.get("doubted", ()) if talk else ()), waiting=_waiting(_put_off(talk)))
+                           doubted=frozenset(talk.get("doubted", ()) if talk else ()), waiting=_waiting(_put_off(talk)),
+                           proposal=talk.get("proposal", "") if talk else "")
     if is_called_off(text, waiting, understood.goal):
         return CALLED_OFF
+    box = _ambiguous_box(understood, entries, shown, text, talk)
+    if box and (understood.goal or store.goal(list_id)):
+        return Understood([], which_gullak(box, language).question, None, which_entry=True)
     return replace(understood, goal=joined(waiting, understood.goal)) if understood.goal else understood
 
 
@@ -153,16 +179,11 @@ def _ended(understood: Understood, step: Step, text: str, talk: dict | None, now
     return ({**result, "kind": "ask", "question": before["question"]}, before) if before else (result, still_open)
 
 
-def _step(store, list_id: int, goal: GoalRequest | None, language: str, today: date, asks_which: bool = False) -> Step:
-    """asks_which: whether a gullak in the list may be the one to remove."""
+def _step(store, list_id: int, goal: GoalRequest | None, language: str, today: date) -> Step:
     if goal is None:
         return Step()
     if goal.kind == "called_off":
         return called_off(language)
-    if goal.kind == "remove" and asks_which:
-        bought = next((e.item for e in store.entries(list_id, today - REACH, MAX_ENTRIES) if names_a_box(e.item)), None)
-        if bought:
-            return which_gullak(store.shown_names(list_id, language, [bought]).get(bought, bought), language)
     state = store.goal(list_id)
     # Only someone without a goal is told what they usually spend.
     entries = store.entries_between(list_id, usual_since(today), today) if goal.kind == "afford" and goal.price else []
@@ -189,7 +210,7 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
         result = {"kind": fixed, "transcript": text, "answer": strings(language)[fixed],
                   "question": talk and talk["question"]}
         return _read(request_id, *store.end_turn(list_id, request_id, version, result, talk, [], store.edits(list_id)))
-    step = _step(store, list_id, understood.goal, language, today, not (talk and talk.get("which_entry")))
+    step = _step(store, list_id, understood.goal, language, today)
     result, still_open = _ended(understood, step, text, talk, now)
     answers = bool(understood.lookup or step.answer)
 

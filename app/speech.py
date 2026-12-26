@@ -96,6 +96,7 @@ class Speech:
     shown: dict[str, str] = field(default_factory=dict)  # a name as it was said -> as the page shows it
     doubted: frozenset[int] = frozenset()  # the prices that our last question was about
     elsewhere: frozenset[int] = frozenset()  # amounts in paise that belong to a savings goal
+    proposal: str = ""  # the actions behind a price question
 
     @property
     def texts(self) -> list[str]:
@@ -116,8 +117,16 @@ class Speech:
 
     @property
     def confirmed(self) -> frozenset[int]:
-        """The prices we asked about, unless the answer has a word for no in it."""
-        return frozenset() if tokens([self.text]) & (NOT_WORDS | {"nai", "kadu"}) else self.doubted
+        """A yes or a repetition of the proposed price in the person's own words."""
+        if not self.doubted or not self.talk or "?" in self.text or tokens([self.text]) & (NOT_WORDS | {"nai", "kadu"}):
+            return frozenset()
+        answer = " ".join(in_order(self.text))
+        if answer in _words("yes yeah haan han हाँ हां হয় হ্যাঁ ஆம் అవును हो હા ಹೌದು അതെ ਹਾਂ ହଁ") or answer == "haan ji":
+            return self.doubted
+        before = " ".join(in_order(self.texts[-2])) if len(self.texts) > 1 else ""
+        if answer and (before == answer or before.endswith(" " + answer)) and len(answer.split()) >= 2:
+            return self.doubted
+        return frozenset()
 
     def entry(self, action: Action) -> Entry:
         return next(e for e in self.entries if e.id == action.entry_id)

@@ -273,3 +273,34 @@ def test_digits_cost_one_call_and_no_check():
             dict(type="add", item="chai", amount=40), dict(type="add", item="auto", amount=120)))):
         sarvam, result = understood(text, reply)
         assert result.actions and (len(sarvam.asked), sarvam.decided) == (1, [])
+
+
+@pytest.mark.parametrize("answer,item", [
+    ("rehne do", "tea"), ("leave it", "tea"), ("can I buy boots for 250?", "boots"),
+    ("haan", "boots"), ("हाँ, 250 का बैग लूँ क्या", "bag"), ("না", "tea")])
+def test_only_yes_to_this_purchase(store, mine, say, both_open, answer, item):
+    proposed = add(item, 250)
+    fake = FakeSarvam(replies=[proposed, checks(paid=0), proposed, ask("Did you buy it?")])
+    result = say(fake, answer, "a3")
+    assert not result.changes and not store.entries(mine, DAY)
+
+
+@pytest.mark.parametrize("both", [False, True])
+def test_hold_both_gullaks(store, mine, say, both):
+    store.apply(mine, [], "g", SET)
+    say(FakeSarvam(replies=[add("gullak", 150)]), "gullak kharida 150", "box")
+    box, = store.entries(mine, DAY)
+    remove = dict(type="delete", entry_id=box.id, said_item="gullak")
+    reply = wish("remove", remove) if both else done(remove)
+    result = say(FakeSarvam(replies=[reply, checks()]), "gullak hata do")
+    assert not result.changes and store.goal(mine) and store.entries(mine, DAY) == [box]
+    assert result.kind == "ask" and "savings goal" in result.question
+
+
+def test_another_gullak_question_does_not_resolve_the_first(store, mine, say):
+    store.apply(mine, [], "g", SET)
+    say(FakeSarvam(replies=[add("gullak", 150)]), "gullak 150", "box")
+    fake = FakeSarvam(replies=[wish("remove"), wish("remove")])
+    first = say(fake, "remove my piggy bank")
+    assert say(fake, "which one?", "again").question == first.question
+    assert store.goal(mine) and store.entries(mine, DAY)
