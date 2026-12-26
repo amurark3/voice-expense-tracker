@@ -4,87 +4,104 @@ from dataclasses import dataclass
 from datetime import date
 
 from app.checks import unused
-from app.instructions import (
-    CLEARLY_CORRECTION, CLEARLY_NAMELESS, CLEARLY_SAME, MAYBE_NAMING, MAYBE_OTHER, NO_OTHER, NOT_NAMING, NOT_SAME,
-    message_questions)
+from app.instructions import ELSE, NAMED, SAME, entry_questions, named_question
+from app.names import closeness, find_name, same_words, says_more
 from app.rules import Action
-from app.speech import Speech, days_said, entry_line, exact, named, spoken_numbers
+from app.speech import Speech, days_said, entry_line, exact, spoken_numbers
 from app.store import Entry
-from app.targets import Target, is_longer, listed_beside, names_another, too_many
+
+# More questions than this are not sent, but asked about.
+MAX_QUESTIONS = 40
+NAME_IT = ('"said_item" is what the person called it, and null when they only point to an entry, such as "the last one". '
+           'If what they mean is not in the list, the status is "not_found". If it is not clear, the status is "ask".')
 
 
 @dataclass(frozen=True)
-class Known:
-    """What the names alone say about one target."""
-    meant: bool | None  # True when its entry is meant, False when another thing is, None when unsure
-    other: float = 0  # how likely the name is another entry's
-    no_thing: bool = False  # the name given is only a word such as "entry"
-    longer: bool = False  # the name may be a part of another thing's name
+class Doubt:
+    """What stands in the way of a reply. An empty one means that nothing does."""
+    look: str = ""  # what the model should look at again, once
+    ask: str = ""  # why only a question to the person will do, when it cannot look again
 
 
 @dataclass(frozen=True)
-class About:
-    """What a fresh look at the sentence is sure of."""
-    nameless: bool  # it names nothing and only points at an entry
-    naming: bool  # it may name something
-    clearly_nameless: bool  # both answers are clear, so that even a name the model gave is none
-    names_a_thing: bool  # it does name something, so that this may be missing from the list
-    correction: bool
+class Target:
+    """An entry to change or delete, with what the person called it, or nothing when they only pointed at it."""
+    action: Action
+    entry: Entry
+    name: str
+    heard: bool  # code finds the name in what was said
 
 
-def _meant(number: int, target: Target, chances: dict[str, float], longer: bool, speech: Speech) -> bool | None:
-    if not target.said or names_another(target, speech):
-        return None
-    same = 1 if target.is_listed_name else chances.get(f"same_{number}")
-    if same is None or NOT_SAME < same < CLEARLY_SAME:
-        return None
-    if same <= NOT_SAME:
-        # The entry's own name was said too, so nothing is clear.
-        return None if target.claimed else False
-    return None if longer else True
+def _target(action: Action, speech: Speech) -> Target:
+    entry = speech.entry(action)
+    listed = find_name(entry.item, speech.whole)
+    return Target(action, entry, action.said or listed and entry.item,
+                  bool(listed or find_name(action.said, speech.whole)))
 
 
-def names_known(found: list[Target], chances: dict[str, float], speech: Speech) -> list[Known]:
-    """Without a chance, because the check is down, only a listed name that stands alone is meant."""
-    many, known = too_many(found), []
+def targets(actions: list[Action], speech: Speech) -> list[Target]:
+    return [_target(action, speech) for action in actions if action.type != "add"]
+
+
+def questions(found: list[Target], speech: Speech) -> dict[str, str]:
+    """What to ask about the entries, all in one request. Nothing for a listed name that was said and no more."""
+    asked = {}
     for number, target in enumerate(found, 1):
-        longer = many or is_longer(number, target, chances) or names_another(target, speech)
-        known.append(Known(_meant(number, target, chances, longer, speech), chances.get(f"other_{number}", 0),
-                           chances.get(f"thing_{number}", 1) <= NOT_NAMING, longer))
-    return known
+        if target.name:
+            same = same_words(target.name, target.entry.item)
+            asked |= entry_questions(number, speech.whole, target.entry.item, None if same else target.name,
+                                     says_more(target.entry.item, speech.whole))
+    if not all(target.heard for target in found):
+        asked |= named_question(speech.whole)
+    return asked
 
 
-def message_asked(found: list[Target], known: list[Known], speech: Speech) -> dict[str, str]:
-    """What to ask about the sentence itself, or nothing when the names have settled it."""
-    if any(target.unfounded for target in found) or any(k.meant is None and t.said for t, k in zip(found, known)):
-        return {}
-    # What the model took for a name may be a word such as "entry", so a missing thing needs this too.
-    unnamed = any(target.earlier or not target.said or k.meant is False for target, k in zip(found, known))
-    priced = any(reprices(target.action, speech) or k.meant is False and target.action.amount_paise is not None
-                 for target, k in zip(found, known))
-    return message_questions(unnamed=unnamed, priced=priced, talking=bool(speech.talk))
+def _fits_another(target: Target, speech: Speech) -> bool:
+    """Whether the name is closer to that of another entry."""
+    own = closeness(target.entry.item, target.name)
+    return any(closeness(entry.item, target.name) > own for entry in speech.entries)
 
 
-def _only_one_asked_about(entry: Entry, speech: Speech) -> bool:
-    asked = {e.item.casefold() for e in speech.entries if named(e, speech.question)}
-    return asked == {entry.item.casefold()}
+def _something_else(target: Target, about: str) -> Doubt:
+    item = json.dumps(target.entry.item, ensure_ascii=False)
+    return Doubt(f"Check before this is saved. {about} {item}. {NAME_IT}",
+                 f"{about} {item}. Ask which entry they mean, or whether it is a new expense.")
 
 
-def read_about(found: list[Target], message: dict[str, float], speech: Speech, down: bool) -> About:
-    """While the check is down, and has answered nothing at all, a reply may still agree to our question about one entry."""
-    agreed = down and not message and all(_only_one_asked_about(target.entry, speech) for target in found)
-    naming, nameless = message.get("naming", 0 if agreed else 1), message.get("nameless", int(agreed))
-    return About(nameless=naming < MAYBE_NAMING and nameless >= CLEARLY_NAMELESS, naming=naming >= MAYBE_NAMING,
-                 clearly_nameless=bool(message) and naming <= NOT_NAMING and nameless >= CLEARLY_NAMELESS,
-                 names_a_thing=bool(message) and naming >= MAYBE_NAMING and nameless < CLEARLY_NAMELESS,
-                 correction=message.get("correction", 0) >= CLEARLY_CORRECTION)
+def _target_doubt(number: int, target: Target, asked: dict[str, str], chances: dict[str, float], speech: Speech) -> Doubt:
+    if target.name and _fits_another(target, speech):
+        return _something_else(target, "The name they said is another entry's, and not")
+    if any(key not in chances for key in (f"same_{number}", f"other_{number}", "named") if key in asked):
+        return Doubt(ask="It is not clear which entry they mean. Ask which one.")
+    names_it = target.heard or chances["named"] >= NAMED
+    if not names_it:
+        return Doubt() if _pointed_at(target.action, target.entry, speech) else Doubt(
+            ask="It is not clear which entry they mean. Ask which one.")
+    if not target.name or chances.get(f"same_{number}", 1) < SAME or chances.get(f"other_{number}", 0) >= ELSE:
+        return _something_else(target, "They seem to mean something other than the entry")
+    if not _which_of_a_name(target.action, target.entry, speech):
+        listed = "\n".join(map(entry_line, [target.entry, *_same_name(target.entry, speech.entries)]))
+        return Doubt(ask=f"It is not clear that they mean one of these:\n{listed}\nAsk which one, by its day or amount.")
+    return Doubt()
+
+
+def entry_doubt(found: list[Target], asked: dict[str, str], chances: dict[str, float], speech: Speech) -> Doubt:
+    """The first doubt about any of the entries."""
+    doubts = (_target_doubt(number, target, asked, chances, speech) for number, target in enumerate(found, 1))
+    return next((doubt for doubt in doubts if doubt != Doubt()), Doubt())
+
+
+def new_or_not(found: list[Target], speech: Speech) -> str:
+    """Why it is unclear whether a new amount is a purchase, unless the sentence is a correction."""
+    entry = next((target.entry for target in found if _reprices(target.action, speech)), None)
+    return entry and f"Ask whether this is a new expense or a correction of this entry:\n{entry_line(entry)}" or ""
 
 
 def _same_name(entry: Entry, others: list[Entry]) -> list[Entry]:
     return [e for e in others if e.id != entry.id and e.item.casefold() == entry.item.casefold()]
 
 
-def reprices(action: Action, speech: Speech) -> bool:
+def _reprices(action: Action, speech: Speech) -> bool:
     """A new amount given without the old one, which could also be a new purchase."""
     if action.type != "change" or action.amount_paise is None or speech.talk:
         return False
@@ -114,71 +131,18 @@ def _which_of_a_name(action: Action, old: Entry, speech: Speech) -> bool:
             or old.day in days_said([speech.question], speech.today))
 
 
-def _is_latest(old: Entry, action: Action, speech: Speech) -> bool:
-    latest = old.id == max(e.id for e in speech.entries)
-    return latest and not days_said([speech.text], speech.today) and not unused([action], speech)
-
-
-def _pointed_at(target: Target, known: Known, speech: Speech) -> bool:
+def _pointed_at(action: Action, old: Entry, speech: Speech) -> bool:
     """For a sentence that names nothing: whether what it does say, or our question, leads to this entry."""
-    action, old = target.action, target.entry
     rivals = [e for e in speech.entries if e.id != old.id]
     picked = _picked(action, old, rivals, [speech.text], speech.today)
     if picked is not None:
         return picked
     if speech.talk:
-        asked = _picked(action, old, rivals, [speech.question], speech.today)
-        return bool(asked) or bool(target.asked) and not known.longer and not _same_name(old, rivals)
-    return _is_latest(old, action, speech)
+        return bool(_picked(action, old, rivals, [speech.question], speech.today))
+    latest = old.id == max(e.id for e in speech.entries)
+    return latest and not days_said([speech.text], speech.today) and not unused([action], speech)
 
 
-def _fits_two(target: Target, known: Known, speech: Speech) -> bool:
-    """Whether the name is as good for another entry, and no amount or day picks this one."""
-    rivals = [e for e in speech.entries if e.id != target.entry.id]
-    return known.other >= MAYBE_OTHER and not _picked(
-        target.action, target.entry, rivals, speech.texts, speech.today)
-
-
-def _only_points(target: Target, known: Known, about: About, speech: Speech) -> bool:
-    """Whether the name given is only a word such as "the last entry", for the latest one."""
-    return (known.meant is False and known.no_thing and known.other <= NO_OTHER and about.clearly_nameless
-            and not speech.talk and _is_latest(target.entry, target.action, speech))
-
-
-def _unclear_entry(target: Target, known: Known, about: About, speech: Speech, alone: bool) -> str:
-    action, old = target.action, target.entry
-    if known.meant and not (target.earlier and about.naming):
-        if _fits_two(target, known, speech):
-            return "What they named could be more than one of the entries. Ask which one, by its day or amount."
-        if not _which_of_a_name(action, old, speech):
-            listed = "\n".join(map(entry_line, [old, *_same_name(old, speech.entries)]))
-            return f"It is not clear that they mean one of these:\n{listed}\nAsk which one, by its day or amount."
-        return ""
-    if alone and _only_points(target, known, about, speech):
-        return ""
-    # A name that may be part of a longer one is no pointer, not even with an amount that fits.
-    if target.unfounded or target.said and (not target.earlier or known.longer) or not about.nameless:
-        return (f"It is not clear that they mean the entry {json.dumps(old.item, ensure_ascii=False)}. "
-                "Ask which entry they mean, or whether it is a new expense.")
-    return "" if _pointed_at(target, known, speech) else "It is not clear which entry they mean. Ask which one."
-
-
-def unsettled(found: list[Target], known: list[Known], about: About, speech: Speech) -> str:
-    """Why it is unclear which entry is meant, or nothing."""
-    for target, one in zip(found, known):
-        unclear = _unclear_entry(target, one, about, speech, alone=len(found) == 1)
-        if unclear:
-            return unclear
-        if not about.correction and reprices(target.action, speech):
-            return f"Ask whether this is a new expense or a correction of this entry:\n{entry_line(target.entry)}"
-    return ""
-
-
-def not_listed(actions: list[Action], found: list[Target], known: list[Known], about: About, speech: Speech) -> bool:
-    """Whether all they want changed or removed is clearly something that is not among the entries."""
-    # Picking every one of several entries is about "everything", not about one missing thing.
-    everything = 1 < len(speech.entries) == len({a.entry_id for a in actions})
-    missing = all(one.meant is False and one.other <= NO_OTHER and not target.earlier
-                  and (target.action.amount_paise is None or about.correction) for target, one in zip(found, known))
-    return (bool(actions) and len(found) == len(actions) and missing and about.names_a_thing and not everything
-            and not listed_beside(found, speech))
+def listed_names(speech: Speech) -> list[str]:
+    """The names of entries that code finds in the message."""
+    return list(dict.fromkeys(e.item for e in speech.entries if find_name(e.item, speech.text)))

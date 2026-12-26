@@ -25,18 +25,16 @@ def not_found():
     return json.dumps({"status": "not_found", "question": None, "actions": [], "lookup": None})
 
 
-def same(*chances, nameless=False, correction=True, longer=False, other=False, naming=None, thing=None, **more):
-    """How likely each name said is its entry's, has a longer name around it or is another entry's, and
-    the sentence names nothing, is a correction and names something (by default, when it does not name nothing)."""
-    named = 1 - nameless if naming is None else naming
-    return {"nameless": nameless, "correction": correction, "naming": named, "thing": named if thing is None else thing,
-            "other": other, "longer": longer, "placed": 0, "listed": 0, **more,
+def same(*chances, correction=True, other=False, nameless=False, **more):
+    """How likely each name said is its entry's, something other than the entry is meant, the sentence only points
+    to an entry, and it is a correction."""
+    return {"correction": correction, "other": other, "named": 1 - nameless, **more,
             **{f"same_{n}": chance for n, chance in enumerate(chances, 1)}}
 
 
-def holding(*names):
-    """Yes to every question about words that hold one of these names, for the chances of same()."""
-    return lambda question: any(name in question.split('"')[1] for name in names)
+def holding(*words):
+    """Yes to every question about a message that holds one of these."""
+    return lambda question: any(word in question.split('"')[1] for word in words)
 
 
 def _chance(chances, key, question):
@@ -97,7 +95,7 @@ class FakeSarvam:
         if self.replies and (isinstance(self.replies[0], (dict, Exception)) or callable(self.replies[0])):
             reply = self._reply()
             self.chances = reply(questions) if callable(reply) else reply
-        elif "nameless" not in self.chances:
+        elif "named" not in self.chances:
             raise SarvamUnavailable("no decision prepared")
         return {key: _chance(self.chances, key, question) for key, question in questions.items()}
 

@@ -7,17 +7,15 @@ from functools import partial
 
 from app.checks import doubts, not_found_doubt, refusal
 from app.instructions import (  # noqa: F401
-    ABOUT_EXPENSE, ALTERS, ASKS, CLEARLY_CORRECTION, CORRECTION, LANGUAGE_NAMES, MAYBE_ALTERS, NAMES_ONLY, NOT_ASKING,
-    NOT_CORRECTION, NOT_LISTED, QUESTION_SCHEMA, SCHEMA, SURELY_NOT, instructions, listed_questions,
-    message_questions)
+    ABOUT_EXPENSE, ASKS, CLEARLY_CORRECTION, CORRECTION, ELSE, LANGUAGE_NAMES, NAMES_ONLY, NOT_ASKING, NOT_CORRECTION,
+    QUESTION_SCHEMA, SCHEMA, SURELY_NOT, entry_questions, instructions)
 from app.metered import CallsUsedUp
 from app.questions import clean_question
 from app.rules import CATEGORIES, MAX_ITEM, OTHER, Action, InvalidAction, validate
 from app.sarvam import BACKUP_MODEL, DECIDE_SECONDS, MAIN_MODEL, SarvamUnavailable
 from app.speech import Speech, exact, spoken_numbers
 from app.store import Entry
-from app.targets import Target, names_asked, names_doubt, overlap, placed, places_asked, targets, unseen
-from app.which import message_asked, names_known, not_listed, read_about, unsettled
+from app.which import MAX_QUESTIONS, Doubt, entry_doubt, listed_names, new_or_not, questions, targets
 
 ATTEMPTS = 2
 MAX_CALLS = 3
@@ -236,52 +234,41 @@ def _message(speech: Speech) -> dict:
     return {**({"earlier": speech.talk} if speech.talk else {}), "message": speech.text}
 
 
-def _found(model: _Model, actions: list[Action], speech: Speech) -> list[Target]:
-    """The entries to change or delete, with the names the person gave them."""
-    found = targets(actions, speech)
-    asked = places_asked(found, speech)
-    return placed(found, model.decide(NAMES_ONLY, asked), speech) if asked else found
-
-
-def _wrong_entry(model: _Model, messages: list[dict], actions: list[Action], found: list[Target],
-                 speech: Speech) -> Understood | None:
-    """What to say instead when an entry may not be the one meant, or nothing."""
-    if not found:
-        return None
-    # The names are compared alone, because a sentence that holds a listed name sways the answer.
-    known = names_known(found, model.decide(NAMES_ONLY, names_asked(found, speech)), speech)
-    about = read_about(found, model.decide(_message(speech), message_asked(found, known, speech)), speech,
-                       down=not model.answered)
-    if not_listed(actions, found, known, about, speech):
-        return NOT_FOUND
-    unclear = unsettled(found, known, about, speech)
-    return _ask_which(model, messages, unclear, speech) if unclear else None
-
-
 def _ask_which(model: _Model, messages: list[dict], reason: str, speech: Speech) -> Understood:
     return replace(_ask_user(model, messages, reason, speech), which_entry=True)
 
 
-def _may_be_listed(model: _Model, speech: Speech) -> bool:
-    """Whether the message may name an entry, in any script, so that nobody may be told that it is not there."""
-    said = overlap(speech)
-    if said.said:
-        questions = said.questions
-        chances = model.decide(NAMES_ONLY, questions)
-        if said.is_said(chances) or questions.keys() - chances.keys():
-            return True
-    questions = listed_questions(unseen(speech))
-    return bool(questions) and model.decide(_message(speech), questions).get("listed", 1) > NOT_LISTED
+def _entry_doubt(model: _Model, actions: list[Action], speech: Speech) -> Doubt:
+    """Whether the entries to change or delete are the ones meant."""
+    found = targets(actions, speech)
+    asked = questions(found, speech)
+    chances = model.decide(NAMES_ONLY, asked) if len(asked) <= MAX_QUESTIONS else {}
+    doubt = entry_doubt(found, asked, chances, speech)
+    unclear = "" if doubt != Doubt() else new_or_not(found, speech)
+    if unclear and model.decide(_message(speech), CORRECTION).get("correction", 0) < CLEARLY_CORRECTION:
+        return Doubt(ask=unclear)
+    return doubt
 
 
-def _missed(model: _Model, first: Understood, found: list[Target], listed: bool, speech: Speech) -> str:
-    """What the model should look at again before its first reply is used at all, or nothing."""
-    if first.not_found:
-        doubt = not_found_doubt(speech, listed)
-        return doubt and f"Check before they are told that it is not there. {doubt}"
-    if first.off_topic:
-        return ALTERING if model.decide(_message(speech), ALTERS).get("alters", 0) >= MAYBE_ALTERS else ""
-    return names_doubt(found)
+def _names_meant(model: _Model, speech: Speech) -> list[str]:
+    """The listed names in the message that are the thing itself, so that nobody may be told that it is not there."""
+    names = listed_names(speech)
+    asked = {key: question for number, name in enumerate(names, 1)
+             for key, question in entry_questions(number, speech.whole, name, None, True).items()}
+    chances = model.decide(NAMES_ONLY, asked) if len(asked) <= MAX_QUESTIONS else {}
+    return [name for number, name in enumerate(names, 1) if chances.get(f"other_{number}", 0) < ELSE]
+
+
+def _review(model: _Model, result: Understood, speech: Speech, looked: bool = False) -> Doubt:
+    """What stands in the way of this reply, before its amounts and dates are looked at."""
+    if result.not_found:
+        names = _names_meant(model, speech)
+        return Doubt(not_found_doubt(speech, names),
+                     f"They named {json.dumps(names, ensure_ascii=False)}. Ask which entry they mean." if names else "")
+    if result.off_topic:
+        altering = not looked and model.decide(_message(speech), CORRECTION).get("correction", 0) > NOT_CORRECTION
+        return Doubt(ALTERING if altering else "")
+    return _entry_doubt(model, result.actions, speech)
 
 
 def _purchases_beyond(reply: str, actions: list[Action]) -> bool:
@@ -310,20 +297,11 @@ def _only_agreed(actions: list[Action], speech: Speech, correcting: bool) -> boo
     return bool(speech.talk and prices) and (correcting or not prices <= new)
 
 
-def _not_bought(model: _Model, messages: list[dict], replies: list[str], actions: list[Action], speech: Speech,
-                correcting: bool) -> Understood | None:
-    """What to say instead when a correction or removal has become a purchase, or nothing."""
+def _may_be_bought(model: _Model, replies: list[str], actions: list[Action], speech: Speech, correcting: bool) -> bool:
+    """Whether no correction or removal has become a purchase."""
     if not (any(_purchases_beyond(reply, actions) for reply in replies) or _only_agreed(actions, speech, correcting)):
-        return None
-    asked = message_questions(unnamed=False, priced=True, talking=bool(speech.talk))
-    chance = model.decide(_message(speech), asked).get("correction")
-    if chance is not None and chance <= NOT_CORRECTION:
-        return None
-    if chance is not None and chance >= CLEARLY_CORRECTION and all(a.type == "add" for a in actions):
-        if not _may_be_listed(model, speech):
-            return NOT_FOUND
-    reason = "It is not clear whether they tell of a new expense or want one that is written down changed or removed."
-    return _ask_which(model, messages, reason, speech)
+        return True
+    return model.decide(_message(speech), CORRECTION).get("correction", 1) <= NOT_CORRECTION
 
 
 def _telling(model: _Model, result: Understood, speech: Speech) -> str:
@@ -343,7 +321,7 @@ def _checked(model: _Model, result: Understood, speech: Speech, off_topic: bool 
     if model.decided and not off_topic:
         return replace(result, correcting=model.answered)
     asked = {**_message(speech), "question": result.question}
-    chances = model.decide(asked, {**ABOUT_EXPENSE, "correction": CORRECTION})
+    chances = model.decide(asked, {**ABOUT_EXPENSE, **CORRECTION})
     if chances.get("about_expense", 0 if off_topic else 1) <= SURELY_NOT:
         return OFF_TOPIC
     return replace(result, correcting=chances.get("correction", 0) > NOT_CORRECTION)
@@ -357,34 +335,27 @@ def interpret(sarvam, text: str, language: str, entries: list[Entry], customs: l
     return replace(result, correcting=True) if correcting and result.question else result
 
 
-def _second_look(model: _Model, messages: list[dict], parse, first: Understood, missed: str,
-                 speech: Speech) -> tuple[Understood, list[dict]]:
-    again, messages = _valid_reply(model, [*messages, {"role": "user", "content": missed}], parse)
-    return _checked(model, again, speech, off_topic=True) if first.off_topic else again, messages
-
-
 def _understood(model: _Model, speech: Speech, customs: list[str], learned: dict[str, str],
                 correcting: bool) -> Understood:
     messages = [{"role": "system", "content": instructions(speech.language, speech.entries, customs, speech.today)},
                 *speech.talk, {"role": "user", "content": speech.text}]
-    parse = partial(_parse, speech=speech, customs=customs, learned=learned)
-    start = len(messages)
-    first, messages = _valid_reply(model, messages, parse)
-    found = _found(model, first.actions, speech)
-    listed = first.not_found and _may_be_listed(model, speech)
-    missed = _missed(model, first, found, listed, speech)
-    if missed:
-        looked = first.not_found
-        first, messages = _second_look(model, messages, parse, first, missed, speech)
-        found = _found(model, first.actions, speech)
-        listed = listed if looked else first.not_found and _may_be_listed(model, speech)
-    if first.not_found:
-        reason = "They seem to name an entry that is in the list. Ask which entry they mean."
-        return _ask_which(model, messages, reason, speech) if listed else first
+    parse, start = partial(_parse, speech=speech, customs=customs, learned=learned), len(messages)
+    result, messages = _valid_reply(model, messages, parse)
+    doubt = _review(model, result, speech)
+    if doubt.look:
+        off_topic, altering = result.off_topic, bool(result.actions)
+        result, messages = _valid_reply(model, [*messages, {"role": "user", "content": doubt.look}], parse)
+        result = _checked(model, result, speech, off_topic=True) if off_topic else result
+        if altering and result.question:
+            return replace(result, which_entry=True)
+        doubt = _review(model, result, speech, looked=True)
     replies = [message["content"] for message in messages[start:-1] if message["role"] == "assistant"]
-    instead = (_not_bought(model, messages, replies, first.actions, speech, correcting)
-               or _wrong_entry(model, messages, first.actions, found, speech))
-    return instead or _saved_or_asked(model, messages, parse, first, speech)
+    if not _may_be_bought(model, replies, result.actions, speech, correcting):
+        return _ask_which(model, messages, "It is not clear whether they tell of a new expense or want one that is "
+                                           "written down changed or removed.", speech)
+    if doubt.ask:
+        return _ask_which(model, messages, doubt.ask, speech)
+    return _saved_or_asked(model, messages, parse, result, speech)
 
 
 def _saved_or_asked(model: _Model, messages: list[dict], parse, first: Understood, speech: Speech) -> Understood:

@@ -73,10 +73,10 @@ Reply fields, all always present:
 An action has type, said_item, entry_id, item, amount, category, user_named_category and date.
 Leave out or write null for the ones that do not apply.
 - said_item: for "change" and "delete", what the person called the thing whose entry it is, before you look for the
-  entry. Copy it from the speech letter for letter, in the same script and with its endings, and in full: "paper
-  plates", never only "paper". Never write the name in the list instead. When the latest message names no thing, copy
-  the name from the person's earlier messages, and when those name none either, write null. Words that only point to
-  an entry, such as "entry", "expense", "the last one" or "that one", are no name. Null for "add".
+  entry. Copy it from the speech, in the same script and in full: "paper plates", never only "paper". Never write the
+  name in the list instead. When the latest message names no thing, copy the name from earlier in this conversation,
+  and when it was not named there either, write null. Words that only point to an entry, such as "entry", "expense",
+  "the last one" or "that one", are no name. Null for "add".
 
 Actions:
 - "add": a new expense. Give item, amount in rupees, category and date. entry_id is null.
@@ -162,55 +162,31 @@ def instructions(language: str, entries: list[Entry], customs: list[str], today:
 
 # How likely a yes must be before the app acts on it. Anything between a yes and a no counts as unsure.
 SURE = 0.8  # an item counts in a sum
-CLEARLY_SAME = 0.9  # the name said and the name of an entry are for the same thing
-CLEARLY_NAMELESS = 0.9  # nothing is named, so an amount, a day or the order may pick the entry
-CLEARLY_CORRECTION = 0.8  # it is about an expense already written down, and not a purchase
-# A lower bar, where being wrong only costs a question or a second look.
-MAYBE_NAMING = 0.5  # a thing is named, though the model or another question says that none is
-MAYBE_LONGER = 0.5  # the name with the words beside it is the name of another product
-MAYBE_OTHER = 0.5  # the name said fits another entry as well
-MAYBE_PLACED = 0.5  # these words of the message are the name that the model wrote in another way
-MAYBE_ALTERS = 0.5  # something is to be changed or removed, though the model finds it off topic
+SAME = 0.8  # the name said and the name of an entry are for the same thing
+ELSE = 0.7  # something other than the entry itself is meant
+NAMED = 0.7  # a thing is named, and not only pointed at
+CLEARLY_CORRECTION = 0.8  # a new amount is a correction and not a purchase
 # How unlikely, for a clear no.
 SURELY_NOT = 0.2  # a question of ours is about an expense
-NOT_SAME = 0.2  # the name said and the name of an entry are for the same thing
-NO_OTHER = 0.2  # the name said is for another entry
-NOT_NAMING = 0.2  # a thing is named, or what the model gave as a name is the name of a thing
-NOT_LISTED = 0.2  # the message names one of the entries: only then may it be denied
-NOT_CORRECTION = 0.2  # it is about an expense already written down: only then is it a purchase
+NOT_CORRECTION = 0.2  # it is about an expense already written down
 NOT_ASKING = 0.2  # they want to know what was spent
 KINDS = "another spelling, script, language or everyday word for it, its singular or plural, "
-SAME_NAME = ("A person called an expense {said}. In their list is an expense called {name}. Are these two names for the same "
-             "purchase? They are when one is " + KINDS + "the same name with a grammatical ending, or a shorter or fuller "
-             "name for the same thing, such as one with its size, brand or shop. They are not when they are different "
-             "products or services, even if one name contains the other, as \"paper\" and \"paper plates\", or if they are "
-             "similar or used together.")
-LONGER_NAME = ("Is {phrase} the name of a different product or service than {said}, as \"paper plates\" is a different "
-               "product than \"paper\"? It is not when the other words only ask for something, point to the expense, are "
-               "grammar or are polite, tell its order, price, day, size, brand, shop or seller, or name a second thing.")
-OTHER_NAME = ("A person called an expense {said}. Is that a name for the same purchase as any of these expenses: {names}? "
-              "It is when it is " + KINDS + "or a shorter or fuller name for the same thing.")
-THING = ("Is {said} the name of something that can be bought or paid for, and not only a word that points to an entry, "
-         "such as \"entry\", \"expense\" or \"the last one\"?")
-PLACED = ("Are the words {words} the name {name}, written in another script or spelling, in another language, in the "
-          "singular or plural, or with a grammatical ending?")
-LISTED = {"listed": "Does the message name the same thing as one of these expenses: {names}? The same thing is " + KINDS +
-                    "or a shorter or fuller name for it. A different product is not the same thing, even if its name "
-                    "contains one of these."}
-# What the check is told when it compares names and nothing else.
+SAME_NAME = ("Do the expense names {said} and {name} mean the same product or service? A translation, another spelling, a "
+             "grammatical ending, a brand or a size makes no difference, nor does \"the\" or a word for \"expense\". "
+             "\"paper\" and \"paper plates\" are not the same.")
+SOMETHING_ELSE = ("Someone said {message}. Is the thing they want changed or removed something other than {name} itself, "
+                  "such as \"the box for the soap\" when {name} is \"soap\", or a thing bought together with it or at its "
+                  "shop?")
+NAMES_IT = ("Someone said {message}. Do they say which thing it is, such as \"soap\" or \"the box for the soap\", in any "
+            "language, and not only point to it, such as \"the last one\", \"that one\" or \"the 40 rupee one\"?")
+# What the check is told when the questions hold all that it needs.
 NAMES_ONLY = {"list": "expenses of a person in India"}
-NAMELESS = ("Does the message leave out what was bought or paid for, and only point to an expense by its order, "
-            "amount or day{answers}? An amount, a day or a heading to file an expense under is not a thing bought.")
-NAMING = ("Does the message say the name of a product, a service or another thing that was bought or paid for, "
-          "in any language?")
-CORRECTION = ("Does the person say that an expense already written down is wrong or should be altered or removed, "
-              "and not just tell of something they bought or paid for?")
+CORRECTION = {"correction": "Does the person say that an expense already written down is wrong or should be altered or "
+                            "removed, and not just tell of something they bought or paid for?"}
 SAME_ITEM = ("Someone asks how much they spent on one thing. Is the expense named {name} that same thing? "
              "The same thing is " + KINDS + "or a more specific kind, size or pack of it. A different product is not "
              "the same thing, even if it shares a word with it, is similar or is used together with it.")
 
-ALTERS = {"alters": "Does the person ask to correct, change, move or remove an expense, that is, a thing they bought or "
-                    "paid for, or its price or day?"}
 ASKS = {"asks": "Does the person want to know something, such as how much they spent or what they bought, "
                 "and not just tell of something they bought or paid for?"}
 ABOUT_EXPENSE = {"about_expense": "Does the question in \"question\" ask about an expense of the person: how much it was, "
@@ -221,38 +197,17 @@ def _quoted(name: str) -> str:
     return json.dumps(name, ensure_ascii=False)
 
 
-def name_questions(number: int, said: str, name: str | None, others: list[str]) -> dict[str, str]:
-    """Yes/no questions that compare what the person called a thing with entries, apart from the sentence.
+def entry_questions(number: int, message: str, name: str, said: str | None, says_more: bool) -> dict[str, str]:
+    """Yes/no questions on whether an entry is the thing meant.
 
-    name is the entry's, or None when that is what they said."""
-    if name is None:
-        return {}
-    names = json.dumps(others, ensure_ascii=False)
-    return {f"same_{number}": SAME_NAME.format(said=_quoted(said), name=_quoted(name)),
-            f"thing_{number}": THING.format(said=_quoted(said)),
-            **({f"other_{number}": OTHER_NAME.format(said=_quoted(said), names=names)} if others else {})}
+    said is what the person called it, or None when that is its name."""
+    same = {} if said is None else {f"same_{number}": SAME_NAME.format(said=_quoted(said), name=_quoted(name))}
+    other = SOMETHING_ELSE.format(message=_quoted(message), name=_quoted(name))
+    return {**same, **({f"other_{number}": other} if says_more else {})}
 
 
-def longer_questions(number: int, said: str, longer: list[str]) -> dict[str, str]:
-    """Whether what they said, with the words beside it, is the name of another thing."""
-    return {f"longer_{number}_{count}": LONGER_NAME.format(phrase=_quoted(phrase), said=_quoted(said))
-            for count, phrase in enumerate(longer, 1)}
-
-
-def placed_questions(words: str, name: str) -> str:
-    return PLACED.format(words=_quoted(words), name=_quoted(name))
-
-
-def listed_questions(names: list[str]) -> dict[str, str]:
-    shown = json.dumps(names, ensure_ascii=False)
-    return {key: question.replace("{names}", shown) for key, question in LISTED.items()} if names else {}
-
-
-def message_questions(*, unnamed: bool, priced: bool, talking: bool) -> dict[str, str]:
-    """Yes/no questions on the sentence itself, for a fresh look at it."""
-    answers = ", or only answer a question" if talking else ""
-    return {**({"nameless": NAMELESS.format(answers=answers), "naming": NAMING} if unnamed else {}),
-            **({"correction": CORRECTION} if priced else {})}
+def named_question(message: str) -> dict[str, str]:
+    return {"named": NAMES_IT.format(message=_quoted(message))}
 
 
 def item_questions(names: list[str]) -> dict[str, str]:

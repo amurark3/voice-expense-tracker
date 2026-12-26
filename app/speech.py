@@ -77,6 +77,11 @@ class Speech:
         return self.talk[-1]["content"] if self.talk and self.talk[-1]["role"] == "assistant" else ""
 
     @property
+    def whole(self) -> str:
+        """The conversation in one line, or only the message when nothing came before it."""
+        return " / ".join([*(turn["content"] for turn in self.talk), self.text])
+
+    @property
     def numbers(self) -> list[Spoken]:
         return spoken_numbers(self.texts)
 

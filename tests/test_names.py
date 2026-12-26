@@ -1,29 +1,41 @@
-"""An entry is touched only when the thing the person named is that entry, name against name."""
+"""An entry is touched only when it is the thing the person means, whatever the model says."""
 import json
-from datetime import date
+from contextlib import suppress
+from datetime import date, datetime, timedelta
 
 import pytest
 
 from app.instructions import ACTION_SCHEMA
-from app.interpret import interpret
-from app.names import find_name, phrases
+from app.interpret import NotUnderstood, interpret
+from app.names import find_name, says_more
+from app.recording import handle
+from app.rules import INDIA
 from app.sarvam import SarvamUnavailable
 from app.store import Entry
-from tests.fakes import FakeSarvam, ask, done, looking, not_found, off_topic, same
+from tests.fakes import FakeSarvam, ask, done, holding, looking, not_found, off_topic, same
 
 TODAY = date(2026, 12, 25)
-BREAD = Entry(1, 1, "bread", 4000, "groceries", TODAY, False, 1)
-KNIFE = Entry(2, 1, "bread knife", 15000, "home_items", TODAY, False, 1)
-MILK = Entry(3, 1, "milk", 6600, "milk_dairy", TODAY, False, 1)
+NOW = datetime(2026, 12, 25, 20, 0, tzinfo=INDIA)
 WHICH = "Kaunsa?"
 DOWN = SarvamUnavailable("down")
 
 
-def said(text, *replies, entries=(BREAD, MILK), talk=(), language="hi-IN"):
+def entry(item, number=1, rupees=40, day=TODAY):
+    return Entry(number, 1, item, rupees * 100, "other", day, False, 1)
+
+
+BREAD, KNIFE, MILK, RENT = entry("bread"), entry("bread knife", 2, 150), entry("milk", 3, 66), entry("rent", 9, 900)
+
+
+def said(text, *replies, entries=(BREAD, RENT), talk=(), language="hi-IN"):
     sarvam = FakeSarvam(replies=list(replies))
     result = interpret(sarvam, text, language, list(entries), [], {}, list(talk), TODAY)
     assert sarvam.replies == []
     return sarvam, result
+
+
+def kind(result):
+    return next(name for name in ("not_found", "off_topic", "question", "actions") if getattr(result, name))
 
 
 def delete(thing, entry_id=1):
@@ -38,159 +50,249 @@ def add(item, amount):
     return done(dict(type="add", item=item, amount=amount))
 
 
-# The same thing with an ending, and a longer name that starts with it.
-IN_EVERY_LANGUAGE = [
-    ("hi-IN", "ब्रेड वाली हटा दो", "ब्रेड", "ब्रेड"), ("bn-IN", "পাউরুটিটা মুছে দাও", "পাউরুটি", "পাউরুটিটা"),
-    ("ta-IN", "பிரெட்டை நீக்கு", "பிரெட்", "பிரெட்டை"), ("te-IN", "పాలను తీసేయి", "పాలు", "పాలను"),
-    ("mr-IN", "भाजीचा खर्च काढ", "भाजी", "भाजीचा"), ("gu-IN", "બ્રેડનો ખર્ચ કાઢી નાખો", "બ્રેડ", "બ્રેડનો"),
-    ("kn-IN", "ಹಾಲಿನ ಖರ್ಚು ತೆಗೆದುಹಾಕಿ", "ಹಾಲು", "ಹಾಲಿನ"), ("ml-IN", "പാലിന്റെ ചെലവ് കളയൂ", "പാൽ", "പാലിന്റെ"),
-    ("pa-IN", "ਬ੍ਰੈੱਡ ਹਟਾ ਦਿਓ", "ਬ੍ਰੈੱਡ", "ਬ੍ਰੈੱਡ"), ("od-IN", "ପାଉଁରୁଟିଟା ହଟାଅ", "ପାଉଁରୁଟି", "ପାଉଁରୁଟିଟା"),
-    ("en-IN", "delete the Breads", "bread", "breads")]
+def talk(first, question):
+    return [{"role": "user", "content": first}, {"role": "assistant", "content": question}]
 
 
-@pytest.mark.parametrize("language,text,name,spoken", IN_EVERY_LANGUAGE)
-def test_a_name_is_found_as_it_was_spoken(language, text, name, spoken):
+# Finding a name in what was said
+
+@pytest.mark.parametrize("text,name,spoken", [
+    ("ब्रेड वाली हटा दो", "ब्रेड", "ब्रेड"), ("পাউরুটিটা মুছে দাও", "পাউরুটি", "পাউরুটিটা"), ("பிரெட்டை நீக்கு", "பிரெட்", "பிரெட்டை"),
+    ("పాలను తీసేయి", "పాలు", "పాలను"), ("भाजीचा खर्च काढ", "भाजी", "भाजीचा"), ("બ્રેડનો ખર્ચ કાઢી નાખો", "બ્રેડ", "બ્રેડનો"),
+    ("ಹಾಲಿನ ಖರ್ಚು ತೆಗೆದುಹಾಕಿ", "ಹಾಲು", "ಹಾಲಿನ"), ("പാലിന്റെ ചെലവ് കളയൂ", "പാൽ", "പാലിന്റെ"), ("ਬ੍ਰੈੱਡ ਹਟਾ ਦਿਓ", "ਬ੍ਰੈੱਡ", "ਬ੍ਰੈੱਡ"),
+    ("ପାଉଁରୁଟିଟା ହଟାଅ", "ପାଉଁରୁଟି", "ପାଉଁରୁଟିଟା"), ("delete the Breads", "bread", "breads"),
+    ("breadstick aur bread", "bread", "bread"), ("Dr. Rao fees hatao", "Dr. Rao", "dr rao"),
+    ("nariyal pani hatao", "nariyalpani", "nariyal pani"), ("nariyalpani hatao", "nariyal pani", "nariyalpani"),
+    ("bread hata do", "juice", ""), ("bread aur knife", "bread knife", ""), ("bread", "", ""), ("bread?", "?", "")])
+def test_a_name_is_found_as_it_was_spoken(text, name, spoken):
     assert find_name(name, text) == spoken
 
 
-@pytest.mark.parametrize("name,text", [
-    ("juice", "bread hata do"), ("bread knife", "bread aur knife"), ("ब्रेड", "bread hata do"), ("", "bread"), ("?", "bread?")])
-def test_a_name_that_was_not_said_is_not_found(name, text):
-    assert find_name(name, text) == ""
+@pytest.mark.parametrize("text,more", [
+    ("bread", False), ("Bread!", False), ("aaj bread 40", False), ("bread 40rs", False), ("bread |", False),
+    ("bread hata do", True), ("bread bread", True), ("bread 40 nahi 45", True), ("vitamin bread b12", True)])
+def test_whether_more_was_said_than_the_name(text, more):
+    assert says_more("bread", text) is more
 
 
-def test_a_name_may_hold_a_full_stop():
-    assert find_name("Dr. Rao", "Dr. Rao fees hatao") == "dr rao"
-    assert phrases("dr rao", "Dr. Rao fees hatao") == ["dr rao fees", "dr rao fees hatao"]
-
-
-def test_the_exact_word_comes_before_one_with_an_ending():
-    assert find_name("bread", "breadstick aur bread") == "bread"
-
-
-@pytest.mark.parametrize("name,text,expected", [
-    ("bread", "bread", []), ("bread", "bread 40 nahi 45", []), ("bread", "kal bread, 40", []),
-    ("bread", "delete the bread knife please", ["the bread", "delete the bread", "bread knife", "bread knife please"]),
-    ("butter", "peanut butter hatao", ["peanut butter", "butter hatao"]),
-    ("bread", "bread 40, bread knife 90", ["bread knife"])])
-def test_phrases_that_could_be_a_longer_name(name, text, expected):
-    assert phrases(name, text) == expected
-
+# What is asked, and what the answers do
 
 def test_the_model_names_the_thing_before_it_picks_an_entry():
     assert list(ACTION_SCHEMA["properties"])[:3] == ["type", "said_item", "entry_id"]
     assert ACTION_SCHEMA["required"] == ["type", "said_item"]
-    assert "said_item" in said("bread", delete("bread"))[0].asked[0][0]["content"]
 
 
-def test_names_are_compared_without_the_sentence():
-    sarvam, result = said("delete the bread knife", delete("bread knife"), same(0.0))
-    assert result.not_found and len(sarvam.asked) == 1
-    state, questions = sarvam.decided[0]
-    assert "message" not in state and '"bread knife"' in questions["same_1"] and '"bread"' in questions["same_1"]
+def test_everything_about_the_names_is_asked_in_one_request_without_the_reply():
+    sarvam, result = said("छाता हटा दो", delete("छाता"), same(1.0), entries=[entry("umbrella")])
+    [(state, questions)] = sarvam.decided
+    assert result.actions and questions.keys() == {"same_1", "other_1"} and "message" not in state
+    assert '"छाता"' in questions["same_1"] and '"umbrella"' in questions["same_1"]
+    assert '"छाता हटा दो"' in questions["other_1"] and '"umbrella"' in questions["other_1"]
 
 
-@pytest.mark.parametrize("language,text,name,spoken", IN_EVERY_LANGUAGE)
-@pytest.mark.parametrize("chance", [0.0, 0.5, 0.89, 1.0])
-def test_only_a_clear_yes_touches_an_entry(language, text, name, spoken, chance):
-    rest = [ask(f"{text.split()[0]}?")] if 0 < chance < 0.9 else []
-    entry = Entry(1, 1, "listed", 4000, "other", TODAY, False, 1)
-    _, result = said(text, delete(name), same(chance), *rest, entries=[entry], language=language)
-    assert (bool(result.actions), result.not_found, bool(result.question)) == (
-        chance == 1.0, chance == 0.0, bool(rest))
+@pytest.mark.parametrize("chances,saved", [
+    (same(0.8), True), (same(0.79), False), (same(1.0, other=0.69), True), (same(1.0, other=0.7), False)])
+def test_the_limits(chances, saved):
+    rest = [] if saved else [delete("ब्रेड"), chances, ask("कौन सा?")]
+    assert bool(said("ब्रेड हटा दो", delete("ब्रेड"), chances, *rest)[1].actions) is saved
 
 
-@pytest.mark.parametrize("longer,saved", [(0.0, True), (0.49, True), (0.5, False), (1.0, False)])
-def test_a_name_cut_short_by_the_model_is_asked_about(longer, saved):
+@pytest.mark.parametrize("text", ["bread", "Bread", "aaj bread"])
+def test_a_listed_name_alone_needs_no_check(text):
+    sarvam, result = said(text, delete("bread"))
+    assert result.actions and sarvam.decided == []
+
+
+@pytest.mark.parametrize("text,name", [
+    ("delete the bread", "the bread"), ("ब्रेड का खर्चा हटा दो", "ब्रेड का खर्चा"), ("bread hata do", "bread"), ("bread hata do", None),
+    ("bread hata do", "ब्रेड"), ("breads hatao", "bread"), ("bread hata do |", None), ("bread | hata do", "bread")])
+def test_a_plain_request_is_saved_with_one_chat_call_and_one_check(text, name):
+    sarvam, result = said(text, delete(name), same(1.0))
+    assert result.actions and (len(sarvam.asked), len(sarvam.decided)) == (1, 1)
+
+
+ELSE = [("bread knife hata do", delete("bread")), ("bread knife hata do", delete("bread knife")),
+        ("bread. knife hata do", delete("bread")), ("juice jo bread ke saath liya hata do", delete("bread")),
+        ("bread ki dukaan se liya juice hata do", delete(None)), ("the juice I had with bread was 45, not 40", cost(None, 45)),
+        ("doodh wali bread hatane ka chaku hata do", delete("bread")), ("juice hata do", delete("bread"))]
+
+
+@pytest.mark.parametrize("text,reply", ELSE)
+def test_something_other_than_the_entry_makes_the_model_look_again(text, reply):
+    # The same reply again leads to a question, and never to a save.
+    sarvam, result = said(text, reply, same(1.0, other=0.92), reply, same(1.0, other=0.92), ask(WHICH))
+    assert (kind(result), result.which_entry) == ("question", True) and '"bread"' in sarvam.asked[1][-1]["content"]
+
+
+@pytest.mark.parametrize("again,outcome", [
+    ([not_found()], "not_found"), ([ask(WHICH)], "question"), ([delete("juice", 9), same(1.0)], "actions")])
+def test_the_second_look_may_settle_it(again, outcome):
+    _, result = said("juice hata do", delete("bread"), same(1.0, other=0.92), *again)
+    assert (kind(result), result.which_entry) == (outcome, outcome == "question")
+
+
+@pytest.mark.parametrize("text,reply", [
+    ("bread hata do", delete("bread", 2)), ("delete the bread, not the bread knife", delete("bread", 2)),
+    ("bread hata do", delete("bread knife", 1)), ("bread knife hata do", delete("breadknife", 1))])
+def test_a_name_that_fits_another_entry_better_is_never_saved(text, reply):
+    assert said(text, reply, reply, ask(WHICH), entries=[BREAD, KNIFE])[1].question == WHICH
+
+
+def test_each_entry_is_checked_and_one_wrong_one_is_enough():
+    both = done(*(dict(type="delete", entry_id=e.id, said_item=e.item) for e in (BREAD, MILK)))
+    entries = [BREAD, MILK, RENT]
+    sarvam, result = said("bread aur milk hatao", both, same(), entries=entries)
+    assert len(result.actions) == 2 and sarvam.decided[0][1].keys() == {"other_1", "other_2"}
+    wrong = {**same(), "other_2": 0.9}
+    assert said("bread aur milk powder hatao", both, wrong, both, wrong, ask(WHICH), entries=entries)[1].question == WHICH
+
+
+def test_no_answer_is_a_doubt_and_costs_no_second_look():
+    sarvam, result = said("bread hata do", delete("bread"), DOWN, ask(WHICH))
+    assert result.question == WHICH and (len(sarvam.asked), len(sarvam.decided)) == (2, 1)
+
+
+def test_a_reply_with_very_many_entries_is_asked_about_without_a_check():
+    entries = [entry(f"thing{n}", n) for n in range(1, 50)]
+    reply = done(*(dict(type="delete", entry_id=e.id, said_item=e.item) for e in entries[:45]))
+    sarvam, result = said("sab hata do", reply, ask(WHICH), entries=entries)
+    assert result.question == WHICH and not any("other_1" in asked for _, asked in sarvam.decided)
+
+
+# Pointing
+
+@pytest.mark.parametrize("text,entry_id,saved", [
+    ("last wala hata do", 9, True), ("40 wala hata do", 1, True), ("woh wala hata do", 1, False)])
+def test_without_a_name_the_amount_or_the_order_picks_the_entry(text, entry_id, saved):
     rest = [] if saved else [ask(WHICH)]
-    sarvam, result = said("delete the bread knife", delete("bread"), same(1.0, longer=longer), *rest)
-    assert bool(result.actions) is saved
-    questions = sarvam.decided[0][1]
-    assert any('"bread knife"' in question for key, question in questions.items() if key.startswith("longer_1"))
+    sarvam, result = said(text, delete(None, entry_id), same(nameless=1), *rest)
+    assert bool(result.actions) is saved and sarvam.decided[0][1].keys() == {"named"}
 
 
-def test_a_word_that_only_points_is_neither_missing_nor_enough():
-    pointing = same(0.0, nameless=0.95)
-    assert said("last entry hata do", delete("last entry", 3), pointing)[1].actions[0].entry_id == 3
-    unclear = same(0.0, nameless=0.95, naming=0.6)
-    assert said("last entry hata do", delete("last entry", 3), unclear, ask(WHICH))[1].question == WHICH
+@pytest.mark.parametrize("named,saved", [(0.69, True), (0.7, False)])
+def test_a_message_that_names_something_does_not_point(named, saved):
+    rest = [] if saved else [cost(None, 950, 9), same(named=named), ask(WHICH)]
+    chances = same(named=named)
+    assert bool(said("the juice was 950, not 900", cost(None, 950, 9), chances, *rest)[1].actions) is saved
 
 
-def test_the_next_thing_to_remove_is_not_part_of_the_name():
-    both = done(*(dict(type="delete", entry_id=entry.id, said_item=entry.item) for entry in (BREAD, MILK)))
-    sarvam, _ = said("bread aur milk hatao", both, same(1.0, 1.0))
-    asked = " ".join(sarvam.decided[0][1].values())
-    assert '"bread aur"' in asked and '"bread aur milk"' not in asked
-    sarvam, _ = said("bread milk hatao", both, same(1.0, 1.0))
-    assert '"bread milk"' in " ".join(sarvam.decided[0][1].values())
+def test_a_pointer_given_as_a_name_is_looked_at_again():
+    sarvam, result = said("last entry hata do", delete("last entry", 9), same(0.1), delete(None, 9), same(nameless=1))
+    assert result.actions and "said_item" in sarvam.asked[1][-1]["content"]
 
 
-def test_another_listed_name_is_never_overlooked():
-    both = (BREAD, KNIFE)
-    assert said("bread knife hata do", delete("bread"), same(1.0), ask(WHICH), entries=both)[1].question == WHICH
-    assert said("bread hata do", delete("bread", 2), same(1.0), ask(WHICH), entries=both)[1].question == WHICH
+@pytest.mark.parametrize("nameless,saved", [(0, True), (1, False)])
+def test_a_name_that_code_does_not_find_counts_only_if_something_is_named(nameless, saved):
+    chances = same(1.0, nameless=nameless)
+    reply = delete("bread")
+    rest = [] if saved else [ask("कौन सा?")]
+    sarvam, result = said("ब्रेड हटा दो", reply, chances, *rest)
+    assert bool(result.actions) is saved and sarvam.decided[0][1].keys() == {"named", "other_1"}
 
 
-def test_the_whole_listed_name_counts_when_the_model_gives_a_part():
-    sarvam, result = said("bread knife hata do", delete("knife", 2), same(0.0), entries=[KNIFE])
-    assert result.actions[0].entry_id == 2 and "same_1" not in sarvam.decided[0][1]
+# In a conversation
+
+@pytest.mark.parametrize("first,question,text,reply", [
+    ("bread knife galat hai", "Kitna tha?", "150", cost("bread", 150)),
+    ("woh galat hai", "Bread knife kitne ka tha?", "150", cost(None, 150)),
+    ("woh galat hai", "Kya bread knife hatana hai?", "haan", delete("bread"))])
+def test_the_whole_conversation_is_checked(first, question, text, reply):
+    chances = same(1.0, other=holding("read knife"))
+    sarvam, result = said(text, reply, chances, reply, chances, ask(WHICH), talk=talk(first, question))
+    assert result.question == WHICH
+    assert all(words in sarvam.decided[0][1]["other_1"] for words in (first, question, text))
 
 
-def test_a_different_thing_with_the_same_old_amount_is_not_touched():
-    assert said("the juice was 45, not 40", cost("juice", 45), same(0.0))[1].not_found
-    contradicting = same(0.0, nameless=0.92, naming=0.9)
-    assert said("the juice was 45, not 40", cost(None, 45), contradicting, ask(WHICH))[1].question == WHICH
+@pytest.mark.parametrize("first,question,text,reply", [
+    ("bread galat hai", "Kitna tha?", "150", cost("bread", 150)), ("woh galat hai", "Kya bread hatana hai?", "haan", delete(None))])
+def test_an_answer_about_the_entry_is_saved(first, question, text, reply):
+    assert said(text, reply, same(1.0), talk=talk(first, question))[1].actions
 
 
-@pytest.mark.parametrize("checks", [[same(1.0)], []])
-def test_an_invented_name_is_looked_at_once_more_and_then_asked_about(checks):
-    sarvam, result = said("lassi hata do", delete("juice"), *checks, delete("juice"), *checks, ask(WHICH))
-    assert result.question == WHICH and "said_item" in sarvam.asked[1][-1]["content"]
-    assert said("lassi hata do", delete("juice"), same(), delete("lassi"), same(1.0))[1].actions[0].entry_id == 1
+# Not in the list
+
+@pytest.mark.parametrize("text", ["juice hata do", "ब्रेड हटा दो"])
+def test_not_found_stands_when_code_finds_no_listed_name(text):
+    sarvam, result = said(text, not_found())
+    assert result.not_found and sarvam.decided == [] and len(sarvam.asked) == 1
 
 
-def test_a_name_from_earlier_counts_only_while_the_message_names_nothing_else():
-    talk = [{"role": "user", "content": "bread galat hai"}, {"role": "assistant", "content": "Kitna tha?"}]
-    assert said("50", cost("bread", 50), same(1.0, nameless=1.0), talk=talk)[1].actions
-    assert said("chhodo, juice 50", cost("bread", 50), same(1.0), ask(WHICH), talk=talk)[1].question == WHICH
-    assert said("50", cost("bread", 50), DOWN, ask(WHICH), talk=talk)[1].question == WHICH
+@pytest.mark.parametrize("other,denied", [(0.7, True), (0.69, False)])
+def test_a_listed_name_that_was_said_is_not_denied_unless_something_else_is_meant(other, denied):
+    rest = [] if denied else [not_found(), ask(WHICH)]
+    sarvam, result = said("bread knife hata do", not_found(), same(other=other), *rest)
+    assert result.not_found is denied and len(sarvam.decided) <= 2
 
 
-@pytest.mark.parametrize("chance,looks", [(0.0, False), (0.49, False), (0.5, True), (1.0, True)])
-def test_off_topic_is_looked_at_again_when_something_is_to_be_changed(chance, looks):
-    rest = [not_found(), same()] if looks else []
-    sarvam, result = said("juice hata do", off_topic(), {"alters": chance}, *rest)
-    assert (result.not_found, result.off_topic) == (looks, not looks)
+@pytest.mark.parametrize("before", [[not_found(), DOWN, not_found()], [off_topic(), same(), not_found()]])
+def test_a_listed_name_is_not_denied_without_an_answer_or_after_off_topic(before):
+    assert said("bread hata do", *before, ask(WHICH))[1].question == WHICH
+
+
+def test_the_second_look_at_not_found_may_find_the_entry():
+    assert said("bread hata do", not_found(), same(), delete("bread"), same())[1].actions
+
+
+# Off topic
+
+@pytest.mark.parametrize("chance,looks", [(0.05, False), (0.2, False), (0.21, True)])
+def test_off_topic_is_looked_at_again_when_an_entry_may_be_meant(chance, looks):
+    sarvam, result = said("juice hata do", off_topic(), same(correction=chance), *([not_found()] if looks else []))
+    assert result.not_found is looks and result.off_topic is not looks
+    assert sarvam.decided[0][1].keys() == {"correction"}
 
 
 def test_a_second_off_topic_stands_and_an_outage_changes_nothing():
-    assert said("yeh gaana hata do", off_topic(), {"alters": 0.9}, off_topic())[1].off_topic
+    sarvam, result = said("yeh gaana hata do", off_topic(), same(), off_topic())
+    assert result.off_topic and len(sarvam.decided) == 1
     assert said("yeh gaana hata do", off_topic(), DOWN)[1].off_topic
 
 
-def test_a_second_look_at_off_topic_may_find_the_entry():
-    _, result = said("bread hata do", off_topic(), {"alters": 0.9}, delete("bread"), same(1.0))
-    assert result.actions[0].type == "delete"
+@pytest.mark.parametrize("chance,kept", [(0.2, False), (0.9, True)])
+def test_a_question_after_the_look_at_off_topic_is_checked(chance, kept):
+    _, result = said("yeh gaana hata do", off_topic(), same(), ask("Kaunsa gaana?"), same(about_expense=chance))
+    assert (result.off_topic, bool(result.question)) == (not kept, kept)
 
+
+# A removal never buys
 
 @pytest.mark.parametrize("before", [
-    [not_found(), same()], [off_topic(), {"alters": 1.0}], [delete("juice", 99)], [delete("lassi"), same()]])
-@pytest.mark.parametrize("chance,kind", [(1.0, "not_found"), (0.8, "not_found"), (0.5, "question"), (0.2, "actions")])
-def test_a_removal_never_becomes_a_purchase(before, chance, kind):
-    rest = [ask(WHICH)] if kind == "question" else []
-    _, result = said("juice 40 hata do", *before, add("juice", 40), same(correction=chance), *rest)
-    assert [name for name in ("not_found", "question", "actions") if getattr(result, name)] == [kind]
+    [not_found()], [off_topic(), same()], [delete("juice", 99)], [delete("lassi"), same(0.0)], ['{"status":"not_found","q']])
+@pytest.mark.parametrize("chance,saved", [(1.0, False), (0.21, False), (0.2, True)])
+def test_a_removal_never_becomes_a_purchase(before, chance, saved):
+    rest = [] if saved else [ask(WHICH)]
+    result = said("juice 40 hata do", *before, add("juice", 40), same(correction=chance), *rest)[1]
+    assert kind(result) == ("actions" if saved else "question")
 
 
-def test_a_purchase_is_not_added_after_a_removal_while_the_check_is_down():
+def test_a_purchase_is_not_added_after_a_removal_without_an_answer():
     assert said("juice 40 hata do", not_found(), add("juice", 40), DOWN, ask(WHICH))[1].question == WHICH
 
 
-def test_a_mixed_reply_after_a_missed_removal_is_asked_about():
-    both = done(dict(type="add", item="juice", amount=40), dict(type="delete", entry_id=1, said_item="bread"))
-    _, result = said("juice 40 aur bread hata do", not_found(), same(longer=0), both, same(1.0), ask(WHICH))
-    assert result.question == WHICH
+@pytest.mark.parametrize("text", ["haan", "haan 40 wala"])
+def test_yes_to_a_removal_does_not_buy_it_again(text):
+    earlier = talk("juice 40 hata do", "Kya juice hatana hai?")
+    assert said(text, add("juice", 40), same(), ask(WHICH), talk=earlier)[1].question == WHICH
+    assert said(text, add("juice", 40), same(correction=0.1), talk=earlier)[1].actions
 
+
+def test_the_price_as_an_answer_costs_no_check():
+    sarvam, result = said("40", add("juice", 40), talk=talk("juice liya", "Kitna?"))
+    assert result.actions and sarvam.decided == []
+
+
+@pytest.mark.parametrize("chance,checked", [(0.2, False), (0.21, True), (None, False)])
+def test_our_question_about_a_removal_is_remembered(store, chance, checked):
+    # Without an answer it is not, or nothing could be bought in two turns during an outage.
+    mine = store.create_visitor("hi-IN")[1]
+    answer = DOWN if chance is None else same(about_expense=1.0, correction=chance)
+    first = FakeSarvam(replies=[ask("Kaunsa juice?"), answer])
+    assert handle(store, first, mine, "juice hata do", "hi-IN", "r1", NOW).kind == "ask" and len(first.decided) == 1
+    second = FakeSarvam(replies=[add("juice", 40), *([same(), ask("Naya?")] if checked else [])])
+    assert handle(store, second, mine, "40 wala", "hi-IN", "r2", NOW).kind == ("ask" if checked else "saved")
+
+
+# Questions about spending
 
 SPENT = done(lookup=looking("2026-12-25", "2026-12-25", item="petrol"))
 
@@ -198,7 +300,6 @@ SPENT = done(lookup=looking("2026-12-25", "2026-12-25", item="petrol"))
 def test_a_purchase_without_an_amount_is_not_answered_with_a_total():
     sarvam, result = said("petrol bharwaya", SPENT, {"asks": 0.2}, ask("Kitna?"))
     assert result.question == "Kitna?" and "amount" in sarvam.asked[1][-1]["content"]
-    assert said("petrol bharwaya", SPENT, {"asks": 0.1}, add("petrol", 40), ask("Kitna?"))[1].question == "Kitna?"
 
 
 @pytest.mark.parametrize("answer", [{"asks": 0.21}, DOWN])
@@ -206,6 +307,37 @@ def test_a_question_about_spending_is_answered_at_once(answer):
     assert said("petrol pe kitna gaya", SPENT, answer)[1].lookup.item == "petrol"
 
 
-def test_names_may_be_short_in_the_reply():
-    reply = json.dumps({"status": "done", "question": None, "lookup": None, "actions": [{"type": "delete", "entry_id": 1}]})
-    assert said("bread hata do", reply, same(1.0))[1].actions
+# Waiting, and what people type
+
+def test_a_check_that_is_down_is_not_waited_for_twice():
+    sarvam, result = said("ब्रेड 45 का था", cost("ब्रेड", 45), DOWN, ask("कौन सा?"))
+    assert result.question and len(sarvam.decided) == 1
+
+
+def test_slow_checks_do_not_add_up(monkeypatch):
+    clock = [0.0]
+    monkeypatch.setattr("app.interpret.time.monotonic", lambda: clock[0])
+
+    def slow(question):
+        clock[0] += 2.1
+        return 1.0
+
+    _, result = said("ब्रेड 45 का था", cost("ब्रेड", 45), same(slow), ask("कौन सा?"))
+    assert result.question and clock[0] < 3
+
+
+@pytest.mark.parametrize("text", ["juice | bread | 45", "|", "| | bread", "a|b|c hata do", 'bread "{0}" %s {message} hata do'])
+def test_no_sign_breaks_a_request(text):
+    for replies in ([delete(None), same(), delete(None), same()], [not_found(), same(), not_found()]):
+        # Giving up is an answer the app knows. Any other error would reach the person as a crash.
+        sarvam = FakeSarvam(replies=[*replies, ask(WHICH), ask(WHICH)])
+        with suppress(NotUnderstood, SarvamUnavailable):
+            interpret(sarvam, text, "hi-IN", [BREAD, entry("a | b", 2)], [], {}, [], TODAY)
+        assert all(json.dumps(text, ensure_ascii=False) in asked.get("other_1", json.dumps(text, ensure_ascii=False))
+                   for _, asked in sarvam.decided)
+
+
+def test_an_old_entry_is_picked_by_its_day():
+    old = entry("bread", 4, 40, TODAY - timedelta(1))
+    assert said("kal wali bread hata do", delete("bread", 4), same(), entries=[BREAD, old])[1].actions
+    assert said("bread hata do", delete("bread", 4), same(), ask(WHICH), entries=[BREAD, old])[1].question == WHICH
