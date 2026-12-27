@@ -4,21 +4,11 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from hashlib import sha256
 
+from app.habit_private import private
 from app.pot_treats import treat
 from app.story import TREATS
-from app.wording import plain, untagged, WORD
+from app.wording import plain, untagged
 
-_PROTECTED = set(plain("""
-alcohol beer wine whisky whiskey rum vodka liquor bar drinks tobacco smoking cigarettes cigarette bidi paan gutka
-hospital doctor medicine pharmacy health medical school tuition uniform fees loan emi rent bills bill electricity
-temple faith church mosque puja pooja charity donation gift gifts family parents mom dad mother father support
-groceries grocery instamart zepto blinkit ration kirana savings sip insurance petrol diesel
-शराब दारू बीयर बियर सिगरेट तंबाकू तम्बाकू दवा पूजा मंदिर किराया राशन स्कूल फीस उपहार तबाकू दारू औषध
-মদ বিয়ার সিগারেট তামাক ওষুধ পুজো பள்ளி மது பீர் சிகரெட் புகையிலை மருந்து பூஜை
-మద్యం బీర్ సిగరెట్ పొగాకు మందులు పూజ દારૂ બીયર સિગારેટ તમાકુ દવા પૂજા
-ಮದ್ಯ ಬಿಯರ್ ಸಿಗರೇಟ್ ತಂಬಾಕು ಔಷಧ ಪೂಜೆ മദ്യം ബിയർ സിഗരറ്റ് പുകയില മരുന്ന് പൂജ
-ਸ਼ਰਾਬ ਬੀਅਰ ਸਿਗਰਟ ਤੰਬਾਕੂ ਦਵਾਈ ਪੂਜਾ ମଦ ବିୟର ସିଗାରେଟ ତମାଖୁ ଔଷଧ ପୂଜା
-""").split())
 _EXCLUDED = {"rent_society", "bijli_gas_water", "recharge_internet", "emi_loans", "school_tuition",
              "health", "savings_gold", "puja_festivals", "gifts_shaadi", "family_support",
              "groceries", "vegetables_fruit", "milk_dairy", "alcohol", "tobacco", "loans", "bills"}
@@ -34,7 +24,7 @@ def group(e, recurring=False):
     if e.category in _EXCLUDED or not untagged(e.item):
         return None
     name = " ".join(plain(e.item).split())
-    if _PROTECTED.intersection(WORD.findall(name + " " + plain(e.category).replace("_", " "))):
+    if private(name + " " + plain(e.category).replace("_", " ")):
         return None
     if e.category == "local_travel":
         ride, _, suffix = name.partition(" ")
