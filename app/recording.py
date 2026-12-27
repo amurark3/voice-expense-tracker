@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta
 from app.answers import answer
 from app.chat_context import context, refine
 from app.chat_numbers import purchase
+from app.chat_purpose import undated
 from app.goal_request import GoalRequest, answered, is_called_off, joined, retold
 from app.goal_signs import names_a_box, names_a_goal, never_mind, was_not_bought
 from app.goal_talk import Step, called_off, respond, running, usual_since, which_gullak
@@ -14,7 +15,7 @@ from app.income_book import SharedName
 from app.income_talk import resume
 from app.interpret import Understood, interpret
 from app.pot_sums import first, suggested
-from app.pot_talk import agreed, follow
+from app.pot_talk import _finish, agreed, follow
 from app.rules import INDIA
 from app.speech import NOT_WORDS, tokens
 from app.store import Change, Gone
@@ -155,6 +156,9 @@ def _understand(store, sarvam, list_id: int, text: str, language: str, talk: dic
                 checked: list[dict]) -> Understood:
     """checked: the purchase they asked about just before, when no question is open."""
     pots = store.pots(list_id, today)
+    if fields := undated(text):
+        step = _finish(dict(kind="create", fields=fields), pots, today, language)
+        return Understood([], step.question, None, pot=step)
     if talk and "income" in talk:
         step = talk["income"] and resume(talk["income"], text, pots, today, language)
         if step:

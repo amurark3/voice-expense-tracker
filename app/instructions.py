@@ -69,6 +69,7 @@ First decide what the speech is:
   A question is never a reason to ask back. No matching entry is fine; code does the adding up.
   Only telling that something was bought or paid for is not a question: without an amount, the status is "ask".
 - Saving for a named purpose, or managing a named savings pot: use pot as described below.
+  An amount for a new phone, even without a date, is pot create, never a monthly limit.
   A named pot is separate from the monthly limit. If both could be meant, ask.
 {goal_first}
 - A new expense, also one whose price they corrected while telling it, or a correction or removal of

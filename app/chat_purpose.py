@@ -1,0 +1,25 @@
+"""A complete, undated target. A price next to an item alone is still a purchase."""
+import re
+
+from app.habit_words import purpose
+
+_AMOUNT = r"₹?\s*(\d{1,2}(?:,\d{2})*,\d{3}|\d{1,3},\d{3}|\d+)"
+_FOR = r"(?:ke liye|के लिए|এর জন্য|জন্য|க்காக|க்கு|ಗಾಗಿ|కోసం|साठी|માટે|വേണ്ടി|ਲਈ|ପାଇଁ)"
+# Restore the base noun where the case ending changes the spelling.
+_FORMS = {"নতুন ফোনের": "নতুন ফোন", "புதிய போனு": "புதிய போன்", "ಹೊಸ ಫೋನಿ": "ಹೊಸ ಫೋನ್",
+          "പുതിയ ഫോണിന്": "പുതിയ ഫോൺ", "പുതിയ ഫോണിനു": "പുതിയ ഫോൺ", "नए फोन": "नया फोन",
+          "नए फ़ोन": "नया फोन", "नये फोन": "नया फोन", "નવા ફોન": "નવો ફોન"}
+
+
+def undated(text):
+    text = " ".join(text.split()).rstrip(".।!")
+    match = re.fullmatch(_AMOUNT + r"\s+(?:rupees\s+)?for (?:an? )?(.+)", text, re.I)
+    if match:
+        amount, name = match.groups()
+    elif match := re.fullmatch(r"(.+?)\s*" + _FOR + r"\s+" + _AMOUNT, text):
+        name, amount = match.groups()
+    elif match := re.fullmatch(_AMOUNT + r"\s+(.+?)\s*" + _FOR, text):
+        amount, name = match.groups()
+    else:
+        return None
+    return purpose(f"{_FORMS.get(name, name)}, {amount}")
