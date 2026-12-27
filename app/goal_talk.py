@@ -10,6 +10,7 @@ from app.gullak import (
     Days, Goal, Outcome, Standing, buying, is_possible, month_end, new_goal, standing, with_saving)
 from app.i18n import strings
 from app.pot_page import comparison
+from app.pot_sums import suggested
 from app.store import Entry
 from app.summary import EVERYDAY
 from app.wording import fit, money, sentence
@@ -34,6 +35,7 @@ class Step:
     change: GoalChange | None = None
     which_entry: bool = False  # the question is whether an entry is meant
     waiting: GoalRequest | None = None  # what is known while the question is open
+    offer: int | None = None
 
 
 def _day(day: date, words: dict[str, str]) -> str:
@@ -94,9 +96,14 @@ def how_it_goes(state: State, language: str, today: date) -> str:
     return f"{full} {_left(now, words)}"
 
 
-def _setting(request: GoalRequest, state: State, words: dict[str, str], today: date) -> Step:
+def _setting(request: GoalRequest, state: State, words: dict[str, str], today: date, pots) -> Step:
     now, until = running(state, today), month_end(today)
     saving = request.saving or (now.goal.saving if now and request.money else None)
+    reserved = sum(p.put for p in pots)
+    if saving is None and request.money and (amount := suggested(pots, today)):
+        plan = replace(new_goal(request.money, amount, today), reserved=reserved)
+        if is_possible(plan, {}, today):
+            return Step(_say(words, "pots_offer", amount=amount), waiting=request, offer=amount)
     if saving is None:
         return Step(_say(words, "goal_ask_saving", until), waiting=request)
     if request.money is None and now is None:
@@ -104,7 +111,8 @@ def _setting(request: GoalRequest, state: State, words: dict[str, str], today: d
     if request.money is None:
         planned, days, has = with_saving(now.goal, saving), state[1], now.goal.money - now.spent
     else:
-        planned, days, has = new_goal(request.money, saving, today), {}, request.money
+        planned = replace(new_goal(request.money, saving, today), reserved=reserved)
+        days, has = {}, request.money
     if not is_possible(planned, days, today):
         return Step(_say(words, "goal_too_big", money=max(0, has), saving=saving), waiting=replace(request, saving=None))
     after = standing(planned, days, today)
@@ -198,11 +206,11 @@ def which_gullak(item: str, language: str) -> Step:
     return Step(question=sentence(strings(language)["goal_which"], item=item), which_entry=True)
 
 
-def respond(request: GoalRequest, state: State, entries: list[Entry], language: str, today: date, pot=None) -> Step:
+def respond(request: GoalRequest, state: State, entries: list[Entry], language: str, today: date, pot=None, pots=()) -> Step:
     """entries: those since usual_since(), needed only to say whether something can be afforded without a goal."""
     words = strings(language)
     if request.kind == "set":
-        return _setting(request, state, words, today)
+        return _setting(request, state, words, today, pots)
     if request.kind == "afford":
         return _affording(request, state, entries, words, today, pot)
     if request.kind == "remove" and state:

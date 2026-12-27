@@ -40,6 +40,10 @@ _DESTINATION = re.compile(r"(?:^|\s)[₹\d,.]+\s+(?:rupees\s+)?for\s+.+\s+by\s+\
 _NAMED = _signs("pot pots goal goals target लक्ष्य गोल লক্ষ্য இலக்கு లక్ష్యం ध्येय લક્ષ્ય ಗುರಿ ലക്ഷ്യം ਟੀਚਾ ଲକ୍ଷ୍ୟ")
 
 
+def names_pot(text):
+    return bool(_NAMED.search(plain(text)))
+
+
 def explicit(kind, text):
     if kind == "status":
         return True
@@ -58,6 +62,9 @@ def suspicious(text, matched):
     """Keep a proposed expense or monthly edit from swallowing a clear pot instruction."""
     words = plain(text)
     if _DESTINATION.search(words):
+        return True
+    transfer = re.search(r"\b(?:put|deposit)\s+[^,;]+\s+in(?:to)?\s+|(?:mein|में)\s+[^;]+(?:daal|dal do|डाल)", words)
+    if transfer and not re.search(r"\b(?:sip|gold|fd|rd|ppf)\b|सोना|सोने|गोल्ड|एसआईपी", words):
         return True
     purpose = re.search(r"\bfor\b|ke liye|के लिए|জন্য|க்காக|కోసం|साठी|માટે|ಗಾಗಿ|വേണ്ടി|ਲਈ|ପାଇଁ", words)
     if purpose and _CREATE.search(words) and not re.search(r"for (?:my |the )?goal\b", words):

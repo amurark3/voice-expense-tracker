@@ -1,4 +1,5 @@
 {
+  "pots_offer": "Your dated goals need {amount} rupees this month. Shall we keep that much aside?",
   "pots_clarify": "Which savings goal do you mean, and what should I do?",
   "pots_name": "What are you saving for?",
   "pots_amount": "How many rupees for {name}?",

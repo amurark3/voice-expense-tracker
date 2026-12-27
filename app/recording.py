@@ -5,11 +5,11 @@ from datetime import date, datetime, timedelta
 from app.answers import answer
 from app.goal_request import GoalRequest, answered, is_called_off, joined, retold
 from app.goal_signs import names_a_box, names_a_goal, never_mind, was_not_bought
-from app.goal_talk import Step, called_off, respond, usual_since, which_gullak
+from app.goal_talk import Step, called_off, respond, running, usual_since, which_gullak
 from app.i18n import strings
 from app.interpret import Understood, interpret
-from app.pot_sums import first
-from app.pot_talk import follow
+from app.pot_sums import first, suggested
+from app.pot_talk import agreed, follow
 from app.rules import INDIA
 from app.speech import NOT_WORDS, tokens
 from app.store import Change, Gone
@@ -96,7 +96,7 @@ def _ended_goal_turn(understood: Understood, step: Step, text: str, earlier: lis
         about = [{"role": "user", "content": retold(understood.goal)}, {"role": "assistant", "content": NOTHING_SAVED}]
         return {**result, "transcript": text}, {"question": None, "at": now.isoformat(), "checked": about}
     return {**result, "transcript": text}, talk and {
-        **talk, "goal": step.waiting and asdict(step.waiting), "which_entry": step.which_entry}
+        **talk, "offer": step.offer, "goal": step.waiting and asdict(step.waiting), "which_entry": step.which_entry}
 
 
 def _after_not_found(talk: dict | None) -> dict | None:
@@ -160,6 +160,10 @@ def _understand(store, sarvam, list_id: int, text: str, language: str, talk: dic
         return CALLED_OFF
     if is_called_off(text, waiting, None) or checked and was_not_bought(text):
         return CALLED_OFF
+    if waiting and talk.get("offer") and agreed(text):
+        if running(store.goal(list_id), today) or suggested(pots, today) != talk["offer"]:
+            return CALLED_OFF
+        return Understood([], None, None, goal=replace(waiting, saving=talk["offer"]))
     amount = answered(text, waiting)
     if amount:
         return Understood([], None, None, goal=amount)
@@ -205,8 +209,8 @@ def _step(store, list_id: int, goal: GoalRequest | None, language: str, today: d
     state = store.goal(list_id)
     # Only someone without a goal is told what they usually spend.
     entries = store.entries_between(list_id, usual_since(today), today) if goal.kind == "afford" and goal.price else []
-    pot = first(store.pots(list_id, today)) if goal.kind == "afford" else None
-    return respond(goal, state, entries, language, today, pot)
+    pots = store.pots(list_id, today) if goal.kind in ("afford", "set") else []
+    return respond(goal, state, entries, language, today, first(pots), pots)
 
 
 def handle(store, sarvam, list_id: int, text: str, language: str, request_id: str, now: datetime,

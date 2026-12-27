@@ -182,3 +182,38 @@ def test_spoken_words(language):
     for key, text in strings("en-IN").items():
         if key.startswith("pots_"):
             assert sorted(placeholders(text)) == sorted(placeholders(strings(language)[key]))
+
+
+def test_undoing_a_deleted_priority_cannot_replace_a_new_one(build):
+    c = build()
+    add(c)
+    path = f"{URL}/{book(c)['first']}"
+    data(c.post(path + "/first", json={"request_id": "a"}))
+    add(c, "Bike", request="b")
+    gone = data(c.delete(path, params={"request_id": "d"}))["batch_id"]
+    second = book(c)["first"]
+    pin = data(c.post(f"{URL}/{second}/first", json={"request_id": "f"}))["batch_id"]
+    assert code(undo(c, gone), 409) == "undo_conflict"
+    data(undo(c, pin))
+    data(undo(c, gone))
+    other = data(c.post(f"{URL}/{second}/first", json={"request_id": "x"}))["batch_id"]
+    assert book(c)["first"] == second
+    data(undo(c, other))
+    assert book(c)["first"] != second
+
+
+def test_deposits_in_the_same_month_before_a_new_limit(build, monkeypatch):
+    c = build(goal=False)
+    add(c, saved=5000)
+    monkeypatch.setattr("app.guard.arrival", lambda: NOW + timedelta(days=1))
+    data(c.put("/api/goal", json=dict(saving=1000, money=10000, request_id="limit")))
+    assert book(c)["month"]["goal"]["until_end"] == 5000
+
+
+def test_monthly_undo_keeps_the_original_storage_shape(build):
+    import json
+    c = build()
+    with c.app.state.store._db() as db:
+        row = db.execute("SELECT changes FROM batches WHERE list_id=1 AND request_id='goal'").fetchone()
+    goal = json.loads(row[0])[0]["goal"]["after"]
+    assert set(goal) == {"first", "last", "money", "saving", "after_entry", "batch"}

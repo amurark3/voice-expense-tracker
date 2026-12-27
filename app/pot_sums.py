@@ -59,6 +59,11 @@ def progress(p: Pot, today: date) -> Progress:
     return Progress("on_track" if elapsed or p.saved else "new", rate, p.due, needs)
 
 
+def suggested(pots, today):
+    """Default to the combined requirement of the dated pots, never an automatic change."""
+    return sum(progress(p, today).needs for p in pots if p.due)
+
+
 def ordered(pots: list[Pot]) -> list[Pot]:
     return sorted(pots, key=lambda p: (-p.pinned, p.due or date.max, p.id))
 

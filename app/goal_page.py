@@ -1,4 +1,5 @@
 """The savings goal as the page shows it and as its form changes it."""
+from dataclasses import replace
 from datetime import date
 
 from app.errors import ApiError
@@ -44,7 +45,7 @@ def goal_view(state: State, language: str, today: date) -> dict:
 
 
 def planned_change(state: State, saving: float, money: float | None, today: date,
-                   fresh: bool = False) -> GoalChange | None:
+                   fresh: bool = False, reserved: int = 0) -> GoalChange | None:
     """The change the form asks for. The same money as before means that only the amount to save is new, unless they
     start afresh: then the money is what they have now, whatever was spent before."""
     wanted, has, now = paise_of(saving), paise_of(money), running(state, today)
@@ -55,7 +56,7 @@ def planned_change(state: State, saving: float, money: float | None, today: date
     elif has is None:
         raise InvalidAction("money")
     else:
-        plan, days = new_goal(has, wanted, today), {}
+        plan, days = replace(new_goal(has, wanted, today), reserved=reserved), {}
     if not is_possible(plan, days, today):
         raise ApiError("goal_too_big")
     return GoalChange(today, wanted, has)

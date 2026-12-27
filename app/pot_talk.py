@@ -1,5 +1,4 @@
 """Turn one proposed pot request into an independently checked step or a short question."""
-import json
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -12,7 +11,7 @@ from app.i18n import LANGUAGES, strings
 from app.names import find_name
 from app.pot_page import view
 from app.pot_sums import first
-from app.pot_words import KINDS, explicit, suspicious
+from app.pot_words import KINDS, explicit, names_pot, suspicious
 from app.pots import MAX_POTS, PotChange, checked, icon_for
 from app.rules import InvalidAction
 from app.speech import _is_yes, exact, spoken_numbers
@@ -60,7 +59,7 @@ def _matches(name, pots, questions):
         elif _scripts(name) != _scripts(p.name) or not name.isascii() and find_name(p.name, name):
             # Ask about every plausible script variant, never a model-picked id.
             questions[f"same_{p.id}"] = (
-                f"Is the spoken name the same as all or part of {json.dumps(p.name, ensure_ascii=False)}, "
+                f"Is spoken_name the same as all or part of the name under names[{p.id}], "
                 "allowing another script or a grammatical ending but no different purpose?")
     return found
 
@@ -99,6 +98,8 @@ def _values(raw, kind, text, today, questions):
     fields = checked(offered, today)
     if "due" in fields:
         text = _date_in(text, fields["due"], today)
+    elif kind in ("create", "edit") and re.search(r"\bby\s+\w|तक|পর্যন্ত|க்குள்|లోపు|पर्यंत|સુધી|ಒಳಗೆ|വരെ|ਤੱਕ|ସୁଦ୍ଧା", text, re.I):
+        raise InvalidAction("deadline")
     numbers = spoken_numbers([text])
     prices = {k: fields[k] for k in ("amount", "target", "monthly") if k in fields}
     if numbers and len(numbers) != len(prices):
@@ -146,6 +147,10 @@ def _finish(pending, pots, today, language, confirmed=False):
     return PotStep(answer=words["pots_" + kind].format(name=name, amount=amount), change=change)
 
 
+def agreed(text):
+    return "?" not in text and not spoken_numbers([text]) and _is_yes(text, frozenset())
+
+
 def follow(pending, text, pots, today, language):
     """Only a bare answer to the exact outstanding question may complete a write without interpretation."""
     words = strings(language)
@@ -153,7 +158,7 @@ def follow(pending, text, pots, today, language):
         return PotStep(answer=words["goal_never_mind"])
     ask = pending["ask"]
     if ask == "confirm":
-        if "?" in text or spoken_numbers([text]) or not _is_yes(text, frozenset()):
+        if not agreed(text):
             return PotStep(answer=words["goal_never_mind"])
         return _finish(pending, pots, today, language, confirmed=True)
     if ask in ("amount", "balance"):
@@ -188,7 +193,14 @@ def _verified(raw, speech, pots, decide, pending):
         found = []
     else:
         found = _matches(name, pots, questions)
+    if kind in ("put", "take", "remove", "first") and any(
+            p not in found and has_words(text, p.name) for p in pots):
+        raise InvalidAction("another goal")
+    if kind in ("edit", "remove") and name and not names_pot(text) and any(
+            has_words(e.item, name) or has_words(speech.shown.get(e.item, ""), name) for e in speech.entries):
+        raise InvalidAction("also an expense")
     state = {"message": text, "spoken_name": name, "proposal": raw, "today": today.isoformat()}
+    state["names"] = {str(p.id): p.name for p in pots if f"same_{p.id}" in questions}
     chances = decide(state, questions)
     if any(chances.get(k, 0) < .85 for k in questions if not k.startswith("same_")):
         raise InvalidAction("uncertain")

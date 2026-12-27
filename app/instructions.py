@@ -62,6 +62,8 @@ First decide what the speech is:
 - A question about past spending (how much, what was spent): status "done", actions empty, lookup filled.
   A question is never a reason to ask back. No matching entry is fine; code does the adding up.
   Only telling that something was bought or paid for is not a question: without an amount, the status is "ask".
+- Saving for a named purpose, or managing a named savings pot: use pot as described below.
+  A named pot is separate from the monthly limit. If both could be meant, ask.
 {goal_first}
 - A new expense, also one whose price they corrected while telling it, or a correction or removal of
   an entry: status "done", actions filled.
@@ -177,7 +179,8 @@ def instructions(language: str, entries: list[Entry], customs: list[str], today:
         language=LANGUAGE_NAMES.get(language, language),
         today=today.isoformat(), weekday=today.strftime("%A"), ranges=_ranges(today),
         categories="\n".join(f"- {key}: {about}" for key, about in CATEGORIES.items()),
-        customs=json.dumps(own, ensure_ascii=False), goal_first=GOAL_FIRST, goal_rules=GOAL_RULES + POT_RULES + json.dumps([p.name for p in pots], ensure_ascii=False),
+        customs=json.dumps(own, ensure_ascii=False), goal_first=GOAL_FIRST,
+        goal_rules=GOAL_RULES + POT_RULES + json.dumps([p.name for p in pots], ensure_ascii=False),
         entries="\n".join(entry_line(entry, shown) for entry in entries) or "none")
 
 

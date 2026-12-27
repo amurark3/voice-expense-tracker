@@ -63,7 +63,12 @@ def _changed(db, list_id: int, old: Goal | None, change: GoalChange, batch_id: i
 
 
 def _dump(goal: Goal | None) -> dict | None:
-    return goal and {**asdict(goal), "first": goal.first.isoformat(), "last": goal.last.isoformat()}
+    if goal is None:
+        return None
+    # Deposits are read from pot_moves at display time. Keep existing monthly batch notes portable.
+    data = asdict(goal)
+    del data["reserved"]
+    return {**data, "first": goal.first.isoformat(), "last": goal.last.isoformat()}
 
 
 def _load(data: dict | None) -> Goal | None:

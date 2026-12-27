@@ -284,7 +284,8 @@ def _change_goal(caller: Caller, request_id: str, work_out: Callable[[], GoalCha
 def set_goal(caller: Visitor, body: NewGoal):
     """Works without Sarvam, like the form for expenses."""
     return _change_goal(caller, body.request_id, lambda: planned_change(
-        caller.store.goal(caller.list_id), body.saving, body.money, caller.today, body.fresh))
+        caller.store.goal(caller.list_id), body.saving, body.money, caller.today, body.fresh,
+        sum(p.put for p in caller.store.pots(caller.list_id, caller.today))))
 
 
 @router.delete("/goal")
