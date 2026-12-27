@@ -467,5 +467,18 @@
   "money_was_short": "{now}ରେ {amount} ବଳିଲା, ହେଲେ {then}ରେ ଆୟଠାରୁ {previous} ଅଧିକ ଖର୍ଚ୍ଚ ହୋଇଥିଲା।",
   "money_both_short": "ଦୁଇ ମାସ ଯାକ ଆୟଠାରୁ ଅଧିକ ଖର୍ଚ୍ଚ ହେଲା, {now}ରେ {amount} ଆଉ {then}ରେ {previous}।",
   "money_rose": "{category} ବାବଦରେ ଖର୍ଚ୍ଚ ସବୁଠୁ ବେଶି ବଢ଼ିଲା, {delta} ଅଧିକ ଲାଗିଲା।",
-  "money_fell": "{category} ବାବଦରେ ଖର୍ଚ୍ଚ ସବୁଠୁ ବେଶି କମିଲା, {delta} କମ୍ ଲାଗିଲା।"
+  "money_fell": "{category} ବାବଦରେ ଖର୍ଚ୍ଚ ସବୁଠୁ ବେଶି କମିଲା, {delta} କମ୍ ଲାଗିଲା।",
+  "income_on_time": "ତଥାପି ଠିକ୍ ସମୟରେ ଟଙ୍କା ଜମା ହୋଇଯିବ।",
+  "income_clarify": "କେଉଁଠୁ କେତେ ଟଙ୍କା ମିଳିଲା? ଏଯାଏଁ କିଛି ଲେଖିନି।",
+  "income_amount": "କେତେ ଟଙ୍କା ଆସିଲା?",
+  "income_duplicate": "ଏହା ଆଗରୁ ଖାତାରେ ଲେଖା ହୋଇଛି ଭଳି ଲାଗୁଛି। ଆଉ ଥରେ ଯୋଡ଼ିବି?",
+  "income_which": "କେଉଁ ଆୟ? କ’ଣ ବଦଳାଇବାକୁ ହେବ କହିବା ସହ ତାରିଖ, ଟଙ୍କା କେଉଁଠୁ ଆସିଲା ଓ ଆଗର ରାଶି ବି କୁହନ୍ତୁ।",
+  "income_add": "{kind} · {date} ଦିନ ₹{amount} ଆସିଲା।",
+  "income_change": "{kind} · {date} ଦିନର ଆୟ ସୁଧାରି ₹{amount} ଲେଖିଲି।",
+  "income_delete": "{kind} · {date} ଦିନର ₹{amount} ଆୟ ଖାତାରୁ କାଢ଼ିଦେଲି।",
+  "income_none": "{month}ରେ କୌଣସି ଆୟ ଲେଖା ନାହିଁ।",
+  "income_in": "{month}ରେ ₹{amount} ଆସିଲା।",
+  "income_stayed": "{month}ରେ ଖର୍ଚ୍ଚ ପରେ ₹{amount} ବଳିଲା।",
+  "income_short": "{month}ରେ ଆୟଠାରୁ ₹{amount} ଅଧିକ ଖର୍ଚ୍ଚ ହେଲା।",
+  "income_partial": "ପୂରା ମାସର ହିସାବ ନାହିଁ।"
 }

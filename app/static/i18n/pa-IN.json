@@ -467,5 +467,18 @@
   "money_was_short": "{now} ਵਿੱਚ {amount} ਬਚੇ, ਜਦਕਿ {then} ਵਿੱਚ ਆਮਦਨ ਨਾਲੋਂ {previous} ਵੱਧ ਖ਼ਰਚ ਹੋਏ ਸਨ।",
   "money_both_short": "ਦੋਵੇਂ ਮਹੀਨੇ ਆਮਦਨ ਨਾਲੋਂ ਵੱਧ ਖ਼ਰਚ ਹੋਏ, {now} ਵਿੱਚ {amount} ਤੇ {then} ਵਿੱਚ {previous}।",
   "money_rose": "ਸਭ ਤੋਂ ਵੱਧ ਖ਼ਰਚਾ ਇਸ ’ਤੇ ਵਧਿਆ — {category}, {delta} ਵੱਧ ਲੱਗੇ।",
-  "money_fell": "ਸਭ ਤੋਂ ਵੱਧ ਖ਼ਰਚਾ ਇਸ ’ਤੇ ਘਟਿਆ — {category}, {delta} ਘੱਟ ਲੱਗੇ।"
+  "money_fell": "ਸਭ ਤੋਂ ਵੱਧ ਖ਼ਰਚਾ ਇਸ ’ਤੇ ਘਟਿਆ — {category}, {delta} ਘੱਟ ਲੱਗੇ।",
+  "income_on_time": "ਫਿਰ ਵੀ ਪੈਸੇ ਵੇਲੇ ਸਿਰ ਜੁੜ ਜਾਣਗੇ।",
+  "income_clarify": "ਕਿੱਥੋਂ ਕਿੰਨੇ ਪੈਸੇ ਮਿਲੇ ਸਨ? ਹਾਲੇ ਕੁਝ ਨਹੀਂ ਲਿਖਿਆ।",
+  "income_amount": "ਕਿੰਨੇ ਪੈਸੇ ਆਏ?",
+  "income_duplicate": "ਲੱਗਦਾ ਹੈ ਇਹ ਪਹਿਲਾਂ ਹੀ ਵਹੀ ਵਿੱਚ ਲਿਖਿਆ ਹੈ। ਫੇਰ ਜੋੜਾਂ?",
+  "income_which": "ਕਿਹੜੀ ਆਮਦਨ? ਕੀ ਬਦਲਣਾ ਹੈ, ਨਾਲ ਹੀ ਤਾਰੀਖ਼, ਪੈਸੇ ਕਿੱਥੋਂ ਆਏ ਤੇ ਪਹਿਲਾਂ ਕਿੰਨੇ ਲਿਖੇ ਸਨ, ਦੱਸੋ।",
+  "income_add": "{kind} · {date} ਨੂੰ ₹{amount} ਆਏ।",
+  "income_change": "{kind} · {date} ਦੀ ਆਮਦਨ ਸੋਧ ਕੇ ₹{amount} ਕਰ ਦਿੱਤੀ।",
+  "income_delete": "{kind} · {date} ਦੀ ₹{amount} ਦੀ ਆਮਦਨ ਹਟਾ ਦਿੱਤੀ।",
+  "income_none": "{month} ਵਿੱਚ ਕੋਈ ਆਮਦਨ ਨਹੀਂ ਲਿਖੀ।",
+  "income_in": "{month} ਵਿੱਚ ₹{amount} ਆਏ।",
+  "income_stayed": "{month} ਵਿੱਚ ਖ਼ਰਚੇ ਤੋਂ ਬਾਅਦ ₹{amount} ਬਚੇ।",
+  "income_short": "{month} ਵਿੱਚ ਆਮਦਨ ਤੋਂ ₹{amount} ਵੱਧ ਖ਼ਰਚ ਹੋਏ।",
+  "income_partial": "ਪੂਰੇ ਮਹੀਨੇ ਦਾ ਹਿਸਾਬ ਨਹੀਂ ਹੈ।"
 }

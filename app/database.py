@@ -224,7 +224,8 @@ class Database:
             yield db
 
     @staticmethod
-    def _entries_changed(db, list_id: int) -> None:
+    def _entries_changed(db, list_id: int, *, replacing_answer=False) -> None:
         """Totals worked out before this must not be spoken any more."""
         db.execute("UPDATE lists SET edits=edits+1 WHERE id=?", (list_id,))
-        db.execute("UPDATE talks SET answer=NULL WHERE list_id=?", (list_id,))
+        if not replacing_answer:
+            db.execute("UPDATE talks SET answer=NULL WHERE list_id=?", (list_id,))

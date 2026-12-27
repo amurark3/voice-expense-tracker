@@ -9,6 +9,8 @@ from app.goal_request import GoalRequest, answered, is_called_off, joined, retol
 from app.goal_signs import names_a_box, names_a_goal, never_mind, was_not_bought
 from app.goal_talk import Step, called_off, respond, running, usual_since, which_gullak
 from app.i18n import strings
+from app.income_book import SharedName
+from app.income_talk import resume
 from app.interpret import Understood, interpret
 from app.pot_sums import first, suggested
 from app.pot_talk import agreed, follow
@@ -150,6 +152,11 @@ def _understand(store, sarvam, list_id: int, text: str, language: str, talk: dic
                 checked: list[dict]) -> Understood:
     """checked: the purchase they asked about just before, when no question is open."""
     pots = store.pots(list_id, today)
+    if talk and "income" in talk:
+        step = talk["income"] and resume(talk["income"], text, pots, today, language)
+        if step:
+            return Understood([], step.question, None, income=step)
+        talk = None
     pending = talk and talk.get("pot")
     if pending:
         step = follow(pending, text, pots, today, language)
@@ -230,6 +237,22 @@ def _heard(store, sarvam, list_id, text, language, now):
     return refine(read(checked), recent, text, read), talk, recent, today
 
 
+def _fixed(store, list_id, request_id, version, understood, language, text, talk, today):
+    fixed = "off_topic" if understood.off_topic else "not_found"
+    # Nothing is saved, and most questions that are open stay so.
+    talk = _after_not_found(talk) if understood.not_found else talk
+    result = {"kind": fixed, "transcript": text, "answer": strings(language)[fixed],
+              "question": talk and talk["question"]}
+    return _read(request_id, *store.end_turn(list_id, request_id, version, result, talk, [], store.edits(list_id), day=today))
+
+
+def _which_income(store, owner, request, version, text, language, now, today):
+    question = Understood([], strings(language)["income_which"], None, which_entry=True)
+    result, talk = _outcome(question, text, [], 0, now)
+    talk.update(income=None, messages=[])
+    return _read(request, *store.end_turn(owner, request, version, result, talk, [], day=today))
+
+
 def handle(store, sarvam, list_id: int, text: str, language: str, request_id: str, now: datetime,
            version: int | None = None) -> Result:
     """One turn. If the conversation is no longer at the given version, the turn was cancelled."""
@@ -239,13 +262,13 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
         if before:
             return before
     understood, talk, recent, today = _heard(store, sarvam, list_id, text, language, now)
-    fixed = "off_topic" if understood.off_topic else "not_found" if understood.not_found else None
-    if fixed:
-        # Nothing is saved, and most questions that are open stay so.
-        talk = _after_not_found(talk) if understood.not_found else talk
-        result = {"kind": fixed, "transcript": text, "answer": strings(language)[fixed],
-                  "question": talk and talk["question"]}
-        return _read(request_id, *store.end_turn(list_id, request_id, version, result, talk, [], store.edits(list_id), day=today))
+    if understood.income:
+        context_income = (understood.income, language, now, talk["asked"] if talk and "income" in talk else 0)
+        result = dict(kind="answered", transcript=text)
+        return _read(request_id, *store.end_turn(list_id, request_id, version, result, None, [],
+                                                 income=context_income, day=today))
+    if understood.off_topic or understood.not_found:
+        return _fixed(store, list_id, request_id, version, understood, language, text, talk, today)
     step = understood.pot or _step(store, list_id, understood.goal, language, today)
     result, still_open = _ended(understood, step, text, talk, now)
     details = {}
@@ -268,9 +291,11 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
         result = {**result, "answer": text_said}
         if understood.lookup and not understood.goal and not understood.pot and not still_open:
             still_open = context(recent, now, text, text_said)
-    ended = store.end_turn(list_id, request_id, version, result, still_open, understood.actions, edits, step.change,
-                           details=details, day=today)
-    # Raises when the turn was cancelled, before anything is answered.
+    try:
+        ended = store.end_turn(list_id, request_id, version, result, still_open, understood.actions, edits, step.change,
+                               details=details, day=today)
+    except SharedName:
+        return _which_income(store, list_id, request_id, version, text, language, now, today)
     done = _read(request_id, *ended)
     if answers and understood.actions:
         # Answered only now, so that it counts what was just saved.

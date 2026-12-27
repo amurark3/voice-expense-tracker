@@ -467,5 +467,18 @@
   "money_was_short": "{now} में {amount} बचे, जबकि {then} में आमदनी से {previous} ज़्यादा खर्च हुए थे।",
   "money_both_short": "दोनों महीने आमदनी से ज़्यादा खर्च हुए, {now} में {amount} और {then} में {previous}।",
   "money_rose": "सबसे ज़्यादा खर्च इस पर बढ़ा — {category}, {delta} ज़्यादा लगे।",
-  "money_fell": "सबसे ज़्यादा खर्च इस पर घटा — {category}, {delta} कम लगे।"
+  "money_fell": "सबसे ज़्यादा खर्च इस पर घटा — {category}, {delta} कम लगे।",
+  "income_on_time": "फिर भी पैसे समय पर जुड़ जाएँगे।",
+  "income_clarify": "कहाँ से कितने पैसे मिले थे? अभी कुछ नहीं लिखा है।",
+  "income_amount": "कितने पैसे आए?",
+  "income_duplicate": "ये बही में पहले से लिखा लगता है। फिर से जोड़ूँ?",
+  "income_which": "कौन सी आमदनी? जो बदलना है उसके साथ बताइए कि कब, कहाँ से और कितने पैसे लिखे थे।",
+  "income_add": "{kind} · {date} को ₹{amount} आए।",
+  "income_change": "{kind} · {date} की आमदनी सुधारकर ₹{amount} कर दी।",
+  "income_delete": "{kind} · {date} की ₹{amount} की आमदनी हटा दी।",
+  "income_none": "{month} में कोई आमदनी नहीं लिखी है।",
+  "income_in": "{month} में ₹{amount} आए।",
+  "income_stayed": "{month} में खर्च के बाद ₹{amount} बचे।",
+  "income_short": "{month} में आमदनी से ₹{amount} ज़्यादा खर्च हुए।",
+  "income_partial": "पूरे महीने का हिसाब नहीं है।"
 }

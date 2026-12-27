@@ -5,6 +5,7 @@ from datetime import date
 
 from app.database import Database, Gone
 from app.money_tables import undo_money
+from app.income_book import note as income_note
 from app.goals import GoalChange, change_goal, undo_goal
 from app.pots import POT_QUERY, PotChange, change_pot, pot_args, read_pot, undo_pot
 from app.rules import CATEGORIES, Action, today_india
@@ -71,7 +72,7 @@ def _dump(changes: list[Change], *notes: dict) -> str:
 
 def _load(text: str) -> list[Change]:
     return [Change(*(_entry(c[side]) if c[side] else None for side in ("before", "after")))
-            for c in json.loads(text) if "goal" not in c and "pot" not in c]
+            for c in json.loads(text) if "goal" not in c and "pot" not in c and "income" not in c]
 
 
 def _goal_notes(text: str) -> list[dict]:
@@ -187,7 +188,7 @@ class Entries(Database):
             return self._apply(db, list_id, actions, request_id, goal)
 
     def _apply(self, db, list_id: int, actions: list[Action], request_id: str,
-               goal: GoalChange | PotChange | None = None) -> tuple[int, list[Change]]:
+               goal: GoalChange | PotChange | None = None, *, income=None, replacing_answer=False) -> tuple[int, list[Change]]:
         started = db.execute("INSERT INTO batches (list_id, request_id, changes, day) VALUES (?,?,'[]',?)"
                              " ON CONFLICT (list_id, request_id) DO NOTHING RETURNING id",
                              (list_id, request_id, today_india().isoformat())).fetchone()
@@ -198,8 +199,10 @@ class Entries(Database):
         # After the entries: what was bought in the same breath is no longer in the money they have.
         apply_change = change_pot if isinstance(goal, PotChange) else change_goal
         notes = [apply_change(db, list_id, goal, batch_id)] if goal else []
+        if income:
+            notes.append(income.apply(db, list_id, batch_id))
         db.execute("UPDATE batches SET changes=? WHERE id=?", (_dump(changes, *notes), batch_id))
-        self._entries_changed(db, list_id)
+        self._entries_changed(db, list_id, replacing_answer=replacing_answer)
         return batch_id, changes
 
     @staticmethod
@@ -243,7 +246,7 @@ class Entries(Database):
                 return
             for change in _net(_load(row["changes"])):
                 self._undo_one(db, list_id, change)
-            if not undo_money(db, list_id, batch_id):
+            if not undo_money(db, list_id, batch_id, income_note(row["changes"])):
                 raise UndoConflict
             if not all(undo_goal(db, list_id, note) for note in _goal_notes(row["changes"])):
                 raise UndoConflict

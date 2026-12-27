@@ -467,5 +467,18 @@
   "money_was_short": "You had {amount} left in {now}, but in {then} you spent {previous} more than came in.",
   "money_both_short": "In both months you spent more than came in: {amount} more in {now}, {previous} more in {then}.",
   "money_rose": "{category} rose most, by {delta}.",
-  "money_fell": "{category} fell most, by {delta}."
+  "money_fell": "{category} fell most, by {delta}.",
+  "income_on_time": "You’re still on track to reach your goal on time.",
+  "income_clarify": "What money actually came in, and how much? I haven’t recorded anything.",
+  "income_amount": "How much came in?",
+  "income_duplicate": "This looks like an entry already in your book. Add it again?",
+  "income_which": "Which income entry? Please say the kind, date and original amount with the change.",
+  "income_add": "{kind} · {date} · ₹{amount} came in.",
+  "income_change": "{kind} · {date} · Changed the amount received to ₹{amount}.",
+  "income_delete": "{kind} · {date} · Removed ₹{amount} from income.",
+  "income_none": "{month} · No income recorded.",
+  "income_in": "{month} · ₹{amount} came in.",
+  "income_stayed": "{month} · ₹{amount} left after spending.",
+  "income_short": "{month} · You spent ₹{amount} more than came in.",
+  "income_partial": "The book covers only part of the month."
 }

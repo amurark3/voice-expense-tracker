@@ -467,5 +467,18 @@
   "money_was_short": "{now}मध्ये {amount} उरले, तर {then}मध्ये आले त्यापेक्षा {previous} जास्त खर्च झाले होते.",
   "money_both_short": "दोन्ही महिन्यांत आले त्यापेक्षा जास्त खर्च झाले, {now}मध्ये {amount} आणि {then}मध्ये {previous}.",
   "money_rose": "{category}वरचा खर्च सगळ्यात जास्त वाढला, {delta} जास्त लागले.",
-  "money_fell": "{category}वरचा खर्च सगळ्यात जास्त कमी झाला, {delta} कमी लागले."
+  "money_fell": "{category}वरचा खर्च सगळ्यात जास्त कमी झाला, {delta} कमी लागले.",
+  "income_on_time": "तरीही पैसे वेळेत जमतील.",
+  "income_clarify": "कुठून किती पैसे मिळाले? अजून काही लिहिलेलं नाही.",
+  "income_amount": "किती पैसे आले?",
+  "income_duplicate": "ही नोंद आधीच आहे असं वाटतंय. पुन्हा लिहू का?",
+  "income_which": "कोणती जमा रक्कम? बदल सांगताना तारीख, पैसे कुठून आले आणि आधीची रक्कमही सांगा.",
+  "income_add": "{kind} · {date} रोजी ₹{amount} आले.",
+  "income_change": "{kind} · {date} ची जमा रक्कम दुरुस्त करून ₹{amount} लिहिली.",
+  "income_delete": "{kind} · {date} ची ₹{amount} जमा झाल्याची नोंद काढली.",
+  "income_none": "{month} मध्ये पैसे आल्याची नोंद नाही.",
+  "income_in": "{month} मध्ये ₹{amount} आले.",
+  "income_stayed": "{month} मध्ये खर्च वजा जाता ₹{amount} उरले.",
+  "income_short": "{month} मध्ये मिळालेल्या रकमेपेक्षा ₹{amount} जास्त खर्च झाले.",
+  "income_partial": "पूर्ण महिन्याचा हिशेब नाही."
 }

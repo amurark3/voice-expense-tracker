@@ -219,7 +219,7 @@ def _verified(raw, speech, pots, decide, pending):
     return kind, fields, found
 
 
-def proposal(data, speech, pots, decide, initial, pending):
+def proposal(data, speech, pots, decide, initial, pending, *, offer_choices=False):
     raw = data.get("pot")
     words = strings(speech.language)
     unclear = PotStep(words["pots_clarify"])
@@ -240,13 +240,14 @@ def proposal(data, speech, pots, decide, initial, pending):
     if kind == "status" and not raw.get("name"):
         found = [first(pots)] if first(pots) else list(pots[:1])
     if kind != "create":
-        if not found and not raw.get("name"):
+        unknown = not found and offer_choices
+        if not found and (unknown or not raw.get("name")):
             found = list(pots)
         if not found:
             return unclear
         bare = (kind == "edit" and fields.keys() == {"fixed"} and
                 declaration(speech.text)[1].strip(" .!।") in ("the change", "change"))
-        if len(found) > 1 or not raw.get("name") and kind != "status" and not bare:
+        if unknown or len(found) > 1 or not raw.get("name") and kind != "status" and not bare:
             choices = [[p.id, p.batch] for p in found]
             names = ", ".join(untagged(p.name) for p in found[:3])
             return _ask(words, "which", {**request, "choices": choices}, names=names)

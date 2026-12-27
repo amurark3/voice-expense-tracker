@@ -254,7 +254,7 @@ def interpret(sarvam, text: str, language: str, entries: list[Entry], customs: l
     speech = beside(Speech(text, talk, entries, today, language, shown or {}, doubted, proposal=proposal), waiting)
     model = _Model(sarvam)
     result = _understood(model, speech, customs, learned, correcting, pots, pending)
-    if result.pot:
+    if result.pot or result.income:
         return result
     result = _checked(model, result, speech)
     if result.goal:
@@ -273,7 +273,7 @@ def _understood(model: _Model, speech: Speech, customs: list[str], learned: dict
         return read_reply(reply, speech, customs, learned, pots, model.decide, model.calls_left == MAX_CALLS - 1, pending)
 
     result, messages = _valid_reply(model, messages, parse)
-    if result.pot:
+    if result.pot or result.income:
         return result
     doubt = _review(model, result, beside(speech, result.goal))
     if doubt.look:

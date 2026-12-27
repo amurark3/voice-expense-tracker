@@ -68,3 +68,11 @@ def report(store, owner, first, end, today, earliest):
     return dict(first=min(earliest, start[:7]) if start else earliest,
                 money=dict(customs=store.customs(owner), months=list(months.values()), comparison=comparison,
                            receipts=list(map(dict, receipts)), cards=list(accounts.values())))
+
+
+def for_question(db, owner, first, today):
+    """Use the ledger's daily sums and coverage rule, including for an income-only month."""
+    from app.gullak import month_end
+    end = min(today, month_end(first)).isoformat()
+    rows = db.execute(_TOTALS, (owner, end, owner, end)).fetchall()
+    return _months(rows).get(first.isoformat()[:7])

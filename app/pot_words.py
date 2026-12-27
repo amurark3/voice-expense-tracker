@@ -9,7 +9,7 @@ from app.wording import plain
 KINDS = ("create", "put", "take", "edit", "first", "status", "remove")
 POT_RULES = """
 Named savings goals take precedence over the monthly limit and expense categories.
-- Use pot (omit it otherwise), status done, actions empty, goal and lookup null. Only one request, otherwise ask.
+- Use pot (omit it otherwise), status done, actions empty, goal and lookup null. Only one pot request. A separate income receipt can accompany a put.
   Copy name verbatim from the latest message, even a partial name, in the speaker's script. Never copy from the list.
 - kind create: name is the thing to save for, target is total rupees. "50000 for a Goa trip by March" means
   name "Goa trip", target 50000. "mummy ke birthday ke liye 3000 jodne hain" means name "mummy ke birthday".

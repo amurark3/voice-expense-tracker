@@ -467,5 +467,18 @@
   "money_was_short": "{now}માં {amount} બચ્યા, જ્યારે {then}માં આવક કરતાં {previous} વધારે વપરાયા હતા.",
   "money_both_short": "બંને મહિને આવક કરતાં વધારે વપરાયા, {now}માં {amount} અને {then}માં {previous}.",
   "money_rose": "સૌથી વધુ ખર્ચ આમાં વધ્યો — {category}, {delta} વધારે વપરાયા.",
-  "money_fell": "સૌથી વધુ ખર્ચ આમાં ઘટ્યો — {category}, {delta} ઓછા વપરાયા."
+  "money_fell": "સૌથી વધુ ખર્ચ આમાં ઘટ્યો — {category}, {delta} ઓછા વપરાયા.",
+  "income_on_time": "તેમ છતાં સમયસર પૈસા ભેગા થઈ જશે.",
+  "income_clarify": "ક્યાંથી કેટલા પૈસા મળ્યા? હજી કંઈ લખ્યું નથી.",
+  "income_amount": "કેટલા પૈસા આવ્યા?",
+  "income_duplicate": "આ નોંધ ચોપડામાં પહેલેથી હોય એવું લાગે છે. ફરી ઉમેરું?",
+  "income_which": "કઈ આવક? શું બદલવું છે એની સાથે તારીખ, પૈસા ક્યાંથી આવ્યા અને જૂની રકમ પણ કહો.",
+  "income_add": "{kind} · {date}ના રોજ ₹{amount} આવ્યા.",
+  "income_change": "{kind} · {date}ની આવક સુધારીને ₹{amount} કરી.",
+  "income_delete": "{kind} · {date}ની ₹{amount}ની આવકની નોંધ કાઢી નાખી.",
+  "income_none": "{month}માં આવકની કોઈ નોંધ નથી.",
+  "income_in": "{month}માં ₹{amount} આવ્યા.",
+  "income_stayed": "{month}માં ખર્ચ બાદ ₹{amount} બચ્યા.",
+  "income_short": "{month}માં આવક કરતાં ₹{amount} વધુ ખર્ચાયા.",
+  "income_partial": "આખા મહિનાનો હિસાબ નથી."
 }

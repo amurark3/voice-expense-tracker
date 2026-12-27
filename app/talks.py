@@ -4,6 +4,7 @@ import json
 from app.database import Gone
 from app.entries import Change, Entries, saved_batch
 from app.goals import GoalChange
+from app.income_book import check_names
 from app.history import complete, remember
 from app.pots import PotChange
 from app.rules import Action, today_india
@@ -92,7 +93,7 @@ class Talks(Entries):
 
     def end_turn(self, list_id: int, request_id: str, version: int, result: dict,
                  talk: dict | None, actions: list[Action], edits: int | None = None,
-                 goal: GoalChange | PotChange | None = None, *, details=None, day=None) -> Outcome:
+                 goal: GoalChange | PotChange | None = None, *, details=None, day=None, income=None) -> Outcome:
         """Saves the changes, the result and the conversation together and returns them, or a cancelled result
         when the conversation moved on since the given version. A finished request stays as it is.
         An answer can be spoken later only if the entries are still at the given number of edits.
@@ -107,7 +108,15 @@ class Talks(Entries):
             current = (row["version"] or 0) == version
             # Compared first, because an answer that only confirms the change to the goal stays true after it.
             up_to_date = edits is not None and _edits(db, list_id) == edits
-            batch = self._apply(db, list_id, actions, request_id, goal) if current and (actions or goal) else None
+            batch = None
+            if current and (actions or goal):
+                check_names(db, list_id, actions)
+                # _put_talk below already replaces the last answer in this transaction.
+                batch = self._apply(db, list_id, actions, request_id, goal, replacing_answer=True)
+            if current and income:
+                from app.income_turn import finish
+                result, talk, batch = finish(self, db, list_id, request_id, result, day, income)
+                up_to_date = True
             kept = result if current else CANCELLED
             if current:
                 remember(db, list_id, request_id, result, batch, details or {}, day)

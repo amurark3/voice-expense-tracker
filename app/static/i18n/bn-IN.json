@@ -467,5 +467,18 @@
   "money_was_short": "{now} মাসে হাতে রইল {amount}, অথচ {then} মাসে আয়ের চেয়ে {previous} বেশি খরচ হয়েছিল।",
   "money_both_short": "দু’মাসেই আয়ের চেয়ে বেশি খরচ হল, {now} মাসে {amount} আর {then} মাসে {previous}।",
   "money_rose": "সবচেয়ে বেশি খরচ বেড়েছে {category} খাতে, বাড়তি লেগেছে {delta}।",
-  "money_fell": "সবচেয়ে বেশি খরচ কমেছে {category} খাতে, {delta} কম লেগেছে।"
+  "money_fell": "সবচেয়ে বেশি খরচ কমেছে {category} খাতে, {delta} কম লেগেছে।",
+  "income_on_time": "তবুও সময়মতো টাকা জমে যাবে।",
+  "income_clarify": "কোথা থেকে কত টাকা হাতে পেলেন? এখনও কিছু লিখিনি।",
+  "income_amount": "কত টাকা পেলেন?",
+  "income_duplicate": "মনে হচ্ছে খাতায় আগেই লেখা আছে। আবার যোগ করব?",
+  "income_which": "কোন আয়টা? কী বদলাব বলার সময় তারিখ, টাকার উৎস আর আগের অঙ্কটাও বলুন।",
+  "income_add": "{kind} · {date} তারিখে ₹{amount} পেলেন।",
+  "income_change": "{kind} · {date} তারিখের আয় ঠিক করে ₹{amount} লিখলাম।",
+  "income_delete": "{kind} · {date} তারিখের ₹{amount} আয়ের হিসাব থেকে সরালাম।",
+  "income_none": "{month} মাসে কোনও আয় লেখা নেই।",
+  "income_in": "{month} মাসে ₹{amount} এসেছে।",
+  "income_stayed": "{month} মাসে খরচের পর ₹{amount} বাকি ছিল।",
+  "income_short": "{month} মাসে আয়ের চেয়ে ₹{amount} বেশি খরচ হয়েছে।",
+  "income_partial": "পুরো মাসের হিসাব নেই।"
 }

@@ -5,7 +5,7 @@ from app.sarvam import SarvamUnavailable
 
 def refine(first, recent, text, read):
     """Only the independent interpretation may propose actions, goal work or a pending question."""
-    if not recent or first.actions or first.goal or first.pot or first.not_found:
+    if not recent or first.actions or first.goal or first.pot or first.income or first.not_found:
         return first
     # Repeating a complete question needs no extra call.
     if first.lookup and text == recent["lookups"][-2]["content"]:
@@ -14,7 +14,7 @@ def refine(first, recent, text, read):
         again = read(recent["lookups"])
     except (NotUnderstood, SarvamUnavailable):
         return first
-    if again.lookup and not (again.actions or again.goal or again.pot or again.question):
+    if again.lookup and not (again.actions or again.goal or again.pot or again.income or again.question):
         return Understood([], None, again.lookup)
     return first
 

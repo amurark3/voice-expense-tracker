@@ -104,11 +104,13 @@ def _rows(db, owner, rows, matches):
 
 def _insert(db, owner, batch, rows, changes):
     expenses = iter(changes)
-    sources = []
+    sources, receipts = [], []
     for row in rows:
         if row.flow == "income":
-            db.execute("INSERT INTO income(list_id,batch,item,amount_paise,day,kind,source) VALUES (?,?,?,?,?,?,?)",
-                       (owner, batch, row.item.strip(), row.amount, row.date, row.kind, row.source))
+            saved = db.execute("INSERT INTO income(list_id,batch,item,amount_paise,day,kind,source)"
+                               " VALUES (?,?,?,?,?,?,?) RETURNING *",
+                               (owner, batch, row.item.strip(), row.amount, row.date, row.kind, row.source))
+            receipts.append(dict(saved.fetchone()))
         elif row.flow == "payment":
             db.execute("INSERT INTO card_payments(list_id,batch,card,amount,day,source) VALUES (?,?,?,?,?,?)",
                        (owner, batch, row.card, row.amount, row.date, row.source))
@@ -117,6 +119,7 @@ def _insert(db, owner, batch, rows, changes):
     if sources:
         db.execute("INSERT INTO statement_sources(entry_id,list_id,source) VALUES "
                    + ",".join("(?,?,?)" for _ in sources), [v for triple in sources for v in triple])
+    return receipts
 
 
 def _card_state(db, caller, body, rows, choice, allowed):
@@ -161,7 +164,8 @@ def _apply(db, caller, body, rows, touched):
         batch = db.execute("INSERT INTO batches(list_id,request_id,changes,day) VALUES (?,?,'[]',?) RETURNING id",
                            (owner, body.request_id, today_india().isoformat())).fetchone()[0]
         changes = []
-    _insert(db, owner, batch, rows, changes)
+    if _insert(db, owner, batch, rows, changes):
+        db.execute("UPDATE talks SET answer=NULL WHERE list_id=? AND data LIKE ?", (owner, '%"income_answer": true%'))
     if body.bill:
         add_bill(db, owner, batch, touched[body.bill.card], body.bill, any(r.flow == "purchase" for r in rows))
     for name, card in touched.items():

@@ -45,10 +45,14 @@ def money(paise: int) -> str:
     return f"{rupees}.{rest:02d}" if rest else str(rupees)
 
 
-def _grouped(number: str) -> str:
+def grouped_money(paise: int) -> str:
+    return _grouped(money(paise), 4)
+
+
+def _grouped(number: str, minimum=5) -> str:
     """Commas from 10,000 up, where bare digits get hard to read."""
     whole, dot, rest = number.partition(".")
-    if len(whole) < 5:
+    if len(whole) < minimum:
         return number
     head = re.sub(r"(?<=\d)(?=(?:\d\d)+$)", ",", whole[:-3])
     return f"{head},{whole[-3:]}{dot}{rest}"
