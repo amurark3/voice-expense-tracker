@@ -1,6 +1,7 @@
 // Keep all figures in normal text flow. Only the marks themselves are decorative.
 import { byId, el } from './dom.js';
-import { categoryName, dateName, rupees } from './format.js';
+import { dateName, rupees } from './format.js';
+import { categoryNode } from './labels.js';
 import { fill, language, t } from './i18n.js';
 import { htmlLang } from './languages.js';
 import { shiftDay } from './sums.js';
@@ -40,7 +41,7 @@ export function categories(rows) {
   return el('ul', { class: 'habit-categories' }, ...rows.map(({ category, amount, keep }) => {
     const whole = mark('habit-whole', amount / peak);
     whole.append(mark('habit-keep', keep / amount));
-    return el('li', {}, pair(categoryName(category), amount), whole,
+    return el('li', {}, pair(categoryNode('span', category), amount), whole,
       keep ? el('small', {}, words('keep', { amount: rupees(keep) })) : null);
   }));
 }
