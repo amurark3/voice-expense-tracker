@@ -185,7 +185,7 @@ def _affording(request: GoalRequest, state: State, entries: list[Entry], words: 
     if pot:
         _, answer = comparison(pot, request.price, now, today, words, request.item)
     elif now is None:
-        return Step(answer=_without_goal(request.price, entries, words, today))
+        answer = _without_goal(request.price, entries, words, today)
     else:
         result, verdict = buying(now, request.price), advice(request, now)
         answer = fit([*([words[verdict]] if verdict else []),

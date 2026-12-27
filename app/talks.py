@@ -93,7 +93,7 @@ class Talks(Entries):
 
     def end_turn(self, list_id: int, request_id: str, version: int, result: dict,
                  talk: dict | None, actions: list[Action], edits: int | None = None,
-                 goal: GoalChange | PotChange | None = None, *, details=None, day=None, income=None) -> Outcome:
+                 goal: GoalChange | PotChange | None = None, *, details=None, day=None, income=None, habit=None) -> Outcome:
         """Saves the changes, the result and the conversation together and returns them, or a cancelled result
         when the conversation moved on since the given version. A finished request stays as it is.
         An answer can be spoken later only if the entries are still at the given number of edits.
@@ -116,6 +116,11 @@ class Talks(Entries):
             if current and income:
                 from app.income_turn import finish
                 result, talk, batch = finish(self, db, list_id, request_id, result, day, income)
+                up_to_date = True
+            if current and habit:
+                from app.habit_talk import finish as finish_habit
+                result, talk, batch = finish_habit(self, db, list_id, request_id, result, day, habit)
+                details = {key: result[field] for key, field in (("habit", "habit"), ("try", "attempt")) if field in result}
                 up_to_date = True
             kept = result if current else CANCELLED
             if current:

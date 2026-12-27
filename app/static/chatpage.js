@@ -1,6 +1,7 @@
 // A ruled page. Keep the words as spoken, and the accounts beside them as they stood then.
 import { button, el, icon } from './dom.js';
 import { dayName, rupees } from './format.js';
+import { habitChart, tryChart } from './habit_charts.js';
 import { fill, t } from './i18n.js';
 import { categoryNode, nameNode } from './labels.js';
 
@@ -72,6 +73,9 @@ function note(turn, today, undo) {
   if (turn.answer) result.append(el('p', { dir: 'auto' }, turn.answer));
   if (turn.kind === 'gave_up') result.append(el('p', {}, t('gave_up')));
   if (turn.question) result.append(el('p', { class: 'chat-question', dir: 'auto' }, turn.question));
+  const caption = item => turn.answer?.startsWith(item.title) ? null : el('strong', {}, item.title);
+  if (turn.habit) result.append(slip(caption(turn.habit), habitChart(turn.habit)));
+  if (turn.try) result.append(slip(caption(turn.try), tryChart(turn.try)));
   if (turn.spent) result.append(spending(turn.spent, today));
   if (turn.purchase) result.append(purchase(turn.purchase));
   for (const one of turn.changes) result.append(change(one, today, entry));

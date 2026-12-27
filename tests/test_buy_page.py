@@ -37,6 +37,7 @@ def test_opening_a_purchase_only_fills_a_new_editable_form(tmp_path):
 
 AROUND = {
     **SHEET_AROUND,
+    "habit_nudge.js": "export const nudge = () => null;",
     "api.js": """export const send = (path, options) => new Promise((resolve, reject) => {
       calls.push({path, ...options, resolve, reject});
     });""",
@@ -264,3 +265,18 @@ def test_a_changed_goal_must_be_seen_even_if_the_check_id_is_unchanged(tmp_path)
       click('bought'); await reply(1,{...cheap,goal:{...goal,name:'Phone',id:4}});
       report([drafts,read('impact'),partOf('sheet').open]);
     """) == [[], 'goals_one_cost {"count":1,"name":"Phone"}', True]
+
+
+def test_price_nudge_follows_the_answer_and_stays_out_of_the_order(tmp_path):
+    around = {**AROUND, "habit_nudge.js": "export const nudge = value => value?.text;"}
+    assert run(tmp_path, "buysheet.js", around, SETUP + """
+      const shown = [];
+      partOf('answer').closest = () => ({after: text => shown.push(text)});
+      type('300', 'Tea'); check();
+      await reply(0, {...cheap, nudge:{text:'Keep it for Goa'}});
+      click('later');
+      sheet.ask({amount:300,thing:'Tea',nudge:{text:'One fewer tea'}});
+      await reply(1, cheap);
+      report([shown,calls[1].json,voices[1].order,drafts]);
+    """) == [['Keep it for Goa', 'One fewer tea'], {'amount': 300, 'thing': 'Tea'},
+             {'amount': 300, 'thing': 'Tea'}, []]

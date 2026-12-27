@@ -14,6 +14,7 @@ from app.errors import ApiError
 from app.goal_page import goal_view, planned_change, purchase_check
 from app.goal_talk import current_purchase, note
 from app.goals import GoalChange
+from app.habit_nudges import with_nudge
 from app.i18n import LANGUAGES
 from app.limits import count, count_by_hand, count_new_visitor
 from app.month import month_view
@@ -139,7 +140,7 @@ def settings(body: Language, caller: Anyone, response: Response):
 def _with_note(caller: Caller, view: dict) -> dict:
     if not view["changes"]:
         return view
-    return noted(view, note(caller.store.goal(caller.list_id), caller.today))
+    return with_nudge(caller, noted(view, note(caller.store.goal(caller.list_id), caller.today)))
 
 
 def _turn(work: Work, caller: Caller, request_id: str, hear: Callable[[], str]) -> dict:
@@ -148,6 +149,7 @@ def _turn(work: Work, caller: Caller, request_id: str, hear: Callable[[], str]) 
     # Mixed requests keep their full answer and their Undo on the ordinary slip.
     if purchase and result["kind"] == "answered" and result["answer"] == purchase["answer"]:
         result["purchase"] = purchase["order"]
+        result = with_nudge(caller, result, purchase["order"])
     return ok(_with_note(caller, result))
 
 
@@ -266,9 +268,9 @@ Checked = Annotated[dict, Depends(check_purchase)]
 
 
 @router.post("/goal/check")
-def goal_check(checked: Checked):
+def goal_check(checked: Checked, caller: Visitor, body: Purchase):
     """Whether a purchase fits the goal, worked out without a model. It writes nothing."""
-    return ok(checked)
+    return ok(with_nudge(caller, checked, body.model_dump()) if body.thing else checked)
 
 
 def _change_goal(caller: Caller, request_id: str, work_out: Callable[[], GoalChange | None]) -> dict:

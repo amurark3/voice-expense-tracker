@@ -11,6 +11,7 @@ from app.chat import router as chat
 from app.config import Settings
 from app.errors import add_error_handlers
 from app.guard import Guard
+from app.habit_routes import router as habits
 from app.metered import Metered
 from app.money_save import router as money
 from app.pay import router as payments
@@ -48,6 +49,7 @@ def create_app(settings: Settings, store, sarvam, performer=None) -> FastAPI:
     app.include_router(router)
     app.include_router(chat)
     app.include_router(pots)
+    app.include_router(habits)
     app.include_router(bills)
     app.include_router(statements)
     app.include_router(money)

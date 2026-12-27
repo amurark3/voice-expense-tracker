@@ -300,6 +300,7 @@ def test_the_slip_writes_amounts_as_the_page_does(tmp_path):
               "names.js": "export const shownName = String, askForNames = () => {};", "sound.js": "export const soundComing = () => null;",
               "loader.js": "export const during = null;"}
     shutil.copy(STATIC / "format.js", tmp_path / "format.js")
+    around["habit_nudge.js"] = "export const nudge = () => null;"
     assert run(tmp_path, "slip.js", around, """
       globalThis.document = { activeElement: null };
       const { byId } = await import('./dom.js');
