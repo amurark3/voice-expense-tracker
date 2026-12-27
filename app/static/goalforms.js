@@ -61,7 +61,7 @@ function firstDeposit({ deposit, target, name, icon }, save) {
   field(name ? 'target' : 'name').focus();
 }
 
-function fields(goal, today, save, remove) {
+function fields(goal, today, save) {
   if (goal.deposit) return firstDeposit(goal, save);
   const editing = goal.id != null;
   const saved = () => money('saved') ?? 0;
@@ -91,8 +91,6 @@ function fields(goal, today, save, remove) {
     goal.habit ? input('monthly', 'habits_month_plan', goal.monthly) : null,
     input('by', 'goals_when', goal.by, { type: 'date' }),
     input('saved', editing ? 'goals_in_it' : 'goals_already', editing ? goal.saved : ''), preview);
-  // Below Save and apart from it, and it asks once more.
-  if (editing) node.append(action('named-delete', 'button wide goal-delete', () => remove(goal), t('goals_delete')));
   function update(event) {
     event?.target.removeAttribute('aria-invalid');
     field('error').textContent = '';
@@ -149,7 +147,7 @@ function receipt(goal, before, today, edit) {
 export function goalForms({ write, today, read, report, showPicker }) {
   let last, busy = false;
   const sheet = field('sheet');
-  const edit = goal => fields(goal, today(), save, remove);
+  const edit = goal => fields(goal, today(), save);
   const move = (goal, kind) => movement(goal, kind, save);
   async function save(button, url, method, body, before) {
     if (busy) return;

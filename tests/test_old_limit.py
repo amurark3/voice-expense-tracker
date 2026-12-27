@@ -122,3 +122,11 @@ def test_a_new_day_still_begins_at_midnight_in_india(tmp_path):
         part.untilNext('2026-12-26', Date.parse(at)) / 60000));
     """) == [30, 1440, 5]
 
+
+
+def test_the_model_is_never_told_of_a_limit():
+    from app.goal_words import GOAL_FIRST, GOAL_RULES
+    from app.instructions import INSTRUCTIONS
+    from app.pot_words import POT_RULES
+    for told in (GOAL_FIRST, GOAL_RULES, POT_RULES, INSTRUCTIONS):
+        assert "limit" not in told.lower() and "until the" not in told.lower()

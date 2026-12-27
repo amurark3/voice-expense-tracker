@@ -229,3 +229,5 @@ draw({...book,goal:{...book.goal,percent:null,beyond:{}}});assert.match(page.tex
 draw({...book,goal:{...book.goal,percent:null}});assert.match(page.text,/You’re saving for Goa trip/);
 // The rent has no bar beside what can be kept.
 assert.equal(page.all.filter(n=>n.class==='habit-whole').length,1);assert.match(page.text,/Auto, bus and cab₹1,900/);
+// What stops a try stands at its top.
+draw({...book,try:attempt});assert(page.all.find(n=>n.tag==='header').contains(get('habit-stop')));

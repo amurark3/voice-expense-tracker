@@ -23,7 +23,7 @@ def test_named_words(code):
 
 @pytest.mark.skipif(not shutil.which('node'), reason='Needs Node')
 def test_goals(tmp_path):
-    for name in ('goals', 'goalforms', 'goalpage', 'goalcards', 'habit_charts', 'sums', 'dom', 'views', 'menu', 'format', 'languages', 'i18n', 'labels'):
+    for name in ('goals', 'goalforms', 'goalpage', 'goalcards', 'goalway', 'habit_charts', 'sums', 'dom', 'views', 'menu', 'format', 'languages', 'i18n', 'labels'):
         shutil.copy(STATIC / f'{name}.js', tmp_path)
     (tmp_path / 'package.json').write_text('{"type":"module"}')
     (tmp_path / 'words.json').write_text(json.dumps(strings('en-IN')))

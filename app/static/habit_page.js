@@ -131,10 +131,9 @@ function running(data, trial, jobs) {
   const often = trial.finding.startsWith('often-') || data.findings.find(f => f.id === trial.finding)?.kind === 'often';
   const remaining = trial.days.filter(d => d.state === 'ahead').length;
   return page(tryChart(trial),
-    remaining ? note(fill(remaining === 1 ? 'goals_one_left' : 'goals_days', { count: digits(remaining) })) : null,
-    note(words('track')), data.goal ? goalRow(data, jobs) : null,
     often ? card(limit(trial.usual, trial.limit), tap('change', jobs.change, t('save'), 'button wide')) : null,
-    tap('stop', jobs.stop, words('stop'), 'pot-link'));
+    remaining ? note(fill(remaining === 1 ? 'goals_one_left' : 'goals_days', { count: digits(remaining) })) : null,
+    note(words('track')), data.goal ? goalRow(data, jobs) : null, tap('overview', jobs.overview, words('title'), 'pot-link'));
 }
 
 function choices(data, jobs, trial = null) {
@@ -170,8 +169,8 @@ function trialScreen(data, jobs) {
   const head = cover(trial.title, ['kept', 'unsure'].includes(trial.state) ? '' : trial.text, note(caption));
   if (trial.state === 'unsure') return [head, page(tryChart(trial), card(heading(words('ask')),
     tap('kept', jobs.kept, words('yes')), tap('missed', jobs.missed, words('no'), 'button wide')))];
-  if (trial.state === 'running') return [head, running(data, trial, jobs),
-    page(tap('overview', jobs.overview, words('title'), 'pot-link'))];
+  if (trial.state === 'running') head.append(tap('stop', jobs.stop, words('stop'), 'button on-cover'));
+  if (trial.state === 'running') return [head, running(data, trial, jobs)];
   return [head, result(data, trial, jobs)];
 }
 

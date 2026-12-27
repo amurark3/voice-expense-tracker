@@ -18,6 +18,8 @@
 .sheet[open] { animation: rise 200ms ease-out; }
 @keyframes rise { from { transform: translateY(40px); opacity: 0; } }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-right: -12px; }
+.sheet-head .head-tool { flex: none; margin-left: auto; min-height: 44px; }
+.sheet-head .head-tool[hidden] { display: none; }
 .sheet-head h2 { font-size: var(--text-l); font-weight: 700; text-wrap: balance; }
 .sheet-head h2:focus { outline: none; }
 .sheet label { display: block; margin: var(--s3) 0 var(--s1); color: var(--ink-soft); font-size: var(--text-s); }

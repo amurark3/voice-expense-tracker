@@ -2,12 +2,13 @@
 GOAL_FIRST = """- Wanting to save money, asking how that goal is going, or asking whether they can afford or should buy something:
   status "done", actions empty, goal filled. Never an "add": nothing has been paid yet."""
 GOAL_RULES = """The goal, which is null or left out for everything else:
-- kind "set": they want to save an amount this month, change that amount, or say how much money they have until the
-  month ends. saving is the amount they want to keep, money is all they have. "is mahine 2000 bachane hain" has saving
+- kind "set": they want to save money but name nothing that it is for, or say how much money they have to last them.
+  It sets nothing: the app shows where they could save and asks what it is for. saving is the amount they want to keep,
+  money is all they have. "is mahine 2000 bachane hain" has saving
   2000 and no money. "Of the 12600 I have left, put aside 3400" has money 12600 and saving 3400.
-- kind "remove": they no longer want the goal or the gullak (the piggy bank), or do not want to answer your question
-  about it, such as "never mind" or "rehne do".
-- kind "status": they ask how the gullak or the goal is going, or how much they can still spend.
+- kind "remove": they no longer want to save, or do not want to answer your question about it, such as "never mind" or
+  "rehne do". Deleting a named goal is pot remove.
+- kind "status": they ask how their saving is going without naming a goal, or how much they can still spend.
 - kind "afford": they ask whether they can or should spend on something. Give price, item, and category as for an expense.
   "Should I get a kettle for 925?" has price 925, item "kettle" and category "home_items".
 - Always give every goal amount they said. Leave out only amounts they did not say. Never guess or ask for them.

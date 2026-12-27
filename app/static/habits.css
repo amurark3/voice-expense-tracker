@@ -12,6 +12,7 @@
 #habits .cover p:first-child + h2 { margin-block: 4px; }
 #habits .habit-total h2 { font-size: 2.5rem; }
 #habits .cover .pot-link { color: var(--thread-soft); }
+#habits .cover #habit-stop { margin-top: 12px; }
 .habit-paper { min-width: 0; padding: 16px var(--edge) 0; }
 .habit-card, .habit-nudge {
   min-width: 0;

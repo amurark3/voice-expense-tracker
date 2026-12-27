@@ -55,6 +55,8 @@
   <template id="icon-form"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="7" rx="1.5"/><rect x="4" y="14" width="16" height="7" rx="1.5"/><path d="M7.5 6.5h4M7.5 17.5h4"/></svg></template>
   <template id="icon-down"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M6.5 13.5L12 19l5.5-5.5"/></svg></template>
   <template id="icon-edit"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z"/></svg></template>
+  <template id="icon-bin"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></template>
+  <template id="goal-plot"><svg viewBox="0 0 320 104" aria-hidden="true"><path class="floor" d="M8 98H312"/><path class="pace"/><path class="now"/><path class="less"/><circle class="pace-end" cx="300" r="5"/><circle class="less-end" cx="300" r="7"/></svg></template>
   <template id="icon-month"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20.5h16M6.5 17v-4M10.2 17V8M13.8 17v-6.5M17.5 17V4"/></svg></template>
   <template id="icon-left"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></template>
   <template id="icon-right"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></template>
@@ -263,6 +265,7 @@
     <form id="entry-form" novalidate>
       <div class="sheet-head">
         <h2 id="entry-title" tabindex="-1" autofocus></h2>
+        <button type="button" id="entry-delete" class="button goal-delete head-tool" data-icon="bin"><span data-i18n="delete"></span></button>
         <button type="button" class="icon-button" data-close data-icon="close" data-i18n-label="close"></button>
       </div>
       <label for="entry-item" data-i18n="field_item"></label>
@@ -287,7 +290,6 @@
       <p class="unseen" role="status" data-news></p>
       <p id="entry-error" class="form-error" role="alert"></p>
       <div class="sheet-actions">
-        <button type="button" id="entry-delete" class="button" data-i18n="delete"></button>
         <button type="submit" id="entry-save" class="button primary" data-i18n="save"></button>
       </div>
     </form>

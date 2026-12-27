@@ -8,13 +8,13 @@ from app.wording import plain
 
 KINDS = ("create", "put", "take", "edit", "first", "status", "remove")
 POT_RULES = """
-Named savings goals take precedence over the monthly limit and expense categories.
+Named savings goals take precedence over the goal kinds and expense categories.
 - Use pot (omit it otherwise), status done, actions empty, goal and lookup null. Only one pot request. A separate income receipt can accompany a put.
   Copy name verbatim from the latest message, even a partial name, in the speaker's script. Never copy from the list.
 - kind create: name is the thing to save for, target is total rupees. "50000 for a Goa trip by March" means
   name "Goa trip", target 50000. "mummy ke birthday ke liye 3000 jodne hain" means name "mummy ke birthday".
   Give monthly only for an explicit monthly contribution. Optional icon is trip phone gift festival home vehicle
-  school health clothes emergency other. A goal without a purpose this month is still goal kind set.
+  school health clothes emergency other. Wanting to save without a purpose is still goal kind set.
 - kind edit: give old name and only the requested changes: rename (exact new words), target, by.
   by is a future ISO deadline only when said. Without a year use the next occurrence, without a day use month end.
 - On create or edit only, fixed is true if they explicitly say the date is fixed or "the date can't move",

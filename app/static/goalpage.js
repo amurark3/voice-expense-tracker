@@ -1,4 +1,4 @@
-import { byId, el } from './dom.js';
+import { byId, el, icon } from './dom.js';
 import { dateName, dayName, rupees } from './format.js';
 import { fill, t } from './i18n.js';
 
@@ -12,9 +12,10 @@ const by = goal => goal.by ? fill('goals_by', { date: dateName(goal.by) }) : t('
 export const target = goal => [rupees(goal.target), by(goal)].join(' ');
 
 /** So much a month or a day. "About" is a round number: up to the next 50, so that it is never too little. */
-export function pace(month, day) {
-  return fill('goals_pace', { month: rupees(month < 1000 ? Math.ceil(month) : Math.ceil(month / 50) * 50), day: rupees(Math.ceil(day)) });
-}
+const rounded = month => (month < 1000 ? Math.ceil(month) : Math.ceil(month / 50) * 50);
+export const pace = (month, day) => fill('goals_pace', { month: rupees(rounded(month)), day: rupees(Math.ceil(day)) });
+/** What a goal with a date takes in a month from now on. */
+export const monthly = goal => rounded(Math.min(goal.left, goal.rate_day * 30));
 
 export function action(id, style, job, ...items) {
   const node = el('button', { id, type: 'button', class: style }, ...items);
@@ -36,6 +37,16 @@ export function pot(goal, before = null) {
     svg.dataset.drop = 'yes';
   }
   return svg;
+}
+
+/** Edit and Delete, for the top of whatever they belong to. bare: only the pictures, with the words for a screen reader. */
+export function tools(goal, jobs, { ids, style, bare = false }) {
+  const tool = (id, picture, word, job) => {
+    const node = action(id, style, job, icon(picture), bare ? null : el('span', {}, t(word)));
+    node.setAttribute('aria-label', t(word) + ': ' + goal.name);
+    return node;
+  };
+  return line('goal-tools', tool(ids[0], 'edit', 'goals_edit', () => jobs.edit(goal)), tool(ids[1], 'bin', 'delete', () => jobs.remove(goal)));
 }
 
 function history(moves, today, undo) {
@@ -63,14 +74,13 @@ export function progress(goal, today, before) {
 export function detail(goal, first, today, jobs) {
   const head = el('header', { class: 'cover' },
     action('goals-back', 'pot-link', jobs.open, '‹ ', t('goals_all')),
-    el('h2', {}, name(goal)), el('p', {}, target(goal)));
+    line('goal-top', line('', el('h2', {}, name(goal)), el('p', {}, target(goal))),
+      tools(goal, jobs, { ids: ['goals-edit', 'goals-remove'], style: 'button on-cover' })));
   const put = action('goals-put', 'button primary', () => jobs.move(goal, 'put'), t('goals_put'));
   const take = action('goals-take', 'button', () => jobs.move(goal, 'take'), t('goals_take'));
   take.disabled = !goal.saved;
   const page = line('pot-paper', progress(goal, today),
     line('pot-actions', goal.state === 'reached' ? action('goals-new', 'button primary', () => jobs.edit({}), t('goals_new')) : put, take),
-    line('pot-actions', action('goals-edit', 'button', () => jobs.edit(goal), t('goals_edit')),
-      action('goals-remove', 'button goal-delete', () => jobs.remove(goal), t('goals_delete'))),
     goal.moves.length ? el('h3', {}, t('goals_moves')) : null, history(goal.moves, today, jobs.undo),
     el('p', { class: 'pot-note' }, t('goals_note')),
     goal.id !== first && goal.state !== 'reached' ? action('goals-first', 'pot-link', b => jobs.first(goal, b), t('goals_first')) : null);

@@ -84,12 +84,22 @@ const way={from:week.today,to:'2027-03-31',target:50000,now:[18500,32000],with:[
 week.habits={goal:{id:3},findings:[best],path:way};goals.draw(week);goals.open();
 for(const word of ['At this pace₹32,000','With this change₹36,800','Swiggy, 10 times'])assert(page.text.includes(word),word);
 assert.equal(page.text.split('At this pace').length,2);await click('goal-habit');assert(habit);
-week.habits={...week.habits,path:null};goals.draw(week);assert(!page.text.includes('At this pace'));
-week.habits={...week.habits,findings:[]};goals.draw(week);assert(!page.text.includes('Swiggy'));
-await click('put-7');assert(sheet.open);sheet.close();await click('open-7');goals.open();
+assert.match(page.text,/Needs about ₹10,000 a month/);
+// Without a known pace: what it takes, and what the habit alone would bring. Without a date: when that would be enough.
+week.habits={...week.habits,findings:[{...best,name:'Swiggy'}],path:null};goals.draw(week);assert(!page.text.includes('At this pace'));
+assert.match(page.text,/With the saving on Swiggy₹23,250/);assert.match(page.text,/Ready in about 21 months/);
+week.habits={...week.habits,findings:[]};goals.draw(week);assert(!page.text.includes('Swiggy'));assert.match(page.text,/Needs about/);
+assert.equal(get('edit-7')['aria-label'],'Edit: Phone');assert.equal(get('delete-7')['aria-label'],'Delete: Phone');
+await click('delete-7');assert(sheet.open);assert.match(content.text,/Delete this goal/);sheet.close();
+await click('edit-7');assert.equal(get('named-name').value,'Phone');sheet.close();
+await click('put-7');assert(sheet.open);sheet.close();await click('pot-7');goals.open();
 delete week.habits;goals.draw(week);
 await click('pot-7');await click('goals-first');assert.equal(writes.at(-1)[0],'/goals/7/first');
 goals.open();await click('pot-3');assert.match(page.text,/95 days left/);
+// Edit and Delete stand in the top beside the name, and nowhere else.
+const top=page.all.find(n=>n.tag==='header');
+for(const id of ['goals-edit','goals-remove'])assert(top.contains(get(id)));
+assert.equal(page.text.split('Edit').length,2);assert.equal(page.text.split('Delete').length,2);
 await click('goals-edit');type('name','Goa & family');type('by','');await submit();
 assert.equal(writes.at(-1)[1],'PATCH');assert.equal(writes.at(-1)[2].by,null);
 await click('goals-take');type('amount','19000');await submit();assert.equal(writes.length,4);

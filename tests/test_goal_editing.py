@@ -87,3 +87,9 @@ def test_one_sheet_changes_everything_with_one_undo(build):  # noqa: F811
     data(c.patch(f"{URL}/{number}", json=dict(saved=0, request_id="none")))
     assert book(c)["goals"][0]["saved"] == 0
     assert c.patch(f"{URL}/{number}", json=dict(saved=-1, request_id="less")).status_code == 422
+
+
+def test_an_expense_is_deleted_at_the_top_of_its_sheet():
+    from tests.test_page import html
+    sheet = html().split('id="entry-form"')[1].split("</form>")[0]
+    assert sheet.index('id="entry-delete"') < sheet.index('id="entry-item"') < sheet.index('id="entry-save"')
