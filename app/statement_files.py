@@ -12,7 +12,8 @@ from xml.etree import ElementTree
 
 import xlrd
 
-from app.statement_grid import MAX_COLUMNS, MAX_LINES, read_grid, together
+from app.statement_dates import arranged
+from app.statement_grid import MAX_COLUMNS, MAX_LINES, read_grid
 from app.statement_rows import Problem
 
 PART = 8 * 1024 * 1024  # one unpacked part of a workbook
@@ -85,9 +86,19 @@ class Workbook:
         settings = next(book.iter("workbookPr"), None) if book is not None else None
         self.from_1904 = settings is not None and settings.get("date1904") in ("1", "true")
         self.dates = self.dated()
-        names = [n for n in self.zip.namelist() if re.fullmatch(r"xl/worksheets/[^/]+\.xml", n)]
+        hidden = self.hidden(book)
+        names = [n for n in self.zip.namelist() if re.fullmatch(r"xl/worksheets/[^/]+\.xml", n) and n not in hidden]
         for name in sorted(names, key=lambda n: (len(n), n))[:SHEETS]:
             yield [self.row(node) for node in _limited(self.part(name).iter("row"))]
+
+    def hidden(self, book):
+        """Sheets the person never saw may repeat or hold other payments."""
+        links = self.part("xl/_rels/workbook.xml.rels")
+        if book is None or links is None:
+            return set()
+        places = {link.get("Id"): "xl/" + link.get("Target", "").removeprefix("/").removeprefix("xl/") for link in links}
+        return {places.get(next((v for k, v in sheet.attrib.items() if k.endswith("}id")), ""))
+                for sheet in book.iter("sheet") if sheet.get("state") in ("hidden", "veryHidden")}
 
     def row(self, node):
         cells = []
@@ -148,6 +159,8 @@ def _old_sheets(data):
             book = xlrd.open_workbook(file_contents=data, logfile=nowhere, on_demand=True, ragged_rows=True)
             for index in range(min(book.nsheets, SHEETS)):
                 sheet = book.sheet_by_index(index)
+                if sheet.visibility:
+                    continue
                 yield [[_old_cell(cell, book.datemode) for cell in sheet.row(n)[:MAX_COLUMNS]]
                        for n in _limited(range(sheet.nrows))]
     except xlrd.XLRDError as error:
@@ -237,11 +250,11 @@ def file_rows(data):
     """The transactions of any file but a PDF."""
     try:
         if data.startswith(b"PK\x03\x04"):
-            rows = together(Workbook(data).sheets())
+            rows = arranged(map(read_grid, Workbook(data).sheets()))
         elif data.startswith(OLE):
-            rows = together(_old_sheets(data))
+            rows = arranged(map(read_grid, _old_sheets(data)))
         else:
-            rows = _text_rows(data)
+            rows = arranged([_text_rows(data)])
     except Problem:
         raise
     except Exception:  # A broken file fails in many ways. What it said is private.

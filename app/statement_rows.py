@@ -36,6 +36,8 @@ class Problem(ValueError):
 
 def _day(raw):
     value = re.split(r"[T ,]+\d{1,2}:\d{2}", " ".join(raw.split()).strip(" '"))[0].replace(".", "/")
+    value = re.sub(r"^(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*[, ]+|(?<=\d)(?:st|nd|rd|th)\b", "", value, flags=re.I)
+    value = re.sub(r"^(\d{4})/(\d\d?)/(\d\d?)$", lambda m: f"{m[1]}-{m[2]:0>2}-{m[3]:0>2}", value)
     day, _ = printed_date(value)
     if day:
         return day
@@ -57,6 +59,7 @@ def _sign(text):
 
 
 def _money(value):
+    value = re.sub(r"[\u2212\u2013]", "-", value)
     value = re.sub(r"\s*\(\s*(dr|cr)\s*\)$", r" \1", value, flags=re.I)
     value = re.sub(r"^([+-]?)\s*(?:₹|inr|rs\.?)", r"\1", value.strip(" '"), flags=re.I).strip()
     if value.startswith("(") and value.endswith(")"):
@@ -150,11 +153,21 @@ def _order(rows):
     return max((rows, rows[::-1]), key=matches)
 
 
+def _odd_signs(records, rows):
+    """A withdrawal of -100 among others without a minus is money that came back, or it is not."""
+    for field in ("debit", "credit"):
+        minus = [_money(record.get(field, ""))[1] < 0 and bool(re.match(r"\W*[-\u2212\u2013(]", record[field])) for record in records]
+        if len({m for m, record in zip(minus, records) if _money(record.get(field, ""))[0]}) > 1:
+            for row, odd in zip(rows, minus):
+                row["check"] |= odd
+
+
 def prepare(records, today):
     if not records or len(records) > LIMIT:
         raise Problem("limit" if records else "format")
     holder = merchant(re.split(r"[,(/]|\b[sdw]/o\b", records[0].get("holder", ""), flags=re.I)[0])
     rows = [_transaction(record, today, holder) for record in records]
+    _odd_signs(records, rows)
     warning = any(r["check"] for r in rows)
     for row, delta in _deltas(_order(rows)):
         direction = 1 if delta > 0 else -1
@@ -173,10 +186,12 @@ def prepare(records, today):
         row["credit"] = sign > 0
         row["reason"] = row["reason"] or ("incoming" if sign > 0 else "")
         row["check"] |= not sign or not row["item"]
-        ref = ref if ref.strip("0 -") else ""
+        ref = ref if re.search("[1-9]", ref) else ""  # NA and UPI tell no payments apart
         identity = balance if balance is not None else ref or row["item"].casefold()
         base = (row["date"], row["amount"], sign, identity)
         occurrences[base] += 1
         ordinal = 1 if ref or balance is not None else occurrences[base]
         row["source"] = hashlib.sha256(repr((base, ordinal)).encode()).hexdigest()
+        if ordinal < occurrences[base]:
+            row["reason"] = row["reason"] or "duplicate"  # the same line again, of which only one can be saved
     return rows, warning
