@@ -21,6 +21,10 @@ NOISE = frozenset(
     "ltd limited pvt private india in internet online com www order orders technologies technology services systems system syst new "
     "mumbai delhi bangalore bengaluru hyderabad chennai kolkata pune gurgaon gurugram noida ahmedabad jaipur kochi lucknow "
     "l li lim limi limit p pv priv ind".split())
+# What a shop adds to its name in a payment address.
+BUSINESS = frozenset(
+    "pay payu paytm upi store stores order orders online rzp razorpay payment payments india food foods mart money cabs rides trip "
+    "bill bills billdesk recharge prepaid postpaid fiber dth merchant collect cashfree instamart autopay mandate bd rapid".split())
 # The first that fits counts, so the narrower names come first.
 RULES = {
     "milk_dairy": "country delight|milkbasket|mother dairy|nandini milk|aavin",
@@ -31,18 +35,18 @@ RULES = {
                   "barbeque nation|eatsure|faasos|behrouz|biryani|bhojanalaya",
     "fuel": "indian oil|indianoil|iocl|hpcl|bpcl|bharat petroleum|hindustan petroleum|petrol|petroleum|nayara|filling station|"
             "fuels?|hp petrol|jio bp|cng",
-    "entertainment": "netflix|spotify|bookmyshow|hotstar|jiohotstar|prime video|amazon prime|sonyliv|zee|pvr|inox|youtube|"
+    "entertainment": "netflix|spotify|bookmyshow|hotstar|jiohotstar|prime video|amazon prime|sonyliv|zee(?=$| tv| ent| music)|pvr|inox|youtube|"
                      "google play|apple services",
     "home_items": "croma|reliance digital|vijay sales|ikea|pepperfry",
     "clothes_shopping": "myntra|ajio|flipkart|amazon|meesho|snapdeal|tata cliq|westside|zudio|pantaloons|max fashion|"
                         "metro shoes|bata|decathlon",
-    "local_travel": "ola|uber|rapido|metro|fastag|namma yatri|dmrc|bmtc|blusmart",
+    "local_travel": "ola(?=$| cabs?| auto| electric| money)|uber|rapido|metro|fastag|namma yatri|dmrc|bmtc|blusmart",
     "trips": "irctc|makemytrip|indigo|redbus|goibibo|cleartrip|ixigo|air india|akasa air|spicejet|oyo|airbnb|abhibus",
     "health": "apollo|pharmeasy|medplus|pharmacy|hospital|netmeds|practo|chemists?|medicals?|clinic|diagnostics?|thyrocare|"
               "lal path ?labs|cult ?fit|star health",
     "bijli_gas_water": "bescom|tata power|adani electricity|msedcl|mahadiscom|tangedco|tneb|bses|torrent power|electricity|"
                        "indane|bharat gas|hp gas|mahanagar gas|indraprastha gas",
-    "recharge_internet": "airtel|jio|bsnl|recharge|vodafone|vi|act fibernet|hathway|tata play|dish tv|excitel",
+    "recharge_internet": "airtel|jio(?=$| fib| recharge| pre| post| mobile| platforms| infocomm)|bsnl|recharge|vodafone|vi(?=$| pre| post| recharge| mobile)|act fibernet|hathway|tata play|dish tv|excitel",
     "emi_loans": "emi|bajaj finance|bajaj finserv|bajajfin|home credit|loan",
     "savings_gold": "groww|zerodha|upstox|lic|sip|mutual fund|indian clearing corp(?:oration)?|kuvera|angel one|ppf",
     "school_tuition": "byjus|unacademy|vedantu|physicswallah",

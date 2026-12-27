@@ -109,3 +109,18 @@ def test_a_payment_to_ones_own_name_is_a_transfer_but_only_the_full_name():
     ("Country Delight", "milk_dairy"), ("Ravi Kumar", None), ("Vikas", None)])
 def test_categories_without_a_model(name, category):
     assert _category(name.casefold(), {}) == category
+
+
+@pytest.mark.parametrize("text,name", [
+    ("UPI-RAVI KUMAR-ola.ravi@ybl-SBIN0000001-412345678901-UPI", "Ravi Kumar"), ("UPI-RAVI KUMAR-jio9876543210@ybl-X", "Ravi Kumar"),
+    ("UPI/412345678901/Payment from Ph/ola.kumar@ybl/YES BANK", ""), ("UPI/412345678901/Payment from Ph/ola.money@ybl/YES BANK", "Ola"),
+    ("UPI-ANI TECHNOLOGIES-olacabs@ybl-X", "Ola"), ("A/C XXXXXX1234 RAVI KUMAR", "Ravi Kumar"), ("CHQ PAID-MICR CTS-RAVI KUMAR", "Ravi Kumar")])
+def test_a_person_with_an_address_like_a_shop(text, name):
+    assert merchant(text) == name
+
+
+@pytest.mark.parametrize("name,category", [
+    ("Ola Kumari", None), ("Zee Khan", None), ("Vi Nguyen", None), ("Jio Thomas", None), ("Ola", "local_travel"), ("Ola Cabs", "local_travel"),
+    ("Jio Recharge", "recharge_internet"), ("Vi Postpaid", "recharge_internet"), ("Zee", "entertainment")])
+def test_a_person_called_like_a_shop_is_no_taxi(name, category):
+    assert _category(name.casefold(), {}) == category
