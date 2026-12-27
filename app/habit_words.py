@@ -92,8 +92,10 @@ def intent(text, last, talk):
 # Names alone and amounts alone are never permission. Require a complete answer to the purpose question.
 _NAMES = {
     "phone": """phone|new phone|mobile|mobile phone|फोन|फ़ोन|नया फोन|मोबाइल|ফোন|নতুন ফোন|மொபைல்|போன்|புதிய போன்|ఫోన్|కొత్త ఫోన్|नवीन फोन|ફોન|નવો ફોન|ಫೋನ್|ಹೊಸ ಫೋನ್|ഫോൺ|പുതിയ ഫോൺ|ਫੋਨ|ਨਵਾਂ ਫੋਨ|ଫୋନ|ନୂଆ ଫୋନ""",
-    "trip": "trip|goa trip|holiday|सैर|यात्रा|गोवा|ভ্রমণ|பயணம்|ప్రయాణం|सहल|પ્રવાસ|ಪ್ರವಾಸ|യാത്ര|ਸਫ਼ਰ|ଯାତ୍ରା",
-    "emergency": "emergencies|emergency|आपातकाल|मुसीबत|জরুরি প্রয়োজন|அவசரம்|అత్యవసరం|अडचण|કટોકટી|ತುರ್ತು|അടിയന്തരാവശ്യം|ਐਮਰਜੈਂਸੀ|ଜରୁରୀ କାମ",
+    "trip": "trip|goa trip|holiday|सैर|यात्रा|गोवा|ভ্রমণ|பயணம்|ప్రయాణం|सहल|પ્રવાસ|ಪ್ರವಾಸ|യാത്ര|ਸਫ਼ਰ|ଯାତ୍ରା"
+            "|घूमने जाना|ફરવા જવું|ਘੁੰਮਣ ਜਾਣਾ|বেড়াতে যাওয়া|ବୁଲିବାକୁ ଯିବା",
+    "emergency": "emergencies|emergency|आपातकाल|मुसीबत|জরুরি প্রয়োজন|அவசரம்|అత్యవసరం|अडचण|કટોકટી|ತುರ್ತು|അടിയന്തരാവശ്യം|ਐਮਰਜੈਂਸੀ|ଜରୁରୀ କାମ"
+                 "|अचानक ज़रूरत के लिए|अचानक अडचण आल्यास|અચાનક જરૂર પડે ત્યારે|ਅਚਾਨਕ ਲੋੜ ਲਈ|ହଠାତ୍ ଦରକାର ପାଇଁ|ತುರ್ತು ಅಗತ್ಯಕ್ಕೆ",
 }
 _PURPOSE = {plain(name): icon for icon, values in _NAMES.items() for name in values.split("|")}
 for code in LANGUAGES:
