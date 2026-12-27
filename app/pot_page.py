@@ -5,7 +5,7 @@ from datetime import timedelta
 from app.i18n import strings
 from app.pot_sums import impact, ordered, progress, uncovered
 from app.pot_treats import treat
-from app.wording import money, untagged
+from app.wording import grouped_money, money, sentence, untagged
 
 
 def _iso(day):
@@ -50,12 +50,14 @@ def comparison(p, price, now, today, words, item):
     if not part:
         text = words["pots_fits"].format(**values)
     elif p.fixed and (p.due or effect["share"] is None):
-        text = words["pots_cost"].format(**values)
+        text = sentence(words["pots_cost"], **{**values, "amount": grouped_money(part) if p.due else money(part)})
         date = _date(p.due, words) if p.due else None
         if effect["more_a_month"] and (p.due - today).days >= 30:
-            text += " " + words["pots_extra"].format(date=date, amount=money(round(effect["more_a_month"] * 100)))
+            text += " " + words["pots_extra"].format(date=date, amount=grouped_money(round(effect["more_a_month"] * 100)))
         elif effect["short"]:
-            text += " " + words["pots_short"].format(date=date, amount=money(round(effect["short"] * 100)))
+            text += " " + words["pots_short"].format(date=date, amount=grouped_money(round(effect["short"] * 100)))
+        elif p.due and p.due > today:
+            text += " " + words["income_on_time"]
     elif days is None:
         text = words["pots_share"].format(**values, share=f'{effect["share"]:g}')
     else:

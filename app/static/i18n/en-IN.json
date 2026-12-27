@@ -456,5 +456,6 @@
   "money_partial": "The book covers only part of this month or the one before, so there's no comparison yet.",
   "money_compare": "Compared with the month before, the change in money left was {change}, with the biggest spending change in {category} ({delta}).",
   "money_same": "Compared with the month before, the change in money left was {change}, with spending unchanged in every category.",
-  "money_file": "This is a credit card statement"
+  "money_file": "This is a credit card statement",
+  "income_on_time": "You’re still on track to reach your goal on time."
 }
