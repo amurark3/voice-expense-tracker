@@ -35,7 +35,7 @@ async function fixture(page) {
       byId('slip-words').replaceChildren(el('p', { class: 'slip-text' }, words.change_added + ' · Tea ₹30'));
       byId('slip-actions').replaceChildren(el('button', { class: 'button' }, words.undo));
       drawMoney({ month: '2025-11', today: '2025-11-26', money: {
-        cards: [], receipts: [], months: [], comparison: { reason: 'no_income' },
+        cards: [{ card: 'Mint', in_book: null, category: null, bills: [], unmatched: [] }], receipts: [], months: [], report: null,
       } });
     };
   });

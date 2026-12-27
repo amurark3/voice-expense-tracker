@@ -1,19 +1,29 @@
-/* A second fold on the month page. Keep figures and their labels together when text grows. */
+/* The last and smallest part of the month page. Keep figures and their labels together when text grows. */
 #money, #money-sheet { overflow-wrap: anywhere; }
 #money {
-  grid-column: 1 / -1;
   min-width: 0;
   display: grid;
-  gap: var(--s4);
+  gap: var(--s2);
   padding: var(--s4) var(--edge);
-  border-bottom: 1px dashed var(--accent-text);
   font-variant-numeric: tabular-nums;
-  background: var(--page-raised);
 }
 #money:empty { display: none; }
 #money > div { min-width: 0; }
 #money h3, #money h4 { margin: 0 0 var(--s2); font-size: var(--text-m); }
-#money h3 { color: var(--accent-text); }
+.money-link {
+  min-height: 44px;
+  padding: var(--s2) 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  font-weight: 600;
+  text-align: left;
+}
+.money-cards > .money-link { color: var(--ink-soft); font-size: var(--text-s); font-weight: 400; }
+.money-link:hover { text-decoration: underline; }
+.money-report { margin: 0 0 var(--s2); }
+.money-report dd { margin: 0; }
+.money-report .money-row:last-child { border-top: 1px solid var(--fold); }
 #money summary {
   cursor: pointer;
   min-height: 46px;
@@ -24,53 +34,25 @@
 #money .button { margin-block: var(--s2); max-width: 100%; min-width: 0; padding-inline: var(--s3); }
 .money-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .money-actions .button { flex: 1 1 8rem; }
-.money-pair { padding-bottom: var(--s2); }
-.money-pair + .money-pair { padding-top: var(--s3); border-top: 1px dashed var(--fold); }
-.money-pair p, .money-row, .money-line {
+.money-row {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--s1) var(--s2);
+  padding-block: var(--s1);
 }
-.money-row, .money-line { padding-block: var(--s1); }
-.money-pair p { padding-top: var(--s2); font-weight: 600; }
-.money-row small, .money-hint, .money-note { color: var(--ink-soft); font-size: var(--text-s); }
+.money-row small, .money-hint { color: var(--ink-soft); font-size: var(--text-s); }
 .money-row small { flex: 1 0 100%; }
-.money-bar {
-  flex: 1 0 100%;
-  height: 0.5rem;
-  background: var(--fold);
-  border-radius: 2px;
-}
-.money-bar::after {
-  content: "";
-  display: block;
-  height: 100%;
-  width: calc(100% * var(--fraction));
-  border-radius: inherit;
-  background: var(--ink);
-}
-.money-bar.went::after { background: var(--accent-text); }
-.money-note, .money-hint { margin-block: var(--s2); }
+.money-hint { margin-block: var(--s2); }
 .money-bill { padding-block: var(--s3); border-top: 1px dashed var(--fold); }
 .money-bill h4 { padding-top: var(--s2); }
 .money-overdue { margin-top: var(--s2); padding: var(--s2); background: var(--haldi-tint); }
 #money-sheet input, #money-sheet select, #statement-sheet :is(input, select) { max-width: 100%; }
 #money-sheet .button, #statement-save { overflow-wrap: anywhere; }
 #money-fields, #statement-review { min-width: 0; }
-@media (min-width: 47.5em) and (min-height: 30em) {
-  .book[data-view="month"] .month-pages { grid-template-rows: auto auto auto 1fr; }
-  .book[data-view="month"] #month-status { grid-row: 1; }
-  .book[data-view="month"] #money { grid-row: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(2 * var(--edge)); }
-  .book[data-view="month"] :is(#month-split, #month-list, #month-day) { grid-row: 3 / -1; }
-}
 @media (max-width: 26em), (max-height: 36em) {
   #statement-sheet .statement-foot { position: static; }
-}
-@media (forced-colors: active) {
-  .money-bar::after { forced-color-adjust: none; background: CanvasText; }
-  .money-bar.went::after { background: LinkText; }
 }
 #statement-type { display: flex; gap: var(--s2); align-items: center; min-height: 46px; cursor: pointer; }
 #statement-card { flex: none; width: 22px; min-height: 22px; accent-color: var(--mic); }

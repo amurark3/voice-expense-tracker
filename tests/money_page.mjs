@@ -1,5 +1,5 @@
 import { drawMoney, connectMoney } from './money.js';
-useWords('en-IN', { money_rose: '{category} {delta}', money_in: 'Received', money_out: 'Spent' });
+useWords('en-IN', { money_in: 'Received', money_out: 'Spent' });
 Node.prototype.style = { setProperty() {} };
 let saved, body;
 globalThis.request = async (url, args) => {
@@ -20,15 +20,14 @@ assert.equal(body.amount, 300000);
 saved = null;
 const payment = { date: '2025-01-03', amount: 200 };
 const bill = { ...payment, left: 50, due: payment.date, overdue: true, payments: [payment] };
-const money = { months: [{ month: '2025-01', income: 100, spent: 210, stayed: -110 },    { month: '2024-12', income: 100, spent: 160, stayed: -60 }],
-  comparison: { change: -50, category: 'fuel', delta: 70 },
+const money = { months: [], report: { income: 100, spent: 210, stayed: -110 },
   cards: [{ card: '<img>', in_book: true, bills: [bill], unmatched: [payment] }],
   receipts: [{ ...payment, day: payment.date, item: '<script>', kind: 'salary' }] };
 const found = { today: '2025-01-30', month: '2025-01', money };
 drawMoney(found);
 const text = n => typeof n === 'string' ? n : (n.textContent ?? '') + (n.children || []).map(text).join(' ');
 const page = () => text(byId('money'));
-for (const label of ['<img>', '<script>', '₹1.10', 'money_interest_note', 'cat_fuel', '₹0.50']) assert.ok(page().includes(label), label);
+for (const label of ['<img>', '<script>', '₹1.10', 'money_interest_note', 'money_short', '₹0.50']) assert.ok(page().includes(label), label);
 byId('money-add').click();
 byId('money-item').value = 'Wages';
 byId('money-amount').value = '10.06';
@@ -45,8 +44,9 @@ byId('money-amount').value = '1';
 await byId('money-form').fire('submit');
 assert.equal(body.flow, 'payment');
 assert.equal(body.card, '<img>');
-drawMoney({ ...found, money: { months: [], comparison: { reason: 'partial' }, cards: [], receipts: [] } });
-assert.ok(page().includes('money_partial'));
+// Without income and without a card, two quiet lines are all there is.
+drawMoney({ ...found, money: { months: [], report: null, cards: [], receipts: [] } });
+assert.equal(page().trim().split(/\s+/).join(' '), 'money_add money_no_bills');
 
 drawMoney(found);
 byId('money-bill').click();

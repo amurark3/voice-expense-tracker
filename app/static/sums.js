@@ -2,6 +2,9 @@
 const DAY = 24 * 60 * 60 * 1000;
 const LIST_DAYS = 14; // how far back the main list goes
 const WEEK = 7;
+export const LEVELS = 4;
+const OUTSTANDING = 3; // times a usual day
+const HIGH_START = 0.4; // of the highest
 
 const paise = (amount) => Math.round(amount * 100);
 const isoDay = (moment) => new Date(moment).toISOString().slice(0, 10);
@@ -16,43 +19,51 @@ export function shiftMonth(month, by) {
 
 const lengthOf = (month) => Number(shiftDay(`${shiftMonth(month, 1)}-01`, -1).slice(8));
 
-/** One for every day of the month. part is its height as a share of the highest. */
-export function columns({ month, days, today }) {
+/** One for every day of the month. level: how strong its colour is, from 0 without spending to LEVELS.
+ * A single rent day may not leave every other day pale, so the colour is full from three times a usual day on. */
+export function calendar({ month, days, today }) {
   const amounts = new Map(days.map(({ date, amount }) => [date, amount]));
-  const highest = Math.max(0, ...amounts.values());
+  const sorted = [...amounts.values()].sort((a, b) => a - b);
+  const usual = sorted[Math.floor((sorted.length - 1) / 2)];
+  const full = Math.max(0, ...sorted.filter((amount) => amount <= usual * OUTSTANDING));
   return Array.from({ length: lengthOf(month) }, (_, index) => {
     const date = `${month}-${String(index + 1).padStart(2, '0')}`;
     const amount = amounts.get(date) ?? 0;
-    return { date, number: index + 1, amount, part: highest ? amount / highest : 0, future: date > today };
+    const level = amount ? Math.min(LEVELS, Math.ceil((amount / full) * LEVELS)) : 0;
+    return { date, number: index + 1, amount, level, future: date > today };
   });
 }
 
-/** Never "0%" for something that was spent, nor "100%" when there was more. */
-function percent(part) {
-  const rounded = Math.round(part * 100);
-  if (rounded === 0) return '<1%';
-  return rounded === 100 && part < 1 ? '>99%' : `${rounded}%`;
+/** Sorted by amount, as they arrive, in paise. part: the length of the bar; then: where the month before stood.
+ * before: { category: paise }, or null without a month to compare with. */
+export function shares(categories, before) {
+  const rows = categories.map(({ category, amount }) => ({ category, amount: paise(amount), then: before && (before[category] ?? 0) }));
+  const widest = Math.max(...rows.map((row) => Math.max(row.amount, row.then ?? 0)));
+  return rows.map((row) => ({ ...row, part: row.amount / widest, thenPart: (row.then ?? 0) / widest }));
 }
 
-/** Sorted by amount, as they arrive. part is the length of the bar, percent the share of the total. */
-export const shares = (categories, total) => categories.map(({ category, amount }) => ({
-  category, amount, part: amount / categories[0].amount, percent: percent(amount / total),
-}));
-
-/** Which sentence compares this month with the one before, and the difference. Null when there is nothing to say. */
-export function comparison({ month, last, total, previous }) {
-  if (previous === null || !total) return null;
-  const difference = paise(total) - paise(previous);
-  const kind = difference > 0 ? 'more' : difference < 0 ? 'less' : 'same';
-  return { key: month === last ? `than_${kind}` : `than_whole_${kind}`, amount: Math.abs(difference) / 100 };
+/** Round amounts for the lines of a chart, from the lowest to the highest. It begins above 0 only where both lines
+ * begin high, as after rent on the first: then what came later would lie flat at the top. */
+export function gridLines(lowest, highest) {
+  const isHigh = lowest > highest * HIGH_START;
+  const room = Math.max(1, (isHigh ? highest - lowest : highest) / 2);
+  const unit = 10 ** Math.floor(Math.log10(room));
+  const step = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((size) => size * unit >= room) * unit;
+  const start = isHigh ? Math.floor(lowest / step) * step : 0;
+  const lines = [start];
+  while (lines.at(-1) < highest) lines.push(lines.at(-1) + step);
+  return lines;
 }
 
-/** The day numbers to write below the columns: one a week, except where an important one needs the room. */
+/** The day numbers to write below a chart: one a week, except where an important one needs the room. */
 export function marks(length, important) {
   const weekly = Array.from({ length: Math.ceil(length / WEEK) }, (_, week) => 1 + week * WEEK);
-  const free = weekly.filter((number) => number <= length && important.every((one) => Math.abs(one - number) > 1));
+  const free = weekly.filter((number) => number <= length && important.every((one) => Math.abs(one - number) > 3));
   return [...free, ...important].sort((a, b) => a - b);
 }
+
+/** Where the days of a month begin in a week from Sunday to Saturday. */
+export const weekStart = (month) => new Date(`${month}-01`).getUTCDay();
 
 /** What a goal leaves to spend and what that is for each of the days left, counting today. The server has the last word on it.
  * before: spent until yesterday, and today, of the same money. daily is 0 when it leaves too little to live on. */

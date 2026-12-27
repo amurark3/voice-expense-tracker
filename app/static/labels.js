@@ -1,6 +1,7 @@
 // Nodes that hold a name. The mark lets the name change in place once it is known in the language of the page.
 import { el } from './dom.js';
 import { categoryName, customName } from './format.js';
+import { t } from './i18n.js';
 import { shownBeside, shownName } from './names.js';
 
 export const nameNode = (tag, name, attributes = {}) => el(tag, { ...attributes, 'data-name': name }, shownName(name));
@@ -18,3 +19,7 @@ export const categoryPair = (one, other) => [[one, other], [other, one]].map(([k
   const beside = customName(unlike) ?? categoryName(unlike);
   return el('span', { 'data-name': key, 'data-unlike': beside }, shownBeside(key, beside));
 });
+
+/** The parts of a sentence, where a gap may be filled with a node. Names stay text this way. */
+export const phrase = (key, values = {}) =>
+  t(key).split(/\{(\w+)\}/).map((part, index) => (index % 2 ? values[part] : part)).filter((part) => part !== '');

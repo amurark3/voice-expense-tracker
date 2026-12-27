@@ -26,7 +26,7 @@ export function createMonth({ drawMoney, openForm, openEntry, onNoVisitor, today
   let endWait = null;
 
   const page = createMonthPage({
-    drawMoney, isRoomy: () => wide.matches, choose, add: openForm, openEntry, retry: () => load(wanted.month, wanted.day, { again: true }),
+    drawMoney, isRoomy: () => wide.matches, choose, openMonth: (month) => load(month, null, { isTold: true }), add: openForm, openEntry, retry: () => load(wanted.month, wanted.day, { again: true }),
     showAll: (all) => { chosen = { ...chosen, all }; page.draw(found, chosen); },
   });
   const isOpen = () => view() === 'month';
@@ -36,14 +36,14 @@ export function createMonth({ drawMoney, openForm, openEntry, onNoVisitor, today
   function choose({ day = null, category = null }) {
     chosen = { ...chosen, day, category };
     page.draw(found, chosen);
-    if (category) showList();
+    if (category) bring('month-list', 'start');
+    else if (day) bring('month-day', 'nearest');
   }
 
-  function showList() {
-    const head = byId('month-list').getBoundingClientRect().top;
-    if (wide.matches && head >= 0 && head < window.innerHeight / 2) return;
+  /** What was chosen opens below the charts, out of sight at times. */
+  function bring(id, block) {
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    byId('month-list').scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+    byId(id).scrollIntoView({ block, behavior: calm ? 'auto' : 'smooth' });
   }
 
   const thisMonth = () => serverDay() && monthOf(serverDay());
@@ -56,8 +56,9 @@ export function createMonth({ drawMoney, openForm, openEntry, onNoVisitor, today
   /**
    * Only the newest reply counts. The month on the page stays until the next one is there.
    * month: null for the current one, while only the server knows which that is. tapped: the button that asked for it.
+   * isTold: whether screen readers hear of the new month beside the week as well.
    */
-  async function load(month, day = null, { tapped = null, again = false } = {}) {
+  async function load(month, day = null, { tapped = null, again = false, isTold = Boolean(tapped) } = {}) {
     asked += 1;
     const mine = asked;
     const isNoted = !found || again;
@@ -80,7 +81,7 @@ export function createMonth({ drawMoney, openForm, openEntry, onNoVisitor, today
     waitOver();
     page.setTurning(false);
     if (!isShown()) return;
-    if (latest) take(latest, day, isOpen() || Boolean(tapped));
+    if (latest) take(latest, day, isOpen() || isTold);
     else failed(code);
   }
 

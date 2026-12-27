@@ -12,35 +12,36 @@
   /* The fold between the two pages. */
   .month-cover { border-left: 1px solid var(--cloth-pressed); }
   .month-pages { border-left: 1px solid var(--fold); }
-  .month-turn { grid-template-columns: minmax(0, auto) 46px 46px; justify-content: start; min-height: 44px; margin: 0; }
-  .month-turn h2 { order: -1; padding-right: var(--s2); text-align: left; }
   .month-cover .total { margin-top: 0; }
-  .month-cover { display: flex; flex-direction: column; }
-  .days { --plot: 120px; flex: 1; }
-  .days:not(:has(.day-column)) { --plot: 24px; }
   .cover-name { display: none; }
   .week-label { position: static; width: auto; height: auto; clip-path: none; }
   /* As tall as the month's cover beside it, and filled. */
   #cover { display: flex; flex-direction: column; }
   .categories { flex: 1; grid-auto-rows: minmax(1.75rem, 1fr); font-size: var(--text-m); }
   .categories li:nth-child(n + 4) { display: grid; }
-  .day-column { width: 8px; }
-  .day-slot[aria-pressed="true"] .day-column, .day-slot:not(.future):hover .day-column { width: 10px; }
   /* The week beside it lists the same expenses, so here they wait until something is chosen. */
   .book[data-view="week"] #month-list.whole { display: none; }
 
-  /* The month by itself takes both pages: where it went on the left, the expenses on the right. */
+  /* The month by itself takes both pages: the charts two by two, then the expenses on the left and the money on the right. */
   .book[data-view="month"] { --left: minmax(0, 1fr); --right: minmax(0, 1fr); }
-  .book[data-view="month"] .month-cover { grid-column: 1 / -1; display: grid; grid-template: auto auto 1fr / minmax(0, 1fr) minmax(0, 1fr); column-gap: calc(2 * var(--edge)); border-left: 0; }
-  .book[data-view="month"] .month-cover > * { grid-column: 1; }
-  .book[data-view="month"] .days { grid-area: 1 / 2 / -1 / 2; margin-top: 0; }
-  .book[data-view="month"] .month-pages { grid-column: 1 / -1; display: grid; grid-template: auto auto 1fr / minmax(0, 1fr) minmax(0, 1fr); border-left: 0; }
-  .book[data-view="month"] #month-status { grid-column: 1 / -1; }
-  .book[data-view="month"] #month-split { grid-area: 2 / 1 / -1 / 1; }
-  .book[data-view="month"] :is(#month-day, #month-list) { grid-column: 2; border-left: 1px solid var(--fold); }
-  .book[data-view="month"] #month-list { grid-row: 2 / -1; }
-  .book[data-view="month"] #month-day { grid-row: 2 / -1; border-bottom: 0; }
-  .book[data-view="month"] #month-split[hidden] ~ #month-list { grid-column: 1 / -1; border-left: 0; }
+  .book[data-view="month"] .month-cover { grid-column: 1 / -1; padding-bottom: var(--s6); border-left: 0; }
+  .book[data-view="month"] .month-pages {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template: auto auto 1fr / minmax(0, 1fr) minmax(0, 1fr);
+    border-left: 0;
+  }
+  .book[data-view="month"] :is(#month-status, .month-charts) { grid-column: 1 / -1; }
+  .book[data-view="month"] .month-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Without the line there are three. The calendar takes the whole width, or lies left of many categories. */
+  .book[data-view="month"] #month-months:not([hidden]) ~ #month-adding[hidden] ~ #month-days { grid-column: 1 / -1; }
+  .book[data-view="month"] #month-months:not([hidden]) ~ #month-adding[hidden] + #month-split:has(li:nth-child(6)) { grid-area: 1 / 2 / span 2; }
+  .book[data-view="month"] #month-months:not([hidden]) ~ #month-adding[hidden] + #month-split:has(li:nth-child(6)) ~ #month-days { grid-column: 1; }
+  .book[data-view="month"] #month-split[hidden] ~ #month-days { grid-column: auto; }
+  .book[data-view="month"] :is(#month-day, #month-list) { grid-area: 3 / 1; }
+  .book[data-view="month"] #money { grid-area: 3 / 2; align-self: start; }
+  .book[data-view="month"] #month-list[hidden] ~ #money { grid-column: 1; }
+  .book[data-view="month"] #month-day:not([hidden]) ~ #money { grid-column: 2; }
 
   /* The savings take both pages too: the numbers across the top, the pot on the left, the days on the right. */
   .savings-cover { grid-column: 1 / -1; grid-row: 2; }

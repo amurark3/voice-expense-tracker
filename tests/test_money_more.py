@@ -58,10 +58,11 @@ def test_generated_files(guest, tmp_path, order):
     for name in order:
         save(guest, name, (tmp_path / (name + ".csv")).read_bytes())
     money = month(guest, "05")["money"]
-    may, april = money["months"]
-    assert april == dict(income=4200000, spent=825050, stayed=3374950, month="2025-04")
-    assert may == dict(income=500025, spent=610000, stayed=-109975, month="2025-05")
-    assert money["comparison"]["change"] == -3484925
+    april, may, june = money["months"]
+    assert april == dict(income=4200000, spent=825050, month="2025-04")
+    assert may == dict(income=500025, spent=610000, month="2025-05")
+    assert june == dict(income=0, spent=0, month="2025-06")
+    assert money["report"] == dict(income=500025, spent=610000, stayed=-109975)
     assert money["cards"][0]["bills"][0]["left"] == 0
 
 

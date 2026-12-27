@@ -2,9 +2,9 @@ import { send } from './api.js';
 import { byId, el, newId } from './dom.js';
 import { categoryNode } from './labels.js';
 import { dayName } from './format.js';
-import { fill, language, t } from './i18n.js';
+import { language, t } from './i18n.js';
 import { answerFields, billFields, field, kinds, label, paise } from './money_fields.js';
-import { compare, outstanding, price } from './money_words.js';
+import { outstanding, price } from './money_words.js';
 import { closeSheet, openSheet } from './sheets.js';
 
 const words = key => t(`money_${key}`);
@@ -21,6 +21,12 @@ function action(id, key, run) {
   return node;
 }
 
+function quiet(id, key, run) {
+  const node = action(id, key, run);
+  node.className = 'money-link';
+  return node;
+}
+
 function figure(amount) {
   const spoken = new Intl.NumberFormat(language() === 'od-IN' ? 'or-IN' : language(), {
     style: 'currency', currency: 'INR', currencyDisplay: 'name', minimumFractionDigits: 0, maximumFractionDigits: 2,
@@ -28,34 +34,27 @@ function figure(amount) {
   return el('strong', {}, el('span', { 'aria-hidden': 'true' }, price(amount)), el('span', { class: 'unseen' }, spoken));
 }
 
-function line(name, amount, type, peak) {
-  const bar = el('span', { class: 'money-bar ' + type, 'aria-hidden': 'true' });
-  bar.style.setProperty('--fraction', amount / peak);
-  return el('div', { class: 'money-line' }, el('span', {}, words(name)), figure(amount), bar);
+/** What came in, what was spent and what stayed, once, and only when income is written down for this month. */
+function report({ income, spent, stayed }) {
+  const line = (key, amount) => el('div', { class: 'money-row' }, el('dt', {}, words(key)), el('dd', {}, figure(amount)));
+  return el('dl', { class: 'money-report' }, line('in', income), line('out', spent), line(stayed < 0 ? 'short' : 'stayed', stayed));
 }
 
-function pair({ month, income, spent, stayed }, peak) {
-  const [year, number] = month.split('-');
-  const name = fill('month_year', { month: t(`month_${Number(number)}`), year });
-  return el('li', { class: 'money-pair' }, el('h3', {}, name),
-    line('in', income, 'came', peak), line('out', spent, 'went', peak),
-    el('p', {}, words(stayed < 0 ? 'short' : 'stayed'), ' ', figure(stayed)));
-}
-
-function chart({ months, comparison, receipts }, month, today) {
-  const peak = Math.max(1, ...months.flatMap(m => [m.income, m.spent]));
-  const current = months[0]?.month === month;
-  const earlier = months.slice(current ? 1 : 0);
+function incomePart({ report: sums, receipts }, today) {
   return [
-    current ? el('ul', {}, pair(months[0], peak)) : null,
-    el('p', { class: 'money-note', role: 'status' }, ...compare(comparison, months)),
-    earlier.length ? el('details', { id: 'money-history' }, el('summary', {}, words('months')),
-      el('ul', {}, ...earlier.map(m => pair(m, peak)))) : null,
+    sums && report(sums),
     receipts.length ? el('details', { id: 'money-receipts' }, el('summary', {}, words('receipts')),
       el('ul', {}, ...receipts.map(({ item, amount, day, kind }) => el('li', { class: 'money-row' }, el('bdi', {}, item),
         el('strong', {}, price(amount)), el('small', {}, dayName(day, today), ' · ', words(kind)))))) : null,
-    action('money-add', 'add', () => open('income')),
+    quiet('money-add', 'add', () => open('income')),
   ];
+}
+
+function cardPart({ cards }, today) {
+  if (!cards.length) return [quiet('money-bill', 'no_bills', () => open('bill'))];
+  return [el('h3', {}, words('cards')), ...cards.map((card, i) => account(card, i, today)),
+    el('div', { class: 'money-actions' }, action('money-bill', 'bill', () => open('bill')),
+      action('money-payment', 'payment', () => open('payment')))];
 }
 
 function payments(rows, today) {
@@ -96,12 +95,9 @@ export function drawMoney(data) {
   page.lang = document.documentElement.lang;
   found = data;
   const expanded = keep ? [...page.querySelectorAll('details[open]')].map(d => d.id) : [];
-  const { money, month, today } = data;
-  page.replaceChildren(el('div', { class: 'money-ledger' }, ...chart(money, month, today)),
-    el('div', { class: 'money-cards' }, el('h3', {}, words('cards')),
-      ...money.cards.map((c, i) => account(c, i, today)),
-      el('div', { class: 'money-actions' }, action('money-bill', 'bill', () => open('bill')),
-        action('money-payment', 'payment', () => open('payment')))));
+  const { money, today } = data;
+  page.replaceChildren(el('div', { class: 'money-income' }, ...incomePart(money, today)),
+    el('div', { class: 'money-cards' }, ...cardPart(money, today)));
   for (const id of expanded) if (byId(id)) byId(id).open = true;
 }
 
