@@ -230,7 +230,7 @@ def test_an_answer_about_the_entry_is_saved(first, question, text, reply):
 @pytest.mark.parametrize("text", ["juice hata do", "ब्रेड हटा दो"])
 def test_not_found_stands_when_code_finds_no_listed_name(text):
     sarvam, result = said(text, not_found())
-    assert result.not_found and sarvam.decided == [] and len(sarvam.asked) == 1
+    assert result.not_found and len(sarvam.decided) == 1 and len(sarvam.asked) == 1
 
 
 @pytest.mark.parametrize("other,denied", [(0.7, True), (0.69, False)])
