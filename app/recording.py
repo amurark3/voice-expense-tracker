@@ -3,6 +3,7 @@ from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime, timedelta
 
 from app.answers import answer
+from app.chat_context import context, refine
 from app.chat_numbers import purchase
 from app.goal_request import GoalRequest, answered, is_called_off, joined, retold
 from app.goal_signs import names_a_box, names_a_goal, never_mind, was_not_bought
@@ -35,7 +36,7 @@ class Result:
 
 
 def _is_recent(talk: dict | None, now: datetime) -> bool:
-    return bool(talk) and now - datetime.fromisoformat(talk["at"]) < QUESTION_LASTS
+    return bool(talk) and timedelta(0) <= now - datetime.fromisoformat(talk["at"]) < QUESTION_LASTS
 
 
 def _is_open(talk: dict | None, now: datetime) -> bool:
@@ -195,6 +196,19 @@ def _step(store, list_id: int, goal: GoalRequest | None, language: str, today: d
     return respond(goal, state, entries, language, today)
 
 
+def _heard(store, sarvam, list_id, text, language, now):
+    last = store.get_talk(list_id)
+    talk = last if _is_open(last, now) else None
+    recent = last if _is_recent(last, now) and last.get("lookups") else None
+    checked = last["checked"] if _is_recent(last, now) and last.get("checked") else []
+    today = now.astimezone(INDIA).date()
+
+    def read(messages):
+        return _understand(store, sarvam, list_id, text, language, talk, today, messages)
+
+    return refine(read(checked), recent, read), talk, recent, today
+
+
 def handle(store, sarvam, list_id: int, text: str, language: str, request_id: str, now: datetime,
            version: int | None = None) -> Result:
     """One turn. If the conversation is no longer at the given version, the turn was cancelled."""
@@ -203,11 +217,7 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
         before = repeated(store, list_id, request_id)
         if before:
             return before
-    last = store.get_talk(list_id)
-    talk = last if _is_open(last, now) else None
-    checked = last["checked"] if _is_recent(last, now) and last.get("checked") else []
-    today = now.astimezone(INDIA).date()
-    understood = _understand(store, sarvam, list_id, text, language, talk, today, checked)
+    understood, talk, recent, today = _heard(store, sarvam, list_id, text, language, now)
     fixed = "off_topic" if understood.off_topic else "not_found" if understood.not_found else None
     if fixed:
         # Nothing is saved, and most questions that are open stay so.
@@ -234,6 +244,8 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
     if answers and not understood.actions:
         text_said, edits = said()
         result = {**result, "answer": text_said}
+        if understood.lookup and not understood.goal and not still_open:
+            still_open = context(recent, now, text, text_said)
     ended = store.end_turn(list_id, request_id, version, result, still_open, understood.actions, edits, step.change,
                            details=details, day=today)
     # Raises when the turn was cancelled, before anything is answered.
