@@ -36,6 +36,7 @@ await byId('money-form').fire('submit');
 assert.equal(body.amount, 1006);
 assert.equal(body.date, found.today);
 assert.equal(saved.batch_id, 42);
+assert(saved.answer.includes('10.06') && saved.answer.includes('Wages'));
 byId('money-payment').click();
 byId('money-card').value = '<img>';
 byId('money-card').fire('input');

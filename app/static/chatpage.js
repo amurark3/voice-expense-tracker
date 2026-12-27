@@ -23,6 +23,11 @@ function entry({ item, amount, category, date: day }, today) {
     el('small', {}, categoryLabel(category), ' · ', date(day, today)));
 }
 
+function income({ item, kind, amount, date: day }, today) {
+  return el('div', {}, line(el('bdi', {}, item), money(amount)),
+    el('small', {}, t('money_in'), ' · ', t(`money_${kind}`), ' · ', date(day, today)));
+}
+
 function goal(value, today) {
   return el('div', {}, line(icon('savings'), t('savings_title'), money(value.saving)),
     el('small', {}, date(value.first, today), ' – ', date(value.last, today), ' · ', rupees(value.money)));
@@ -70,6 +75,7 @@ function note(turn, today, undo) {
   if (turn.spent) result.append(spending(turn.spent, today));
   if (turn.purchase) result.append(purchase(turn.purchase));
   for (const one of turn.changes) result.append(change(one, today, entry));
+  if (turn.income) result.append(change(turn.income, today, income));
   if (turn.goal) result.append(change(turn.goal, today, goal));
   if (turn.pot) result.append(change(turn.pot, today, pot));
   if (turn.status === 'undo') {

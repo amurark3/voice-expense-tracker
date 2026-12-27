@@ -174,7 +174,10 @@ async function save(event) {
       error.textContent = t('statement_saved');
     } else {
       closeSheet('money-sheet');
-      onDone({ ...result, answer: words('saved') });
+      const answer = json.flow === 'income'
+        ? [words('in'), json.item, words(json.kind), price(json.amount), dayName(json.date, onDay())].join(' · ')
+        : words('saved');
+      onDone({ ...result, answer });
     }
   } catch ({ code }) {
     if (['offline', 'unavailable'].includes(code)) {

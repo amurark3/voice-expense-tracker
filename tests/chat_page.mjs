@@ -31,6 +31,7 @@ const entry = {id:1, amount:40, category:'tea', item:'<img>', date:'2026-12-24'}
 const turn = {id:2, day:'2026-12-25', transcript:'<script>', kind:'saved', batch_id:7, status:'undo',
   changes:[{before:entry, after:{...entry,amount:50}}]};
 const pot = {name:'<img onerror=bad>',saved:101,target:900,fixed:true,by:'2027-03-31'};
+turn.income = {before:null, after:{item:'<img src=x>', kind:'salary', date:entry.date, amount:43800}};
 turn.pot = {before:pot,after:{...pot,saved:256}};
 const older = {...turn,id:1,day:'2026-12-24',changes:[],status:'changed',answer:'tea',
   spent:{start:entry.date,end:entry.date,total:50,count:1,category:'tea'},
@@ -59,6 +60,7 @@ assert.deepEqual(sent,['chat_add']);
 assert.equal(input.value,'');
 page = {turns:[turn],next:2};
 await chat.refresh();
+assert(body.text.includes('<img src=x>') && body.text.includes('₹43800') && body.text.includes('money_salary'));
 assert(body.text.includes('<script>') && body.text.includes('<img>') && body.text.includes('₹50'));
 assert(body.text.includes('<img onerror=bad>') && body.text.includes('₹101') && body.text.includes('₹256'));
 assert(body.text.includes('₹900') && body.text.includes('2027-03-31') && body.text.includes('chat_fixed'));
