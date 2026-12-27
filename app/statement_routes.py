@@ -7,8 +7,9 @@ from app import bill_jobs, statement_pdf, statement_save
 from app.caller import Visitor
 from app.errors import failure
 from app.limits import count
+from app.statement_files import file_rows
 from app.statement_review import review
-from app.statement_rows import Problem, csv_rows
+from app.statement_rows import Problem
 from app.views import ok
 
 router = APIRouter(prefix="/api/statements")
@@ -26,7 +27,7 @@ def upload(caller: Visitor, data: Annotated[bytes, Depends(_body)], card: bool =
         if pdf:
             statement_pdf.check_pdf(data)
         else:
-            records = csv_rows(data)
+            records = file_rows(data)
         count(caller, "card_statement" if not pdf and (card or records[0].get("bill")) else "statement", 2)
         if pdf:
             remote = statement_pdf.submit(caller.sarvam, data)

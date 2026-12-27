@@ -41,13 +41,27 @@ function editor(row, customs, update) {
   return box;
 }
 
+const why = reason => t((['loan', 'received', 'duplicate'].includes(reason) ? 'money_' : 'statement_') + reason);
+
+/** One line that says how many are not ticked, and why. */
+export function leftOut(rows) {
+  const left = rows.filter(row => !row.selected);
+  if (!left.length) return '';
+  const counts = new Map();
+  for (const row of left) {
+    const reason = why(row.reason || 'check');
+    counts.set(reason, (counts.get(reason) ?? 0) + 1);
+  }
+  const list = [...counts].sort(([, a], [, b]) => b - a).map(([reason, count]) => `${reason} (${count})`).join(', ');
+  return fill('statement_left', { count: left.length, total: rows.length, list });
+}
+
 function paint(row) {
   row.name.textContent = row.item || t('bill_shop');
   row.price.textContent = row.amount ? rupees(row.amount / 100) : '—';
   // The day stands above the row, unless it was corrected since.
-  const why = ['loan', 'received', 'duplicate'].includes(row.reason) ? 'money_' : 'statement_';
   const details = [row.date !== row.under && row.date && dayName(row.date, row.today),
-    row.reason && t(why + row.reason), row.check && t('statement_check')].filter(Boolean).join(' · ');
+    row.reason && why(row.reason), row.check && t('statement_check')].filter(Boolean).join(' · ');
   const tag = row.kind ? t(`money_${row.kind}`) : row.flow === 'payment' || row.flow === 'skip'
     ? null : categoryNode('span', row.category);
   row.info.replaceChildren(...[tag, tag && details ? ' · ' : '', details].filter(Boolean));

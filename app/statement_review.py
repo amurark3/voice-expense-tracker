@@ -13,6 +13,7 @@ from app.rules import CATEGORIES, OTHER
 from app.sarvam import SarvamUnavailable
 from app.shop_words import category
 from app.statement_rows import prepare
+from app.statement_shops import RULES
 
 FORMAT = {"type": "object", "properties": {"categories": {"type": "array", "items": {
     "type": "string", "enum": list(CATEGORIES)}}}, "required": ["categories"], "additionalProperties": False}

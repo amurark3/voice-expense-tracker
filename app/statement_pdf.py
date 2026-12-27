@@ -7,6 +7,7 @@ from uuid import uuid4
 from app.bill_reader import _call
 from app.bills import _object, _sure
 from app.sarvam import SarvamUnavailable
+from app.statement_locks import needs_password
 from app.statement_rows import LIMIT, Problem
 
 PAGES = 10
@@ -56,17 +57,19 @@ def _objects(data):
 
 
 def check_pdf(data):
-    if re.search(rb"/Encrypt\b", data):
+    if needs_password(data):
         raise Problem("locked")
     if not data.startswith(b"%PDF-") or b"%%EOF" not in data[-1024:]:
         raise Problem("format")
+    # Opens without a password, but its packed parts stay unreadable here. The service then has to count the pages.
+    hidden = bool(re.search(rb"/Encrypt\b", data) and re.search(rb"/Type\s*/ObjStm\b", data))
     page_count = 0
-    for block in (data, *_objects(data)):
+    for block in (data, *(() if hidden else _objects(data))):
         page_count += len(re.findall(rb"/Type\s*/Page\b", block))
         counts = re.findall(rb"/Count\s+([0-9]{1,8})", block)
         if page_count > PAGES or any(int(n) > PAGES for n in counts):
             raise Problem("limit")
-    if not page_count:
+    if not page_count and not hidden:
         raise Problem("format")
 
 

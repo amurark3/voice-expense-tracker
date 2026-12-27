@@ -275,7 +275,7 @@ function connect() {
   connectViews();
   connectMenu(drawer(), { habits: habits.home, pay: pay.open, week: openWeek, goals: goals.open, month: month.open, savings: savings.open, chat: chat.open, language: openLanguages });
   bills = connectBills({ openAdd, onDone: onImport });
-  connectStatements(onImport);
+  connectStatements(habits.imported);
   connectMoney(onImport, today);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) talk.leave();

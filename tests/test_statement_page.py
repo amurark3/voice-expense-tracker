@@ -22,6 +22,15 @@ def test_statement_sheet_and_words():
         assert "{reader}" in labels["statement_privacy"] and "{pdf}" in labels["statement_privacy"]
 
 
+def test_a_locked_file_gets_two_ways_out_and_no_password_is_asked_for():
+    sheet = html().split('id="statement-sheet"')[1].split("</dialog>")[0]
+    assert 'type="password"' not in sheet and ".xlsx" in sheet and ".xls," in sheet
+    for language in LANGUAGES:
+        labels = words(language)
+        assert "{pdf}" in labels["statement_unlock_print"]
+        assert "{csv}" in labels["statement_unlock_bank"] and "{excel}" in labels["statement_unlock_bank"]
+
+
 @pytest.mark.skipif(not shutil.which("node"), reason="Node is not installed")
 def test_statement_page_with_fake_browser(tmp_path):
     for name in ("statement.js", "statement_review.js", "money_fields.js", "bill_api.js", "dom.js", "format.js", "i18n.js",

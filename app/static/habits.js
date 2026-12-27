@@ -17,6 +17,8 @@ class HabitBook {
   busy = false;
   started = false;
 
+  arriving = false;
+
   constructor({ refresh, saved, goals, buy, showPicker }) {
     Object.assign(this, { refresh, saved, goals, buy, showPicker });
     addView('habit', { isState: s => this.data && s?.view === 'habit', show: this.show });
@@ -48,6 +50,10 @@ class HabitBook {
     byId('dock').hidden = Boolean(this.sample);
     byId('book').dataset.example = String(Boolean(this.sample));
     if (active() && this.data) this.render();
+    if (this.arriving && view() === 'habits') {
+      this.arriving = false;
+      queueMicrotask(this.top); // after Back has scrolled to where the page was
+    }
     if (this.started && view() === 'habits') {
       this.started = false;
       // After Back has put the focus on the menu.
@@ -88,6 +94,23 @@ class HabitBook {
   };
 
   home = goHome;
+
+  /** After an import: show the habit it brought to light, if there is one. */
+  imported = async result => {
+    const found = await this.refresh() && this.data?.ready && this.data.findings.length && !this.sample;
+    if (!found) return this.saved(result);
+    // The rows were looked over a moment ago, and on a phone they would cover the habit.
+    this.saved({ ...result, changes: [], answer: result.tip ? `${t('money_saved')} ${result.answer}` : result.answer });
+    if (view() === 'habits') return this.top();
+    this.arriving = true;
+    goHome();
+  };
+
+  top = () => {
+    window.scrollTo(0, 0);
+    byId('habit-heading')?.focus({ preventScroll: true });
+  };
+
   all = () => this.visit('all');
   overview = () => this.visit('overview');
   open = i => this.visit({ id: (this.sample?.book ?? this.data).findings[i].id });

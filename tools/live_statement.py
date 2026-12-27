@@ -12,7 +12,8 @@ if __name__ == "__main__" and not __package__:
 from app import bill_jobs, bill_reader, statement_pdf
 from app.rules import today_india
 from app.sarvam import connect
-from app.statement_rows import Problem, csv_rows, prepare
+from app.statement_files import file_rows
+from app.statement_rows import Problem, prepare
 from tools import make_statement
 from tools.live_bills import Budget, Meter, Rehearsal, Stop, emit
 
@@ -62,7 +63,7 @@ def check(path, args, budget, truth):
             raise Problem("limit")
         data = path.read_bytes()
         if path.suffix == ".csv":
-            records = csv_rows(data)
+            records = file_rows(data)
         else:
             if budget.full():
                 raise Stop()

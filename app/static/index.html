@@ -266,8 +266,9 @@
     </div>
     <p id="statement-privacy"></p><label id="statement-type"><input type="checkbox" id="statement-card"><span data-i18n="money_file"></span></label>
     <p id="statement-status" role="status"></p>
-    <button type="button" id="statement-choose" class="button primary wide" aria-describedby="statement-privacy statement-status"></button>
-    <input hidden type="file" id="statement-file" accept=".pdf,.csv,application/pdf,text/csv">
+    <ul id="statement-help" hidden></ul>
+    <button type="button" id="statement-choose" class="button primary wide" aria-describedby="statement-privacy statement-status statement-help"></button>
+    <input hidden type="file" id="statement-file" accept=".pdf,.csv,.xls,.xlsx,.txt,application/pdf,text/csv,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
     <div id="statement-review"></div>
     <p class="unseen" role="status" data-news></p>
   </dialog>
