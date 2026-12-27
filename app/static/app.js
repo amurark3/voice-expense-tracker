@@ -19,6 +19,7 @@ import { drawLanguages, lockLanguages } from './picker.js';
 import { closeSheet, drawHelp, openHelp, openSheet, setUpSheets } from './sheets.js';
 import { currentSlip, drawActions, drawSlip, refitSlip, setSlip, setToday } from './slip.js';
 import { closeAction, copyAction, retryAction } from './slips.js';
+import { connectStatements } from './statement.js';
 import { createTalk } from './talk.js';
 import { connectViews, goHome, leaveViews, restoreView } from './views.js';
 import { drawWaiting, drawWeek, focusEntry } from './week.js';
@@ -274,7 +275,9 @@ function connect() {
   byId('open-add').addEventListener('click', openAdd);
   connectViews();
   connectMenu({ onWeek: goHome, onMonth: month.open, onSavings: savings.open, onLanguage: openLanguages });
-  connectBills({ openAdd, onDone: result => { talk.savedByHand(result); refresh(); } });
+  const onImport = result => { talk.savedByHand(result); refresh(); };
+  connectBills({ openAdd, onDone: onImport });
+  connectStatements(onImport);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) talk.leave();
     else returned();

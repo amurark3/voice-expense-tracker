@@ -1,6 +1,6 @@
 // The page owns the wait. Closing the sheet stops polling immediately.
 async function request(path, body, signal, method = 'POST') {
-  const reply = await fetch('/api/bills' + path, {
+  const reply = await fetch(path, {
     method, signal, body, headers: typeof body === 'string' ? { 'Content-Type': 'application/json' } : {},
   });
   const response = await reply.json();
@@ -30,18 +30,21 @@ async function smaller(file) {
   }
 }
 
-export async function readBill(file, controller) {
+export const readBill = (file, controller) => readDocument('/api/bills', file, controller, true);
+
+export async function readDocument(base, file, controller, photo = false) {
   const { signal } = controller;
   let timer = setTimeout(() => controller.abort(), 120000);
   let cancel;
   try {
-    const photo = await smaller(file);
-    if (!photo || photo.size > limit) return { reason: 'bill_format' };
+    const body = photo ? await smaller(file) : file;
+    if (photo && (!body || body.size > limit)) return { reason: 'bill_format' };
     if (signal.aborted) throw new Error();
-    const { job } = await request('', photo, signal);
+    const draft = await request(base, body, signal);
+    if (!draft.job) return draft;
     clearTimeout(timer);
-    timer = setTimeout(() => controller.abort(), 120000);
-    const path = '/' + encodeURIComponent(job);
+    timer = setTimeout(() => controller.abort(), photo ? 120000 : 300000);
+    const path = base + '/' + encodeURIComponent(draft.job);
     cancel = () => {
       request(path, undefined, undefined, 'DELETE').catch(() => {});
     };
@@ -65,11 +68,13 @@ export async function readBill(file, controller) {
   }
 }
 
-export async function saveBill(fields) {
+export const saveBill = fields => saveDocument('/api/bills', fields);
+
+export async function saveDocument(base, fields) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);
   try {
-    return await request('/save', JSON.stringify(fields), controller.signal);
+    return await request(base + '/save', JSON.stringify(fields), controller.signal);
   } finally {
     clearTimeout(timer);
   }

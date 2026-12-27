@@ -1,0 +1,101 @@
+import { readDocument, saveDocument } from './bill_api.js';
+import { byId, newId } from './dom.js';
+import { rupees } from './format.js';
+import { fill, t } from './i18n.js';
+import { during } from './loader.js';
+import { closeSheet, openSheet } from './sheets.js';
+import { recheck, review, selection } from './statement_review.js';
+
+const base = '/api/statements';
+const at = name => byId('statement-' + name);
+
+function problem(code) {
+  if (['limit', 'invalid', 'no_visitor'].includes(code)) return 'err_' + code;
+  if (['statement_locked', 'statement_limit', 'statement_format'].includes(code)) return code;
+  return code === 'too_large' ? 'statement_limit' : 'statement_error';
+}
+
+async function record(view, fields, onDone) {
+  view.busy = true;
+  view.list.inert = true;
+  view.error.textContent = '';
+  try {
+    const result = await saveDocument(base, fields);
+    if (result.duplicates) {
+      view.list.inert = false;
+      recheck(view, result.duplicates);
+    } else if (!result.changes.length) {
+      view.error.textContent = t('statement_saved');
+      view.save.disabled = true;
+    } else {
+      if (at('save') === view.save) closeSheet('statement-sheet');
+      const { item, count, amount } = result.tip;
+      result.answer = fill(count > 1 ? 'statement_tip' : 'statement_single', { item, count, amount: rupees(amount / 100) });
+      onDone(result);
+    }
+  } catch (error) {
+    // If the reply was lost, retry exactly the same selection and id.
+    if (['invalid', 'limit', 'no_visitor'].includes(error.code)) {
+      view.list.inert = false;
+      view.error.textContent = t(problem(error.code));
+    } else {
+      view.retry = fields;
+      view.error.textContent = t('bill_save_error');
+    }
+    view.save.focus();
+  } finally {
+    view.busy = false;
+  }
+}
+
+function show(draft, onDone) {
+  at('title').textContent = t('statement_review');
+  at('status').textContent = draft.warning ? t('statement_warning') : '';
+  at('privacy').hidden = true;
+  const view = review(draft);
+  at('review').replaceChildren(view.list, view.footer);
+  at('title').focus();
+  view.save.addEventListener('click', () => {
+    if (view.busy || view.save.disabled) return;
+    const rows = selection(view);
+    if (rows?.length) during(view.save, record(view, view.retry ?? { rows, request_id: newId() }, onDone));
+  });
+}
+
+async function read(file, controller, onDone) {
+  at('choose').hidden = true;
+  at('status').textContent = t('statement_wait');
+  try {
+    if (file.size > 5 * 1024 * 1024) throw { code: 'too_large' };
+    const draft = await readDocument(base, file, controller);
+    if (!controller.signal.aborted && at('sheet').open) show(draft, onDone);
+  } catch (error) {
+    if (controller.signal.reason === 'closed' || !at('sheet').open) return;
+    at('choose').hidden = false;
+    at('status').textContent = t(problem(error.code));
+    at('choose').focus();
+  }
+}
+
+export function connectStatements(onDone) {
+  let controller;
+  const file = at('file');
+  byId('open-statement').addEventListener('click', () => {
+    at('title').textContent = t('statement_open');
+    at('privacy').hidden = at('choose').hidden = false;
+    at('status').textContent = t('statement_limit');
+    openSheet('statement-sheet');
+  });
+  at('choose').addEventListener('click', () => file.click());
+  file.addEventListener('change', () => {
+    const [statement] = file.files;
+    file.value = '';
+    if (!statement) return;
+    controller = new AbortController();
+    read(statement, controller, onDone);
+  });
+  at('sheet').addEventListener('close', () => {
+    controller?.abort('closed');
+    at('review').replaceChildren();
+  });
+}

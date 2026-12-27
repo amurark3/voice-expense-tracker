@@ -1,0 +1,89 @@
+/* Both file choices share the quiet line beneath the mic. */
+.dock-row > .book-imports {
+  grid-area: auto / 1 / auto / -1;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+}
+.book-imports #open-bill, #open-statement {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 0;
+  gap: var(--s1);
+  min-height: 44px;
+  min-width: 0;
+  padding: var(--s1);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: var(--text-s);
+  line-height: 1.35;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+#open-statement .icon { width: 1.125rem; height: 1.125rem; }
+.book-imports button:is(:hover, :active) { background: var(--press); }
+.dock:is([data-state="listening"], [data-state="working"]) .book-imports { display: none; }
+#statement-sheet { overflow-wrap: anywhere; scroll-padding-bottom: 6rem; }
+#statement-status:not(:empty) { margin-top: var(--s2); color: var(--ink-soft); font-size: var(--text-s); }
+#statement-privacy[hidden] + #statement-status:not(:empty) {
+  padding: var(--s2);
+  background: var(--haldi);
+  color: var(--on-haldi);
+}
+.statement-list h3 { color: var(--accent-text); font-size: var(--text-l); margin-top: var(--s4); }
+.statement-list h4 { padding-block: var(--s3) var(--s1); font-size: var(--text-s); color: var(--ink-soft); }
+.statement-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  border-top: 1px dashed var(--fold);
+  padding-block: var(--s2);
+}
+.statement-list li > label {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  min-height: 44px;
+  gap: var(--s2);
+  color: var(--ink);
+  font-size: var(--text-m);
+  cursor: pointer;
+}
+.statement-list input[type=checkbox] {
+  flex: none;
+  width: 22px;
+  min-height: 22px;
+  height: 22px;
+  margin-inline: var(--s1);
+  padding: 0;
+  accent-color: var(--mic);
+}
+.statement-list label > span { flex: 1; display: flex; flex-wrap: wrap; gap: 2px var(--s2); min-width: 0; }
+.statement-list strong { margin-left: auto; font-variant-numeric: tabular-nums; }
+.statement-list small { flex: 0 0 100%; color: var(--ink-soft); font-size: var(--text-s); }
+.statement-unclear { background: var(--haldi-tint); border-left: 3px solid var(--haldi); }
+.statement-fields { grid-column: 1 / -1; padding: 0 var(--s1) var(--s2); }
+.statement-fields input { padding-inline: var(--s2); }
+.statement-fields label { min-width: 0; }
+.statement-foot {
+  position: sticky;
+  bottom: -1px;
+  padding: var(--s2) 0;
+  background: var(--page-raised);
+  border-top: 1px solid var(--fold);
+}
+.statement-foot .form-error:empty { display: none; }
+#statement-save { margin-top: var(--s1); white-space: normal; }
+@media (max-width: 26em) {
+  .statement-fields .pair { grid-template-columns: 1fr; gap: 0; }
+  .book-imports .icon { display: none; }
+}
+@media (max-height: 26em) {
+  .statement-foot { position: static; }
+}
+@media (min-width: 68.75em) and (min-height: 40em) and (max-height: 56em) {
+  .slip.filled ~ .dock-row > .book-imports { grid-row: 2; }
+}
