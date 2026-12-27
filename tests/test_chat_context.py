@@ -68,3 +68,37 @@ def test_context_cannot_replace_a_purchase_and_failure_cannot_lose_an_answer(say
     assert say(fake, "and today?", "two").kind == "answered"
     assert say(fake, "chai 40", "three").kind == "saved"
     assert len(fake.asked[-1]) == 2
+
+
+@pytest.mark.parametrize("kind,fields", [
+    ("create", {"name": "Trip", "target": 10000}),
+    ("edit", {"fixed": False}), ("edit", {"target": 40000}),
+    ("put", {"amount": 8000}), ("take", {"amount": 2000}),
+    ("first", {}), ("remove", {}), ("confirm", {})])
+def test_a_previous_lookup_cannot_authorize_any_pot_step(say, mine, store, monkeypatch, kind, fields):
+    from app.pot_talk import PotStep
+    from app.pots import PotChange
+
+    number = store.apply(mine, [], "start", PotChange(DAY, "create", None,
+                         dict(name="Goa", target=20000, saved=2000)))[0]
+    before = store.pot_detail(mine, number, DAY), store.edits(mine)
+    say(FakeSarvam(replies=[done(lookup=TODAY)]), "what did I spend today?", "read")
+    calls = []
+
+    def proposed(*args, **kwargs):
+        calls.append(args[6])
+        if not calls[-1]:
+            return Understood([], None, None, off_topic=True)
+        if kind == "confirm":
+            step = PotStep(question="Remove Goa?", waiting={"ask": "confirm"})
+        else:
+            step = PotStep(change=PotChange(DAY, kind, None if kind == "create" else number, fields))
+        return Understood([], step.question, None, pot=step)
+
+    monkeypatch.setattr(recording, "interpret", proposed)
+    result = say(FakeSarvam(), "and Goa?", "next")
+    assert calls[0] == [] and len(calls[1]) == 2
+    assert result.kind == "off_topic" and not result.question and not result.batch_id
+    assert not store.get_talk(mine) and not store.batch(mine, "next")
+    assert (store.pot_detail(mine, number, DAY), store.edits(mine)) == before
+    assert store.pots(mine, DAY) == [before[0][0]]

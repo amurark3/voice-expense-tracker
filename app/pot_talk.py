@@ -1,7 +1,7 @@
 """Turn one proposed pot request into an independently checked step or a short question."""
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 
 from app.goal_request import GoalRequest, answered
@@ -11,7 +11,7 @@ from app.i18n import LANGUAGES, strings
 from app.names import find_name
 from app.pot_page import view
 from app.pot_sums import first
-from app.pot_words import KINDS, explicit, names_pot, suspicious
+from app.pot_words import KINDS, declaration, explicit, names_pot, suspicious
 from app.pots import MAX_POTS, PotChange, checked, icon_for
 from app.rules import InvalidAction
 from app.speech import _is_yes, exact, spoken_numbers
@@ -20,7 +20,7 @@ from app.wording import has_words, money, plain, untagged
 _VERBS = {"create": "start saving for a named goal", "edit": "edit the named savings goal",
           "put": "deposit into a savings pot", "take": "withdraw from a savings pot",
           "first": "make the named goal the first priority", "remove": "delete the named savings goal"}
-_ALLOWED = {"create": {"target", "monthly", "by", "icon"}, "edit": {"rename", "target", "by"},
+_ALLOWED = {"create": {"target", "monthly", "by", "icon", "fixed"}, "edit": {"rename", "target", "by", "fixed"},
             "put": {"amount"}, "take": {"amount"}}
 _INVESTMENTS = {"sip", "gold", "fd", "rd", "सोना", "एसआईपी", "गोल्ड"}
 
@@ -96,6 +96,10 @@ def _values(raw, kind, text, today, questions):
     if hint is not None and not isinstance(hint, str):
         raise InvalidAction("icon")
     fields = checked(offered, today)
+    if "fixed" in fields:
+        if kind == "edit" and fields.keys() - {"fixed", "due"}:
+            raise InvalidAction("mixed change")
+        questions["said_fixed"] = "Did they explicitly specify whether the deadline can move, exactly as proposed?"
     if "due" in fields:
         text = _date_in(text, fields["due"], today)
     elif kind in ("create", "edit") and re.search(r"\bby\s+\w|तक|পর্যন্ত|க்குள்|లోపు|पर्यंत|સુધી|ಒಳಗೆ|വരെ|ਤੱਕ|ସୁଦ୍ଧା", text, re.I):
@@ -144,7 +148,11 @@ def _finish(pending, pots, today, language, confirmed=False):
         return PotStep(words["pots_clarify"])
     change = PotChange(today, kind, p and p.id, fields, p and p.batch)
     amount = money(fields.get("target") or fields.get("amount") or 0)
-    return PotStep(answer=words["pots_" + kind].format(name=name, amount=amount), change=change)
+    answer = words["pots_" + kind].format(name=name, amount=amount)
+    if kind == "take":
+        after = replace(p, saved=p.saved - fields["amount"])
+        answer += " " + view(after, today, language)["text"]
+    return PotStep(answer=answer, change=change)
 
 
 def agreed(text):
@@ -179,7 +187,7 @@ def _verified(raw, speech, pots, decide, pending):
     kind, text, today = raw["kind"], speech.text, speech.today
     name = _literal(raw["name"], text) if raw.get("name") else None
     naming = pending and pending["ask"] == "name" and kind == "create" and name == text.strip()
-    if not naming and not explicit(kind, text):
+    if (not naming or raw.get("fixed") is not None) and not explicit(kind, text, raw.get("fixed")):
         raise InvalidAction("intent")
     questions = {}
     if kind != "status":
@@ -193,7 +201,7 @@ def _verified(raw, speech, pots, decide, pending):
         found = []
     else:
         found = _matches(name, pots, questions)
-    if kind in ("put", "take", "remove", "first") and any(
+    if (kind in ("put", "take", "remove", "first") or kind == "edit" and "fixed" in fields) and any(
             p not in found and has_words(text, p.name) for p in pots):
         raise InvalidAction("another goal")
     if kind in ("edit", "remove") and name and not names_pot(text) and any(
@@ -236,7 +244,9 @@ def proposal(data, speech, pots, decide, initial, pending):
             found = list(pots)
         if not found:
             return unclear
-        if len(found) > 1 or not raw.get("name") and kind != "status":
+        bare = (kind == "edit" and fields.keys() == {"fixed"} and
+                declaration(speech.text)[1].strip(" .!।") in ("the change", "change"))
+        if len(found) > 1 or not raw.get("name") and kind != "status" and not bare:
             choices = [[p.id, p.batch] for p in found]
             names = ", ".join(untagged(p.name) for p in found[:3])
             return _ask(words, "which", {**request, "choices": choices}, names=names)

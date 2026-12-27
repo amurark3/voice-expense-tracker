@@ -42,7 +42,7 @@ GOAL_SCHEMA = _object(
 POT_SCHEMA = _object(
     required=["kind"], kind={"type": "string", "enum": list(POT_KINDS)},
     name=_nullable("string"), rename=_nullable("string"), by=_nullable("string"), icon=_nullable("string"),
-    target=_nullable("number"), amount=_nullable("number"), monthly=_nullable("number"))
+    fixed=_nullable("boolean"), target=_nullable("number"), amount=_nullable("number"), monthly=_nullable("number"))
 SCHEMA = _object(
     required=["status", "question", "lookup", "actions"],
     status={"type": "string", "enum": ["done", "ask", "off_topic", "not_found"]},
