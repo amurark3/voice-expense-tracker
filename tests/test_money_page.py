@@ -32,6 +32,7 @@ def test_money_page(tmp_path):
     script = tmp_path / "test.mjs"
     locales = json.dumps({code: words(code) for code in LANGUAGES}, ensure_ascii=False)
     script.write_text(harness + Path(__file__).with_name("money_page.mjs").read_text() +
-                      f"\nconst locales = {locales};\n" + Path(__file__).with_name("money_words.mjs").read_text())
+                      f"\nconst locales = {locales};\n" + Path(__file__).with_name("money_words.mjs").read_text() +
+                      Path(__file__).with_name("money_choices.mjs").read_text())
     result = subprocess.run(["node", script], cwd=tmp_path, capture_output=True, text=True, timeout=10)
     assert not result.returncode, result.stderr

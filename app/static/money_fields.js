@@ -36,32 +36,36 @@ function nickname(id, cards, initial) {
 
 export function answerFields(id, draft, initial = '', change = false) {
   const { input, nodes } = nickname(id, draft.cards, initial);
-  const answer = el('select', { id: id + '-answer' }, ...['', 'yes', 'no'].map(option));
+  const radio = value => el('input', { type: 'radio', id: id + '-' + value, name: id + '-answer', value, required: true });
+  const yes = radio('yes'), no = radio('no');
+  const ask = el('fieldset', { id: id + '-answer', class: 'money-answer' },
+    el('legend', {}, t('money_ask')), el('label', {}, yes, t('money_yes')), el('label', {}, no, t('money_no')));
   const choices = [...new Set([...(draft.customs || []), ...CATEGORIES])];
   const category = el('select', { id: id + '-category' }, option(''),
     ...choices.map(value => categoryNode('option', value, { value })));
   const group = label('field_category', category);
-  const ask = label('money_ask', answer);
   const note = el('p', { class: 'money-hint' });
-  const update = () => { group.hidden = answer.value !== 'no'; };
+  const update = () => { group.hidden = !no.checked; };
   function load() {
     const card = draft.cards.find(c => c.card.toLowerCase() === input.value.trim().toLowerCase());
     const known = card?.in_book != null;
-    answer.value = !known ? '' : card.in_book ? 'yes' : 'no';
+    yes.checked = card?.in_book === true;
+    no.checked = card?.in_book === false;
     category.value = card?.category ?? '';
     ask.hidden = known && !change;
-    note.textContent = ask.hidden ? t(`money_${answer.value}`) : '';
-    answer.disabled = category.disabled = ask.hidden;
+    note.textContent = ask.hidden ? t(yes.checked ? 'money_yes' : 'money_no') : '';
+    ask.disabled = category.disabled = ask.hidden;
     update();
   }
   input.readOnly = change;
   input.addEventListener('input', load);
-  answer.addEventListener('change', update);
+  yes.addEventListener('change', update);
+  no.addEventListener('change', update);
   load();
   function read() {
-    const bad = !input.value.trim() ? input : !answer.value ? answer : !group.hidden && !category.value ? category : null;
+    const bad = !input.value.trim() ? input : !yes.checked && !no.checked ? yes : no.checked && !category.value ? category : null;
     if (bad) { bad.focus(); return null; }
-    return { card: input.value.trim(), in_book: answer.value === 'yes', category: group.hidden ? null : category.value };
+    return { card: input.value.trim(), in_book: yes.checked, category: no.checked ? category.value : null };
   }
   return { nodes: [...nodes, ask, group, note], read };
 }

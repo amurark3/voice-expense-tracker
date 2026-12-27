@@ -10,6 +10,7 @@ globalThis.request = async (url, args) => {
 connectMoney(result => { saved = result; }, () => '2025-01-31');
 // From the sidebar, before any month has been opened.
 byId('open-income').click();
+assert.ok('autofocus' in byId('money-item'));
 assert.equal(byId('money-date').value, '2025-01-31');
 byId('money-item').value = 'Shop';
 byId('money-amount').value = '3,000';
@@ -67,8 +68,10 @@ await byId('money-form').fire('submit');
 assert.deepEqual(attempts[0], attempts[1]);
 assert.equal(attempts[0].amount, 150007);
 byId('money-choice-0').click();
-byId('money-answer').value = 'no';
-byId('money-answer').fire('change');
+assert.ok(byId('money-yes').checked && !byId('money-answer').hidden);
+byId('money-yes').checked = false;
+byId('money-no').checked = true;
+byId('money-no').fire('change');
 byId('money-category').value = 'trips';
 await byId('money-form').fire('submit');
 assert.equal(attempts[2].category, 'trips');

@@ -113,7 +113,7 @@ function fields(flow, card) {
   const choice = flow === 'choice';
   const answer = flow === 'income' ? null : answerFields('money', draft, card, choice);
   if (choice) return answer;
-  const item = field('money-item');
+  const item = field('money-item', '', 'text', { autofocus: true });
   const kind = kinds('money-kind');
   const amount = field('money-amount', '', 'text', { inputmode: 'decimal' });
   const date = field('money-date', day, 'date', { max: day });
