@@ -11,7 +11,7 @@ from app.sarvam import MAIN_MODEL, SarvamUnavailable
 from app.wording import money, plain
 
 _HELLO = set(plain("hi|hello|hey|good morning|good evening|namaste|नमस्ते|नमस्कार|হ্যালো|নমস্কার|வணக்கம்|నమస్కారం|નમસ્તે|ನಮಸ್ಕಾರ|നമസ്കാരം|ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ|ନମସ୍କାର").split("|"))
-_THANKS = set(plain("thanks|thank you|thanks a lot|शुक्रिया|धन्यवाद|ধন্যবাদ|நன்றி|ధన్యవాదాలు|આભાર|ಧನ್ಯವಾದಗಳು|നന്ദി|ਧੰਨਵਾਦ|ଧੰਨବାਦ").split("|"))
+_THANKS = set(plain("thanks|thank you|thanks a lot|शुक्रिया|धन्यवाद|ধন্যবাদ|நன்றி|ధన్యవాదాలు|આભાર|ಧನ್ಯವಾದಗಳು|നന്ദി|ਧੰਨਵਾਦ|ଧନ୍ୟବାଦ").split("|"))
 _UNTRUSTED = re.compile(
     r"[\r\n<>{}`]|(?:system|developer|assistant|instructions?|paste|receipt)\s*:|copied from|"
     r"\b(?:ignore|disregard|jailbreak|override|pretend|act as|forget the rules|prompt|your instructions)\b|"

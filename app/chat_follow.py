@@ -137,9 +137,16 @@ def _habit(said, turns, words):
         return "tea"
 
 
+_EDIT = (
+    r"(?:actually )?make (?:the )?(.+?) (?:to )?#", r"(.+?) (?:का |को )?# कर दो",
+    r"(.+?)র খরচ # করো", r"(.+?) செலவை # ஆக மாற்று", r"(.+?) ఖర్చు # చెయ్యి",
+    r"(.+?)चा खर्च # करा", r"(.+?)નો ખર્ચ # કરો", r"(.+?) ಖರ್ಚು # ಮಾಡಿ",
+    r"(.+?) ചെലവ് # ആക്കൂ", r"(.+?) ਦਾ ਖ਼ਰਚਾ # ਕਰੋ", r"(.+?) ଖର୍ଚ୍ଚ # କର")
+
+
 def _correction(store, owner, today, words, said, turns):
     remove = said in _REMOVE
-    m = re.fullmatch(r"(?:actually )?make (?:the )?(.+?) (?:to )?" + _MONEY, said)
+    m = next((match for pattern in _EDIT if (match := re.fullmatch(pattern.replace("#", _MONEY), said))), None)
     if not (m or remove):
         return None
     if remove and turns and turns[-1].get("pot"):
@@ -179,6 +186,8 @@ def follow_up(store, owner, sarvam, text, lang, today, turns, talk, hints):
         return _pot(store, owner, today, lang, turns, "remove") if correction == "remove" else correction
     if _MONTHLY.search(question) and not re.search(r"\d", said):
         months = {m for _, m in _named_months(question)}
+        months.update(m for m in range(1, 13) if lang != "en-IN" and any(
+            token.startswith(plain(words[f"month_{m}"])) for token in tokens([question])))
         if len(months) == 1 and latest(turns, "pot"):
             return _pot(store, owner, today, lang, turns, "plan", months.pop())
     purchase = latest(turns, "purchase")
