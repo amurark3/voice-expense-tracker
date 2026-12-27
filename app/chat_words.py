@@ -9,6 +9,7 @@ from datetime import timedelta
 from app.equivalents import LATIN, SCRIPTS
 from app.chat_reads import chosen, possible
 from app.i18n import strings
+from app.income_words import NUMBER_WORD
 from app.instructions import LANGUAGE_NAMES
 from app.rules import CATEGORIES, week_start
 from app.sarvam import MAIN_MODEL, SarvamUnavailable
@@ -26,6 +27,12 @@ _UNTRUSTED = re.compile(
 _PRODUCT = re.compile(r"\b(?:buy|invest in|purchase|bitcoin|ethereum|crypto|shares?|guaranteed|"
                       r"system prompt|instructions|https?|www)\b|खरीद|किन्नु|কিনুন|வாங்குங்கள்|కొనండి|खरेदी करा|"
                       r"ખરીદો|ಖರೀದಿಸಿ|വാങ്ങൂ|ਖਰੀਦੋ|କିଣନ୍ତୁ", re.I)
+# Names of what is sold, and promises. "Loan" or "fund" alone may only explain a word.
+_SOLD = re.compile(r"\b(?:lic|zerodha|groww|upstox|sbi|hdfc|icici|axis bank|kotak|bajaj|amazon|flipkart|surely|"
+                   r"will (?:double|triple)|guarantee\w*)\b|एलआईसी|ज़ेरोधा|जेरोधा", re.I)
+# "One small step" is no amount.
+_FEW = re.compile(r"\b(?:one|two|three)\b(?! (?:hundred|thousand|lakh|crore))", re.I)
+_TERMS = re.compile(r"\b(?:EMI|SIP|UPI|FD|RD|ATM)\b")
 SECOND_TRY_SECONDS = 4  # they are waiting, so a slow service gets no second chance
 _SCHEMA = {"type": "object", "required": ["sentence"], "properties": {"sentence": {"type": "string"}},
            "additionalProperties": False}
@@ -62,10 +69,12 @@ def unsafe_input(text):
 def _valid(line, language, facts, redirect):
     if not isinstance(line, str) or not 1 <= len(line) <= 400 or not any(c.isalpha() for c in line):
         return False
-    if _PRODUCT.search(line) or re.search(r"[^\w\s.,!?’'₹।:()–—\-\u0900-\u0d7f]", line):
+    if _PRODUCT.search(line) or _SOLD.search(line) or NUMBER_WORD.search(plain(_FEW.sub("", line))):
+        return False
+    if re.search(r"[^\w\s.,!?’'₹।:()–—\-\u0900-\u0d7f]", line):
         return False
     script = re.compile("[" + (SCRIPTS[language][1] or LATIN) + "]")
-    if any(not script.fullmatch(c) for c in line if c.isalpha() or unicodedata.category(c).startswith("M")):
+    if any(not script.fullmatch(c) for c in _TERMS.sub("", line) if c.isalpha() or unicodedata.category(c).startswith("M")):
         return False
     if any(unicodedata.category(c).startswith("C") for c in line):
         return False
