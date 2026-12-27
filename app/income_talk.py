@@ -7,7 +7,7 @@ from functools import lru_cache
 from app.goal_request import GoalRequest, answered
 from app.goal_signs import _signs, never_mind
 from app.i18n import LANGUAGES, strings
-from app.income_words import (ARRIVED, CORRECTION, DOUBT, FD, KINDS, NUMBER_WORD, OUT, REMOVE, RETURN, STAYED,
+from app.income_words import (ARRIVED, CORRECTION, DOUBT, FD, KINDS, NUMBER_WORD, OUT, REMOVE, RETURN, STAYED, asks_total,
                               UNCERTAIN_TIME, gift, protected, receipt)
 from app.plain_words import AND_WORDS
 from app.pot_talk import PotStep, _finish, agreed, follow, proposal
@@ -290,9 +290,20 @@ def _received(speech, data, decide):
     return decide(state, _RECEIVED).get("received", 1) > NOT_RECEIVED
 
 
+def _unclear(data, speech):
+    """Asks, unless they only wanted a total. That is read from the book, so nothing can be saved wrongly."""
+    if not data.get("actions") and not data.get("goal") and asks_total(speech.text):
+        try:
+            if first := _month(plain(speech.text), speech.today):
+                return IncomeStep(dict(op="in", month=first.isoformat()))
+        except InvalidAction:
+            pass
+    return IncomeStep(question=strings(speech.language)["income_clarify"])
+
+
 def income_proposal(data, speech, pots, decide, initial):
     raw = data.get("income")
-    unclear = IncomeStep(question=strings(speech.language)["income_clarify"])
+    unclear = _unclear(data, speech)
     if raw is None and initial and data.get("lookup") and not data.get("actions") and STAYED.search(plain(speech.text)):
         # What was left is never a sum of expenses, and only their book is read.
         try:

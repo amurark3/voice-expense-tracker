@@ -94,6 +94,30 @@ def test_scores_that_clear_requests_had_live_are_enough(say, store, mine):
     assert say(unsure, "700 aaye", "u").question
 
 
+@pytest.mark.parametrize("text", ["How much came in this month?", "is mahine kitne paise aaye",
+                                  "इस महीने कितने पैसे आए?", "இந்த மாதம் எவ்வளவு வந்தது?"])
+@pytest.mark.parametrize("raw", [
+    done(lookup=dict(start="2026-12-01", end="2026-12-31", category=None, item=None)),
+    reply(None, None, "ask"), json.dumps({**json.loads(done()), "status": "ask", "question": "Which money?"})])
+def test_a_question_about_income_is_answered_however_the_model_files_it(text, raw, say, store, mine):
+    say(confirmed(reply()), "salary aa gayi 42000", "s")
+    assert "42,000" in say(confirmed(raw), text, "q").answer
+
+
+@pytest.mark.parametrize("text", ["Ramesh returned 500 this month", "how much was refunded this month?",
+                                  "how much will come in this month?", "how much did not come in this month?"])
+def test_other_money_is_not_answered_with_the_income(text, say, store, mine):
+    say(confirmed(reply()), "salary aa gayi 42000", "s")
+    assert say(confirmed(reply(None, None, "ask")), text, "q").question
+
+
+def test_spending_that_came_to_a_sum_stays_a_question_about_spending(say, store, mine):
+    say(confirmed(reply()), "salary aa gayi 42000", "s")
+    asked = done(lookup=dict(start="2026-12-01", end="2026-12-31", category=None, item=None))
+    low = FakeSarvam(replies=[asked, lambda qs: dict.fromkeys(qs, .05)])
+    assert "42,000" not in (say(low, "is mahine kitna kharcha aaya", "q").answer or "")
+
+
 def test_malayalam_month_with_an_ending(say):
     asked = done(lookup=dict(start="2026-11-01", end="2026-11-30", category=None, item=None))
     assert "നവംബർ" in say(FakeSarvam(replies=[asked]), "നവംബറിൽ എത്ര രൂപ ബാക്കി?", language="ml-IN").answer

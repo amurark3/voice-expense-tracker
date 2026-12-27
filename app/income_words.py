@@ -1,4 +1,6 @@
 """Independent cues for the direction and kind of a proposed receipt."""
+import re
+
 from app.goal_signs import _signs
 from app.pot_words import SIGNS
 from app.wording import plain
@@ -76,6 +78,16 @@ def receipt(text):
 
 
 _signs_got = _signs("got")
+HOW_MUCH = _signs("""how_much kitna kitne kitni कितना कितने कितनी किती কত எவ்வளவு எத்தனை ఎంత ఎన్ని કેટલા કેટલું કેટલી
+ಎಷ್ಟು എത്ര ਕਿੰਨੇ ਕਿੰਨਾ ਕਿੰਨੀ କେତେ""")
+NOT_YET = _signs("will would should not never didn't won't nahi नहीं नाही না இல்லை లేదు નથી ಇಲ್ಲ ഇല്ല ਨਹੀਂ ନାହିଁ")
+
+
+def asks_total(text):
+    """ "How much came in this month?" Only asked once it is known that income is meant, never expenses."""
+    text = plain(text).replace("’", "'")
+    return bool(HOW_MUCH.search(text) and (ARRIVED.search(text) or KINDS["other"].search(text))
+                and not (RETURN.search(text) or OUT.search(text) or NOT_YET.search(text) or re.search(r"\d", text)))
 
 
 def protected(text):
