@@ -60,9 +60,9 @@ BUS = dict(type="add", item="bus", amount=25, category="local_travel")
 
 
 def test_a_price_makes_the_model_look_again_so_that_a_purchase_is_not_lost():
-    sarvam, result = said("bus 20, nahi 25", not_found(), done(BUS), done(BUS))
+    sarvam, result = said("bus 20, nahi 25", not_found(), done(BUS))
     assert [a.amount_paise for a in result.actions] == [2500]
-    assert "settled on" in sarvam.asked[1][-1]["content"] and len(sarvam.asked) == 3
+    assert "settled on" in sarvam.asked[1][-1]["content"] and len(sarvam.asked) == 2
 
 
 def test_a_listed_name_makes_the_model_look_again():

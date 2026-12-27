@@ -371,7 +371,7 @@ def test_an_old_entry_is_picked_by_its_day():
 
 def test_two_prices_of_an_unlisted_thing_are_a_purchase_corrected_while_speaking():
     for text in ("bus 20, nahi 25", "aaj bus 20 no 25"):
-        sarvam, result = said(text, not_found(), add("bus", 25), add("bus", 25))
+        sarvam, result = said(text, not_found(), add("bus", 25))
         assert result.actions[0].amount_paise == 2500 and sarvam.decided == []
 
 

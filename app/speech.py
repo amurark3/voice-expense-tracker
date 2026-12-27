@@ -226,7 +226,9 @@ def is_day(word: str) -> bool:
 
 def days_said(texts: list[str], today: date) -> set[date]:
     """The days that were named. A weekday may be the latest one or the one a week before."""
-    words = tokens([BEFORE_YESTERDAY.sub("parson", _nfc(text)) for text in texts])
+    said_as = [in_order(BEFORE_YESTERDAY.sub("parson", _nfc(text))) for text in texts]
+    # Some write such a word as two: "param divas".
+    words = {word for one in said_as for word in [*one, *map("".join, zip(one, one[1:]))]}
     said = ((TODAY_WORDS, today), (YESTERDAY_WORDS, today - timedelta(1)), (DAY_BEFORE_WORDS, today - timedelta(2)))
     latest = {today - timedelta((today.weekday() - day) % 7) for day in map(_weekday, words) if day is not None}
     return {day for listed, day in said if words & listed} | latest | {day - timedelta(7) for day in latest}

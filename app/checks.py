@@ -1,22 +1,61 @@
 """Whether the amounts and dates in a reply are ones the person said."""
 import json
+import re
 from collections import Counter
 from datetime import date, timedelta
 
 from app.instructions import HEARD
+from app.number_words import read_all, said_in_words
 from app.rules import Action
-from app.speech import Speech, Spoken, exact, named, spoken_numbers, tokens
+from app.speech import NOT_WORDS, NUMBER, SCALE, Speech, Spoken, exact, in_order, is_money, named, spoken_numbers, tokens
 from app.wording import plain
 
 OLD_AFTER = timedelta(days=31)
 YEAR = timedelta(days=365)
+# Between two prices, these too say that the first one was wrong.
+OOPS = NOT_WORDS | tokens(["sorry oops wait rather matlab arre maaf galti sori मतलब अरे माफ सॉरी गलती चुकून সরি মানে ভুল দাঁড়াও சாரி "
+                           "மன்னிக்கவும் సారీ క్షమించండి ಸಾರಿ ಕ್ಷಮಿಸಿ സോറി ക്ഷമിക്കണം સોરી માફ ભૂલ ਮਾਫ਼ ਸੌਰੀ ਮਤਲਬ ସରି ଭୁଲ"])
+HESITATING = tokens(["hmm um uh i mean no actually it was make that"])
 UNSAID_PRICE = "They did not clearly say an amount you used."
 
 
 def unsaid(actions: list[Action], speech: Speech) -> set[int]:
     """Amounts this reply would write that are neither among the numbers said nor already on the entry."""
-    new = {a.amount_paise for a in actions if a.type == "add" or a.amount_paise != speech.entry(a).amount_paise}
-    return new - {None} - exact(speech.numbers) - speech.confirmed
+    new = {a.amount_paise for a in actions if a.type == "add" or a.amount_paise != speech.entry(a).amount_paise} - {None}
+    new = new - exact(speech.numbers) - speech.confirmed
+    return new - said_in_words(_money_texts(speech)) if new else new
+
+
+def _money_texts(speech: Speech) -> list[str]:
+    """What was said, apart from what belongs to a savings goal."""
+    return speech.texts if speech.expense_texts is None else list(speech.expense_texts)
+
+
+def otherwise_read(actions: list[Action], speech: Speech) -> bool:
+    """Whether an amount in words was read by code, and the reply has another one in its place."""
+    used = {a.amount_paise for a in actions} | {speech.entry(a).amount_paise for a in actions if a.type != "add"}
+    return bool(unsaid(actions, speech) and said_in_words(_money_texts(speech)) - used)
+
+
+def _taken_back(texts: list[str], used: set[int]) -> set[int]:
+    """The prices that were corrected at once to one that is used: the first in "120, sorry, 150"."""
+    back = set()
+    for text in map(plain, texts):
+        found = list(NUMBER.finditer(text))
+        for first, second in zip(found, found[1:]):
+            # The number takes only the start of a word such as "rupaye" with it.
+            after = re.sub(r"^[^\s,.;]+", "", text[first.end():second.start()])
+            between = {word for word in in_order(after) if not is_money(word)}
+            if between & OOPS and between <= OOPS | HESITATING and exact(spoken_numbers([second.group()])) & used:
+                back |= exact(spoken_numbers([first.group()]))
+    return back
+
+
+def _within_words(texts: list[str], used: set[int]) -> set[int]:
+    """The digits that are a part of an amount said with words, such as the 4 in "saadhe 4 sau" or "paune 4 hazaar"."""
+    parts = [(word, after) for text in texts for read in read_all(text) if read.paise in used
+             for word, after in zip(read.words, [*read.words[1:], ""]) if word.isdigit()]
+    return {round(float(word) * 100 * times) for word, after in parts for times in (1, SCALE.get(after, 1))}
 
 
 def unused(actions: list[Action], speech: Speech) -> list[Spoken]:
@@ -28,7 +67,10 @@ def unused(actions: list[Action], speech: Speech) -> list[Spoken]:
         # "Remove the one for 130, keep the one for 110": the other price tells two of a name apart.
         alike = {plain(e.item) for e in targets}
         used |= {e.amount_paise for e in speech.entries if plain(e.item) in alike}
-    return [number for number in speech.numbers if not exact([number]) & used]
+    left = [number for number in speech.numbers if not exact([number]) & used]
+    if left:
+        used = _taken_back(speech.texts, used) | _within_words(speech.texts, used)
+    return [number for number in left if not exact([number]) & used]
 
 
 def near(number: Spoken, paise: int) -> bool:
@@ -62,14 +104,17 @@ def _amount_doubt(actions: list[Action], speech: Speech, heard: float | None) ->
     numbers, in_words = speech.numbers, unsaid(actions, speech)
     sure = heard is not None and heard >= HEARD
     # More expenses than prices: one was probably counted for each of several things.
+    read = said_in_words(_money_texts(speech)) - exact(numbers)
     repeated = sum(a.type == "add" for a in actions) > len(numbers) + (len(in_words) if sure else 0) + len(
-        speech.confirmed)
+        speech.confirmed) + len(read)
     if not actions or not (repeated or in_words and not sure or unused(actions, speech)):
         return ""
     if heard is not None and in_words and not sure and not unused(actions, speech):
         taken = ", ".join(f"{paise / 100:g}" for paise in sorted(in_words))
+        likely = ", ".join(f"{paise / 100:g}" for paise in sorted(read)) if otherwise_read(actions, speech) else ""
         return (f"You took a price said in words for {taken}, which does not seem to be what they said. Work out the number "
-                "words again, one after the other, and correct the amount.")
+                "words again, one after the other, and correct the amount."
+                + (f" The number words seem to say {likely}." if likely else ""))
     # A number before a unit may carry a fraction, so quoting its digits would mislead.
     digits = ", ".join(f"{max(n.values):g}" for n in numbers if not n.unit)
     quoted = f"The numbers the person said include: {digits}. " if digits else ""

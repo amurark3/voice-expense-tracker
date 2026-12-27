@@ -127,7 +127,7 @@ def test_a_wished_price_in_words_is_never_saved():
 
 
 def test_a_price_in_words_beside_a_goal_is_checked():
-    text = "tea dhai sau ki, aur 2000 bachane hain"
+    text = "tea dhaayi sou ki, aur 2000 bachane hain"
     both = wish("set", dict(type="add", item="tea", amount=250), saving=2000)
     sarvam, result = understood(text, both, checks())
     assert result.actions[0].amount_paise == 25_000 and result.goal.saving == 200_000 and len(sarvam.asked) == 1
@@ -144,7 +144,7 @@ def both_open(store, mine, say):
     say(FakeSarvam(replies=[wish("set", saving=2000), checks()]), "2000 bachane hain", "a1")
     before = open_question(store, mine, NOW)
     low = checks(amount=0.1)
-    asked = say(FakeSarvam(replies=[add("tea", 250), low, add("tea", 250), ask("Was it 250?")]), "tea dhai sau", "a2")
+    asked = say(FakeSarvam(replies=[add("tea", 250), low, add("tea", 250), ask("Was it 250?")]), "tea dhaayi sou", "a2")
     assert asked.question == "Was it 250?"
     return before
 
@@ -169,7 +169,7 @@ def test_no_is_about_the_price(store, mine, say, both_open):
 
 def test_a_goal_after_a_price_question_leaves_the_price_alone(store, mine, say):
     low = checks(amount=0.1)
-    say(FakeSarvam(replies=[add("tea", 250), low, add("tea", 250), ask("Was it 250?")]), "tea dhai sau", "a1")
+    say(FakeSarvam(replies=[add("tea", 250), low, add("tea", 250), ask("Was it 250?")]), "tea dhaayi sou", "a1")
     say(FakeSarvam(replies=[wish("set", saving=2000), checks()]), "2000 bachane hain", "a2")
     assert say(FakeSarvam(), "9000", "a3").kind == "saved"
     assert store.entries(mine, DAY) == [] and store.goal(mine)[0].money == 900_000
@@ -355,6 +355,6 @@ def test_buying_a_box_cannot_remove_the_goal_on_retry(store, mine, say):
 def test_yes_cannot_confirm_a_price_we_never_asked(store, mine, say):
     reply = add("tea", 250)
     fake = FakeSarvam(replies=[reply, checks(amount=0), reply, ask("How much was the tea?")])
-    assert say(fake, "tea dhai sau").question
+    assert say(fake, "tea dhaayi sou").question
     result = say(FakeSarvam(replies=[reply, checks(), ask("Was that 250?")]), "yes", "answer")
     assert not result.changes and not store.entries(mine, DAY)

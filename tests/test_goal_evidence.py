@@ -110,9 +110,9 @@ def test_repeated_wish_cannot_become_paid_by_filling_the_goal():
 def test_the_price_check_in_words_sees_only_the_expense():
     reply = wish("set", dict(type="add", item="tea", amount=250), saving=2000)
     fake = FakeSarvam(replies=[reply, checks()])
-    interpret(fake, "tea dhai sau aur do hazaar bachane hain", "en-IN", [], [], {}, [], TODAY)
+    interpret(fake, "tea dhaayi sou aur do hazaar bachane hain", "en-IN", [], [], {}, [], TODAY)
     price = next(q["amount_1"] for _, q in fake.decided if "amount_1" in q)
-    assert "dhai sau" in price and "do hazaar" not in price
+    assert "dhaayi sou" in price and "do hazaar" not in price
     saving = next(q["said_saving"] for _, q in fake.decided if "said_saving" in q)
     assert "save" in saving
 
@@ -184,7 +184,7 @@ def test_a_goal_date_does_not_backdate_a_purchase():
     assert not result.actions and result.question
 
 
-BEFORE = [{"role": "user", "content": "tea dhai sau"}, {"role": "assistant", "content": "Was it 250 rupees?"}]
+BEFORE = [{"role": "user", "content": "tea dhaayi sou"}, {"role": "assistant", "content": "Was it 250 rupees?"}]
 
 
 def _confirmed(answer):

@@ -82,24 +82,24 @@ def test_without_a_word_for_and_that_is_not_asked():
     assert "also" not in said("tea hata do", delete("tea", 9), same(), entries=[TEA])[0].decided[0][1]
 
 
-# 4. Prices in words
+# 4. Prices in words that code cannot read, here because of their spelling. For the others see test_number_words.py.
 
 def test_a_price_in_words_is_saved_at_once_when_it_was_heard_right():
-    sarvam, result = said("tea dhai sau", add("tea", 250), same(amount=0.7))
-    assert result.actions and len(sarvam.asked) == 1 and '"tea dhai sau"' in sarvam.decided[0][1]["amount_1"]
-    assert said("tea 40, auto pachas", done(dict(type="add", item="tea", amount=40), dict(type="add", item="auto", amount=50)),
+    sarvam, result = said("tea dhaayi sou", add("tea", 250), same(amount=0.7))
+    assert result.actions and len(sarvam.asked) == 1 and '"tea dhaayi sou"' in sarvam.decided[0][1]["amount_1"]
+    assert said("tea 40, auto pachaz", done(dict(type="add", item="tea", amount=40), dict(type="add", item="auto", amount=50)),
                 same(amount=0.9))[1].actions
 
 
 def test_a_price_heard_wrong_is_worked_out_again():
     first, second = same(amount=0.1), same(amount=0.9)
-    sarvam, result = said("tea do sau saath", add("tea", 206), first, add("tea", 260), second)
+    sarvam, result = said("tea doh sou sitth", add("tea", 206), first, add("tea", 260), second)
     assert result.actions[0].amount_paise == 26000 and "206" in sarvam.asked[1][-1]["content"]
-    assert said("tea do sau saath", add("tea", 206), first, add("tea", 206), ask(WHICH))[1].question == WHICH
+    assert said("tea doh sou sitth", add("tea", 206), first, add("tea", 206), ask(WHICH))[1].question == WHICH
 
 
 def test_without_an_answer_a_price_in_words_needs_a_second_look_as_before():
-    assert said("tea dhai sau", add("tea", 250), DOWN, add("tea", 250))[1].actions
+    assert said("tea dhaayi sou", add("tea", 250), DOWN, add("tea", 250))[1].actions
 
 
 def test_a_price_in_digits_is_not_checked():
@@ -222,23 +222,23 @@ def test_the_name_and_the_old_price_win_over_the_day(text):
 
 # After the review: an honest price that always scores low
 
-@pytest.mark.parametrize("answer", ["haan", "tea do sau saath", "do sau saath"])
+@pytest.mark.parametrize("answer", ["haan", "tea doh sou sitth", "doh sou sitth"])
 def test_a_doubted_price_is_saved_when_the_person_confirms_it(store, answer):
     mine = store.create_visitor("hi-IN")[1]
     low = same(amount=0.05, correction=0)
     first = FakeSarvam(replies=[add("tea", 260), low, add("tea", 260), ask("Kya 260 rupaye the?")])
-    asked = handle(store, first, mine, "tea do sau saath", "hi-IN", "r1", NOW)
+    asked = handle(store, first, mine, "tea doh sou sitth", "hi-IN", "r1", NOW)
     assert asked.kind == "ask" and "260" in first.asked[-1][-1]["content"]
     second = FakeSarvam(replies=[add("tea", 260), low])
     assert handle(store, second, mine, answer, "hi-IN", "r2", NOW).kind == "saved" and len(second.asked) == 1
 
 
-@pytest.mark.parametrize("answer,amount", [("nahi", 260), ("nai, do sau pachaas", 260), ("do sau pachaas", 250)])
+@pytest.mark.parametrize("answer,amount", [("nahi", 260), ("nai, doh sou pachaz", 260), ("doh sou pachaz", 250)])
 def test_a_doubted_price_is_not_saved_after_a_no_or_for_another_amount(store, answer, amount):
     mine = store.create_visitor("hi-IN")[1]
     low = same(amount=0.05, correction=0)
     first = FakeSarvam(replies=[add("tea", 260), low, add("tea", 260), ask("Kya 260 rupaye the?")])
-    handle(store, first, mine, "tea do sau saath", "hi-IN", "r1", NOW)
+    handle(store, first, mine, "tea doh sou sitth", "hi-IN", "r1", NOW)
     second = FakeSarvam(replies=[add("tea", amount), low, add("tea", amount), ask("Kitna?")])
     assert handle(store, second, mine, answer, "hi-IN", "r2", NOW).kind == "ask"
 
@@ -247,6 +247,6 @@ def test_a_price_in_words_beside_one_in_digits_can_be_confirmed(store):
     mine = store.create_visitor("hi-IN")[1]
     both = done(dict(type="add", item="chai", amount=40), dict(type="add", item="auto", amount=50))
     first = FakeSarvam(replies=[both, same(amount=0.5, correction=0), both, ask("Kya auto 50 ka tha?")])
-    assert handle(store, first, mine, "chai 40, auto pachaas", "hi-IN", "r1", NOW).kind == "ask"
+    assert handle(store, first, mine, "chai 40, auto pachaz", "hi-IN", "r1", NOW).kind == "ask"
     second = FakeSarvam(replies=[both, same(amount=0.5, correction=0)])
     assert handle(store, second, mine, "haan", "hi-IN", "r2", NOW).kind == "saved"

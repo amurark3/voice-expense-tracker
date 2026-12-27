@@ -1,6 +1,7 @@
 """The name the person gave to the thing they want changed or removed, checked against what was said."""
 import unicodedata
 
+from app.number_words import number_words
 from app.speech import NOT_WORDS, in_order, is_day
 
 # In Malayalam a name may end in one of these, which its other forms do not keep.
@@ -73,7 +74,8 @@ def _other_words(name: str, text: str) -> set[str]:
     words, sought = in_order(text), in_order(name)
     start = next((n for n in range(len(words)) if words[n:n + len(sought)] == sought), len(words))
     rest = [*words[:start], *words[start + len(sought):]]
-    return {word for word in rest if not is_day(word) and not next(filter(str.isalnum, word), "").isdigit()}
+    numbers = number_words(text)
+    return {word for word in rest if word not in numbers and not is_day(word) and not next(filter(str.isalnum, word), "").isdigit()}
 
 
 def without(names: list[str], text: str) -> str:
