@@ -97,7 +97,7 @@ class HabitBook {
   open = i => this.visit({ id: (this.sample?.book ?? this.data).findings[i].id });
   back = () => action('habit-back', 'pot-link', () => this.sample ? this.visit(null) : goHome(), '‹ ', t('hpage_title'));
   statement = () => byId('open-statement').click();
-  goal = () => this.week.goals ? this.goals.open() : byId('menu-savings').click();
+  goal = () => this.goals.open();
 
   balance = data => {
     const { goal, path } = data;

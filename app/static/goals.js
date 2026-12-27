@@ -1,4 +1,4 @@
-// /week is the authority for availability, order and limits. Only detail needs a separate read.
+// /week is the authority for availability and order. Only detail needs a separate read.
 import { send, undoBatch } from './api.js';
 import { byId, el, newId } from './dom.js';
 import { goalForms } from './goalforms.js';
@@ -24,10 +24,10 @@ class GoalBook {
     this.page.focus({ preventScroll: true });
   };
 
-  constructor({ refresh, saved, limit, buy, showPicker }) {
+  constructor({ refresh, saved, buy, showPicker }) {
     Object.assign(this, { refresh, saved, showPicker });
     const forms = goalForms({ showPicker, write: this.write, read: this.getDetail, report: this.report, today: () => this.week.today });
-    this.jobs = { ...forms, limit, buy, week: openWeek, select: this.select, open: this.open, first: this.first, undo: this.undo };
+    this.jobs = { ...forms, buy, week: openWeek, select: this.select, open: this.open, first: this.first, undo: this.undo };
     addView('goals', { isState: s => this.week?.goals && s?.view === 'goals', show: () => turnTo('goals') });
     addView('pot', { isState: state => this.week?.goals && state?.pot != null, show: this.show });
     onView(this.drawPage);
@@ -133,7 +133,6 @@ class GoalBook {
     this.week = latest;
     const enabled = Boolean(latest.goals);
     byId('menu-goals').hidden = !enabled;
-    byId('menu-savings').hidden = enabled;
     if (!enabled) { this.page.replaceChildren(); byId('named-sheet').close(); }
     landing(enabled, latest.habits);
     this.drawPage();

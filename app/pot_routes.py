@@ -5,7 +5,6 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel, StrictBool
 
 from app.caller import Visitor
-from app.goal_page import goal_view
 from app.limits import count_by_hand
 from app.pot_page import page, view
 from app.pots import PotChange, checked
@@ -54,8 +53,7 @@ def _save(caller, body, kind, number=None):
 
 @router.get("")
 def goals(caller: Visitor):
-    month = goal_view(caller.store.goal(caller.list_id), caller.language, caller.today)
-    return ok(page(caller, month))
+    return ok(page(caller))
 
 
 @router.post("")

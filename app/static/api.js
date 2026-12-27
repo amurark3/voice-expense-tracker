@@ -63,8 +63,6 @@ export const deleteEntry = (entry, id) =>
   send(`/entries/${entry}?request_id=${encodeURIComponent(id)}`, { method: 'DELETE' });
 export const undoBatch = (batch) => send(`/batches/${batch}/undo`, { method: 'POST' });
 export const cancelTalk = () => send('/talk', { method: 'DELETE' });
-export const setGoal = (goal, id) => send('/goal', { method: 'PUT', json: { ...goal, request_id: id } });
-export const removeGoal = (id) => send(`/goal?request_id=${encodeURIComponent(id)}`, { method: 'DELETE' });
 export const getSpeech = () => send('/speech', { method: 'POST' });
 export const getSummary = () => send('/summary', { method: 'POST' });
 export const getSummarySound = (id) => send(`/summary/audio?id=${encodeURIComponent(id)}`, { method: 'POST' });

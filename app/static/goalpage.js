@@ -87,17 +87,14 @@ function spending(week, open) {
 }
 
 export function overview(week, jobs) {
-  const { goals, first, tip, reached, month } = week.goals;
+  const { goals, first, tip, reached } = week.goals;
   const lead = goals.find(g => g.id === first) ?? goals[0];
-  const left = month?.goal?.today?.left;
   const page = line('pot-paper',
-    left == null ? null : action('goals-limit', 'pot-ledger daily-limit', jobs.limit, t('goals_left'), strong(rupees(Math.max(0, left)))),
     ...goals.filter(g => g !== lead).map(g => row(g, jobs.select)),
     !lead ? starts(jobs.edit) : null,
     lead && tip?.text ? el('p', { class: 'pot-tip' }, story(tip.text, true)) : null,
     goals.length < 12 ? action('goals-new', 'pot-link new-pot', () => jobs.edit({}), '+ ', t('goals_new')) : null,
-    line('pot-actions', lead || left != null ? action('goals-buy', 'button', jobs.buy, t('buy_open')) : null,
-      left == null ? action('goals-limit', 'button', jobs.limit, t('goals_limit')) : null),
+    line('pot-actions', action('goals-buy', 'button', jobs.buy, t('buy_open'))),
     reached.length ? el('h3', {}, t('goals_reached')) : null,
     ...reached.map(g => row(g, jobs.select)));
   return [line('pot-main', cover(lead, jobs.select), page), spending(week, jobs.week)];

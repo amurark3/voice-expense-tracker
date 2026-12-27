@@ -30,11 +30,6 @@ function income({ item, kind, amount, date: day }, today) {
     el('small', {}, t('money_in'), ' · ', t(`money_${kind}`), ' · ', date(day, today)));
 }
 
-function goal(value, today) {
-  return el('div', {}, line(icon('savings'), t('savings_title'), money(value.saving)),
-    el('small', {}, date(value.first, today), ' – ', date(value.last, today), ' · ', rupees(value.money)));
-}
-
 function pot(value, today) {
   return el('div', {},
     line(icon('savings'), el('bdi', {}, value.name), label('chat_saved'), money(value.saved)),
@@ -57,17 +52,8 @@ function spending({ start, end, total, count, item, category }, today) {
     line(what, money(total)), count > 1 ? el('small', {}, fill('answer_count', { count })) : null);
 }
 
-function purchase({ price, item, now, after }) {
-  const card = slip(line(item ? name(item) : t('buy_open'), money(price)));
-  if (!now) return card;
-  const headings = ['today', 'savings_tomorrow', 'savings_title'];
-  const rows = ['today', 'tomorrow', 'goal'].map((key, i) => el('tr', {},
-    el('th', { scope: 'row' }, t(headings[i])), el('td', {}, money(now[key])), el('td', {}, money(after[key]))));
-  card.append(el('table', { 'aria-label': t('buy_open') },
-    el('thead', {}, el('tr', {}, el('td'), el('th', { scope: 'col' }, t('buy_now')),
-      el('th', { scope: 'col' }, t('buy_after')))), el('tbody', {}, ...rows)));
-  return card;
-}
+// What an old turn counted against a limit is not shown any more.
+const purchase = ({ price, item }) => slip(line(item ? name(item) : t('buy_open'), money(price)));
 
 function note(turn, today, { undo, undoTry, ask }) {
   const result = el('div', { class: 'chat-note' }, label('chat_title'));
@@ -81,7 +67,6 @@ function note(turn, today, { undo, undoTry, ask }) {
   if (turn.purchase) result.append(purchase(turn.purchase));
   for (const one of turn.changes) result.append(change(one, today, entry));
   if (turn.income) result.append(change(turn.income, today, income));
-  if (turn.goal) result.append(change(turn.goal, today, goal));
   if (turn.pot) result.append(change(turn.pot, today, pot));
   const tools = el('div', { class: 'chat-tools' });
   if (turn.answer || turn.question || turn.changes.length || turn.kind === 'gave_up') {

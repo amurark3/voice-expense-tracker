@@ -72,7 +72,13 @@ def report(store, owner, first, end, today, earliest):
 
 def for_question(db, owner, first, today):
     """Use the ledger's daily sums and coverage rule, including for an income-only month."""
-    from app.gullak import month_end
+    from app.period import month_end
     end = min(today, month_end(first)).isoformat()
     rows = db.execute(_TOTALS, (owner, end, owner, end)).fetchall()
     return _months(rows).get(first.isoformat()[:7])
+
+
+def this_month(store, owner, today):
+    """What came in, was spent and stayed so far, in paise. None for a month without anything."""
+    with store._db() as db:
+        return for_question(db, owner, today.replace(day=1), today)

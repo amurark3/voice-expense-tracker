@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from app.habit_sums import analyse, estimates, label
 from app.i18n import strings
-from app.pot_sums import impact, ordered, progress, uncovered
+from app.pot_sums import impact, ordered, progress
 from app.pot_treats import treat
 from app.wording import grouped_money, money, sentence, untagged
 
@@ -18,7 +18,8 @@ def _date(day, words):
     return f"{when} {day.year}"
 
 
-def _status(p, plan, words):
+def how_far(p, today, words):
+    plan = progress(p, today)
     name = untagged(p.name)
     if p.left <= 0:
         return words["pots_reached"].format(name=name, saved=money(p.saved))
@@ -39,19 +40,16 @@ def view(p, today, language):
                 by=_iso(p.due), fixed=p.fixed, short=plan.short / 100, monthly=p.monthly and p.monthly / 100,
                 rate_day=max(1, round(plan.rate)) / 100 if plan.rate else None, ready_on=_iso(plan.ready),
                 state=plan.state, needs_month=plan.needs / 100, put_this_month=p.put / 100,
-                text=_status(p, plan, strings(language)))
+                text=how_far(p, today, strings(language)))
 
 
-def comparison(p, price, now, today, words, item):
-    effect = impact(p, price, now, today)
+def comparison(p, price, today, words, item):
+    effect = impact(p, price, today)
     days = effect["days"]
     thing = untagged(item or "") or words["pots_purchase"]
-    part = uncovered(price, now)
-    values = dict(item=thing, name=untagged(p.name), amount=money(part))
-    if not part:
-        text = words["pots_fits"].format(**values)
-    elif p.fixed and (p.due or effect["share"] is None):
-        text = sentence(words["pots_cost"], **{**values, "amount": grouped_money(part) if p.due else money(part)})
+    values = dict(item=thing, name=untagged(p.name), amount=money(price))
+    if p.fixed and (p.due or effect["share"] is None):
+        text = sentence(words["pots_cost"], **{**values, "amount": grouped_money(price) if p.due else money(price)})
         date = _date(p.due, words) if p.due else None
         if effect["more_a_month"] and (p.due - today).days >= 30:
             text += " " + words["pots_extra"].format(date=date, amount=grouped_money(round(effect["more_a_month"] * 100)))
@@ -107,9 +105,9 @@ def _tip(caller, p, entries):
                 sooner=None if p.fixed else sooner, text=text)
 
 
-def page(caller, month, pots=None, entries=None):
+def page(caller, pots=None, entries=None):
     pots = ordered(caller.store.pots(caller.list_id, caller.today) if pots is None else pots)
     active = [p for p in pots if p.left > 0]
     return dict(goals=[view(p, caller.today, caller.language) for p in active],
                 reached=[view(p, caller.today, caller.language) for p in pots if p.left <= 0],
-                first=active[0].id if active else None, tip=_tip(caller, active[0], entries) if active else None, month=month)
+                first=active[0].id if active else None, tip=_tip(caller, active[0], entries) if active else None)

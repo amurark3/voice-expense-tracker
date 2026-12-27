@@ -9,7 +9,7 @@ import { askForNames } from './names.js';
 import { soundComing } from './sound.js';
 
 /*
- * A slip has: said, changes, text, note, left (what the goal leaves for today: { text, amounts }; all optional), loud (needs a look),
+ * A slip has: said, changes, text, note (all optional), loud (needs a look),
  * onEdit(entry) for the changes, and actions: [{ key, label, picture, onClick }]. Words are translation keys, except said and text.
  */
 let shown = null;
@@ -66,9 +66,6 @@ function change(one) {
   return el('li', {}, open);
 }
 
-const whatIsLeft = ({ text, amounts }) => fill(text,
-  Object.fromEntries(Object.entries(amounts).map(([name, amount]) => [name, rupees(amount)])));
-
 function drawWords() {
   const parts = [];
   if (shown?.said) parts.push(el('p', { class: 'said' }, el('span', { class: 'unseen' }, `${t('you_said')} `), `“${shown.said}”`));
@@ -78,7 +75,6 @@ function drawWords() {
     parts.push(list);
   }
   if (shown?.note) parts.push(el('p', { class: shown.text ? 'slip-note' : 'slip-text' }, t(shown.note)));
-  if (shown?.left) parts.push(el('p', { class: 'slip-text' }, whatIsLeft(shown.left)));
   if (shown?.text) parts.push(el('p', { class: 'slip-text' }, shown.text));
   const hint = nudge(shown?.nudge, 'habit-slip-mute');
   if (hint) parts.push(hint);

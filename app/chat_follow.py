@@ -8,7 +8,7 @@ from app.chat_memory import latest, subject
 from app.chat_phrases import (ALTERNATIVE, BESIDE, BY, EDIT, EDIT_IT, HOW_LONG, IT, LAST, LIMITS, MONEY, MONTHLY,
                               MORE, PUT, REMOVE, SKIP, STATUS, TEA, WHY)
 from app.goal_request import GoalRequest
-from app.gullak import month_end
+from app.period import month_end
 from app.i18n import strings
 from app.income_talk import _named_months
 from app.names import find_name

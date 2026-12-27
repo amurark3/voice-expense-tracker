@@ -9,16 +9,14 @@ from fastapi import APIRouter, Query, Request, Response
 from app.caller import Caller, Visitor
 from app.chat_voice import clip
 from app.errors import ApiError, log_failure
-from app.gullak_story import gullak_line, with_shown_name
 from app.limits import count
 from app.recording import speakable
 from app.routes import Checked, Id
 from app.rules import week_start
 from app.sarvam import SarvamUnavailable
-from app.story import Line, script, shown, was_hard, write_story
+from app.story import shown, write_story
 from app.summary import told_names, week_facts, write_summary
 from app.views import ok
-from app.wording import sentence
 
 router = APIRouter(prefix="/api")
 MAX_SPOKEN = 400
@@ -82,11 +80,6 @@ def _summary_id(text: str) -> str:
     return _key("summary", text)[:ID_LENGTH]
 
 
-def _plainly(line: Line | None, language: str) -> str | None:
-    """The first wording of a line of the story, for the plain summary."""
-    return line and shown(sentence(script(language)[line.part][0], line.numbers, **line.names))
-
-
 @router.post("/summary")
 def summary(request: Request, caller: Visitor):
     """The text at once. Its sound takes longer and is a request of its own."""
@@ -95,12 +88,8 @@ def summary(request: Request, caller: Visitor):
     if facts is None:
         return ok(None)
     key, is_story = _summary_key(request, caller)
-    line = gullak_line(caller.store.goal(caller.list_id), entries, caller.today, was_hard(facts))
-    names = caller.store.shown_names(caller.list_id, caller.language,
-                                     [*told_names(facts), *(line.names.values() if line else ())])
-    line = with_shown_name(line, names)
-    text = (write_story(facts, caller.language, names=names, gullak=line) if is_story
-            else write_summary(facts, caller.language, names, _plainly(line, caller.language)))
+    names = caller.store.shown_names(caller.list_id, caller.language, told_names(facts))
+    text = (write_story if is_story else write_summary)(facts, caller.language, names=names)
     saved = caller.store.saved_summary(caller.list_id, key)
     if saved is None or saved[0] != text:
         caller.store.save_summary(caller.list_id, key, text, NO_SOUND_YET)

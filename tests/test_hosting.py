@@ -14,6 +14,7 @@ from app.main import create_app
 from app.store import Store
 from tests.calls import BASE, join, write
 from tests.fakes import CHAI, FakeSarvam, done
+from tests.old_limit import limit_of
 
 ROOT = Path(__file__).parents[1]
 
@@ -57,7 +58,7 @@ def test_a_connection_that_forgets_everything_still_finds_the_book(copies, serve
     for store in copies:
         pool = store._engine._pool
         for _ in range(3):
-            assert store.goal(1) is None
+            assert limit_of(store, 1) is None
             with pool.connection() as connection:
                 assert connection.execute("SHOW search_path").fetchone()[0] != "expenses"
                 connection.execute("DISCARD ALL")
@@ -70,7 +71,7 @@ def test_a_slow_statement_is_stopped_here_too(copies, monkeypatch):
     with pytest.raises(Unavailable):
         with copies[0]._db() as db:
             db.execute("SELECT pg_sleep(3)")
-    assert copies[0].goal(1) is None
+    assert limit_of(copies[0], 1) is None
 
 
 def test_only_the_first_copy_of_a_release_goes_through_the_tables(copies, server, monkeypatch):
@@ -79,7 +80,7 @@ def test_only_the_first_copy_of_a_release_goes_through_the_tables(copies, server
     mark = server.run("SELECT obj_description('expenses'::regnamespace, 'pg_namespace')")[0][0]
     two = Store("", server.url, many_copies=True)
     assert mark == server.run("SELECT obj_description('expenses'::regnamespace, 'pg_namespace')")[0][0]
-    assert one.goal(1) is None and two.goal(1) is None
+    assert limit_of(one, 1) is None and limit_of(two, 1) is None
     one.close(), two.close()
 
 

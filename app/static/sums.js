@@ -54,15 +54,6 @@ export function marks(length, important) {
   return [...free, ...important].sort((a, b) => a - b);
 }
 
-/** What a goal leaves to spend and what that is for each of the days left, counting today. The server has the last word on it.
- * before: spent until yesterday, and today, of the same money. daily is 0 when it leaves too little to live on. */
-export function goalPlan({ money, saving, until, today, before = 0, spentToday = 0 }) {
-  const spend = paise(money) - paise(saving) - paise(before);
-  const days = Math.round((Date.parse(until) - Date.parse(today)) / DAY) + 1;
-  const aDay = (amount) => Math.floor(Math.max(0, amount) / days / 100);
-  return { spend: spend / 100, daily: aDay(spend - paise(spentToday)) ? aDay(spend) : 0 };
-}
-
 /** Whether the entries at hand are fewer than those behind the amount. */
 export const isCut = (entries, amount) => entries.reduce((sum, entry) => sum + paise(entry.amount), 0) < paise(amount);
 

@@ -35,7 +35,7 @@ useWords('en-IN', JSON.parse(readFileSync(new URL('words.json',import.meta.url))
 const wait=()=>new Promise(setImmediate);
 const week={today:'2026-12-26',entries:[{item:'Tea',amount:40,date:'2026-12-26',category:'chai_snacks'}],
   total:40,categories:[{category:'chai_snacks',amount:40}]};
-const data={goals:[],reached:[],first:null,month:{goal:{today:{left:360}}},tip:null};
+const data={goals:[],reached:[],first:null,tip:null};
 const goa={id:3,name:'Goa <img>',target:50000,saved:18500,left:31500,by:'2027-03-31',ready_on:'2027-03-31',
   rate_day:332,needs_month:10500,state:'on_track',text:'On time for 31 March.'};
 let moves=[{id:1,day:week.today,amount:500,batch_id:4}],writes=[],fail=false,undone;
@@ -53,8 +53,8 @@ globalThis.request=async (path,opt)=>{
   return {batch_id:5,changes:[]};
 };
 globalThis.undo=async id=>{undone=id;if(fail)throw {code:'undo_conflict'}};
-let limit=false,price=false;
-const goals=createGoals({refresh:async()=>{goals.draw(week);return true},saved(){},limit:()=>limit=true,buy:()=>price=true,showPicker(){}});
+let price=false;
+const goals=createGoals({refresh:async()=>{goals.draw(week);return true},saved(){},buy:()=>price=true,showPicker(){}});
 connectViews(); goals.draw(week);
 assert.equal(view(),'week');assert(get('menu-goals').hidden);
 week.goals=data;goals.draw(week);
@@ -63,7 +63,6 @@ const click=async id=>{get(id).click();await wait()};
 const type=(k,v)=>{get('named-'+k).value=v;get('named-form').on.input?.()};
 const submit=async()=>{get('named-form').on.submit({preventDefault(){}});await wait()};
 assert.equal(view(),'goals');assert.match(page.text,/saving for/);
-await click('goals-limit');assert(limit);
 for(const name of ['trip','phone','festival','emergency']){
   await click('start-'+name);assert(get('named-name').value);sheet.close();
 }

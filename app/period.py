@@ -1,7 +1,12 @@
 """Says a date range the way people do: yesterday, last week, 1 to 24 December."""
+from calendar import monthrange
 from datetime import date, timedelta
 
 from app.rules import week_start
+
+
+def month_end(day: date) -> date:
+    return day.replace(day=monthrange(day.year, day.month)[1])
 
 
 def _month(day: date, words: dict[str, str], with_year: bool) -> str:

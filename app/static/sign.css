@@ -1,0 +1,33 @@
+/* Beside the total of the week: the first goal, or what the habits could free. */
+.total-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s3); }
+.total-line .total { flex: none; }
+.sign {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 48px;
+  max-width: 100%;
+  margin-right: calc(-1 * var(--s2));
+  padding: var(--s1) var(--s2);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+}
+.sign:active { background: var(--cloth-pressed); }
+.sign-words { display: grid; max-width: 7.5rem; font-size: 0.8125rem; line-height: 1.3; }
+.sign-amount { font-size: var(--text-l); font-weight: 700; font-variant-numeric: tabular-nums; }
+.sign-amount:empty { display: none; }
+.sign-pot { flex: none; color: var(--ink); }
+.sign-pot .jar { display: block; width: 44px; height: 44px; }
+.sign bdi { overflow-wrap: anywhere; }
+@media (hover: hover) {
+  .sign:hover { background: var(--cloth-pressed); }
+}
+
+/* An amount in a sheet. */
+.sheet .rupee { position: relative; }
+.sheet .rupee::before { content: "₹"; position: absolute; top: 0; left: var(--s3); line-height: 50px; font-size: var(--text-l); font-weight: 600; }
+.sheet .rupee input { padding-left: 2rem; font-size: var(--text-l); font-weight: 600; font-variant-numeric: tabular-nums; }
+.goal-preview { min-height: 2lh; margin-top: var(--s3); padding: var(--s2) var(--s3); border-left: 3px solid var(--haldi); font-weight: 600; text-wrap: pretty; overflow-wrap: anywhere; }
+.goal-preview:empty { border-color: transparent; }

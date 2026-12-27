@@ -9,7 +9,7 @@ from tests.test_page_parts import run
 
 NAV = re.compile(r'<nav id="menu".*?</nav>', re.S)
 ENTRIES = {"menu-habits": "habits", "menu-pay": "check", "menu-goals": "savings", "menu-bill": "camera", "open-statement": "statement", "open-add": "form", "open-income": "coins",
-           "menu-week": "week", "menu-month": "month", "menu-savings": "savings", "menu-chat": "chat", "menu-language": "language"}
+           "menu-week": "week", "menu-month": "month", "menu-chat": "chat", "menu-language": "language"}
 
 
 def test_the_menu_has_a_picture_and_words_for_each_place():

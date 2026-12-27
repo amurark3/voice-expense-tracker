@@ -9,11 +9,9 @@ import { waitAt } from './loader.js';
 import { closeSheet, openSheet } from './sheets.js';
 
 const part = (name) => byId(`buy-${name}`);
-const amount = (value) => value === null ? '—' : rupees(value);
 
 function impact(goal) {
-  const { name, days, share, from, to } = goal;
-  if (days === 0) return t('goals_fits');
+  const { name, days, share } = goal;
   // The day of a trip or a wedding stays. What changes is the money: more a month, or some of it missing.
   if (goal.fixed && goal.by) {
     const said = value => rupees(value).slice(1); // written to be read aloud, so without the sign
@@ -24,27 +22,22 @@ function impact(goal) {
   if (days != null) return fill(days === 1 ? 'goals_one_cost' : 'goals_cost', { count: days, name });
   if (share != null) return fill('goals_share', { share: new Intl.NumberFormat('en-IN',
     { style: 'percent', maximumFractionDigits: 2 }).format(share / 100), name });
-  return from && from === to ? t('goals_fits') : '';
+  return '';
 }
 
-function comparison(goal, hasNumbers) {
+function comparison(goal) {
   part('result').dataset.named = String(Boolean(goal));
   part('goal').hidden = !goal;
-  part('numbers').hidden = !hasNumbers;
-  part('numbers').open = !goal;
-  part('disclosure').hidden = !goal;
   part('later').textContent = goal ? fill('goals_wait', { name: goal.name }) : t('buy_later');
   part('later').className = goal ? 'button primary wide' : 'button';
   part('another').textContent = t(goal ? 'goals_another' : 'buy_another');
   part('another').className = goal ? 'button' : 'button primary wide';
-  part('summary').setAttribute('aria-describedby', goal ? 'buy-impact buy-dates' : 'buy-answer buy-takes');
+  part('summary').setAttribute('aria-describedby', goal ? 'buy-impact buy-dates' : 'buy-answer');
   // Keep keyboard and reading order identical to the visual order.
   if (goal) {
     part('another').before(part('later'));
-    part('result').append(part('numbers'));
   } else {
     part('bought').before(part('later'));
-    part('goal').after(part('numbers'));
     return;
   }
   part('impact').textContent = impact(goal);
@@ -55,16 +48,9 @@ function comparison(goal, hasNumbers) {
   part('to').textContent = goal.to ? dateName(goal.to) : '';
 }
 
-function compare({ now, after, price, takes, text, goal }, thing) {
-  comparison(goal, Boolean(now && after));
+function compare({ price, text, goal }, thing) {
+  comparison(goal);
   part('summary').textContent = [thing, rupees(price)].filter(Boolean).join(' · ');
-  for (const row of now && after ? ['today', 'tomorrow', 'goal'] : []) {
-    part(`now-${row}`).textContent = amount(now[row]);
-    part(`after-${row}`).textContent = amount(after[row]);
-  }
-  part('after-goal').dataset.changed = String(takes > 0);
-  part('takes').hidden = !takes;
-  part('takes').textContent = takes ? fill('buy_takes', { amount: rupees(takes) }) : '';
   // The server includes advice only when it belongs here.
   part('answer').textContent = text;
   part('form').hidden = true;
@@ -122,11 +108,6 @@ function submit(state, event) {
 }
 
 function present(state, order, answer, buying) {
-  if (!answer.goal && (!answer.now || !answer.after)) {
-    close(state);
-    state.refresh();
-    return;
-  }
   const impact = JSON.stringify(answer.goal ?? null);
   if (buying && answer.id === state.shown?.id && impact === state.shown.impact) {
     close(state);
@@ -148,7 +129,7 @@ async function check(state, order, buying = false) {
   try {
     const answer = await send('/goal/check', { method: 'POST', json: order });
     if (!current()) return;
-    if ((answer.now || answer.goal) && (answer.today !== state.day || answer.language !== state.language)) {
+    if (answer.today !== state.day || answer.language !== state.language) {
       // The refresh calls redraw with the new day and language. Keep the pending price for it.
       stopVoice();
       inputs();
@@ -176,12 +157,11 @@ function update(state, order) {
 }
 
 function redraw(state, week) {
-  const { today, language, entries, savings } = week;
-  const version = JSON.stringify([today, language, entries, savings?.goal, week.goals]);
+  const { today, language, entries } = week;
+  const version = JSON.stringify([today, language, entries, week.goals, week.habits]);
   if (version === state.version) return;
   Object.assign(state, { version, day: today, language });
   if (!part('sheet').open) return;
-  if (!week.goals?.goals.length && (!savings?.note || savings.goal?.over)) return close(state);
   const order = state.pending?.order ?? state.shown?.order;
   if (order) update(state, order);
 }
@@ -189,7 +169,6 @@ function redraw(state, week) {
 export function createBuySheet({ refresh, onBought }) {
   const state = { refresh, onBought };
   const tap = (name, job) => part(name).addEventListener('click', job);
-  tap('open', () => open(state));
   tap('another', () => retry(state));
   tap('later', () => close(state));
   tap('bought', () => {
