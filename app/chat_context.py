@@ -2,8 +2,10 @@
 import json
 import re
 
+from app.chat_phrases import BESIDE
 from app.interpret import NotUnderstood, Understood
 from app.sarvam import SarvamUnavailable
+from app.speech import YESTERDAY_WORDS, tokens
 
 SHORT = 3
 _LEANS = re.compile(r"(?:and|what about|how about|then|also|और|আর|மற்றும்|మరి|आणि|અને|ಮತ್ತೆ|ਤੇ|ਅਤੇ|ଆଉ)\s", re.I)
@@ -35,8 +37,13 @@ def with_memory(turns, text, read):
         again = read(messages)
     except (NotUnderstood, SarvamUnavailable):
         return None
-    if again.lookup and not (again.actions or again.goal or again.pot or again.income or again.question):
-        return Understood([], None, again.lookup)
+    asked = again.lookup
+    if asked and not (asked.item or asked.category) and tokens([text]) - BESIDE - YESTERDAY_WORDS:
+        before = filters[-1]
+        if before["item"] or before["category"] or [str(asked.start), str(asked.end)] == [before["start"], before["end"]]:
+            return None  # it left out what they named, and the total of everything would be a wrong answer
+    if asked and not (again.actions or again.goal or again.pot or again.income or again.question):
+        return Understood([], None, asked)
 
 
 def refine(first, turns, text, read):

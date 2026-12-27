@@ -300,7 +300,7 @@ def _fixed(store, sarvam, list_id, request_id, version, understood, language, te
     fixed, answer = "not_found", strings(language)["not_found"]
     if understood.off_topic or understood.chat:
         fixed, answer = converse(store, list_id, sarvam, language, today, text,
-                                trace[2].get("greeting"), turns)
+                                trace[2].get("greeting"), turns, understood.off_topic)
     if fixed == "read":
         if answer in HABITS:
             return _habit(store, list_id, request_id, version, answer, talk, text, today, trace, turns)

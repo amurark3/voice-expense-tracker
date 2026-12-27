@@ -273,6 +273,14 @@ def _date_wanted(question, asked):
     return asked and len(tokens([question]) - BESIDE) == 1
 
 
+def _item_asked(store, owner, today, question):
+    """The one thing of the last days that they name, with nothing beside it but words such as "and" or "on"."""
+    items = {plain(e.item): e.item for e in store.entries_between(owner, today-timedelta(14), today)}
+    found = [item for item in items.values() if (called := find_name(item, question))
+             and tokens([question]) - tokens([called]) <= BESIDE]
+    return found[0] if len(found) == 1 else None
+
+
 def _reading(store, owner, sarvam, lang, today, text, question, turns, hints):
     """Questions only. They may lean on the memory freely."""
     about = subject(turns)
@@ -292,6 +300,8 @@ def _reading(store, owner, sarvam, lang, today, text, question, turns, hints):
     if "?" in text and said & YESTERDAY_WORDS and said <= YESTERDAY_WORDS | BESIDE:
         day = today-timedelta(1)
         return Understood([], None, Lookup(day, day, raw["category"], raw["item"]))
+    if "?" in text and "lookup" in about and len(said) <= 4 and (item := _item_asked(store, owner, today, question)):
+        return Understood([], None, Lookup(date.fromisoformat(raw["start"]), date.fromisoformat(raw["end"]), None, item))
 
 
 def follow_up(store, owner, sarvam, text, lang, today, turns, talk, hints):
