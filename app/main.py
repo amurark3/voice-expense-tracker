@@ -13,6 +13,7 @@ from app.errors import add_error_handlers
 from app.guard import Guard
 from app.metered import Metered
 from app.routes import router
+from app.pot_routes import router as pots
 from app.signing_in import router as signing_in
 from app.speaking import router as speaking
 from app.statement_routes import router as statements
@@ -41,6 +42,7 @@ def create_app(settings: Settings, store, sarvam, performer=None) -> FastAPI:
     app.add_middleware(Guard, https=settings.secure_cookie)
     app.include_router(router)
     app.include_router(chat)
+    app.include_router(pots)
     app.include_router(bills)
     app.include_router(statements)
     app.include_router(speaking)

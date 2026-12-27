@@ -50,6 +50,15 @@ CREATE TABLE IF NOT EXISTS shown_names (
   list_id {int} NOT NULL, name TEXT NOT NULL, language TEXT NOT NULL,
   shown TEXT, tries {int} NOT NULL, tried {int} NOT NULL, by_user {int} NOT NULL DEFAULT 0,
   PRIMARY KEY(list_id, name, language));
+CREATE TABLE IF NOT EXISTS pots (
+  id {int} PRIMARY KEY, list_id {int} NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, icon TEXT NOT NULL, target {int} NOT NULL, due {day}, monthly {int},
+  started {day} NOT NULL, pinned {int} NOT NULL, batch {int} NOT NULL);
+CREATE INDEX IF NOT EXISTS pots_by_list ON pots(list_id);
+CREATE TABLE IF NOT EXISTS pot_moves (
+  batch_id {int} PRIMARY KEY, pot_id {int} NOT NULL REFERENCES pots(id) ON DELETE CASCADE,
+  day {day} NOT NULL, amount {int} NOT NULL);
+CREATE INDEX IF NOT EXISTS moves_by_pot ON pot_moves(pot_id, day);
 CREATE TABLE IF NOT EXISTS goals (
   list_id {int} PRIMARY KEY REFERENCES lists(id), first_day {day} NOT NULL, last_day {day} NOT NULL,
   money {int} NOT NULL, saving {int} NOT NULL, after_entry {int} NOT NULL, batch {int} NOT NULL);
