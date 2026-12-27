@@ -1,130 +1,93 @@
-import { addEntry } from './api.js';
-import { byId, el } from './dom.js';
-import { CATEGORIES, rupees } from './format.js';
+// What a payment link opens. A link can only ask: nothing is saved without a tap in the sheet.
 import { fill, t } from './i18n.js';
-import { categoryNode } from './labels.js';
-import { field, label, paise } from './money_fields.js';
+import { openPayment } from './money.js';
+import { guess, kindOf, mark, readBook } from './paybook.js';
+import { askRefund } from './payback.js';
 import { guide } from './payguide.js';
-import { dictation } from './payvoice.js';
-import { closeSheet, openSheet } from './sheets.js';
+import { askIncome, askPerson } from './payin.js';
+import { askMany } from './paymany.js';
+import { lookUp } from './paymemory.js';
+import { askExpense } from './payout.js';
+import { actions, at, cash, close, press, show } from './paysheet.js';
 
-const at = key => byId('pay-' + key);
-const close = () => closeSheet('pay-sheet');
-const button = (key, title, primary = false) => el('button', {
-  id: 'pay-' + key, type: 'button', class: primary ? 'button primary' : 'button',
-}, t(title));
-
-// Keep the source stable even if the person changes the particulars before Add.
-async function fingerprint(draft, fields) {
-  const amount = draft.amount ?? Math.round(fields.amount * 100);
-  const day = draft.date || fields.date;
-  const ref = draft.reference || (draft.item || fields.item).toLowerCase();
-  const bytes = new TextEncoder().encode([amount, day, ref].join('|'));
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  return 'pay:' + Array.from(hash.slice(0, 30), n => n.toString(16).padStart(2, '0')).join('');
-}
-
-function income(draft) {
-  const accept = button('income', 'money_add', true);
-  accept.addEventListener('click', () => {
-    close();
-    byId('open-income').click();
-    byId('money-item').value = draft.item;
-    byId('money-amount').value = draft.amount ? String(draft.amount / 100) : '';
-    byId('money-date').value = draft.date;
-  });
-  at('title').textContent = t('pay_in');
-  at('body').replaceChildren(el('p', {}, draft.item, ' ', draft.amount ? rupees(draft.amount / 100) : ''), accept);
-}
-
-function fieldsFor(draft, book) {
-  const item = field('pay-item', draft.item);
-  const amount = field('pay-amount', draft.amount ? String(draft.amount / 100) : '', 'text',
-    { maxlength: 14, inputmode: 'decimal' });
-  const date = field('pay-date', draft.date, 'date', { max: book.today });
-  const category = el('select', { id: 'pay-category' }, ...[...book.customs, ...CATEGORIES].map(value =>
-    categoryNode('option', value, { value })));
-  category.value = 'other';
-  const mic = button('mic', 'pay_say');
-  const add = button('add', 'pay_add', true);
-  const error = el('p', { id: 'pay-error', class: 'form-error', role: 'alert' });
-  const no = button('no', draft.manual ? 'pay_no' : 'pay_not');
-  no.addEventListener('click', close);
-  at('body').replaceChildren(draft.sample ? el('p', { class: 'pay-example' }, t('pay_sample')) : '',
-    mic, label('field_item', item), el('div', { class: 'pay-pair' },
-      label('field_amount', amount), label('field_date', date)), label('field_category', category), error,
-    el('div', { class: 'sheet-actions' }, no, add));
-  return { item, amount, date, category, mic, add, error };
-}
-
-function read({ item, amount, date, category, error }) {
-  const price = paise(amount.value);
-  const wrong = !price ? amount : !item.value.trim() ? item : !date.value || date.value > date.max ? date : null;
-  if (wrong) {
-    error.textContent = t(wrong === item ? 'err_no_name' : 'err_invalid');
-    wrong.focus();
-    return null;
+/** Adds what the book and this phone know. payee is the name in the message, item the one to save. */
+async function complete(draft, book, today) {
+  const { item, category, kind, usual, out } = await lookUp(draft.item);
+  const date = draft.date == null ? today : draft.date > today ? '' : draft.date;
+  const whole = { ...draft, payee: draft.item, date, item: item ?? draft.item, usual, out };
+  if (draft.flow === 'income') {
+    const found = kind ? { kind, sure: true } : kindOf(whole, book);
+    return { ...whole, kind: found.kind, sure: found.sure || !whole.item || !whole.amount,
+      item: whole.item || (found.kind === 'other' ? '' : t(`money_${found.kind}`)) };
   }
-  const result = { item: item.value.trim(), amount: price / 100, date: date.value };
-  if (category.value !== 'other') result.category = category.value;
-  return result;
+  return { ...whole, known: Boolean(category), category: category ?? (whole.item ? guess(whole.item, book) : 'other') };
 }
 
-function expense(draft, book, done) {
-  const { amount, item } = draft;
-  at('title').textContent = amount && item ? fill('pay_ask', { amount: rupees(amount / 100), name: item })
-    : amount ? fill('pay_amount', { amount: rupees(amount / 100) }) : t(draft.manual ? 'pay_paid' : 'pay_check');
-  const fields = fieldsFor(draft, book);
-  const { mic, add, error } = fields;
-  const stop = dictation(mic, fields.item, add, error);
-  add.addEventListener('click', async () => {
-    if (add.disabled) return;
-    const values = read(fields);
-    if (!values) return;
-    if (draft.sample) return close();
-    mic.disabled = add.disabled = true;
-    error.textContent = t('mic_working');
+function askCard(draft, { book }) {
+  const known = book.cards.filter(({ card }) => draft.item && card.toUpperCase().includes(draft.item));
+  const card = known.length === 1 ? known[0].card : draft.item;
+  show(fill('pay_card', { amount: cash(draft.amount) }), actions(press('no', t('pay_not'), close),
+    press('card', t('pay_card_open'), async () => {
+      const source = await mark(draft);
+      close();
+      openPayment({ ...draft, card, cards: book.cards, source });
+    }, 'button primary')));
+}
+
+const FLOWS = { expense: askExpense, income: (draft, tools) => (draft.sure ? askIncome : askPerson)(draft, tools),
+  refund: askRefund, card: askCard,
+  self: draft => show(fill('pay_self', { amount: cash(draft.amount) }), actions(press('no', t('close'), close, 'button primary'))) };
+
+const SAMPLE = { flow: 'expense', item: 'Chaayos', payee: '', amount: 25000, category: 'chai_snacks', sample: true };
+const MANUAL = { flow: 'expense', item: '', payee: '', category: 'other', manual: true };
+const canList = ({ flow, amount, date }) => amount && date && ['expense', 'income'].includes(flow);
+
+export function connectPay({ week, done, photo, choose }) {
+  const queue = [];
+  let stop, busy = false;
+
+  /** Returns what ends the microphone of the sheet, if it has one. */
+  async function ask({ drafts, single, sample, manual }) {
+    const { today, customs } = week();
+    const tools = { book: await readBook(), today, customs, week, done, choose };
+    if (sample || manual) return askExpense({ ...(sample ? SAMPLE : MANUAL), date: today }, tools);
+    if (single) return FLOWS[single.flow](single, tools);
+    const all = await Promise.all(drafts.map(draft => complete(draft, tools.book, today)));
+    const known = all.filter(draft => !draft.out);
+    const list = known.filter(canList);
+    const singles = list.length > 1 ? known.filter(draft => !canList(draft) && draft.flow !== 'self') : known;
+    queue.push(...singles.map(draft => ({ single: draft })));
+    return list.length > 1 ? askMany(list, tools) : null;
+  }
+
+  async function next() {
+    if (busy || !week() || at('sheet').open || !queue.length) return;
+    busy = true;
+    const found = queue.shift();
     try {
-      const result = await addEntry(values, await fingerprint(draft, values));
-      if (!result.batch_id) { error.textContent = t('statement_saved'); return; }
-      if (at('add') === add) close();
-      done(result);
-    } catch (failure) {
-      error.textContent = t('err_' + (failure.code ?? 'unavailable'));
+      if (found.photo) photo(found.photo);
+      else if (found.guide) page.open();
+      else stop = await ask(found);
     } finally {
-      mic.disabled = add.disabled = false;
+      busy = false;
     }
-  });
-  return stop;
-}
+    next();
+  }
 
-export function connectPay(week, done) {
-  let pending, stop;
-  function clear() {
+  const receive = found => { queue.push(found); next(); };
+  const page = guide(() => receive({ sample: true }));
+  window.payLinks(receive);
+  at('sheet').addEventListener('close', () => {
+    if (at('sheet').open) return;
     stop?.();
     stop = null;
     at('body').replaceChildren();
     at('title').textContent = '';
-  }
-  function show(draft) {
-    const book = week();
-    if (!book) { pending = draft; return; }
-    if (at('sheet').open) return;
-    clear();
-    draft.date ??= book.today;
-    if (draft.flow === 'income') income(draft);
-    else stop = expense(draft, book, done);
-    openSheet('pay-sheet');
-    at('title').focus();
-  }
-  const page = guide(show);
-  window.payLinks(show);
-  at('sheet').addEventListener('close', () => { if (!at('sheet').open) clear(); });
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && stop && at('add')?.disabled && !at('mic').disabled) close();
+    next();
   });
-  return { open: page.open, ready() {
-    if (!byId('pay').hidden) page.draw();
-    if (pending) { const next = pending; pending = null; show(next); }
-  } };
+  at('body').addEventListener('keydown', event => {
+    if (event.key === 'Enter' && event.target.id?.startsWith('pay-') && event.target.tagName === 'INPUT') at('add')?.click();
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop?.(true); });
+  return { open: page.open, ready() { page.draw(); next(); } };
 }

@@ -11,6 +11,7 @@
   <meta name="description" content="See where your money goes and what you could keep for the things you want.">
   <title>Bahi Khata</title>
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
   <link rel="stylesheet" href="/static/tokens.css">
   <link rel="stylesheet" href="/static/style.css">
@@ -243,6 +244,7 @@
 
   <dialog id="pay-sheet" class="sheet" aria-labelledby="pay-title">
     <div class="sheet-head"><h2 id="pay-title" tabindex="-1" autofocus></h2><button type="button" class="icon-button" data-close data-icon="close" data-i18n-label="close"></button></div>
+    <p class="unseen" role="status" data-news></p>
     <div id="pay-body"></div>
   </dialog>
   <dialog id="money-sheet" class="sheet" aria-labelledby="money-title">

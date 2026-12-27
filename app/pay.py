@@ -46,7 +46,8 @@ def apply_payment(caller, action, source):
             return prior
         # Batches expire after two days. Sources survive both that cleanup and Undo.
         seen = db.execute("SELECT e.id FROM statement_sources s LEFT JOIN entries e"
-                          " ON e.id=s.entry_id AND e.list_id=s.list_id WHERE s.list_id=? AND s.source=?",
+                          " ON e.id=s.entry_id AND e.list_id=s.list_id WHERE s.list_id=? AND s.source=?"
+                          " ORDER BY CASE WHEN e.id IS NULL THEN 1 ELSE 0 END",
                           (owner, source)).fetchone()
         if seen:
             if seen[0] is None:

@@ -11,20 +11,9 @@ from app.money_statement import classify, decorate, known_money
 from app.pay import payment_source
 from app.rules import CATEGORIES, OTHER
 from app.sarvam import SarvamUnavailable
+from app.shop_words import category
 from app.statement_rows import prepare
 
-RULES = {
-    "groceries": "blinkit|zepto|bigbasket|big basket|dmart|d mart|instamart|jiomart|kirana",
-    "eating_out": "swiggy|zomato|dominos|mcdonalds|kfc|restaurant|dhaba",
-    "local_travel": "ola|uber|rapido|metro|fastag|namma yatri",
-    "fuel": "indian oil|indianoil|iocl|hpcl|bpcl|bharat petroleum|petrol",
-    "trips": "irctc|makemytrip|indigo|redbus",
-    "health": "apollo|pharmeasy|medplus|pharmacy|hospital",
-    "recharge_internet": "airtel|jio|bsnl|recharge",
-    "clothes_shopping": "myntra|ajio|flipkart|amazon|meesho",
-    "chai_snacks": "chaayos|chai|tea|coffee",
-    "entertainment": "netflix|spotify|bookmyshow|hotstar",
-}
 FORMAT = {"type": "object", "properties": {"categories": {"type": "array", "items": {
     "type": "string", "enum": list(CATEGORIES)}}}, "required": ["categories"], "additionalProperties": False}
 
@@ -42,12 +31,6 @@ def _suggest(meter, names):
     except (ValueError, TypeError, KeyError, SarvamUnavailable):
         pass
     return {}
-
-
-def _category(name, learned):
-    if name in learned:
-        return learned[name]
-    return next((key for key, words in RULES.items() if re.search(r"\b(" + words + r")\b", name)), None)
 
 
 def _plain(value):
@@ -119,7 +102,7 @@ def review(caller, records, *, job=None, card=False):
             row.pop("pay")
             name = row["item"]
             row["reason"] = duplicate or row["reason"]
-            row["category"] = _category(name.casefold(), learned)
+            row["category"] = category(name, learned)
             if row["flow"] == "expense" and name and not row["category"] and not row["reason"]:
                 unknown[name] = None
     guesses = {}

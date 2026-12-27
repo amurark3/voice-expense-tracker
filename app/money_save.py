@@ -34,7 +34,7 @@ class Row(Details):
     item: Name
     amount: Paise
     date: Day
-    source: Annotated[str, Field(pattern=r"^([a-z]+:)?[a-f0-9]{64}$")] | None = None
+    source: Annotated[str, Field(pattern=r"^(([a-z]+:)?[a-f0-9]{64}|pay:[a-f0-9]{60})$")] | None = None
     chosen: StrictBool = False
 
 
@@ -58,6 +58,7 @@ class Manual(Details):
     date: Day | None = None
     due: Day | None = None
     item: Name | None = None
+    source: Annotated[str, Field(pattern=r"^pay:[a-f0-9]{60}$")] | None = None
 
 
 def _day(value, latest):
@@ -80,7 +81,7 @@ def validate(body, today, allowed, manual):
     for row in body.rows:
         _day(row.date, today)
         prefix = "" if row.flow == "expense" else row.flow + ":"
-        if not manual and (not row.source or row.source[:-64] != prefix):
+        if not manual and (not row.source or row.source.startswith("pay:") or row.source[:-64] != prefix):
             raise InvalidAction("source")
         if not row.item.strip() or (row.flow == "income" and not row.kind):
             raise InvalidAction("item")

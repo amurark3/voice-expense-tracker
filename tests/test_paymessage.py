@@ -42,6 +42,7 @@ SPENT = [
     ("Your account was debited INR 220.00 for UPI txn. Payee: Leela", 22000, "Leela"),
     ("₹300 spent at City Bus using card **8765", 30000, "City Bus"),
     ("A/C debited for Rs. 2,500.00 by UPI to Ajay (ajay@ybl)", 250000, "Ajay"),
+    ("Rs 45 debited to VPA q12345@ybl", 4500, ""), ("Paid Rs 45 to paytmqr2810@paytm", 4500, ""),
     ("Rs. 15 transferred to Mohan via BHIM", 1500, "Mohan"),
     ("Your card XX1111 was charged ₹120 at Cinema", 12000, "Cinema"),
 ]
@@ -98,7 +99,7 @@ def test_payments(tmp_path):
 def test_no_spending(tmp_path):
     assert len(IGNORE) >= 45
     for text, draft in zip(IGNORE, read(tmp_path, IGNORE)):
-        assert not draft or draft["flow"] == "income", text
+        assert not draft or draft["flow"] in ("income", "refund", "card"), text
 
 
 def test_income_and_doubt(tmp_path):
@@ -128,3 +129,71 @@ def test_bank_variants_and_untrusted_text(tmp_path):
     assert [d["item"] for d in drafts[:6]] == ["Tea Time", "Maya Stores", "Tea Hut", "Cafe Rose", "Asha", ""]
     assert [d["reference"] for d in drafts[:4]] == [str(633333333333+i) for i in range(4)]
     assert all(d is None or d["flow"] == "income" for d in drafts[6:])
+
+
+CAME = [
+    ("Rs 45,000.00 credited to A/c XX1234 on 27-12-26 by NEFT from ACME LTD SALARY. Avl Bal Rs 50,000", 4500000, "Acme Ltd", "salary"),
+    ("Your A/C XX11 is credited by Rs.52000 on 01-12-26. Info: NEFT-HDFCN52026-ACME TOOLS-SALARY DEC", 5200000, "Acme Tools", "salary"),
+    ("INR 312.00 credited to your account XX11 as interest on 31-12-26", 31200, "", "interest"),
+    ("Google Pay: You received ₹250 from Chandra", 25000, "Chandra", None),
+    ("Ramesh sent you ₹500 on PhonePe", 50000, "", None),
+    ("Received Rs.900 in your Kotak Bank AC X1 from meena@okaxis on 24-12-26. UPI Ref:512345678901", 90000, "Meena", None),
+    ("A/c XX12 credited with Rs 1,200 on 24-12-26 from RAVI STORES. UPI Ref 612345678901", 120000, "Ravi Stores", None),
+    ("ICICI Bank: Rs 5,100 received as gift from Dadi", 510000, "Dadi", "gift"),
+]
+
+
+def test_money_that_came_in(tmp_path):
+    for (text, amount, name, kind), draft in zip(CAME, read(tmp_path, [r[0] for r in CAME])):
+        assert draft and (draft["flow"], draft["amount"], draft["item"], draft["kind"]) == ("income", amount, name, kind), text
+
+
+def test_the_same_in_lower_case_and_on_several_lines(tmp_path):
+    texts = [r[0] for r in SPENT + [(c[0],) for c in CAME]]
+    for text, a, b, c in zip(texts, read(tmp_path, texts), read(tmp_path, [t.lower() for t in texts]),
+                             read(tmp_path, [t.replace(" ", "\n") for t in texts])):
+        assert a == c, text
+        assert b and {**a, "item": a["item"].casefold()} == {**b, "item": b["item"].casefold()}, text
+
+
+def test_the_first_message_of_the_owner(tmp_path):
+    [draft, zeros] = read(tmp_path, ["Rs 250.00 debited from A/c XX1234 on 27-12-26 to CHAAYOS via UPI",
+                                     "Rs 250.00 debited from A/c XX1234 on 27-12-26 to CHAAYOS via UPI. Ref 000000000000."])
+    assert draft == zeros == {"flow": "expense", "amount": 25000, "item": "Chaayos", "date": "2026-12-27", "reference": ""}
+
+
+def test_refunds_cards_and_own_accounts(tmp_path):
+    texts = {
+        "Refund of Rs 250.00 from Chaayos has been credited to your A/c XX1234 on 27-12-26": ("refund", 25000, "Chaayos"),
+        "Rs.499 refunded by Myntra to your account XX11. UPI Ref 612345678901": ("refund", 49900, "Myntra"),
+        "₹55 debited then reversed": ("refund", 5500, ""),
+        "Payment of Rs 5,000 received on your HDFC Bank Credit Card ending 1234 on 27-12-26": ("card", 500000, "HDFC"),
+        "Credit card bill payment of ₹350 successful": ("card", 35000, ""),
+        "Rs 7,000 debited from A/c XX11 and credited to your A/c XX22": ("self", 700000, ""),
+        "Card payment of Rs 300 at Cafe Rose successful": ("expense", 30000, "Cafe Rose"),
+        "Rs 7,000 debited from A/c XX11 to self via IMPS": ("self", 700000, ""),
+    }
+    for (text, wanted), draft in zip(texts.items(), read(tmp_path, list(texts))):
+        assert draft and (draft["flow"], draft["amount"]) == wanted[:2], text
+        assert draft["item"] == wanted[2] or wanted[0] == "self", text
+
+
+def test_other_messages_with_rs_in_them(tmp_path):
+    texts = ["Rs 199 recharge offer ends today", "Your order of Rs 500 is out for delivery", "rs 20 off on your next ride",
+             "Your bill of Rs 1,240 is generated. Pay by 5 Jan", "Refund of Rs 300 will be credited in 5 days",
+             "Refund of Rs 300 initiated", "Rs 2,000 withdrawn from A/c XX11 at ATM on 27-12-26", "INR 500 debited at ATM XX11",
+             "Dear customer, we have received your payment of Rs 299 for Airtel", "Received from you Rs 500. Thank you",
+             "Your EMI of Rs 2,000 is due on 5 Jan", "Loan of Rs 5,00,000 approved!", "Hi, lunch was Rs 200 each",
+             "Share market: XYZ up Rs 20", "", "---", "\u0000", "Rs", "debited"]
+    assert not any(read(tmp_path, texts))
+
+
+def test_dates_are_not_guessed_from_amounts_or_times(tmp_path):
+    drafts = read(tmp_path, ["INR 12.50 debited 27-12-26, 10:22:33 to Tea", "Rs 10 paid to Tea at 10:22", "Rs 10 paid to 2 teas 50"])
+    assert [d and d["date"] for d in drafts] == ["2026-12-27", None, None]
+
+
+def test_several_messages_at_once(tmp_path):
+    text = "\n---\n".join([SPENT[0][0], IGNORE[0], CAME[0][0], "\n", SPENT[4][0]])
+    found = run(tmp_path, "paymessage.js", {}, f"report(part.readPayments({json.dumps(text)}));")
+    assert [d["item"] for d in found] == ["Chaayos", "Acme Ltd", "Chai House"]

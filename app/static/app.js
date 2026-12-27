@@ -2,7 +2,6 @@ import { getWeek, setLanguage } from './api.js';
 import { connectBills } from './bill.js';
 import { bookForms } from './bookforms.js';
 import { createChat } from './chat.js';
-import { copyLink, insideAnotherApp, openElsewhere } from './device.js';
 import { drawer } from './drawer.js';
 import { byId, measure, placeIcons } from './dom.js';
 import { createHabits } from './habits.js';
@@ -21,12 +20,13 @@ import { learnNames, onNames } from './names.js';
 import { onNewDay } from './newday.js';
 import { connectPay } from './pay.js';
 import { drawLanguages, lockLanguages } from './picker.js';
-import { closeSheet, drawHelp, openHelp, openSheet, setUpSheets } from './sheets.js';
-import { currentSlip, drawActions, drawSlip, refitSlip, setSlip, setToday } from './slip.js';
-import { closeAction, copyAction, retryAction } from './slips.js';
+import { closeSheet, drawHelp, openSheet, setUpSheets } from './sheets.js';
+import { currentSlip, drawSlip, refitSlip, setSlip, setToday } from './slip.js';
+import { retryAction } from './slips.js';
 import { connectStatements } from './statement.js';
 import { createTalk } from './talk.js';
 import { connectViews, openWeek, leaveViews, restoreView } from './views.js';
+import { warnAboutApp } from './otherapp.js';
 import { drawWaiting, drawWeek, focusEntry } from './week.js';
 import { prepareWelcome } from './welcome.js';
 
@@ -35,7 +35,6 @@ let week = null;
 let serverDay = null;
 let asked = 0;
 let choosing = false;
-let warned = false;
 let trouble = null; // the slip about a failed start, until a list arrives
 
 const today = () => serverDay ?? indiaDay(Date.now()); // the phone's clock may be wrong
@@ -46,9 +45,12 @@ const chat = createChat({ talk, refresh, today, showPicker });
 const month = createMonth({ drawMoney, openForm, openEntry, onNoVisitor: showPicker, today, serverDay: () => serverDay });
 const { sheet, buy, savings } = bookForms({ today, week: () => week, refresh, saved: talk.savedByHand, showPicker });
 
-const pay = connectPay(() => week, result => { talk.savedByHand(result); refresh(); });
 const goals = createGoals({ refresh, saved: talk.savedByHand, limit: savings.open, buy: buy.open, showPicker });
 const habits = createHabits({ refresh, saved: talk.savedByHand, goals, buy: buy.open, showPicker });
+const onImport = result => { talk.savedByHand(result); refresh(); };
+const pay = connectPay({ week: () => week, done: onImport, photo: file => bills.read(file),
+  choose: monthly => goals.jobs.edit({ name: '', icon: 'other', target: null, monthly, habit: true }) });
+let bills;
 function openForm(day) {
   sheet.open(null, week ?? withoutList(), day);
 }
@@ -143,19 +145,7 @@ function showPicker() {
 function showBook() {
   byId('picker').hidden = true;
   byId('book').hidden = false;
-  if (!warned && insideAnotherApp() && !currentSlip()) warnAboutApp();
-}
-
-/** Said before anything is saved, because the list stays in the browser it was made in. */
-function warnAboutApp() {
-  warned = true;
-  let copied = false;
-  const copy = async () => {
-    copied = await copyLink();
-    if (copied) drawActions();
-    else openHelp();
-  };
-  setSlip({ text: openElsewhere(), actions: () => [copyAction(copy, copied), closeAction(() => setSlip(null))] });
+  warnAboutApp();
 }
 
 /** where: "picker" on the first visit, "settings" later. tapped: the button that shows progress. */
@@ -284,8 +274,7 @@ function connect() {
   byId('open-add').addEventListener('click', openAdd);
   connectViews();
   connectMenu(drawer(), { habits: habits.home, pay: pay.open, week: openWeek, goals: goals.open, month: month.open, savings: savings.open, chat: chat.open, language: openLanguages });
-  const onImport = result => { talk.savedByHand(result); refresh(); };
-  connectBills({ openAdd, onDone: onImport });
+  bills = connectBills({ openAdd, onDone: onImport });
   connectStatements(onImport);
   connectMoney(onImport, today);
   document.addEventListener('visibilitychange', () => {

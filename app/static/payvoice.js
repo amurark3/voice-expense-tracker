@@ -1,10 +1,11 @@
 import { send } from './api.js';
-import { icon } from './dom.js';
+import { byId, icon } from './dom.js';
 import { t } from './i18n.js';
 import { createRecorder, NoMicrophone } from './recorder.js';
 
 // The name is dictated separately. No amount, merchant or message goes with the audio.
-export function dictation(mic, item, add, status) {
+export function dictation(mic, item, add, status, onHeard) {
+  const news = byId('pay-sheet').querySelector('[data-news]'); // For screen readers: the button itself changes too.
   let state = 'ready';
   const recorder = createRecorder({ onLevel() {}, onSecond() {}, onFull: finish,
     onLost: () => paint('ready', 'err_bad_audio') });
@@ -16,7 +17,8 @@ export function dictation(mic, item, add, status) {
     item.readOnly = add.disabled = next !== 'ready';
     const listening = next === 'listening';
     mic.replaceChildren(icon(listening ? 'stop' : 'mic'), t(next === 'ready' ? 'pay_say' : 'mic_' + next));
-    status.textContent = error ? t(error) : next === 'ready' ? '' : t('mic_' + next);
+    status.textContent = error ? t(error) : '';
+    news.textContent = next === 'ready' ? '' : t(`mic_${next}`);
   }
 
   async function finish() {
@@ -31,8 +33,9 @@ export function dictation(mic, item, add, status) {
       const heard = await send('/pay/name', { method: 'POST', form });
       if (state === 'closed') return;
       item.value = heard.item;
+      onHeard();
       paint('ready');
-      item.focus();
+      add.focus();
     } catch (error) {
       paint('ready', 'err_' + (error.code ?? 'bad_audio'));
     }
@@ -51,5 +54,11 @@ export function dictation(mic, item, add, status) {
     }
   });
   paint('ready');
-  return () => { state = 'closed'; recorder.drop(); };
+  /** paused: only out of sight, as when the phone is locked. What was typed stays. */
+  return paused => {
+    if (paused && state !== 'listening') return;
+    if (paused) paint('ready');
+    else state = 'closed';
+    recorder.drop();
+  };
 }
