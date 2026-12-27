@@ -151,3 +151,39 @@ def test_invalid_and_goal(make, store):
     goal, spent = store.goal(owner)
     assert goal.first == today and result["changes"][0]["after"]["id"] > goal.after_entry
     assert spent == {today: 1000}
+
+
+def test_recover_poll_without_repeating_category_call(make, monkeypatch):
+    from app import bill_jobs
+    now = 1000
+    monkeypatch.setattr(bill_jobs, "clock", lambda: now)
+    fake = Statement(rows=[dict(date="1/2/25", item="Cafe", debit="2")])
+    fake.replies = ["malformed"]
+    client = make(fake)
+    join(client)
+    path = PATH + "/" + start(client, PDF).json()["data"]["job"]
+    for _ in range(2):
+        assert client.post(path).json()["data"]["rows"][0]["category"] == "other"
+        now += 15
+    assert len(fake.asked) == 1
+
+
+def test_row_limit_malformed_result_and_privacy(make, caplog):
+    for bad in ([], {"oops": "private"}, [dict(item="private")]*301):
+        client = make(Statement(rows=bad))
+        join(client)
+        path = PATH + "/" + start(client, PDF).json()["data"]["job"]
+        response = client.post(path)
+        assert response.status_code == 422 and "private" not in response.text + caplog.text
+
+
+def test_distinct_small_expenses_and_two_requests_at_once(make):
+    client = make()
+    join(client)
+    data = b"Date,Details,Debit,Balance\n1/1/25,Tea,12.50,100\n1/1/25,Tea,12.50,87.50\n"
+    rows = draft(client, data)
+    with ThreadPoolExecutor(2) as pool:
+        replies = list(pool.map(lambda key: save(client, rows, key).json()["data"], ["left", "right"]))
+    [added] = [r for r in replies if r["changes"]]
+    assert len(added["changes"]) == 2 and added["tip"] == dict(count=2, amount=2500, item="Tea")
+    assert usage(client, "by_hand") == 1

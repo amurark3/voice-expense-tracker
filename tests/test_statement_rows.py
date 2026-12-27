@@ -64,3 +64,49 @@ def test_limits_and_bad_formats():
     for raw in (b"", b"not a file", b"\xff", b"Date,Details,Amount\n" + b"1/1/25,Tea,20\n"*301):
         with pytest.raises(Problem):
             csv_rows(raw)
+
+
+def test_paired_reversal_and_same_day_independent_payments():
+    rows, warning = read("""Date,Details,Withdrawal (Dr),Deposit (Cr),Transaction ID,Balance
+01/02/25,UPI-SWIGGY,50,,tx12,950
+01/02/25,UPI-SWIGGY,50,,tx13,900
+02/02/25,UPI REVERSAL,,50,tx13,950
+""")
+    assert not warning
+    assert [r["reason"] for r in rows] == ["", "failed", "failed"]
+    assert len(set(r["source"] for r in rows)) == 3
+
+
+def test_status_and_sign_safety():
+    rows, warning = read("""Transaction Date,Transaction Details,Amount (INR),Transaction Type,Status
+01/03/25,Paid to Tea,-₹20,Money Sent,Success
+02/03/25,UPI/SWIGGY,10,Debit,Processing
+03/03/25,UPI/CAFE,90,Debit,Unknown
+04/03/25,UPI/RAJU,45,Money Received,Completed
+05/03/25,POS/SHOP,-25 Cr,,Success
+""")
+    assert warning and not rows[0]["check"] and rows[0]["amount"] == 2000
+    assert rows[1]["reason"] == "failed" and rows[2]["check"]
+    assert rows[3]["reason"] == "incoming" and rows[4]["check"]
+
+
+def test_signs_on_one_day_use_balance_in_both_orders():
+    head = "Date,Details,Amount,Balance\n"
+    rows, warn = read(head + "1/4/25,Milk,30,120\n1/4/25,Tea,-30,150\n")
+    assert not warn and not rows[0]["check"] and not rows[0]["reason"]
+
+
+def test_compressed_page_dictionaries_and_refusal():
+    import zlib
+    from app.statement_pdf import check_pdf
+    start = b"%PDF-1.7\n<</Type/ObjStm /Filter/FlateDecode>>stream\n"
+    end = b"\nendstream\n%%EOF"
+    for size in (1, 10, 11):
+        data = start + zlib.compress(b"<</Type/Page>>"*size) + end
+        if size > 10:
+            with pytest.raises(Problem, match="limit"):
+                check_pdf(data)
+        else:
+            check_pdf(data)
+    with pytest.raises(Problem, match="format"):
+        check_pdf(start + b"bad" + end)

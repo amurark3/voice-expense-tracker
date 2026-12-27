@@ -48,7 +48,7 @@ def poll(caller: Visitor, handle: Handle):
         return ok(result)
     try:
         records = statement_pdf.extracted(*result)
-        return ok(review(caller, records, pdf=True))
+        return ok(review(caller, records, job=handle))
     except Problem as error:
         return failure("statement_" + str(error), 422)
 

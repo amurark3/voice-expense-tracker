@@ -88,7 +88,7 @@ def _nearby(existing, row):
                for name in existing[number + delta, row["amount"]])
 
 
-def review(caller, records, *, pdf=False):
+def review(caller, records, *, job=None):
     rows, warning = prepare(records, caller.today)
     store, owner = caller.store, caller.list_id
     learned = store.learned(owner)
@@ -100,7 +100,9 @@ def review(caller, records, *, pdf=False):
             row["category"] = _category(name.casefold(), learned)
             if name and not row["category"] and not row["reason"]:
                 unknown[name] = None
-    guesses = _suggest(caller.sarvam, list(unknown)) if pdf else {}
+    guesses = {}
+    if job and unknown and store.use("statement.categories", job, caller.today, 1):
+        guesses = _suggest(caller.sarvam, list(unknown))
     for row in rows:
         row["category"] = row["category"] or guesses.get(row["item"], OTHER)
         row["selected"] = not row["reason"] and not row["check"]

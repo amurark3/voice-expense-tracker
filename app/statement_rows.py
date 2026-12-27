@@ -12,23 +12,23 @@ from app.rules import MAX_ITEM, MAX_RUPEES
 
 LIMIT = 300
 HEADINGS = {
-    "date": "date|transactiondate|txndate|trandate|transactiondatetime|datetime|dateandtime|postingdate|txndatetime",
+    "date": "date|transactiondate|txndate|trandate|transactiondatetime|datetime|dateandtime|postingdate|txndatetime|transactiondateandtime|dateoftransaction|valuedate",
     "item": "narration|description|transactionremarks|particulars|details|transactiondetails|remarks|merchant|"
-            "merchantname|payee|paidto|paidby|paidtofrom|transactiondescription|name|title|transactionparticulars",
-    "debit": "dr|debit|debitamount|withdrawal|withdrawals|withdrawalamount|withdrawalamt|debitamt|moneyout|paidout",
-    "credit": "cr|credit|creditamount|deposit|deposits|depositamount|depositamt|creditamt|moneyin|paidin",
-    "amount": "amount|transactionamount|txnamount|value|amountrs|amountdrcr",
-    "kind": "type|transactiontype|drcr|crdr|debitcredit|creditdebit|txntype|drcrflag|drc",
+            "merchantname|payee|paidto|paidby|paidtofrom|transactiondescription|name|title|transactionparticulars|payeeoriginalname|merchantdetails|paidtoname|recipient|transaction",
+    "debit": "dr|debit|debitamount|withdrawal|withdrawals|withdrawalamount|withdrawalamt|debitamt|moneyout|paidout|withdrawaldr|debitdr|withdrawalamountdr|withdrawaldramount",
+    "credit": "cr|credit|creditamount|deposit|deposits|depositamount|depositamt|creditamt|moneyin|paidin|depositcr|creditcr|depositamountcr|depositcramount",
+    "amount": "amount|transactionamount|txnamount|value|amountrs|amountdrcr|amountinrdrcr|amountcrdr",
+    "kind": "type|transactiontype|drcr|crdr|debitcredit|creditdebit|txntype|drcrflag|drc|debitcreditindicator|drcrindicator",
     "status": "status|transactionstatus|txnstatus",
     "balance": "balance|closingbalance|runningbalance|availablebalance|balanceaftertransaction",
-    "ref": "refno|referenceno|chequerefno|chqrefno|transactionid|upitransactionid|utr|utrno|referencenumber",
+    "ref": "refno|referenceno|chequerefno|chqrefno|transactionid|upitransactionid|utr|utrno|referencenumber|refnochequeno|chequeno|upirefno|bankreferenceid",
 }
 REASONS = {
-    "failed": r"failed|failure|unsuccessful|pending|declined|cancelled|rejected|reversal|reversed|rev|rvsl|return",
+    "failed": r"failed|failure|unsuccessful|pending|processing|initiated|declined|cancelled|rejected|reversal|reversed|revert|reversalof|rev|rvsl|return",
     "refund": r"refund(?:ed)?|cashback|chargeback",
     "self": r"self|own (?:a c|ac|account|transfer)|between accounts",
-    "card": r"(?:credit card|cc|creditcard|card) (?:bill|payment|pmt|pay|autopay)|ccbill|ccpayment|cred club",
-    "cash": r"atm|atw|nwd|cash (?:wdl|withdrawal|withdraw|w d)|cashwdl",
+    "card": r"(?:credit card|cc|creditcard|card) (?:bill|payment|pmt|pay|autopay)|ccbill|ccpayment|ccpay|cred club|cardpayment|billdesk cc",
+    "cash": r"atm|atw|nwd|cash (?:wdl|withdrawal|withdraw|w d)|cashwdl|cashwithdrawal",
 }
 NUMBER = re.compile(r"([+-]?)\s*(\d{1,13}|\d{1,2}(?:,\d{2}){0,4},\d{3}|\d{1,3}(?:,\d{3}){1,3})"
                     r"(?:\.(\d{1,2}))?\s*(dr|cr|debit|credit|[+-])?\.?", re.I | re.ASCII)
@@ -42,10 +42,13 @@ def _columns(fields):
     columns = {}
     for i, field in enumerate(fields):
         key = re.sub("[^a-z]", "", field.lower())
-        key = re.sub("(inr|rs|rupees)$", "", key) if key != "particulars" else key
+        if key not in ("particulars", "transactionparticulars"):
+            key = re.sub("(inr|rs|rupees)$", "", key)
         for name, choices in HEADINGS.items():
             if key in choices.split("|"):
-                columns.setdefault(name, i)
+                if name not in columns or key in ("transactiondate", "txndate", "trandate", "narration",
+                                                   "transactionremarks", "transactiondetails", "drcr", "transactionid"):
+                    columns[name] = i
                 if key == "paidto":
                     columns["out"] = i
     return columns if {"date", "item"} <= columns.keys() and columns.keys() & {"amount", "debit", "credit"} else {}
@@ -53,7 +56,12 @@ def _columns(fields):
 
 def _read(text, delimiter):
     columns, result = {}, []
-    for fields in csv.reader(io.StringIO(text, newline=""), delimiter=delimiter, skipinitialspace=True, strict=True):
+    reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter, skipinitialspace=True, strict=True)
+    for fields in reader:
+        if reader.line_num > 5000:
+            raise Problem("format")
+        if not columns and len(fields) < 3:
+            continue
         if len(fields) > 128:
             raise Problem("format")
         if not fields or not any(s.strip() for s in fields):
@@ -109,15 +117,15 @@ def _day(raw):
 
 def _sign(text):
     value = text.lower().strip(". ")
-    if value in ("-", "dr", "debit", "debited", "d", "paid", "sent", "payment", "outgoing", "withdrawal"):
+    if value in ("-", "dr", "debit", "debited", "d", "paid", "sent", "money sent", "paid to", "payment", "outgoing", "withdrawal"):
         return -1
-    if value in ("+", "cr", "credit", "credited", "c", "received", "incoming", "deposit"):
+    if value in ("+", "cr", "credit", "credited", "c", "received", "money received", "received from", "incoming", "deposit"):
         return 1
     return 0
 
 
 def _money(value):
-    value = re.sub(r"^(?:₹|inr|rs\.?)", "", value.strip(" '"), flags=re.I).strip()
+    value = re.sub(r"^([+-]?)\s*(?:₹|inr|rs\.?)", r"\1", value.strip(" '"), flags=re.I).strip()
     if value.startswith("(") and value.endswith(")"):
         value = "-" + value[1:-1]
     match = NUMBER.fullmatch(value)
@@ -178,6 +186,9 @@ def _transaction(raw, today):
     info = " ".join(raw.get(k, "") for k in ("item", "kind", "status"))
     info = re.sub("[^a-z]+", " ", info.lower())
     reason = next((k for k, pattern in REASONS.items() if re.search(r"\b(" + pattern + r")\b", info)), "")
+    status = raw.get("status", "").strip().lower()
+    if status and not reason and status not in ("success", "successful", "completed", "paid", "settled", "done"):
+        bad = True
     return dict(date=day.isoformat() if day else "", amount=amount, item=merchant(text), reason=reason,
                 sign=next(iter(signals), 0), balance=balance, ref=raw.get("ref", ""),
                 check=bad or not amount or len(signals) > 1 or len(amounts) > 1)
@@ -198,7 +209,8 @@ def _order(rows):
         return rows if days[0] < days[-1] else rows[::-1]
 
     def matches(order):
-        return sum(abs(delta) == row["amount"] for row, delta in _deltas(order))
+        return sum(abs(delta) == row["amount"] and (not row["sign"] or row["sign"] * delta > 0)
+                   for row, delta in _deltas(order))
     return max((rows, rows[::-1]), key=matches)
 
 
@@ -213,12 +225,19 @@ def prepare(records, today):
             row["check"] = warning = True
         elif not row["sign"]:
             row["sign"] = direction
+    # A reversal can appear as a separate credit after an apparently successful debit.
+    reversed_refs = {(r["ref"], r["amount"]) for r in rows if r["reason"] == "failed" and r["sign"] > 0
+                     and r["ref"].strip("0 -")}
     occurrences = Counter()
     for row in rows:
         sign, balance, ref = row.pop("sign"), row.pop("balance"), row.pop("ref")
+        if (ref, row["amount"]) in reversed_refs:
+            row["reason"] = "failed"
         row["reason"] = row["reason"] or ("incoming" if sign > 0 else "")
         row["check"] |= not sign or not row["item"]
-        base = (row["date"], row["amount"], ref or (row["item"].casefold(), balance))
+        ref = ref if ref.strip("0 -") else ""
+        identity = balance if balance is not None else ref or row["item"].casefold()
+        base = (row["date"], row["amount"], sign, identity)
         occurrences[base] += 1
         ordinal = 1 if ref or balance is not None else occurrences[base]
         row["source"] = hashlib.sha256(repr((base, ordinal)).encode()).hexdigest()
