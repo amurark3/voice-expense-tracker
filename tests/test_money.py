@@ -59,6 +59,59 @@ def undo(client, result):
     assert client.post(f"/api/batches/{result['batch_id']}/undo").is_success
 
 
+def test_income_reasons_and_duplicates(guest):
+    names = ["Salary", "Business receipts", "Savings interest", "Birthday gift", "Loan disbursement",
+             "Self transfer", "Reversal", "Refund", "Unknown", "Freelance income"]
+    csv = b"Date,Details,Credit\n" + b"".join(f"1/4/25,{s},2.05\n".encode() for s in names)
+    rows = read(guest, csv)["rows"]
+    assert [r["kind"] for r in rows if r["selected"]] == ["salary", "business", "interest", "gift", "business"]
+    assert [r["reason"] for r in rows[4:9]] == ["loan", "self", "failed", "refund", "incoming"]
+    assert all(r["flow"] == "income" for r in rows)
+    chosen = [rows[0], rows[1]]
+    before = guest.get("/api/week").json()
+    result = post(guest, "one", rows=chosen)
+    assert result["batch_id"] and not result["changes"]
+    assert guest.get("/api/week").json() == before
+    assert month(guest)["money"]["months"][0]["income"] == 410
+    assert not post(guest, "two", rows=chosen)["batch_id"]
+    assert read(guest, csv)["rows"][0]["reason"] == "saved"
+    undo(guest, result)
+    assert not month(guest)["money"]["months"]
+
+
+@pytest.mark.parametrize("order", [(BANK, CARD, MAY), (CARD, BANK, MAY), (BANK, MAY, CARD)])
+def test_both_orders_and_split_across_months(guest, order):
+    for i, data in enumerate(order):
+        result = save(guest, str(i), data)
+        assert result["batch_id"]
+        april = month(guest)
+        if i == 0 and data == BANK:
+            assert april["total"] == 50.11
+        if i == 0 and data == CARD:
+            assert april["money"]["cards"][0]["bills"][0]["overdue"]
+    assert april["total"] == 110.20 and month(guest, "05")["total"] == 0
+    assert april["money"]["months"][0]["stayed"] == 88989
+    [card] = april["money"]["cards"]
+    [bill] = card["bills"]
+    assert bill["due"] == "2025-05-01" and not bill["left"] and not bill["overdue"]
+    assert [p["amount"] for p in bill["payments"]] == [4010, 6009]
+    undo(guest, result)
+    if data == CARD:
+        assert month(guest)["total"] == 50.11 and month(guest, "05")["total"] == 60.09
+    else:
+        assert month(guest)["money"]["cards"][0]["bills"][0]["left"] == 6009
+
+
+def test_mixed_undo_and_private(guest, make):
+    other = make()
+    join(other)
+    result = save(guest, "one", BANK)
+    assert month(guest)["money"]["cards"][0]["unmatched"][0]["amount"] == 4010
+    assert not month(other)["money"]["cards"] and not month(other)["money"]["months"]
+    undo(guest, result)
+    assert not month(guest)["money"]["months"] and not month(guest)["money"]["cards"]
+
+
 def manual(client, request, **data):
     return client.post("/api/money", json=dict(request_id=request, **data))
 

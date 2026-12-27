@@ -96,11 +96,48 @@ def pdf():
     return bytes(output)
 
 
+# Separate CSVs so one guest can try both import orders without changing the original OCR benchmark.
+# April's card purchases total ₹3,000.50. The bank shows ₹1,000 in April and ₹2,000.50 in May.
+MONTHS = {
+    "april": """Date,Details,Debit,Credit
+01/04/25,Salary,,42000
+02/04/25,DMart,4000,
+09/04/25,Swiggy,750,
+10/04/25,Self transfer,,8000
+11/04/25,Refund,,600
+12/04/25,UPI Reversal,,200
+13/04/25,Loan disbursement,,15000
+30/04/25,Uber,500,
+28/04/25,HDFC Credit Card Payment XX1122,1000,
+""",
+    "card": """Credit Card Statement
+Card Name,HDFC XX1122
+Statement Date,25/04/2025
+Total Amount Due,3000.50
+Payment Due Date,30/04/2025
+Transaction Date,Description,Debit,Credit
+03/04/25,Payment received,,800
+05/04/25,Apollo Pharmacy,800.50,
+19/04/25,Indian Oil,2200,
+""",
+    "may": """Date,Details,Debit,Credit
+01/05/25,Freelance income,,5000
+02/05/25,HDFC Credit Card Payment XX1122,2000.50,
+08/05/25,DMart,4200,
+16/05/25,Uber,600,
+24/05/25,Swiggy,1300,
+31/05/25,Savings interest,,0.25
+""",
+}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--folder", type=Path, default=Path("sample-statement"))
     folder = parser.parse_args(argv).folder
     folder.mkdir(parents=True, exist_ok=True)
+    for month, text in MONTHS.items():
+        (folder / (month + ".csv")).write_text(text, encoding="utf-8")
     with (folder / "sample.csv").open("w", encoding="utf-8", newline="") as file:
         writer = csv.writer(file)
         writer.writerow(["SAMPLE ONLY - Riverstone Demo Bank - invented transactions"])

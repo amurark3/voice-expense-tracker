@@ -27,7 +27,7 @@ def upload(caller: Visitor, data: Annotated[bytes, Depends(_body)]):
             statement_pdf.check_pdf(data)
         else:
             records = csv_rows(data)
-        count(caller, "statement", 2)
+        count(caller, "card_statement" if not pdf and records[0].get("bill") else "statement", 2)
         if pdf:
             remote = statement_pdf.submit(caller.sarvam, data)
             return ok(bill_jobs.remember(caller, remote, size=30, lifetime=300))

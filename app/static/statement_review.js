@@ -1,6 +1,7 @@
 import { el, icon } from './dom.js';
-import { CATEGORIES, dayName, readAmount, rupees } from './format.js';
+import { CATEGORIES, dayName, rupees } from './format.js';
 import { fill, t } from './i18n.js';
+import { answerFields, billFields, kinds, label, paise } from './money_fields.js';
 import { categoryNode } from './labels.js';
 
 function control(row, key, type = 'text') {
@@ -14,30 +15,25 @@ function control(row, key, type = 'text') {
   return el('label', {}, t(`field_${key}`), input);
 }
 
-function editedPaise(value) {
-  // A decimal comma or a mistyped separator must never turn a small expense into a large one.
-  const normalized = value.trim().replace(/^₹\s*/, '');
-  if (!/^(?:\p{Nd}+|\p{Nd}{1,2}(?:,\p{Nd}{2})*,\p{Nd}{3}|\p{Nd}{1,3}(?:,\p{Nd}{3})+)(?:\.\p{Nd}{1,2})?$/u.test(normalized)) return null;
-  const amount = readAmount(normalized);
-  return amount && Math.round(amount * 100);
-}
-
 function editor(row, customs, update) {
-  const choices = new Set([...customs, ...CATEGORIES, row.category]);
+  const choices = new Set([...customs, ...CATEGORIES, row.category].filter(Boolean));
   const select = el('select', { id: 'statement-category-' + row.index },
     ...Array.from(choices, value => categoryNode('option', value, { value })));
   select.value = row.category;
-  row.fields = { category: select };
+  const income = row.flow === 'income';
+  row.fields = income ? { kind: kinds('statement-kind-' + row.index, row.kind) } :
+    row.flow === 'payment' ? {} : { category: select };
   const box = el('div', { class: 'statement-fields' }, control(row, 'item'),
     el('div', { class: 'pair' }, control(row, 'date', 'date'), control(row, 'amount')),
-    el('label', {}, t('field_category'), el('div', { class: 'select' }, select)));
+    income ? label('money_kind', row.fields.kind) : row.fields.category && label('field_category', select));
   for (const field of Object.values(row.fields)) field.addEventListener('input', () => {
     field.removeAttribute('aria-invalid');
     const { item, date, amount, category } = row.fields;
     row.item = item.value.trim();
     row.date = date.value;
-    row.amount = editedPaise(amount.value);
-    row.category = category.value;
+    row.amount = paise(amount.value);
+    if (category) row.category = category.value;
+    if (income) row.kind = row.fields.kind.value;
     row.confirmed = false;
     paint(row);
     update();
@@ -49,16 +45,19 @@ function paint(row) {
   row.name.textContent = row.item || t('bill_shop');
   row.price.textContent = row.amount ? rupees(row.amount / 100) : '—';
   // The day stands above the row, unless it was corrected since.
+  const why = ['loan', 'received', 'duplicate'].includes(row.reason) ? 'money_' : 'statement_';
   const details = [row.date !== row.under && row.date && dayName(row.date, row.today),
-    row.reason && t(`statement_${row.reason}`), row.check && t('statement_check')].filter(Boolean).join(' · ');
-  row.info.replaceChildren(categoryNode('span', row.category), details ? ' · ' + details : '');
+    row.reason && t(why + row.reason), row.check && t('statement_check')].filter(Boolean).join(' · ');
+  const tag = row.kind ? t(`money_${row.kind}`) : row.flow === 'payment' || row.flow === 'skip'
+    ? null : categoryNode('span', row.category);
+  row.info.replaceChildren(...[tag, tag && details ? ' · ' : '', details].filter(Boolean));
   row.edit.setAttribute('aria-label', t('edit_title') + ' · ' + row.name.textContent);
 }
 
 function line(row, customs, update) {
   row.pick = el('input', { id: 'statement-pick-' + row.index, type: 'checkbox' });
   row.pick.checked = row.selected;
-  row.pick.disabled = row.reason === 'saved';
+  row.pick.disabled = row.reason === 'saved' || row.flow === 'skip';
   row.pick.addEventListener('change', () => {
     row.confirmed = row.pick.checked && row.reason === 'duplicate';
     update();
@@ -80,6 +79,7 @@ function line(row, customs, update) {
     if (!row.box.hidden) row.fields.item.focus();
   });
   paint(row);
+  if (row.ask) section.append(el('div', { class: 'statement-fields' }, ...row.ask.nodes));
   return section;
 }
 
@@ -99,27 +99,52 @@ export function review(draft) {
   const error = el('p', { class: 'form-error', role: 'alert' });
   const save = el('button', { id: 'statement-save', type: 'button', class: 'button primary wide', 'aria-live': 'polite' });
   const picked = () => rows.filter(r => r.pick.checked && !r.pick.disabled);
+  const bill = draft.bill && billFields('statement-bill', draft);
   function update() {
     const checked = picked();
-    const amount = checked.reduce((sum, r) => sum + (r.amount || 0), 0);
-    save.disabled = !checked.length;
-    save.textContent = fill(checked.length === 1 ? 'statement_one' : 'statement_save',
-      { count: checked.length, amount: rupees(amount / 100) });
+    const sum = group => rupees(group.reduce((total, r) => total + (r.amount || 0), 0) / 100);
+    save.disabled = !bill && !checked.length;
+    const totals = ['income', 'payment', 'expense'].flatMap(flow => {
+      const group = checked.filter(r => (r.flow === 'purchase' ? 'expense' : r.flow) === flow);
+      const key = { income: 'money_in', payment: 'money_payment', expense: 'money_out' }[flow];
+      return group.length ? [t(key) + ' ' + sum(group)] : [];
+    });
+    save.textContent = draft.cards ? [t('save'), ...totals].join(' · ') :
+      fill(checked.length === 1 ? 'statement_one' : 'statement_save', { count: checked.length, amount: sum(checked) });
     error.textContent = '';
   }
   const list = el('div', { class: 'statement-list' });
-  for (const selected of [true, false]) {
-    const section = rows.filter(r => r.selected === selected);
-    if (section.length) list.append(el('h3', {}, t(selected ? 'statement_out' : 'statement_apart')),
-      ...groups(section, draft, update));
-  }
+  if (bill) list.append(el('h3', {}, t('statement_card')), ...bill.nodes, el('p', { class: 'money-hint' }, t('money_cover')));
+  sections(list, rows, draft, update);
   update();
-  return { picked, update, save, error, list, footer: el('div', { class: 'statement-foot' }, error, save) };
+  return { picked, update, bill, save, error, list, footer: el('div', { class: 'statement-foot' }, error, save) };
+}
+
+function sections(list, rows, draft, update) {
+  const groupsByCard = new Map();
+  for (const row of rows) {
+    if (row.flow !== 'payment' || row.reason === 'saved') continue;
+    if (!groupsByCard.has(row.card)) {
+      row.ask = answerFields('money-pay-' + row.index, draft, row.card);
+      groupsByCard.set(row.card, row.ask);
+    }
+    row.choice = groupsByCard.get(row.card);
+  }
+  const heading = r => r.flow === 'payment' && r.reason !== 'saved' ? 'money_payment' :
+    !r.selected ? 'statement_apart' : r.flow === 'income' ? 'money_in' : 'statement_out';
+  for (const key of ['money_payment', 'money_in', 'statement_out', 'statement_apart']) {
+    const section = rows.filter(r => heading(r) === key);
+    if (section.length) list.append(el('h3', {}, t(key)), ...groups(section, draft, update));
+  }
 }
 
 export function selection(view) {
   const rows = view.picked();
   for (const row of rows) {
+    if (row.choice && !(row.details = row.choice.read())) {
+      view.error.textContent = t('money_ask');
+      return null;
+    }
     const wrong = !row.item ? 'item' : !row.amount ? 'amount' : !row.date || row.date > row.today ? 'date' : null;
     if (wrong) {
       if (!row.box || row.box.hidden) row.edit.click();
@@ -129,8 +154,8 @@ export function selection(view) {
       return null;
     }
   }
-  return rows.map(({ item, amount, date, category, original, source, confirmed }) =>
-    ({ item, amount, date, category, source, confirmed: !!confirmed, chosen: category !== original }));
+  return rows.map(({ item, amount, date, category, original, source, confirmed, flow, kind, details }) =>
+    ({ item, amount, date, category, source, flow, kind, ...details, confirmed: !!confirmed, chosen: category !== original }));
 }
 
 export function recheck(view, indices) {
@@ -141,6 +166,6 @@ export function recheck(view, indices) {
     paint(picked[i]);
   }
   view.update();
-  view.error.textContent = t('statement_duplicate');
+  view.error.textContent = t('money_duplicate');
   picked[indices[0]].pick.focus();
 }
