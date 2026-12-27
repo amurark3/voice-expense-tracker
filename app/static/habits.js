@@ -99,6 +99,27 @@ class HabitBook {
 
   example = () => this.loadExample(null);
 
+  demo = button => {
+    if (!this.sample || !this.root.contains(button)) return;
+    const note = el('p', { role: 'status', class: 'pot-tip', id: 'habit-demo' }, t('habits_demo'));
+    byId('habit-demo')?.remove();
+    (button.parentElement ?? this.root).append(note);
+    note.scrollIntoView({ block: 'nearest' });
+  };
+
+  dismiss = b => this.write(b, '/habits', 'PATCH', { ask_goal: false });
+
+  choose = (icon, trial) => {
+    if (this.sample || !this.data.ask_goal || this.data.goal) return;
+    const { findings, emergency } = this.data;
+    this.goals.jobs.edit({
+      name: icon === 'other' ? '' : t(`goals_${icon}`), icon,
+      target: icon === 'emergency' ? emergency : null,
+      monthly: findings[0]?.saves || null, habit: true,
+      deposit: trial ? { url: path(trial) + '/put', amount: trial.saved } : null,
+    });
+  };
+
   async loadExample(screen) {
     const mine = ++this.generation;
     this.sample = { language: language() };
@@ -183,7 +204,7 @@ class HabitBook {
   // A different first goal or a corrected expense requires another explicit tap.
   put = button => {
     const { try: trial, goal } = this.data;
-    return this.write(button, path(trial) + '/put', 'POST', {}, async () => {
+    return this.write(button, path(trial) + '/put', 'POST', { expected_goal: goal.id, expected_saved: trial.saved }, async () => {
       const latest = await send('/habits');
       return active() && !this.sample && this.root.contains(button) && latest.goal?.id === goal.id && latest.goal.name === goal.name &&
         latest.try?.id === trial.id && latest.try.state === 'kept' && latest.try.saved === trial.saved;

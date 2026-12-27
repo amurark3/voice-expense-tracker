@@ -50,13 +50,13 @@ class Answer(BaseModel, extra="forbid"):
 def _change(caller, number=None, **fields):
     owner, today = caller.list_id, caller.today
     with caller.store._change(owner) as db:
-        pots, entries, tries, _ = week_data(db, owner, today-timedelta(99), today)
+        pots, entries, tries, prefs = week_data(db, owner, today-timedelta(99), today)
         days = by_date(entries)
         if number is None:
             attempt = start(db, owner, today, entries, tries, **fields)
         else:
             attempt = update(db, owner, today, current(tries, number), days, **fields)
-        return ok(show(attempt, days, today, strings(caller.language), first(pots)))
+        return ok(show(attempt, days, today, strings(caller.language), first(pots), prefs))
 
 
 @router.post("/tries")
@@ -76,16 +76,21 @@ def stop(caller: Visitor, id: Id):
     return _change(caller, id, answer="stopped")
 
 
-class NewPot(Request):
+class Deposit(Request):
+    expected_goal: StrictInt | None = None
+    expected_saved: Amount | None = None
+
+
+class NewPot(Deposit):
     name: Name
     target: Amount
     icon: str
 
 
 @router.post("/tries/{id}/put")
-def deposit(caller: Visitor, id: Id, body: Request | NewPot):
-    fields = body.model_dump(exclude={"request_id"})
-    return ok(changes_view(*put(caller, id, body.request_id, fields)))
+def deposit(caller: Visitor, id: Id, body: Deposit | NewPot):
+    fields = body.model_dump(exclude={"request_id", "expected_goal", "expected_saved"})
+    return ok(changes_view(*put(caller, id, body.request_id, fields, body.expected_goal, body.expected_saved)))
 
 
 class Preferences(BaseModel, extra="forbid"):

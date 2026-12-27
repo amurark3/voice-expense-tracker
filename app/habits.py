@@ -1,14 +1,17 @@
 """One view for the week, the habits page and the worked example."""
 from datetime import date, timedelta
+from fractions import Fraction
+from math import ceil
 
 from app.entries import Entry
 from app.habit_charts import charts, path
 from app.habit_nudges import opening
-from app.habit_sums import analyse, label, total
-from app.habit_tries import summary
+from app.habit_sums import analyse, estimates, label, total
+from app.habit_tries import may_ask, summary
+from app.habit_text import cash, figure, headline
 from app.i18n import strings
 from app.pot_sums import Pot, first, progress
-from app.wording import grouped_money as money, untagged
+from app.wording import untagged
 
 
 def name_of(f, words):
@@ -26,12 +29,12 @@ def finding(f, words, pot, today):
     name = untagged(name_of(f, words))
     evidence = f.evidence or f.rows
     count, amount = len(evidence), total(evidence)
-    title = words["habits_cost"].format(name=name, count=count, total=money(amount)) if count >= 2 else name
+    title = headline(f, name, count, words)
     day, other = f.usual or (0, 0)
     text = words["habits_" + ("third" if f.kind == "small" else f.kind)].format(
-        fewer=count//2, amount=money(f.drop or f.saves), day=money(day), other=money(other))
+        fewer=figure(words, count//2), amount=cash(words, f.drop or f.saves))
     if not pot and f.saves:
-        text += " " + words["habits_year"].format(year=money(f.saves*12))
+        text += " " + words["habits_year"].format(year=cash(words, f.saves*12))
     return dict(yearly=f.saves*12/100, id=f.id, kind=f.kind, name=name, count=count, total=amount/100, saves=f.saves/100,
                 weeks=[n/100 for n in f.weeks] if f.weeks else None, rising=f.rising, weekday=f.weekday,
                 path_gain=projection and projection["gain"], usual=dict(day=day/100, other=other/100) if f.usual else None,
@@ -47,22 +50,23 @@ def goal(pot, today, freed):
         if pot.fixed:
             percent = round(100*freed/(30*plan.rate))
         elif plan.ready:
-            sooner = min((plan.ready-today).days, freed//plan.rate)
+            elapsed = (today-pot.started).days
+            pace = Fraction(pot.saved, elapsed) if pot.due and elapsed and pot.saved else plan.rate
+            sooner = ceil(pot.left / pace) - ceil(pot.left / (pace + Fraction(freed, 30)))
     return dict(id=pot.id, name=pot.name, fixed=pot.fixed, percent=percent, sooner=sooner)
 
 
 def page(entries, pots, today, language, tries=(), prefs=None):
     count, missing, found = analyse(entries, today)
     words = strings(language)
-    freed = sum(f.saves for f in found)//1000*1000
+    estimates(found)
+    freed = sum(f.saves for f in found)
     pot = first(pots)
-    status = summary(tries, entries, today, words, pot)
+    status = summary(tries, entries, today, words, pot, prefs)
     attempt = status["try"]
-    kept = attempt and attempt["state"] == "kept"
+    kept = attempt and attempt["state"] == "kept" and attempt["saved"] and not attempt["put"]
     ask = not pot and bool(kept or pots or freed)
-    if prefs and prefs["dismissed"]:
-        ask = bool(ask and kept and attempt["id"] > prefs["kept_id"]
-                   and prefs["dismissed"] <= str(today-timedelta(7)))
+    ask = ask and may_ask(prefs, today, attempt["id"] if kept else 0)
     spent = total(e for e in entries if 0 <= (today-e.day).days < 28)
     emergency = ((spent+99999)//100000)*1000 if spent and not pot else None
     nudge = opening(prefs, entries, today, words, pot, attempt, missing is None)
@@ -83,12 +87,16 @@ def example(language):
 
     for i in range(28):
         add(i, milk, 3400, "milk_dairy")
-        if i % 2 == 0:
-            add(i, coffee, 6500, "chai_snacks")
-        if i % 3 == 0:
-            add(i, swiggy, 31000, "eating_out")
         if i % 4 == 1:
-            add(i, uber, 18500, "local_travel")
+            add(i, coffee, 6500, "chai_snacks")
         if i % 7 == 0:
             add(i, vegetables, 17500, "vegetables_fruit")
+    for start, prices in enumerate(((210, 210), (300, 310), (260, 260, 260), (320, 330, 330))):
+        for i, price in enumerate(prices):
+            add((3-start)*7+i*2, swiggy, price*100, "eating_out")
+    for i, snack in enumerate(strings(language)["habits_snacks"].split("/")):
+        for offset in (1, 3, 5):
+            add(i*7+offset, snack, 6000, "chai_snacks")
+    for age in (0, 7, 14, 28, 35, 42, 49):
+        add(age, uber, 16000 if age < 28 else 24000, "local_travel")
     return {**page(rows, [pot], today, language), "example": True}

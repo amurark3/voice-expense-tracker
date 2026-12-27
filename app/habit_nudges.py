@@ -5,14 +5,15 @@ from hashlib import sha256
 
 from app.database import Gone
 from app.entries import Entry
-from app.habit_sums import analyse, group, groups, median, total
+from app.habit_sums import analyse, group, groups, median, subscription, total
 from app.habit_tries import matches
 from app.i18n import strings
 from app.pot_sums import first
 from app.rules import week_start, paise_of
 from app.story import was_hard
 from app.summary import EVERYDAY, week_facts
-from app.wording import grouped_money as money, untagged
+from app.wording import untagged
+from app.habit_text import cash, figure
 
 
 def _id(owner, today, kind):
@@ -31,7 +32,7 @@ def _allowed(prefs, entries, today):
 
 def _nudge(owner, today, kind, text, attempt, pot, words):
     if pot:
-        text += " " + words["habits_for"].format(goal=untagged(pot.name))
+        text += " " + words["habits_goal_reason" if kind in ("day", "end") else "habits_for"].format(goal=untagged(pot.name))
     return {"id": _id(owner, today, kind), "kind": kind, "text": text, "try": bool(attempt)}
 
 
@@ -54,7 +55,7 @@ def opening(prefs, entries, today, words, pot, attempt, ready):
 
 
 def _match(e, entries, tries, found, today, before):
-    key = group(e)
+    key = group(e) or (subscription(e) if before else None)
     if not key:
         return None
     if tries and not tries[0]["answer"] and 0 <= (today-tries[0]["start"]).days < 7 and matches(tries[0], e):
@@ -62,7 +63,9 @@ def _match(e, entries, tries, found, today, before):
     for f in (found if before else found[:1]):
         if f.kind == "well" or not any(group(r, True) == key for r in f.rows):
             continue
-        if f.kind == "small" and e.amount_paise > 10000 or f.weekday and f.weekday != today.isoweekday():
+        if f.kind == "small" and (e.amount_paise > 10000 or today.isoweekday() in f.excluded_days):
+            continue
+        if f.weekday and f.weekday != today.isoweekday():
             continue
         if before or sum(r.day >= week_start(today) and group(r) == key for r in entries) >= 3:
             return median([r for r in f.rows if group(r, True) == key]), False
@@ -79,7 +82,7 @@ def _purchase(order, entries, today):
         return [e]
     # The known purchase supplies the category. Avoid inferring a ride from an unrelated description.
     key = group(e)
-    known = next((r for r in entries if key and group(r) == key), None)
+    known = next((r for r in entries if key and (group(r) or subscription(r)) == key), None)
     return [replace(e, category=known.category)] if known else []
 
 
@@ -96,8 +99,11 @@ def _offer(caller, entries, tries, found, view, order):
             price, active = match
             words = strings(caller.language)
             count = sum(r.day >= week_start(today) and group(r) == group(e) for r in entries)
+            estimate = ((paise_of(order["amount"]) if order else price)+500)//1000*1000
+            if not estimate:
+                continue
             text = words["habits_before" if order else "habits_after"].format(
-                name=untagged(e.item), count=count, amount=money(paise_of(order["amount"]) if order else price))
+                name=untagged(e.item), count=figure(words, count), amount=cash(words, estimate))
             return text, active
 
 

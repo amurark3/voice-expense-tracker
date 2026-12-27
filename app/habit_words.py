@@ -2,10 +2,13 @@
 import re
 
 from app.goal_signs import never_mind
+from app.i18n import LANGUAGES, strings
 from app.speech import YES, tokens
 from app.wording import plain
 
 _LOOK = """
+मैं कहाँ बचा सकता हूँ|मैं कहाँ बचा सकती हूँ|কী করে টাকা বাঁচাব|पैसे कुठे वाचतील|డబ్బు ఎలా మిగులుతుంది
+எப்படி மிச்சம் பிடிக்கலாம்|હું ક્યાં બચાવી શકું|ಹಣ ಹೇಗೆ ಉಳಿಸೋದು|എങ്ങനെ പണം ലാഭിക്കാം|ਪੈਸੇ ਕਿਵੇਂ ਬਚਾਵਾਂ|କେମିତି ଟଙ୍କା ବଞ୍ଚାଇବି
 where can i save|how do i save more|what are my habits|what are my spending habits|how can i save more
 how can i save money|how can i save more money|where can i cut back|where can i save money|show my habits
 how do i save more money|how do i save money|how to save more|show me my spending habits|my spending habits
@@ -57,6 +60,13 @@ _UNCLEAR = re.compile(r"\b(?:habits?|(?:the|my) try|try it|koshish)\b|कोश�
                       r"પ્રયત્ન|ಪ್ರಯತ್ನ|ശ്രമം|ਕੋਸ਼ਿਸ਼|ଚେଷ୍ଟା")
 
 
+_LATER = {plain(s) for s in (
+    "no", "nothing yet", "not now", "अभी नहीं", "अभी कुछ नहीं", "এখনও কিছু না",
+    "இப்போதைக்கு எதுவும் இல்லை", "ఇప్పటికి ఏమీ లేదు", "अजून काही नाही", "હજી કંઈ નહીં",
+    "ಸದ್ಯ ಏನೂ ಇಲ್ಲ", "ഇപ്പോൾ ഒന്നുമില്ല", "ਹਾਲੇ ਕੁਝ ਨਹੀਂ", "ଏବେ କିଛି ନାହିଁ")}
+_LATER.update(_clean(strings(code)["habits_keep_now"]) for code in LANGUAGES)
+
+
 def intent(text, last, talk):
     said = _clean(text)
     kind = _PHRASES.get(said)
@@ -70,7 +80,7 @@ def intent(text, last, talk):
             return "purpose" if offer and purpose(text) else "unclear"
         if said in YES | {"yes please", "हाँ जी", "हां जी", "haan ji"} and "?" not in text:
             return "start" if offer and not offer.get("goal_question") else "expired"
-        if never_mind(text) or said in {"no", "nothing yet", "not now", "अभी नहीं", "नहीं"}:
+        if never_mind(text) or said in _LATER:
             return "decline"
         if tokens([said]) & YES or said.startswith(("no ", "not ")):
             return "unclear"
@@ -86,6 +96,9 @@ _NAMES = {
     "emergency": "emergencies|emergency|आपातकाल|मुसीबत|জরুরি প্রয়োজন|அவசரம்|అత్యవసరం|अडचण|કટોકટી|ತುರ್ತು|അടിയന്തരാവശ്യം|ਐਮਰਜੈਂਸੀ|ଜରୁରୀ କାମ",
 }
 _PURPOSE = {plain(name): icon for icon, values in _NAMES.items() for name in values.split("|")}
+for code in LANGUAGES:
+    labels = strings(code)
+    _PURPOSE.update({plain(labels["goals_"+icon]): icon for icon in _NAMES})
 _TARGET = re.compile(r"(.+?)(?:,\s*|\s+)₹?\s*(\d{1,2}(?:,\d{2})*,\d{3}|\d{1,3},\d{3}|\d+)(?:\.(\d{1,2}))?")
 
 

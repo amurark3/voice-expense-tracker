@@ -5,7 +5,6 @@ import { createHabits } from '../app/static/habits.js';
 import { createGoals } from '../app/static/goals.js';
 import { useWords } from '../app/static/i18n.js';
 import { connectViews, view, openWeek, goHome } from '../app/static/views.js';
-import { drawTurns } from '../app/static/chatpage.js';
 
 
 const nodes = {};
@@ -24,7 +23,8 @@ class Element {
   addEventListener(k,f){this.on[k]=f}
   closest(){return null}
   click(){this.on.click?.({currentTarget:this})}
-  close(){}
+  close(){this.open=false}
+  showModal(){this.open=true}
   get all(){return [this,...this.children.flatMap(n=>n instanceof Element?n.all:[])]}
   get text(){return this.children.map(n=>n instanceof Element?n.text:n).join('')+(this.textContent||'')}
   contains(n){return this.all.includes(n)}
@@ -40,6 +40,7 @@ const locale=code=>useWords(code,JSON.parse(readFileSync(new URL('../app/static/
 locale('en-IN');
 window.matchMedia=()=>({matches:false});
 globalThis.Audio=class {addEventListener(){}};
+const {drawTurns}=await import('../app/static/chatpage.js');
 const {changeSlip,questionSlip}=await import('../app/static/slips.js');
 const calls=[], saved=[];
 let data=empty, fail=false, actual, opened, refreshed=true;
@@ -47,9 +48,9 @@ const goals=createGoals({refresh, saved:r=>saved.push(r)});
 const habits=createHabits({refresh, saved:r=>saved.push(r),goals,showPicker(){},buy:()=>opened='buy'});
 const page=get('habits'), has=id=>page.contains(get(id)), tick=()=>new Promise(setImmediate);
 const click=async id=>{assert(has('habit-'+id),id);get('habit-'+id).click();await tick()};
-function draw(next) {
+function draw(next, reached=[]) {
   data=next;
-  const week={habits:data,entries:[],categories:[],today:'2026-12-26',goals:{first:1,goals:[],reached:[]}};
+  const week={habits:data,entries:[],categories:[],today:'2026-12-26',goals:{first:1,goals:[],reached}};
   goals.draw(week);habits.draw(week);
 }
 async function refresh(){if(refreshed)draw(data);return refreshed}
@@ -70,18 +71,25 @@ connectViews();draw(empty);
 assert.equal(view(),'habits');assert.match(page.text,/5/);assert.match(page.text,/8/);
 get('open-statement').on.click=()=>opened='statement';
 await click('statement');assert.equal(opened,'statement');
-await click('example');assert.match(page.text,/Example/);assert.match(page.text,/₹2,150/);
-await click('finding-0');assert.match(page.text,/Example/);assert(!has('habit-start'));
+assert.match(page.text,/5 more days/);assert.match(page.text,/weeks of expenses at once/);
+draw({...empty,expenses:0,missing:{days:14,expenses:10}});assert.match(page.text,/two weeks/);
+assert(!page.text.includes('14'));
+await click('example');assert.match(page.text,/Example/);
+await click('try');assert.match(page.text,/your own book/);assert.match(page.text,/₹2,150/);
+await click('finding-0');assert.match(page.text,/Example/);await click('start');assert.match(page.text,/your own book/);
 assert(get('dock').hidden);assert.equal(calls.length,1);
 assert.equal(calls[0][0],'/api/habits/example?language=en-IN');
 const sampleStep=history.state;
 await click('exit');assert(!get('dock').hidden);assert(has('habit-statement'));
 await click('goal');assert.equal(view(),'goals');openWeek();assert.equal(view(),'week');goHome();
 draw(book);
-for(const word of ['₹420','₹980','₹1,888','Saturday','Goa trip','20%','₹800'])assert(page.text.includes(word),word);
+for(const word of ['₹420','₹980','₹1,880','Saturday','Goa trip','20%','₹800'])assert(page.text.includes(word),word);
+assert.equal(page.text.split('₹1,320').length,2);
+draw({...book,findings:book.findings.slice(0,2)});assert(!has('habit-all'));
+draw(book);assert(has('habit-all'));
 await click('all');assert.match(page.text,/Fewer rides/);
 await click('finding-3');assert(!has('habit-start'));goHome();
-await click('finding-1');assert.match(page.text,/₹47,900/);assert(!has('habit-limit'));goHome();
+await click('finding-1');assert.match(page.text,/₹47,900/);assert.match(page.text,/Try keeping Saturday/);assert(!has('habit-limit'));goHome();
 await click('try');assert.match(page.text,/₹50,000/);assert.match(page.text,/₹46,200/);
 assert.equal(String(get('habit-limit').value),'1');
 get('habit-limit').value='2';await click('start');assert.equal(calls.length,1);
@@ -117,14 +125,16 @@ assert.equal(slip.nudge,nudge);assert.equal(questionSlip('?',null,[],null,slip).
 const chat=get('chat');
 drawTurns(chat,[{id:1,day:'2026-12-26',changes:[],habit:finding,try:attempt}], '2026-12-26');
 assert.match(chat.text,/₹610/);assert.match(chat.text,/One Swiggy/);
-for(const lang of ['ta-IN','ml-IN','od-IN']){
+drawTurns(chat,[{id:1,day:'2026-12-26',changes:[],answer:finding.title+'. '+finding.text,habit:finding}], '2026-12-26');
+assert.equal(chat.text.split(finding.title).length,2);
+for(const lang of ['en-IN','hi-IN','bn-IN','mr-IN','gu-IN','kn-IN','te-IN','pa-IN','ta-IN','ml-IN','od-IN']){
   locale(lang);draw(book);await click('finding-0');assert(!page.text.includes('hpage_'));goHome();
 }
 
 locale('en-IN');
 draw(empty);
 window.popstate({state:sampleStep});await tick();
-assert.match(page.text,/Example/);assert(!has('habit-start'));goHome();
+assert.match(page.text,/Example/);assert(has('habit-start'));goHome();
 await click('example');await click('all');assert(!has('habit-try'));
 await click('back');assert(has('habit-exit'));goHome();
 draw({...book,try:{...attempt,state:'kept',saved:0}});
@@ -145,5 +155,26 @@ assert.match(after.text,/Don’t remind me/);
 const count=calls.length;
 showNudge({...nudge,id:'after'},'after');
 assert.equal(calls.length,count);
+goHome();
+const own={...book,goal:null,path:null,ask_goal:true,emergency:6000};
+draw(own,[{id:99}]);assert.match(page.text,/You reached your goal! What’s next/);
+draw(own);assert.match(page.text,/What would you like it for/);
+await click('emergency');assert.equal(get('named-target').value,'6000');
+assert(get('named-content').contains(get('named-by')));assert.equal(get('named-monthly').value,'1320');assert.match(get('named-content').text,/rounded up/);
+get('named-target').value='7000';
+get('named-form').on.submit({preventDefault(){}});await tick();
+assert.equal(calls.at(-1)[0],'/api/goals');assert.equal(calls.at(-1)[2].monthly,1320);
+assert.equal(calls.at(-1)[2].target,7000);
+await click('other');assert.equal(get('named-name').value,'');get('named-sheet').close();
+await click('trip');assert.equal(get('named-name').value,'A trip');get('named-sheet').close();
+await click('dismiss');assert.deepEqual(calls.at(-1)[2],{ask_goal:false});assert(!has('habit-trip'));
+const kept={...own,try:{...attempt,state:'kept',id:98},done:{...book.done,kept_amount:1120}};
+draw(kept);assert.match(page.text,/Kept so far ₹1,120/);await click('phone');
+assert.equal(get('named-name').value,'New phone');assert.match(get('named-content').text,/₹310/);
+get('named-target').value='20000';get('named-form').on.submit({preventDefault(){}});await tick();
+assert.equal(calls.at(-1)[0],'/api/habits/tries/98/put');
+assert.equal(calls.at(-1)[2].expected_saved,310);assert.equal(calls.at(-1)[2].icon,'phone');
+assert.equal(saved.at(-1).batch_id,90);
+draw({...book,try:{...attempt,state:'kept',put:true}});assert(!has('habit-put'));
 habits.draw({});
 assert.equal(page.text,'');

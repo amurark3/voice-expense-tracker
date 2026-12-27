@@ -8,8 +8,9 @@ from app.entries import week_data
 from app.habit_sums import analyse, group, label, median, total
 from app.pot_sums import first
 from app.pots import PotChange, checked
-from app.rules import InvalidAction
-from app.wording import grouped_money as money, untagged
+from app.rules import InvalidAction, paise_of
+from app.wording import untagged
+from app.habit_text import cash, figure
 
 
 def plan_for(f, limit=None):
@@ -24,9 +25,11 @@ def plan_for(f, limit=None):
         limit = usual*2//3
     elif limit is None:
         limit = usual-1
-    return dict(finding=f.id, kind=f.kind, key=f.key, name=label(f.rows) if f.kind == "often" else "",
-                weekday=f.weekday, usual=usual, limit=limit, price=median(f.evidence or f.rows),
-                cost=total(f.evidence or f.rows)//4)
+    rows = f.evidence or f.rows
+    return dict(purchases=len(rows), members=sorted({group(e) for e in rows}), excluded=list(f.excluded_days),
+                finding=f.id, kind=f.kind, key=f.key, name=label(f.rows) if f.kind == "often" else "",
+                weekday=f.weekday, usual=usual, limit=limit, price=median(rows),
+                cost=total(rows)//4)
 
 
 def matches(t, e):
@@ -35,8 +38,10 @@ def matches(t, e):
         return False
     if t["kind"] == "often":
         return key == t["key"]
+    if "members" in t and key not in t["members"]:
+        return False
     if t["kind"] == "small":
-        return e.amount_paise <= 10000
+        return e.amount_paise <= 10000 and e.day.isoweekday() not in t.get("excluded", [])
     return e.day.isoweekday() == t["weekday"]
 
 
@@ -65,7 +70,10 @@ def evaluate(t, days, today):
             state = "unsure"
         else:
             state = "kept" if count <= t["limit"] else "missed"
-    saved = min(t["cost"], max(0, t["usual"]-count)*(1 if t["weekday"] else t["price"]))
+    # Older plans stored only the ceiling. Use its lower bound, never over-credit.
+    purchases = t.get("purchases", max(4, 4*t["usual"]-3))
+    difference = t["usual"]-count if t["weekday"] else (purchases-4*count)*t["price"]//4
+    saved = min(t["cost"], max(0, difference))
     return state, count, saved, calendar
 
 
@@ -75,31 +83,36 @@ def title(t, words):
     return untagged(t["name"]) or words["habits_small"]
 
 
-def show(t, days, today, words, pot):
+def may_ask(prefs, today, kept_id):
+    return (not prefs or not prefs["dismissed"] or
+            (kept_id > prefs["kept_id"] and prefs["dismissed"] <= str(today-timedelta(7))))
+
+
+def show(t, days, today, words, pot, prefs=None):
     state, count, saved, calendar = evaluate(t, days, today)
     divisor = 100 if t["weekday"] else 1
     name = title(t, words)
     text = words["habits_"+state]
-    if state == "kept" and saved and not t["batch"]:
+    if state == "kept" and saved and not t["batch"] and (pot or may_ask(prefs, today, t["id"])):
         text = words["habits_put" if pot else "habits_towards"].format(
-            amount=money(saved), goal=untagged(pot.name) if pot else "")
-    numbers = dict(count=money(count) if t["weekday"] else count,
-                   limit=money(t["limit"]) if t["weekday"] else t["limit"])
+            amount=cash(words, saved), goal=untagged(pot.name) if pot else "")
+    numbers = dict(count=cash(words, count) if t["weekday"] else figure(words, count),
+                   limit=cash(words, t["limit"]) if t["weekday"] else figure(words, t["limit"]))
     heading = words["habits_spent" if t["weekday"] else "habits_count"].format(name=name, **numbers)
     return {"id": t["id"], "finding": t["finding"], "from": str(t["start"]), "to": calendar[-1]["date"],
             "name": name, "usual": t["usual"]/divisor, "limit": t["limit"]/divisor, "count": count/divisor,
             "days": calendar, "state": state, "saved": saved/100 if state in ("kept", "missed") else 0,
-            "title": heading, "text": text}
+            "title": heading, "text": text, "put": bool(t["batch"])}
 
 
-def summary(tries, entries, today, words, pot):
+def summary(tries, entries, today, words, pot, prefs=None):
     days = by_date(entries)
     outcomes = [evaluate(t, days, today)[:3] for t in tries]
     states = [s for s, _, _ in outcomes]
     kept = sum(saved for state, _, saved in outcomes if state == "kept")
     done = dict(kept_amount=kept/100, kept=states.count("kept"), ended=sum(s in ("kept", "missed", "unsure") for s in states),
                 put=sum(t["moved"] or 0 for t in tries)/100)
-    return {"try": show(tries[0], days, today, words, pot) if tries else None, "done": done}
+    return {"try": show(tries[0], days, today, words, pot, prefs) if tries else None, "done": done}
 
 
 def start(db, owner, today, entries, tries, finding, request, limit=None):
@@ -129,7 +142,8 @@ def update(db, owner, today, t, days, *, limit=None, answer=None):
         if state != "running" or t["kind"] != "often" or not 0 <= limit < t["usual"]:
             raise InvalidAction("limit")
         t["limit"] = limit
-        plan = {k: t[k] for k in ("finding", "kind", "key", "name", "weekday", "usual", "limit", "price", "cost")}
+        plan = {k: t[k] for k in ("finding", "kind", "key", "name", "weekday", "usual", "limit", "price", "cost",
+                                     "purchases", "members", "excluded") if k in t}
         db.execute("UPDATE habit_tries SET plan=? WHERE list_id=? AND id=?", (json.dumps(plan), owner, t["id"]))
     else:
         if state != ("running" if answer == "stopped" else "unsure"):
@@ -139,7 +153,7 @@ def update(db, owner, today, t, days, *, limit=None, answer=None):
     return t
 
 
-def put(caller, number, request, fields):
+def put(caller, number, request, fields, expected_goal=None, expected_saved=None):
     store, owner, today = caller.store, caller.list_id, caller.today
     with store._change(owner) as db:
         pots, entries, tries, _ = week_data(db, owner, today-timedelta(99), today)
@@ -153,6 +167,10 @@ def put(caller, number, request, fields):
             raise Gone(request)
         pot = first(pots)
         state, _, saved, _ = evaluate(current(tries, number), by_date(entries), today)
+        if expected_goal is not None and (not pot or pot.id != expected_goal):
+            raise InvalidAction("goal")
+        if expected_saved is not None and saved != paise_of(expected_saved):
+            raise InvalidAction("saved")
         if prior or t["batch"] or state != "kept" or not saved or bool(pot) == bool(fields):
             raise InvalidAction("put")
         if any(other["put_request"] == request for other in tries):

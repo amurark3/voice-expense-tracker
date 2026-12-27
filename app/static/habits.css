@@ -175,3 +175,11 @@
   .habit-cell, .habit-bar, .habit-whole, .habit-keep { forced-color-adjust: none; background: CanvasText; }
   .habit-keep { background: Highlight; }
 }
+
+.habit-choices { padding: 16px 0 8px; border-top: 1px dashed var(--fold); margin-top: 16px; }
+#habits .habit-choices h3 { font-size: 1.0625rem; }
+.habit-options { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 2px; }
+#habits .habit-options .button { margin: 0; flex: 1 1 8rem; white-space: normal; }
+#habits button, .habit-nudge button { min-height: 44px; }
+#habits .habit-choices .pot-link { text-decoration: underline; }
+#habit-demo { scroll-margin-block: 7rem calc(var(--dock) + 1rem); }

@@ -145,3 +145,48 @@ def test_other_question_after_goal_prompt_uses_ordinary_lookup(build):
     data(write(c, "where can I save?"))
     total = data(write(c, "how much did I spend today?", "total"))
     assert "0.01" in total["answer"] and not total["question"]
+
+
+LATER = ["nothing yet", "अभी कुछ नहीं", "এখনও কিছু না", "இப்போதைக்கு எதுவும் இல்லை",
+         "ఇప్పటికి ఏమీ లేదు", "अजून काही नाही", "હજી કંઈ નહીં", "ಸದ್ಯ ಏನೂ ಇಲ್ಲ",
+         "ഇപ്പോൾ ഒന്നുമില്ല", "ਹਾਲੇ ਕੁਝ ਨਹੀਂ", "ଏବେ କିଛି ନାହିଁ"]
+
+
+@pytest.mark.parametrize("case,decline", list(zip(CASES, LATER)))
+@pytest.mark.parametrize("with_goal", [False, True])
+def test_mic_in_each_language_with_no_model(make, monkeypatch, case, decline, with_goal):
+    from app.i18n import strings
+    monkeypatch.setattr("app.guard.arrival", lambda: NOW)
+    lang, ask, start, status, stop = case
+    fake = FakeSarvam()
+    c = make(fake)
+    join(c, lang+"-IN")
+    seed(c)
+    if with_goal:
+        add(c, monthly=3000)
+
+    def say(text):
+        fake.heard = text
+        return data(record(c, "say"+str(len(fake.listened))))
+
+    first = say(ask)
+    assert first["habit"] == read(c)["findings"][0]
+    assert first["answer"] in speakable(c.app.state.store, 1, NOW)
+    if not with_goal:
+        assert not say(decline)["question"] and not read(c)["goal"]
+        assert say(ask)["question"] == strings(lang+"-IN")["habits_question"]
+    assert say(start)["try"]["state"] == "running"
+    assert say(status)["try"]["state"] == "running"
+    assert say(stop)["try"]["state"] == "stopped"
+    assert not fake.asked and read(c)["expenses"] == 22
+
+
+def test_every_goal_choice_spoken_verbatim_is_a_valid_purpose():
+    from app.habit_words import purpose
+    from app.i18n import LANGUAGES, strings
+    for code in LANGUAGES:
+        for icon in ("phone", "trip", "emergency"):
+            name = strings(code)["goals_"+icon]
+            fields = purpose(name+", 20,000")
+            assert fields and fields["icon"] == icon and fields["target"] == 2000000
+            assert not purpose(name+", 20,000?")
