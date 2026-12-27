@@ -1,13 +1,12 @@
 import { send } from './api.js';
 import { byId, el, newId } from './dom.js';
 import { categoryNode } from './labels.js';
-import { dayName, rupees } from './format.js';
+import { dayName } from './format.js';
 import { fill, language, t } from './i18n.js';
 import { answerFields, billFields, field, kinds, label, paise } from './money_fields.js';
+import { compare, outstanding, price } from './money_words.js';
 import { closeSheet, openSheet } from './sheets.js';
 
-const price = amount => rupees(Math.abs(amount) / 100);
-const signed = amount => (amount > 0 ? '+' : amount < 0 ? '−' : '') + price(amount);
 const words = key => t(`money_${key}`);
 let onDone;
 let onDay;
@@ -20,15 +19,6 @@ function action(id, key, run) {
   const node = el('button', { type: 'button', class: 'button', id, 'data-key': id }, words(key));
   node.addEventListener('click', run);
   return node;
-}
-
-function compare({ reason, category, change, delta }) {
-  if (reason) return [words(reason)];
-  if (!category) return [fill('money_same', { change: signed(change) })];
-  const [before, after] = fill('money_compare', {
-    change: signed(change), category: '{category}', delta: signed(delta),
-  }).split('{category}');
-  return [before, categoryNode('bdi', category), after];
 }
 
 function figure(amount) {
@@ -58,10 +48,10 @@ function chart({ months, comparison, receipts }, month, today) {
   const earlier = months.slice(current ? 1 : 0);
   return [
     current ? el('ul', {}, pair(months[0], peak)) : null,
-    el('p', { class: 'money-note', role: 'status' }, ...compare(comparison)),
+    el('p', { class: 'money-note', role: 'status' }, ...compare(comparison, months)),
     earlier.length ? el('details', { id: 'money-history' }, el('summary', {}, words('months')),
       el('ul', {}, ...earlier.map(m => pair(m, peak)))) : null,
-    receipts.length ? el('details', { id: 'money-receipts' }, el('summary', {}, words('in')),
+    receipts.length ? el('details', { id: 'money-receipts' }, el('summary', {}, words('receipts')),
       el('ul', {}, ...receipts.map(({ item, amount, day, kind }) => el('li', { class: 'money-row' }, el('bdi', {}, item),
         el('strong', {}, price(amount)), el('small', {}, dayName(day, today), ' · ', words(kind)))))) : null,
     action('money-add', 'add', () => open('income')),
@@ -76,10 +66,10 @@ function payments(rows, today) {
 function billLine(bill, today) {
   return el('div', { class: 'money-bill' },
     el('p', {}, words('issue'), ' · ', dayName(bill.date, today)),
-    el('p', {}, words('total'), ' ', price(bill.amount)),
+    el('p', {}, words('due_total'), ' ', price(bill.amount)),
     bill.due ? el('p', {}, words('by'), ' ', dayName(bill.due, today)) : null,
-    bill.payments.length ? el('h4', {}, words('payment')) : null, payments(bill.payments, today),
-    el('strong', {}, words('left'), ' ', price(bill.left)),
+    bill.payments.length ? el('h4', {}, words('paid')) : null, payments(bill.payments, today),
+    el('strong', {}, outstanding(bill.left)),
     bill.extra ? el('p', {}, words('extra'), ' ', price(bill.extra)) : null,
     bill.purchases ? el('p', { class: 'money-hint' }, words('cover')) : null,
     bill.overdue ? el('p', { class: 'money-overdue' }, words('interest_note')) : null);
@@ -89,7 +79,7 @@ function account(card, i, today) {
   const { in_book, category, unmatched, bills } = card;
   const left = bills.reduce((s, b) => s + b.left, 0);
   return el('details', { id: 'money-account-' + i, open: bills.some(b => b.overdue) },
-    el('summary', {}, el('bdi', {}, card.card), bills.length ? ' · ' + words('left') + ' ' + price(left) : null),
+    el('summary', {}, el('bdi', {}, card.card), bills.length ? ' · ' + outstanding(left) : null),
     in_book == null ? null : el('p', {}, in_book ? words('yes') : words('no') + ' · ',
       in_book ? null : categoryNode('bdi', category)),
     action('money-choice-' + i, 'choice', () => open('choice', card.card)),

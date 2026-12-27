@@ -106,7 +106,7 @@ export function review(draft) {
     save.disabled = !bill && !checked.length;
     const totals = ['income', 'payment', 'expense'].flatMap(flow => {
       const group = checked.filter(r => (r.flow === 'purchase' ? 'expense' : r.flow) === flow);
-      const key = { income: 'money_in', payment: 'money_payment', expense: 'money_out' }[flow];
+      const key = { income: 'money_in', payment: 'money_card_payments', expense: 'money_out' }[flow];
       return group.length ? [t(key) + ' ' + sum(group)] : [];
     });
     save.textContent = draft.cards ? [t('save'), ...totals].join(' · ') :
@@ -131,9 +131,9 @@ function sections(list, rows, draft, update) {
     }
     row.choice = groupsByCard.get(key);
   }
-  const heading = r => r.flow === 'payment' && r.reason !== 'saved' ? 'money_payment' :
+  const heading = r => r.flow === 'payment' && r.reason !== 'saved' ? 'money_card_payments' :
     !r.selected ? 'statement_apart' : r.flow === 'income' ? 'money_in' : 'statement_out';
-  for (const key of ['money_payment', 'money_in', 'statement_out', 'statement_apart']) {
+  for (const key of ['money_card_payments', 'money_in', 'statement_out', 'statement_apart']) {
     const section = rows.filter(r => heading(r) === key);
     if (section.length) list.append(el('h3', {}, t(key)), ...groups(section, draft, update));
   }

@@ -1,5 +1,5 @@
 import { drawMoney, connectMoney } from './money.js';
-useWords('en-IN', { money_compare: '{change} {category} {delta}', money_in: 'Received', money_out: 'Spent' });
+useWords('en-IN', { money_rose: '{category} {delta}', money_in: 'Received', money_out: 'Spent' });
 Node.prototype.style = { setProperty() {} };
 let saved, body;
 globalThis.request = async (url, args) => {
@@ -19,7 +19,7 @@ assert.equal(body.amount, 300000);
 saved = null;
 const payment = { date: '2025-01-03', amount: 200 };
 const bill = { ...payment, left: 50, due: payment.date, overdue: true, payments: [payment] };
-const money = { months: [{ month: '2025-01', income: 100, spent: 210, stayed: -110 }],
+const money = { months: [{ month: '2025-01', income: 100, spent: 210, stayed: -110 },    { month: '2024-12', income: 100, spent: 160, stayed: -60 }],
   comparison: { change: -50, category: 'fuel', delta: 70 },
   cards: [{ card: '<img>', in_book: true, bills: [bill], unmatched: [payment] }],
   receipts: [{ ...payment, day: payment.date, item: '<script>', kind: 'salary' }] };

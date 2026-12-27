@@ -454,7 +454,18 @@
   "money_no_income": "এই মাসের আয় লেখা হয়নি।",
   "money_missing_before": "আগের মাসের আয় লেখা হয়নি।",
   "money_partial": "এই মাসের বা আগের মাসের পুরো হিসাব নেই, তাই এখনই তুলনা করা যাচ্ছে না।",
-  "money_compare": "আগের মাসের তুলনায় হাতে থাকা টাকার ফারাক {change}, আর খরচ সবচেয়ে বেশি বদলেছে {category} খাতে ({delta})।",
-  "money_same": "আগের মাসের তুলনায় হাতে থাকা টাকার ফারাক {change}, সব খাতে খরচ একই আছে।",
-  "money_file": "এটা ক্রেডিট কার্ডের স্টেটমেন্ট"
+  "money_file": "এটা ক্রেডিট কার্ডের স্টেটমেন্ট",
+  "money_paid": "এ পর্যন্ত দিয়েছেন",
+  "money_card_payments": "কার্ডের বিল বাবদ দিয়েছেন",
+  "money_due_total": "মোট দিতে হবে",
+  "money_full": "পুরো বিল মেটানো হয়েছে",
+  "money_receipts": "কোথা থেকে কত এল",
+  "money_more": "{now} মাসে হাতে রইল {amount}, {then} মাসের চেয়ে {change} বেশি।",
+  "money_less": "{now} মাসে হাতে রইল {amount}, {then} মাসের চেয়ে {change} কম।",
+  "money_equal": "{then} মাসের মতো {now} মাসেও হাতে রইল {amount}।",
+  "money_now_short": "{now} মাসে আয়ের চেয়ে {amount} বেশি খরচ হল, অথচ {then} মাসে হাতে ছিল {previous}।",
+  "money_was_short": "{now} মাসে হাতে রইল {amount}, অথচ {then} মাসে আয়ের চেয়ে {previous} বেশি খরচ হয়েছিল।",
+  "money_both_short": "দু’মাসেই আয়ের চেয়ে বেশি খরচ হল, {now} মাসে {amount} আর {then} মাসে {previous}।",
+  "money_rose": "সবচেয়ে বেশি খরচ বেড়েছে {category} খাতে, বাড়তি লেগেছে {delta}।",
+  "money_fell": "সবচেয়ে বেশি খরচ কমেছে {category} খাতে, {delta} কম লেগেছে।"
 }

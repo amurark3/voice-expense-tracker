@@ -454,7 +454,18 @@
   "money_no_income": "इस महीने की आमदनी नहीं लिखी है।",
   "money_missing_before": "पिछले महीने की आमदनी नहीं लिखी है।",
   "money_partial": "इस या पिछले महीने का हिसाब अधूरा है, इसलिए अभी तुलना नहीं की है।",
-  "money_compare": "पिछले महीने के मुकाबले बची रकम में {change} का फ़र्क़ पड़ा और खर्च में सबसे बड़ा बदलाव ({delta}) इस मद में हुआ — {category}।",
-  "money_same": "पिछले महीने से बची रकम में {change} का फ़र्क़ पड़ा और हर मद का खर्च उतना ही रहा।",
-  "money_file": "यह क्रेडिट कार्ड का स्टेटमेंट है"
+  "money_file": "यह क्रेडिट कार्ड का स्टेटमेंट है",
+  "money_paid": "अब तक चुकाए",
+  "money_card_payments": "कार्ड के बिल का भुगतान",
+  "money_due_total": "कुल देना है",
+  "money_full": "पूरा बिल चुका दिया",
+  "money_receipts": "पैसे कहाँ से आए",
+  "money_more": "{now} में {amount} बचे, {then} से {change} ज़्यादा।",
+  "money_less": "{now} में {amount} बचे, {then} से {change} कम।",
+  "money_equal": "{now} में भी {then} जितने ही पैसे बचे, {amount}।",
+  "money_now_short": "{now} में आमदनी से {amount} ज़्यादा खर्च हुए, जबकि {then} में {previous} बचे थे।",
+  "money_was_short": "{now} में {amount} बचे, जबकि {then} में आमदनी से {previous} ज़्यादा खर्च हुए थे।",
+  "money_both_short": "दोनों महीने आमदनी से ज़्यादा खर्च हुए, {now} में {amount} और {then} में {previous}।",
+  "money_rose": "सबसे ज़्यादा खर्च इस पर बढ़ा — {category}, {delta} ज़्यादा लगे।",
+  "money_fell": "सबसे ज़्यादा खर्च इस पर घटा — {category}, {delta} कम लगे।"
 }

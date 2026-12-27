@@ -454,7 +454,18 @@
   "money_no_income": "ଏ ମାସର ଆୟ ଲେଖା ହୋଇନି।",
   "money_missing_before": "ଗତ ମାସର ଆୟ ଲେଖା ହୋଇନି।",
   "money_partial": "ଏ ମାସ କିମ୍ବା ଗତ ମାସର ହିସାବ ଅଧୁରା ଅଛି, ତେଣୁ ଏବେ ତୁଳନା କରିହେବ ନାହିଁ।",
-  "money_compare": "ଗତ ମାସ ତୁଳନାରେ ବଳିଥିବା ଟଙ୍କାରେ {change} ଫରକ ପଡ଼ିଛି ଓ ଖର୍ଚ୍ଚରେ ସବୁଠୁ ବଡ଼ ପରିବର୍ତ୍ତନ {category}ରେ ହୋଇଛି ({delta})।",
-  "money_same": "ଗତ ମାସ ତୁଳନାରେ ବଳିଥିବା ଟଙ୍କାରେ {change} ଫରକ ପଡ଼ିଛି ଓ ସବୁ ବାବଦରେ ଖର୍ଚ୍ଚ ସମାନ ରହିଛି।",
-  "money_file": "ଏହା କ୍ରେଡିଟ୍‌ କାର୍ଡ ଷ୍ଟେଟ୍‌ମେଣ୍ଟ"
+  "money_file": "ଏହା କ୍ରେଡିଟ୍‌ କାର୍ଡ ଷ୍ଟେଟ୍‌ମେଣ୍ଟ",
+  "money_paid": "ଏଯାଏଁ ଦେଇଛନ୍ତି",
+  "money_card_payments": "କାର୍ଡ ବିଲ୍‌ ପାଇଁ ଦେଇଥିବା ଟଙ୍କା",
+  "money_due_total": "ମୋଟ ଦେବାକୁ ଅଛି",
+  "money_full": "ପୂରା ବିଲ୍‌ ଦିଆସରିଛି",
+  "money_receipts": "କେଉଁଠୁ କେତେ ଆସିଲା",
+  "money_more": "{now}ରେ {amount} ବଳିଲା, {then} ଅପେକ୍ଷା {change} ଅଧିକ।",
+  "money_less": "{now}ରେ {amount} ବଳିଲା, {then} ଅପେକ୍ଷା {change} କମ୍।",
+  "money_equal": "{then} ଭଳି {now}ରେ ବି {amount} ବଳିଲା।",
+  "money_now_short": "{now}ରେ ଆୟଠାରୁ {amount} ଅଧିକ ଖର୍ଚ୍ଚ ହେଲା, ହେଲେ {then}ରେ {previous} ବଳିଥିଲା।",
+  "money_was_short": "{now}ରେ {amount} ବଳିଲା, ହେଲେ {then}ରେ ଆୟଠାରୁ {previous} ଅଧିକ ଖର୍ଚ୍ଚ ହୋଇଥିଲା।",
+  "money_both_short": "ଦୁଇ ମାସ ଯାକ ଆୟଠାରୁ ଅଧିକ ଖର୍ଚ୍ଚ ହେଲା, {now}ରେ {amount} ଆଉ {then}ରେ {previous}।",
+  "money_rose": "{category} ବାବଦରେ ଖର୍ଚ୍ଚ ସବୁଠୁ ବେଶି ବଢ଼ିଲା, {delta} ଅଧିକ ଲାଗିଲା।",
+  "money_fell": "{category} ବାବଦରେ ଖର୍ଚ୍ଚ ସବୁଠୁ ବେଶି କମିଲା, {delta} କମ୍ ଲାଗିଲା।"
 }

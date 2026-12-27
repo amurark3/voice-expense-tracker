@@ -115,6 +115,8 @@ const part = { ...row, flow: 'payment', reason: 'card', card: 'Mint', category: 
 const pay = { ...row, flow: 'income', kind: 'salary' };
 const draft = { cards: [], rows: [part, { ...part, source: 'other' }, pay], customs: [], today: row.date };
 const mixed = review(draft);
+assert.equal(mixed.list.children[0].children[0], "money_card_payments");
+assert.match(mixed.save.textContent, /money_card_payments ₹69/);
 assert.equal(selection(mixed), null);
 const answer = byId('money-pay-0-answer');
 answer.value = 'no';
