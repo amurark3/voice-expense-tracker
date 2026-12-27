@@ -377,5 +377,8 @@
   "goals_share": "ਇਹ {name} ਦੀ ਕੁੱਲ ਰਕਮ ਦਾ {share} ਹੈ।",
   "goals_numbers": "ਹਿਸਾਬ ਵੇਖੋ",
   "goals_type": "ਲਿਖੋ",
-  "goals_keep": "{date} ਤੱਕ ਕਿੰਨੇ ਰੁਪਏ ਵੱਖ ਰੱਖਣੇ ਹਨ?"
+  "goals_keep": "{date} ਤੱਕ ਕਿੰਨੇ ਰੁਪਏ ਵੱਖ ਰੱਖਣੇ ਹਨ?",
+  "goals_opened": "{name} ਲਈ ਗੋਲਕ ਤਿਆਰ ਹੈ।",
+  "goals_max_take": "ਗੋਲਕ ਵਿੱਚ {amount} ਹਨ। ਇੰਨੇ ਜਾਂ ਇਸ ਤੋਂ ਘੱਟ ਲਿਖੋ।",
+  "goals_another": "ਹੋਰ ਕੀਮਤ"
 }

@@ -14,6 +14,7 @@ class Node {
   removeAttribute(k){delete this[k]}
   append(...items){this.children.push(...items)}
   replaceChildren(...items){this.children=items}
+  remove(){}
   scrollIntoView(){}
   focus(){document.activeElement=this}
   addEventListener(k,f){this.on[k]=f}
@@ -116,3 +117,11 @@ globalThis.request=()=>new Promise(resolve=>finish=resolve);
 await click('pot-44');goals.open();finish({...data.goals[0],moves:[]});await wait();
 assert(page.text.includes('Save for something new'));
 globalThis.request=original;
+// Don't turn a misplaced comma or a second sum into a different amount.
+await click('goals-new');type('name','trip');
+for(const amount of ['3,5','50 30','1.999','100 ₹ 500']){
+  type('target',amount);await submit();assert.equal(writes.length,total);
+}
+type('target','१,२०,०००');await submit();
+assert.equal(writes.at(-1)[2].target,120000);
+assert(!('by' in writes.at(-1)[2])&&!('saved' in writes.at(-1)[2]));

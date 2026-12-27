@@ -33,3 +33,11 @@ def test_goals(tmp_path):
     script = shutil.copy(Path(__file__).with_name('goals.mjs'), tmp_path)
     done = subprocess.run(['node', script], capture_output=True, text=True, timeout=15)
     assert done.returncode == 0, done.stderr
+
+
+def test_full_goal_and_upcoming_speech_have_their_own_words():
+    for code in LANGUAGES:
+        words = strings(code)
+        assert '{name}' in words['goals_opened']
+        assert '{amount}' in words['goals_max_take']
+        assert words['goals_another']

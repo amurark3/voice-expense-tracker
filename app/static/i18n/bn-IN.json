@@ -377,5 +377,8 @@
   "goals_share": "এটা {name} বাবদ মোট টাকার {share}।",
   "goals_numbers": "হিসাব দেখুন",
   "goals_type": "লিখুন",
-  "goals_keep": "{date} এর মধ্যে কত টাকা আলাদা রাখবেন?"
+  "goals_keep": "{date} এর মধ্যে কত টাকা আলাদা রাখবেন?",
+  "goals_opened": "{name} এর জন্য ভাঁড় তৈরি।",
+  "goals_max_take": "ভাঁড়ে {amount} আছে। এর বেশি লিখবেন না।",
+  "goals_another": "অন্য দাম"
 }

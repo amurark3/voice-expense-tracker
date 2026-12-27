@@ -43,7 +43,7 @@ AROUND = {
     "loader.js": "export const waitAt = () => () => {};",
     "buyvoice.js": """export const stopVoice = () => {}, unlock = () => {};
       export const readOut = (order, answer, stale) => voices.push({order, answer, stale});""",
-    "dom.js": SHEET_AROUND["dom.js"].replace("value: '',", "value: '', dataset: {}, select() {},"),
+    "dom.js": SHEET_AROUND["dom.js"].replace("value: '',", "value: '', dataset: {}, select() {}, before() {}, after() {}, append() {},"),
 }
 
 SETUP = """
@@ -255,3 +255,12 @@ def test_goal_impact_is_read_only_even_without_a_limit(tmp_path):
       report([above,fits,read('impact'),partOf('numbers').hidden,drafts]);
     """) == [['goals_cost {"count":12,"name":"Goa <img>"}', 'goals_wait {"name":"Goa <img>"}', False],
              'goals_fits', 'goals_share {"share":"25%","name":"Goa <img>"}', True, []]
+
+
+def test_a_changed_goal_must_be_seen_even_if_the_check_id_is_unchanged(tmp_path):
+    assert sheet(tmp_path, """
+      const goal = {id:3,name:'Goa',days:1,from:'2027-03-31',to:'2027-04-01',share:null};
+      type('300'); check(); await reply(0,{...cheap,goal});
+      click('bought'); await reply(1,{...cheap,goal:{...goal,name:'Phone',id:4}});
+      report([drafts,read('impact'),partOf('sheet').open]);
+    """) == [[], 'goals_one_cost {"count":1,"name":"Phone"}', True]

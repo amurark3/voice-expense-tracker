@@ -377,5 +377,8 @@
   "goals_share": "That is {share} of your goal for {name}.",
   "goals_numbers": "See the numbers",
   "goals_type": "Type",
-  "goals_keep": "How much should we keep aside by {date}?"
+  "goals_keep": "How much should we keep aside by {date}?",
+  "goals_opened": "A pot for {name} it is.",
+  "goals_max_take": "There’s {amount} in this pot. Enter that much or less.",
+  "goals_another": "Another price"
 }

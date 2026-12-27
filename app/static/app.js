@@ -43,7 +43,7 @@ const chat = createChat({ talk, refresh, today, showPicker });
 const month = createMonth({ openForm, openEntry, onNoVisitor: showPicker, today, serverDay: () => serverDay });
 const { sheet, buy, savings } = bookForms({ today, week: () => week, refresh, saved: talk.savedByHand, showPicker });
 
-const goals = createGoals({ refresh, saved: talk.savedByHand, limit: savings.open, buy: () => byId('buy-open').click(), showPicker });
+const goals = createGoals({ refresh, saved: talk.savedByHand, limit: savings.open, buy: buy.open, showPicker });
 function openForm(day) {
   sheet.open(null, week ?? withoutList(), day);
 }
@@ -125,6 +125,7 @@ async function refresh(turn) {
 function showPicker() {
   for (const open of document.querySelectorAll('dialog[open]')) open.close();
   week = null;
+  goals.draw(withoutList());
   month.leave();
   leaveViews();
   byId('book').hidden = true;

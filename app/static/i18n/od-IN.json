@@ -377,5 +377,8 @@
   "goals_share": "ଏହା {name} ପାଇଁ ମୋଟ ଟଙ୍କାର {share}।",
   "goals_numbers": "ହିସାବ ଦେଖନ୍ତୁ",
   "goals_type": "ଲେଖନ୍ତୁ",
-  "goals_keep": "{date} ସୁଦ୍ଧା କେତେ ଟଙ୍କା ଅଲଗା ରଖିବେ?"
+  "goals_keep": "{date} ସୁଦ୍ଧା କେତେ ଟଙ୍କା ଅଲଗା ରଖିବେ?",
+  "goals_opened": "{name} ପାଇଁ କୁମ୍ପି ତିଆରି ହେଲା।",
+  "goals_max_take": "କୁମ୍ପିରେ {amount} ଅଛି। ସେତିକି ବା ତାଠାରୁ କମ୍ ଲେଖନ୍ତୁ।",
+  "goals_another": "ଅନ୍ୟ ଦାମ"
 }

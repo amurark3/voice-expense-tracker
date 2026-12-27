@@ -377,5 +377,8 @@
   "goals_share": "यह {name} की कुल रकम का {share} है।",
   "goals_numbers": "पूरा हिसाब देखें",
   "goals_type": "लिखें",
-  "goals_keep": "{date} तक कितने रुपये अलग रखने हैं?"
+  "goals_keep": "{date} तक कितने रुपये अलग रखने हैं?",
+  "goals_opened": "{name} के लिए गुल्लक तैयार है।",
+  "goals_max_take": "गुल्लक में {amount} हैं। इतना या इससे कम लिखें।",
+  "goals_another": "दूसरी कीमत"
 }

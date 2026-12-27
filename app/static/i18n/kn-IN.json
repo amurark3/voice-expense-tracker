@@ -377,5 +377,8 @@
   "goals_share": "ಇದು {name} ಸಲುವಾಗಿ ಬೇಕಾದ ಹಣದ {share}.",
   "goals_numbers": "ಲೆಕ್ಕ ನೋಡಿ",
   "goals_type": "ಬರೆಯಿರಿ",
-  "goals_keep": "{date} ಒಳಗೆ ಎಷ್ಟು ರೂಪಾಯಿ ತೆಗೆದಿಡಬೇಕು?"
+  "goals_keep": "{date} ಒಳಗೆ ಎಷ್ಟು ರೂಪಾಯಿ ತೆಗೆದಿಡಬೇಕು?",
+  "goals_opened": "{name} ಸಲುವಾಗಿ ಹುಂಡಿ ಸಿದ್ಧವಾಗಿದೆ.",
+  "goals_max_take": "ಹುಂಡಿಯಲ್ಲಿ {amount} ಇದೆ. ಅಷ್ಟೇ ಅಥವಾ ಕಡಿಮೆ ಬರೆಯಿರಿ.",
+  "goals_another": "ಬೇರೆ ಬೆಲೆ"
 }

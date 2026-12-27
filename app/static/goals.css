@@ -38,7 +38,8 @@
   letter-spacing: -.025em;
 }
 .cover .pot-pair small, #goals-back { color: var(--thread-soft); }
-.pot-plan { margin-top: 12px; font-weight: 600; text-wrap: pretty; }
+.pot-plan { margin-top: 12px; color: var(--thread-soft); text-wrap: pretty; }
+.pot-plan strong { color: var(--thread); }
 .jar { display: block; flex: none; width: min(38%,132px); color: var(--ink); --clay: var(--page-raised); overflow: visible; }
 .cover .jar { color: #5d0f16; --clay: var(--thread); }
 .jar .level { transform: translateY(var(--fill)); }
@@ -58,7 +59,7 @@
 .pot-paper > .pot-link { display: block; }
 .pot-spending { padding: 0 var(--edge) 20px; }
 .pot-spending > :not(button) { display: none; }
-.pot-spending button { font-size: var(--text-s); color: var(--ink-soft); font-weight: 500; }
+.pot-spending button { max-width: 100%; font-size: var(--text-s); color: var(--ink-soft); font-weight: 500; }
 .pot-spending h3 { margin-top: 24px; }
 .pot-paper h3 { margin-top: 16px; font-size: var(--text-m); }
 .pot-actions, .pot-tools { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
@@ -121,3 +122,19 @@
 #named-sheet .sheet-head { margin-bottom: 8px; }
 #named-sheet .sheet-head h2 { white-space: pre-wrap; }
 #named-sheet .button { max-width: 100%; }
+#named-sheet:has(#named-edit) #named-title { color: var(--ink-soft); font-weight: 400; font-size: 1rem; }
+#named-sheet:has(.reward) #named-title { font-size: var(--text-xl); }
+#named-sheet .pot-answer strong { white-space: pre-wrap; }
+#goals .pot-row > span:first-of-type { flex: 1; }
+#goals .pot-row > span + span { flex-shrink: 0; max-width: 47%; }
+@container (max-width: 16rem) {
+  #goals .pot-row > span + span { max-width: 100%; }
+}
+#settings-sheet { container-type: inline-size; }
+@container (max-width: 26rem) {
+  #settings-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #settings-list .language { overflow-wrap: anywhere; }
+}
+@container (max-width: 17rem) {
+  #settings-list { grid-template-columns: minmax(0, 1fr); }
+}

@@ -7,7 +7,12 @@ import { waitAt } from './loader.js';
 
 const field = key => byId('named-' + key);
 const value = key => field(key).value;
-const money = key => readAmount(value(key));
+function money(key) {
+  const raw = value(key).trim().replace(/^₹\s*/, '');
+  // readAmount also accepts separators. Require one unambiguous Indian or western grouping first.
+  const groups = /^(?:\p{Nd}+|\p{Nd}{1,2}(?:,\p{Nd}{2})*,\p{Nd}{3}|\p{Nd}{1,3}(?:,\p{Nd}{3})+)(?:\.\p{Nd}{1,2})?$/u;
+  return groups.test(raw) ? readAmount(raw) : null;
+}
 const path = goal => '/goals/' + encodeURIComponent(goal.id);
 
 function input(key, title, initial = '', options = { inputmode: 'decimal' }) {
@@ -17,7 +22,7 @@ function input(key, title, initial = '', options = { inputmode: 'decimal' }) {
 }
 
 function incorrect(key) {
-  field('error').textContent = t('err_invalid');
+  field('error').textContent = t(key === 'name' ? 'goals_question' : 'err_invalid');
   field(key).setAttribute('aria-invalid', 'true');
   field(key).focus();
 }
@@ -69,7 +74,7 @@ function fields(goal, today, save) {
     event?.target.removeAttribute('aria-invalid');
     field('error').textContent = '';
     const count = days(today, value('by'));
-    const left = money('target') - saved();
+    const left = (Math.round(money('target') * 100) - Math.round(saved() * 100)) / 100;
     preview.textContent = count >= 0 && left > 0 ? amounts(left, Math.max(1, count)) : '';
   }
   show(t(editing ? 'savings_change' : 'goals_new'), node);
@@ -89,7 +94,12 @@ function movement(goal, kind, save) {
     }, rupees(n)));
   const send = button => {
     const amount = money('amount');
-    if (!amount || (!putting && amount > goal.saved)) return incorrect('amount');
+    if (!amount) return incorrect('amount');
+    if (!putting && amount > goal.saved) {
+      incorrect('amount');
+      field('error').textContent = fill('goals_max_take', { amount: rupees(goal.saved) });
+      return;
+    }
     save(button, path(goal) + '/moves', 'POST', { amount, kind }, goal);
   };
   show(goal.name, line('pot-pair mini-pot', pot(goal), line('', rupees(goal.saved), ' ', targetOf(goal))),
@@ -112,7 +122,7 @@ function receipt(goal, before, today, edit) {
       action('named-done', 'button primary wide', () => field('sheet').close(), t('mic_done')));
 }
 
-export function goalForms({ write, today, read, report }) {
+export function goalForms({ write, today, read, report, showPicker }) {
   let last, busy = false;
   const sheet = field('sheet');
   const edit = goal => fields(goal, today(), save);
@@ -135,6 +145,7 @@ export function goalForms({ write, today, read, report }) {
       try { goal = await read(previous); } catch { if (current()) sheet.close(); return report('err_start'); }
       if (current()) receipt(goal, previous, today(), edit);
     } catch (error) {
+      if (error.code === 'no_visitor') return showPicker();
       const key = error.code === 'offline' ? 'err_offline' : 'savings_failed';
       if (current()) field('error').textContent = t(key);
       else report(key);
@@ -150,7 +161,7 @@ export function goalForms({ write, today, read, report }) {
     const pace = count > 0 ? amounts(goal.left, count) : goal.rate_day > 0
       ? amounts(goal.rate_day * 30, 30) : goal.text;
     show(words || t('goals_title'), line('pot-pair mini-pot', pot(goal), line('', line('pot-name', goal.name), target(goal))),
-      el('p', { class: 'pot-answer' }, pace, ' ', t('goals_ask')),
+      el('p', { class: 'pot-answer' }, el('strong', {}, fill('goals_opened', { name: goal.name })), ' ', pace, ' ', t('goals_ask')),
       line('pot-actions', action('named-edit', 'button', () => edit(goal), t('savings_change')),
         action('named-put', 'button primary', () => move(goal, 'put'), t('goals_put'))));
   }

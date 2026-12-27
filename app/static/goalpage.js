@@ -33,13 +33,21 @@ export function pot(goal, before = null) {
   return svg;
 }
 
+// Only separate complete sentences. A name or an amount can contain punctuation.
+function story(text, last = false) {
+  const cut = text.search(/[.!?।]\s+/u);
+  if (cut < 0) return text;
+  const a = text.slice(0, cut + 1), b = text.slice(cut + 1);
+  return el('span', {}, last ? a : strong(a), last ? strong(b) : b);
+}
+
 function cover(goal, select) {
   if (!goal) return el('header', { class: 'cover' }, line('pot-pair welcome-pot', pot({ target: 1, saved: 0 }),
     el('h2', {}, t('goals_question'))));
   return el('header', { class: 'cover' },
     action('pot-' + goal.id, 'pot-pair lead-pot', () => select(goal), pot(goal),
       el('span', {}, name(goal), el('span', { class: 'pot-sum' }, rupees(goal.saved)), small(of(goal)))),
-    el('p', { class: 'pot-plan' }, goal.text || by(goal)));
+    el('p', { class: 'pot-plan' }, story(goal.text || by(goal))));
 }
 
 function row(goal, select) {
@@ -73,7 +81,7 @@ export function overview(week, jobs) {
       action('goals-limit', 'pot-ledger daily-limit', jobs.limit, t('goals_left'), strong(rupees(Math.max(0, left)))),
     ...goals.filter(g => g !== lead).map(g => row(g, jobs.select)),
     !lead ? starts(jobs.edit) : null,
-    lead && tip?.text ? el('p', { class: 'pot-tip' }, tip.text) : null,
+    lead && tip?.text ? el('p', { class: 'pot-tip' }, story(tip.text, true)) : null,
     goals.length < 12 ? action('goals-new', 'pot-link new-pot', () => jobs.edit({}), '+ ', t('goals_new')) : null,
     lead || left != null ? action('goals-buy', 'pot-link', jobs.buy, t('buy_open')) : null,
     reached.length ? el('h3', {}, t('goals_reached')) : null,
@@ -96,11 +104,11 @@ function history(moves, today, undo) {
 
 export function progress(goal, today, before) {
   const left = goal.by && days(today, goal.by);
-  const when = goal.state === 'reached' ? t('goals_reached') : left > 0 && goal.state !== 'late'
+  const when = goal.state === 'reached' ? t('goals_reached') : left > 0
     ? fill(left === 1 ? 'goals_one_left' : 'goals_days', { count: left }) : goal.text || by(goal);
   return line('pot-pair pot-progress', pot(goal, before),
     line('', line('pot-sum', rupees(goal.saved)), goal.left > 0 ? small(fill('goals_to_go', { amount: rupees(goal.left) })) : null,
-      strong(when)));
+      strong(when), left > 0 && goal.state === 'late' ? small(goal.text) : null));
 }
 
 export function detail(goal, first, today, jobs) {
@@ -112,7 +120,7 @@ export function detail(goal, first, today, jobs) {
   take.disabled = !goal.saved;
   const page = line('pot-paper', progress(goal, today),
     line('pot-actions', goal.state === 'reached' ? action('goals-new', 'button primary', () => jobs.edit({}), t('goals_new')) : put, take),
-    el('h3', {}, t('goals_moves')), history(goal.moves, today, jobs.undo),
+    goal.moves.length ? el('h3', {}, t('goals_moves')) : null, history(goal.moves, today, jobs.undo),
     el('p', { class: 'pot-note' }, t('goals_note')),
     line('pot-tools', action('goals-edit', 'pot-link', () => jobs.edit(goal), t('savings_change')),
       goal.id !== first && goal.state !== 'reached' ? action('goals-first', 'pot-link', b => jobs.first(goal, b), t('goals_first')) : null,

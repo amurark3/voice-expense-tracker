@@ -27,9 +27,18 @@ function comparison(goal, hasNumbers) {
   part('disclosure').hidden = !goal;
   part('later').textContent = goal ? fill('goals_wait', { name: goal.name }) : t('buy_later');
   part('later').className = goal ? 'button primary wide' : 'button';
+  part('another').textContent = t(goal ? 'goals_another' : 'buy_another');
   part('another').className = goal ? 'button' : 'button primary wide';
   part('summary').setAttribute('aria-describedby', goal ? 'buy-impact buy-dates' : 'buy-answer buy-takes');
-  if (!goal) return;
+  // Keep keyboard and reading order identical to the visual order.
+  if (goal) {
+    part('another').before(part('later'));
+    part('result').append(part('numbers'));
+  } else {
+    part('bought').before(part('later'));
+    part('goal').after(part('numbers'));
+    return;
+  }
   part('impact').textContent = impact(goal);
   part('dates').hidden = !(goal.from && goal.to);
   part('from-label').textContent = goal.name + ' · ' + t('buy_now');
@@ -108,12 +117,13 @@ function present(state, order, answer, buying) {
     state.refresh();
     return;
   }
-  if (buying && answer.id === state.shown?.id) {
+  const impact = JSON.stringify(answer.goal ?? null);
+  if (buying && answer.id === state.shown?.id && impact === state.shown.impact) {
     close(state);
     state.onBought(order);
     return;
   }
-  state.shown = { order, id: answer.id };
+  state.shown = { order, id: answer.id, impact };
   compare(answer, order.thing);
   readOut(order, answer, () => update(state, order));
 }
@@ -184,5 +194,5 @@ export function createBuySheet({ refresh, onBought }) {
     check(state, order);
     return true;
   }
-  return { ask, redraw: (week) => redraw(state, week) };
+  return { ask, open: () => open(state), redraw: (week) => redraw(state, week) };
 }

@@ -377,5 +377,8 @@
   "goals_share": "આ {name} માટેની કુલ રકમનો {share} ભાગ છે.",
   "goals_numbers": "હિસાબ જુઓ",
   "goals_type": "લખો",
-  "goals_keep": "{date} સુધીમાં કેટલા રૂપિયા અલગ રાખવા છે?"
+  "goals_keep": "{date} સુધીમાં કેટલા રૂપિયા અલગ રાખવા છે?",
+  "goals_opened": "{name} માટે ગલ્લો તૈયાર છે.",
+  "goals_max_take": "ગલ્લામાં {amount} છે. એટલા કે એથી ઓછા લખો.",
+  "goals_another": "બીજી કિંમત"
 }

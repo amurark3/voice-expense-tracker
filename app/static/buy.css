@@ -65,3 +65,8 @@
   #buy-dates > span { transform: rotate(90deg); }
   #buy-result[data-named="true"] #buy-another, #buy-result[data-named="true"] #buy-bought { grid-column: 1 / -1; }
 }
+#buy-from-label, #buy-impact, #buy-later { white-space: pre-wrap; }
+#buy-result[data-named="true"] .buy-spoken { margin-block: 0; }
+#buy-dates > span { display: flex; align-items: center; font-size: 0; }
+#buy-dates > span::before { content: ""; width: clamp(20px, 9vw, 56px); border-top: 2px dashed var(--ink); }
+#buy-dates > span::after { content: ""; width: 8px; height: 8px; border: solid var(--ink); border-width: 2px 2px 0 0; transform: translateX(-10px) rotate(45deg); }

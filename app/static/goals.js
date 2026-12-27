@@ -20,13 +20,14 @@ class GoalBook {
 
   constructor({ refresh, saved, limit, buy, showPicker }) {
     Object.assign(this, { refresh, saved, showPicker });
-    const forms = goalForms({ write: this.write, read, report: this.report, today: () => this.week.today });
+    const forms = goalForms({ showPicker, write: this.write, read: this.getDetail, report: this.report, today: () => this.week.today });
     this.jobs = { ...forms, limit, buy, week: openWeek, select: this.select, open: goHome, first: this.first, undo: this.undo };
     addView('pot', { isState: state => this.week?.goals && state?.pot != null, show: this.show });
     onView(this.drawPage);
   }
 
   report = key => {
+    byId('pot-error')?.remove();
     const alert = el('p', { id: 'pot-error', role: 'alert', class: 'pot-tip' }, t(key));
     this.page.append(alert);
     alert.scrollIntoView({ block: 'nearest' });
@@ -38,9 +39,20 @@ class GoalBook {
     if (focus) (byId(focus) ?? this.page).focus({ preventScroll: true });
   }
 
+  // A receipt and the page behind it can need the same fresh list of moves.
+  getDetail = goal => {
+    const key = this.generation + ':' + goal.id;
+    if (this.pending?.key === key) return this.pending.result;
+    const result = read(goal).finally(() => {
+      if (this.pending?.key === key) this.pending = null;
+    });
+    this.pending = { key, result };
+    return result;
+  };
+
   async load(goal, mine) {
     try {
-      const full = await read(goal);
+      const full = await this.getDetail(goal);
       if (mine !== this.generation || full.id !== goal.id) return;
       this.render(detail(full, this.week.goals.first, this.week.today, this.jobs));
     } catch (error) {
@@ -85,7 +97,11 @@ class GoalBook {
     if (before || remove) return;
     // A starting balance or a smaller target can fill the pot in one step.
     const reached = this.week.goals?.reached.filter(g => !old.some(o => o.id === g.id && o.state === 'reached'));
-    if (reached?.length === 1 && reached[0].name === body.name) return old.find(o => o.id === reached[0].id) ?? { ...reached[0], saved: 0 };
+    if (reached?.length !== 1) return;
+    const [goal] = reached;
+    if (path(goal) === url || (url === '/goals' && goal.name === body.name)) {
+      return old.find(o => o.id === goal.id) ?? { ...goal, saved: 0 };
+    }
   };
 
   async act(button, job) {
@@ -125,7 +141,7 @@ class GoalBook {
     const before = old.find(g => g.id === goal.id);
     if (!before && goal.state !== 'reached') return this.jobs.welcome(goal, result.transcript);
     const mine = this.generation;
-    const full = await read(goal).catch(() => null);
+    const full = await this.getDetail(goal).catch(() => null);
     if (full && this.generation === mine && !document.querySelector('dialog[open]')) this.jobs.receipt(full, before ?? { saved: 0 });
   }
 }
