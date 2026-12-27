@@ -103,6 +103,7 @@ async function change(job) {
 function undo(id) {
   return change(async () => {
     await undoBatch(id);
+    if (active()) byId('chat-news').textContent = t('undone');
     talk.resetHistory();
   });
 }

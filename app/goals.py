@@ -9,7 +9,8 @@ _COLUMNS = "first_day, last_day, money, saving, after_entry, batch"
 # One statement, so that the goal and what was spent belong to the same moment.
 _WITH_DAYS = f"""
 SELECT {_COLUMNS}, (SELECT CAST(SUM(m.amount) AS BIGINT) FROM pot_moves m JOIN pots p ON p.id=m.pot_id
-  WHERE p.list_id=g.list_id AND m.day <= g.last_day AND substr(CAST(m.day AS TEXT),1,7)=substr(CAST(g.last_day AS TEXT),1,7)) AS reserved, e.day AS day, CAST(e.spent AS BIGINT) AS spent FROM goals g
+  WHERE p.list_id=g.list_id AND m.day <= g.last_day AND (m.day > g.first_day
+  OR m.day = g.first_day AND m.batch_id > g.batch)) AS reserved, e.day AS day, CAST(e.spent AS BIGINT) AS spent FROM goals g
 LEFT JOIN (SELECT g2.list_id, x.day, SUM(x.amount_paise) AS spent FROM goals g2 JOIN entries x ON x.list_id=g2.list_id
   AND x.day BETWEEN g2.first_day AND g2.last_day AND x.id>g2.after_entry WHERE g2.list_id=?
   GROUP BY g2.list_id, x.day) e ON e.list_id=g.list_id

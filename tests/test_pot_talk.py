@@ -281,12 +281,12 @@ def test_offer_is_not_silently_accepted_after_a_change(store, mine, say):
     assert not store.goal(mine)
 
 
-def test_deposits_before_limit_also_count_in_the_spoken_share(store, mine, say):
+def test_deposits_before_a_limit_were_not_in_the_money_they_still_have(store, mine, say):
     seed(store, mine, saved=550000)
     fake = confirmed(wish("set", money=9000, saving=2000))
     result = say(fake, "I have 9000 and want to save 2000")
-    assert "500 rupees a day" in result.answer
-    assert store.goal(mine)[0].to_spend == 350000
+    assert "1000 rupees a day" in result.answer
+    assert store.goal(mine)[0].to_spend == 700000
 
 
 def test_a_goal_cannot_move_money_to_a_different_goal(store, mine, say):

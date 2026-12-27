@@ -248,4 +248,4 @@ def test_round_trips_stay_few(postgres, monkeypatch):
     count(lambda: client.get("/api/week"))
     counts = {"recording": count(lambda: record(client)), "week": count(lambda: client.get("/api/week")),
               "edit": count(lambda: client.patch("/api/entries/1", json={"amount": 5, "request_id": "m"}))}
-    assert counts["week"] <= 5 and counts["edit"] <= 14 and counts["recording"] <= 26  # one of them keeps the turn
+    assert counts["week"] <= 5 and counts["edit"] <= 14 and counts["recording"] <= 27  # one keeps the turn, one reads the names of their goals

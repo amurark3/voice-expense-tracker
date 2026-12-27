@@ -5,7 +5,7 @@ from datetime import date
 
 from app.database import Database, Gone
 from app.goals import GoalChange, change_goal, undo_goal
-from app.pots import PotChange, change_pot, undo_pot
+from app.pots import POT_QUERY, PotChange, change_pot, pot_args, read_pot, undo_pot
 from app.rules import CATEGORIES, Action, today_india
 
 
@@ -110,7 +110,27 @@ def _find(db, list_id: int, entry_id: int) -> Entry:
     return _entry(row)
 
 
+# Two disjoint sets in one trip. The two selector rows avoid multiplying expenses by goals,
+# and keep either side available even when the other is empty.
+_WEEK = f"""
+WITH named AS ({POT_QUERY}), parts AS (SELECT 1 AS expenses UNION ALL SELECT 0)
+SELECT p.*, e.id AS entry_id, e.item, e.amount_paise, e.category, e.day, e.by_user, e.version, e.chosen
+FROM parts LEFT JOIN named p ON parts.expenses=0
+LEFT JOIN entries e ON parts.expenses=1 AND e.list_id=? AND e.day BETWEEN ? AND ?
+ORDER BY e.day DESC, e.id DESC"""
+
+
 class Entries(Database):
+    def week_data(self, list_id, start, today):
+        args = (*pot_args(list_id, today), list_id, start.isoformat(), today.isoformat())
+        with self._db() as db:
+            rows = db.execute(_WEEK, args).fetchall()
+        pots = [read_pot(r) for r in rows if r["id"] is not None]
+        entries = [Entry(r["entry_id"], list_id, r["item"], r["amount_paise"], r["category"],
+                         date.fromisoformat(r["day"]), bool(r["by_user"]), r["version"], r["chosen"])
+                   for r in rows if r["entry_id"] is not None]
+        return pots, entries
+
     def entries(self, list_id: int, since: date, limit: int = 500) -> list[Entry]:
         with self._db() as db:
             rows = db.execute("SELECT * FROM entries WHERE list_id=? AND day>=?"

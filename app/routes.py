@@ -98,10 +98,10 @@ def week(caller: Anyone):
     question = None
     if caller.list_id is not None:
         question = open_question(caller.store, caller.list_id, caller.now)
-    shown = week_view(caller.store, caller.list_id, caller.language, question, caller.today)
+    pots, recent, shown = week_view(caller.store, caller.list_id, caller.language, question, caller.today)
     # The cover shows how full the gullak is, or the invitation to start one.
     savings = goal_view(caller.store.goal(caller.list_id), caller.language, caller.today) if caller.language else None
-    goals = pots_page(caller, savings) if caller.language else None
+    goals = pots_page(caller, savings, pots, recent) if caller.language else None
     return ok({**shown, "goals": goals, "savings": savings, "sign_in": caller.supabase is not None, "signed_in": caller.signed_in})
 
 
@@ -284,8 +284,7 @@ def _change_goal(caller: Caller, request_id: str, work_out: Callable[[], GoalCha
 def set_goal(caller: Visitor, body: NewGoal):
     """Works without Sarvam, like the form for expenses."""
     return _change_goal(caller, body.request_id, lambda: planned_change(
-        caller.store.goal(caller.list_id), body.saving, body.money, caller.today, body.fresh,
-        sum(p.put for p in caller.store.pots(caller.list_id, caller.today))))
+        caller.store.goal(caller.list_id), body.saving, body.money, caller.today, body.fresh))
 
 
 @router.delete("/goal")

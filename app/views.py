@@ -41,14 +41,15 @@ def _by_category(entries: list[Entry]) -> list[dict]:
     return [{"category": c, "amount": sums[c] / 100} for c in sorted(sums, key=lambda c: (-sums[c], c))]
 
 
-def week_view(store, list_id: int | None, language: str | None, question: str | None, today: date) -> dict:
+def week_view(store, list_id: int | None, language: str | None, question: str | None, today: date) -> tuple:
     monday = week_start(today)
     known = list_id is not None
     since = min(today - REACH, monday)
-    entries = store.entries_between(list_id, since, today) if known else []
+    pots, recent = store.week_data(list_id, today - timedelta(29), today) if known else ([], [])
+    entries = [e for e in recent if e.day >= since]
     customs, names = store.vocabulary(list_id, language, since) if known else ([], {})
     week = [e for e in entries if e.day >= monday]
-    return {"language": language, "today": today.isoformat(),
+    return pots, recent, {"language": language, "today": today.isoformat(),
             "total": sum(e.amount_paise for e in week) / 100, "categories": _by_category(week),
             "entries": [entry_view(e) for e in entries],
             "customs": customs, "question": question, "names": names_view(language, names)}

@@ -28,6 +28,14 @@ function goal(value, today) {
     el('small', {}, date(value.first, today), ' – ', date(value.last, today), ' · ', rupees(value.money)));
 }
 
+function pot(value, today) {
+  return el('div', {},
+    line(icon('savings'), el('bdi', {}, value.name), label('chat_saved'), money(value.saved)),
+    el('small', {}, t('chat_target'), ' ', rupees(value.target),
+      ' · ', t(value.fixed ? 'chat_fixed' : 'chat_flexible'), value.by && ' ', value.by && date(value.by, today),
+      value.first ? ' · ' + t('chat_priority') : null));
+}
+
 function change({ before, after }, today, show) {
   const title = before && after ? 'change_changed' : before ? 'change_deleted' : 'change_added';
   return slip(el('small', {}, t(title)),
@@ -63,6 +71,7 @@ function note(turn, today, undo) {
   if (turn.purchase) result.append(purchase(turn.purchase));
   for (const one of turn.changes) result.append(change(one, today, entry));
   if (turn.goal) result.append(change(turn.goal, today, goal));
+  if (turn.pot) result.append(change(turn.pot, today, pot));
   if (turn.status === 'undo') {
     result.append(button({ key: 'undo', picture: 'undo', label: t('undo'), onClick: () => undo(turn.batch_id) }));
   } else if (turn.status) {

@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS shown_names (
 CREATE TABLE IF NOT EXISTS pots (
   id {int} PRIMARY KEY, list_id {int} NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
   name TEXT NOT NULL, icon TEXT NOT NULL, target {int} NOT NULL, due {day}, monthly {int},
-  started {day} NOT NULL, pinned {int} NOT NULL, batch {int} NOT NULL);
+  fixed {int} NOT NULL, started {day} NOT NULL, pinned {int} NOT NULL, batch {int} NOT NULL);
 CREATE INDEX IF NOT EXISTS pots_by_list ON pots(list_id);
 CREATE TABLE IF NOT EXISTS pot_moves (
   batch_id {int} PRIMARY KEY, pot_id {int} NOT NULL REFERENCES pots(id) ON DELETE CASCADE,

@@ -13,10 +13,17 @@ const amount = (value) => value === null ? '—' : rupees(value);
 function impact(goal) {
   const { name, days, share, from, to } = goal;
   if (days === 0) return t('goals_fits');
+  // The day of a trip or a wedding stays. What changes is the money: more a month, or some of it missing.
+  if (goal.fixed && goal.by) {
+    const said = value => rupees(value).slice(1); // written to be read aloud, so without the sign
+    const date = dateName(goal.by);
+    if (goal.more_a_month) return fill('pots_extra', { date, amount: said(goal.more_a_month) });
+    if (goal.short) return fill('pots_short', { date, amount: said(goal.short) });
+  }
   if (days != null) return fill(days === 1 ? 'goals_one_cost' : 'goals_cost', { count: days, name });
   if (share != null) return fill('goals_share', { share: new Intl.NumberFormat('en-IN',
     { style: 'percent', maximumFractionDigits: 2 }).format(share / 100), name });
-  return from && from === to ? t('goals_fits') : name;
+  return from && from === to ? t('goals_fits') : '';
 }
 
 function comparison(goal, hasNumbers) {
@@ -40,6 +47,7 @@ function comparison(goal, hasNumbers) {
     return;
   }
   part('impact').textContent = impact(goal);
+  part('impact').hidden = !part('impact').textContent;
   part('dates').hidden = !(goal.from && goal.to);
   part('from-label').textContent = goal.name + ' · ' + t('buy_now');
   part('from').textContent = goal.from ? dateName(goal.from) : '';

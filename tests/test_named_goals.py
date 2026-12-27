@@ -14,7 +14,7 @@ from tests.test_page import STATIC, html, script_text
 def test_named_words(code):
     en, local = strings('en-IN'), strings(code)
     keys = [k for k in en if k.startswith('goals_')]
-    assert 'goals_put' in keys and list(local)[-len(keys):] == keys
+    assert 'goals_put' in keys and {k for k in local if k.startswith('goals_')} == set(keys)
     for key in keys:
         assert local[key] and sorted(placeholders(local[key])) == sorted(placeholders(en[key]))
         assert key in html() + script_text()

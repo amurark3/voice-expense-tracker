@@ -99,9 +99,8 @@ def how_it_goes(state: State, language: str, today: date) -> str:
 def _setting(request: GoalRequest, state: State, words: dict[str, str], today: date, pots) -> Step:
     now, until = running(state, today), month_end(today)
     saving = request.saving or (now.goal.saving if now and request.money else None)
-    reserved = sum(p.put for p in pots)
     if saving is None and request.money and (amount := suggested(pots, today)):
-        plan = replace(new_goal(request.money, amount, today), reserved=reserved)
+        plan = new_goal(request.money, amount, today)
         if is_possible(plan, {}, today):
             return Step(_say(words, "pots_offer", amount=amount), waiting=request, offer=amount)
     if saving is None:
@@ -111,7 +110,7 @@ def _setting(request: GoalRequest, state: State, words: dict[str, str], today: d
     if request.money is None:
         planned, days, has = with_saving(now.goal, saving), state[1], now.goal.money - now.spent
     else:
-        planned = replace(new_goal(request.money, saving, today), reserved=reserved)
+        planned = new_goal(request.money, saving, today)
         days, has = {}, request.money
     if not is_possible(planned, days, today):
         return Step(_say(words, "goal_too_big", money=max(0, has), saving=saving), waiting=replace(request, saving=None))

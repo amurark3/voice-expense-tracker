@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from app.entries import _goal_notes, _load, _net
 from app.goals import _read
+from app.pots import can_undo_pot, pot_versions
 from app.rules import today_india
 
 PAGE = 30
@@ -65,7 +66,13 @@ def _versions(db, owner, changes):
         f"SELECT id, version FROM entries WHERE list_id=? AND id IN ({marks})", (owner, *ids)).fetchall()}
 
 
-def _status(row, changes, versions, goal, current):
+def _pot(row):
+    if row:
+        return dict(id=row["id"], name=row["name"], saved=row["saved"] / 100, target=row["target"] / 100,
+                    by=row["due"], fixed=bool(row["fixed"]), first=bool(row["pinned"]))
+
+
+def _status(row, changes, versions, goal, current, pot, pots):
     if not row["batch_id"]:
         return None
     if row["undone"] or row["reversed"]:
@@ -74,16 +81,19 @@ def _status(row, changes, versions, goal, current):
         return "changed"
     if goal and (goal["after"] or {}).get("batch") != (current and current.batch):
         return "changed"
+    if pot and not can_undo_pot(pots, pot):
+        return "changed"
     return "undo" if row["live"] else "expired"
 
 
-def _turn(row, changes, versions, current):
+def _turn(row, changes, versions, current, pot, pots):
     notes = _goal_notes(row["changes"])
     goal = notes[0] if notes else None
     return {**json.loads(row["data"]), "id": row["id"], "day": row["day"], "batch_id": row["batch_id"],
             "changes": [dict(before=_entry(c.before), after=_entry(c.after)) for c in changes if c.before or c.after],
             "goal": goal and {side: _goal(value) for side, value in goal.items()},
-            "status": _status(row, changes, versions, goal, current)}
+            "pot": pot and dict(kind=pot["kind"], before=_pot(pot["before"][0]), after=_pot(pot["after"])),
+            "status": _status(row, changes, versions, goal, current, pot, pots)}
 
 
 def history(store, owner, today, before):
@@ -95,5 +105,7 @@ def history(store, owner, today, before):
         changes = [_net(_load(row["changes"])) for row in rows[:PAGE]]
         versions = _versions(db, owner, changes)
         current = _read(db, owner)
-    turns = [_turn(row, group, versions, current) for row, group in zip(rows, changes)]
+        notes = [next((item["pot"] for item in json.loads(r["changes"]) if "pot" in item), None) for r in rows[:PAGE]]
+        pots = pot_versions(db, owner) if any(notes) else {}
+    turns = [_turn(row, group, versions, current, pot, pots) for row, group, pot in zip(rows, changes, notes)]
     return {"turns": turns, "next": turns[-1]["id"] if len(rows) > PAGE else None}

@@ -30,6 +30,8 @@ const sent = [], paths = [], settles = () => new Promise(setImmediate);
 const entry = {id:1, amount:40, category:'tea', item:'<img>', date:'2026-12-24'};
 const turn = {id:2, day:'2026-12-25', transcript:'<script>', kind:'saved', batch_id:7, status:'undo',
   changes:[{before:entry, after:{...entry,amount:50}}]};
+const pot = {name:'<img onerror=bad>',saved:101,target:900,fixed:true,by:'2027-03-31'};
+turn.pot = {before:pot,after:{...pot,saved:256}};
 const older = {...turn,id:1,day:'2026-12-24',changes:[],status:'changed',answer:'tea',
   spent:{start:entry.date,end:entry.date,total:50,count:1,category:'tea'},
   purchase:{price:40,now:{today:90,tomorrow:90,goal:50},after:{today:50,tomorrow:90,goal:50}},
@@ -58,6 +60,8 @@ assert.equal(input.value,'');
 page = {turns:[turn],next:2};
 await chat.refresh();
 assert(body.text.includes('<script>') && body.text.includes('<img>') && body.text.includes('₹50'));
+assert(body.text.includes('<img onerror=bad>') && body.text.includes('₹101') && body.text.includes('₹256'));
+assert(body.text.includes('₹900') && body.text.includes('2027-03-31') && body.text.includes('chat_fixed'));
 assert(!body.all.some(n=>n.tag==='script' || n.tag==='img'));
 await get('chat-older').click();
 await settles();

@@ -17,6 +17,9 @@ Named savings goals take precedence over the monthly limit and expense categorie
   school health clothes emergency other. A goal without a purpose this month is still goal kind set.
 - kind edit: give old name and only the requested changes: rename (exact new words), target, by.
   by is a future ISO deadline only when said. Without a year use the next occurrence, without a day use month end.
+- On create or edit only, fixed is true if they explicitly say the date is fixed or "the date can't move",
+  false if they explicitly say the date is flexible. Otherwise omit fixed, even for a trip or a dated goal.
+  "The date can't move" alone is edit with fixed true and no name. Do not infer a new deadline.
 - kind put or take: amount is rupees explicitly put in or taken from a named savings pot. "Goa mein 500 daal do"
   means put, name "Goa", amount 500. Never infer a move just from a name and price. "Goa trip hotel 3000" is
   an expense. SIP and gold contributions are expenses unless that exact goal exists.
@@ -44,10 +47,40 @@ def names_pot(text):
     return bool(_NAMED.search(plain(text)))
 
 
-def explicit(kind, text):
+# Match whole declarations. Only their own negation may be ignored by the doubt check.
+_FIXED = _signs("""date_can't_move date_cannot_move date_can't_change date_cannot_change date_is_fixed
+date_is_firm fixed_date date_fixed deadline_is_fixed date_can_not_move date_must_not_move
+तारीख_नहीं_बदल_सकती तारीख_बदल_नहीं_सकती तारीख_पक्की_है तारीख_तय_है तारीख_मत_बदलना
+तारीख_नहीं_बदलेगी तारीख_फिक्स_है date_nahi_badal_sakti
+তারিখ_বদলানো_যাবে_না தேதி_மாறக்கூடாது తేదీ_మారకూడదు तारीख_बदलता_येणार_नाही
+તારીખ_બદલી_શકાય_નહીં ದಿನಾಂಕ_ಬದಲಾಗಬಾರದು തീയതി_മാറ്റാൻ_പറ്റില്ല
+ਤਾਰੀਖ_ਨਹੀਂ_ਬਦਲ_ਸਕਦੀ ତାରିଖ_ବଦଳିବ_ନାହିଁ""")
+_FLEXIBLE = _signs("""date_can_move date_can_change date_is_flexible flexible_date date_flexible
+date_is_not_fixed तारीख_बदल_सकती_है तारीख_पक्की_नहीं_है तारीख_बदल_सकते_हैं
+তারিখ_বদলানো_যাবে தேதி_மாறலாம் తేదీ_మారొచ్చు तारीख_बदलता_येईल
+તારીખ_બદલી_શકાય ದಿನಾಂಕ_ಬದಲಾಗಬಹುದು തീയതി_മാറ്റാം ਤਾਰੀਖ_ਬਦਲ_ਸਕਦੀ_ਹੈ ତାରିଖ_ବଦଳିପାରେ""")
+
+
+def declaration(text):
+    words = plain(text).replace("’", "'")
+    for fixed, pattern in ((True, _FIXED), (False, _FLEXIBLE)):
+        if pattern.search(words):
+            rest = pattern.sub("change", words, count=1)
+            if _FIXED.search(rest) or _FLEXIBLE.search(rest):
+                return "conflict", words
+            return fixed, rest
+    return None, words
+
+
+def explicit(kind, text, fixed=None):
     if kind == "status":
         return True
-    words = plain(text).replace("’", "'")
+    said, words = declaration(text)
+    if said is not fixed:
+        return False
+    if said is not None and (re.match(r"^(is|are|can|could|will|would|should)\s", words.strip()) or
+                             any(s.search(words) for s in (_REMOVE, _TAKE, _PUT, _FIRST))):
+        return False
     words = words.replace(" ના ગલ્લામાં ", " ગલ્લામાં ").replace(" या ध्येयासाठी ", " ध्येयासाठी ")
     if "?" in words or tokens([words]) & NOT_WORDS or _DOUBT.search(words) or _PAID.search(words):
         return False
@@ -61,7 +94,7 @@ def explicit(kind, text):
 def suspicious(text, matched):
     """Keep a proposed expense or monthly edit from swallowing a clear pot instruction."""
     words = plain(text)
-    if _DESTINATION.search(words):
+    if _DESTINATION.search(words) or declaration(text)[0] is not None:
         return True
     transfer = re.search(r"\b(?:put|deposit)\s+[^,;]+\s+in(?:to)?\s+|(?:mein|में)\s+[^;]+(?:daal|dal do|डाल)", words)
     if transfer and not re.search(r"\b(?:sip|gold|fd|rd|ppf)\b|सोना|सोने|गोल्ड|एसआईपी", words):
