@@ -22,8 +22,8 @@ from app.wording import plain
 MAX_QUESTIONS = 40
 # Beside a name these only say what to do with its entry.
 ORDERS = frozenset(in_order(
-    "take get rid off out list book could can you hey ok thanks thank kar karo make set put fix should must please "
-    "कर करो করো করে કરો કરી ਕਰ ਕਰੋ କର கொஞ்சம் చేయి ಮಾಡಿ ആക്കൂ"))
+    "take get rid off out list book could can you hey ok thanks thank kar karo daalo dalo rakho move make set put fix should must please "
+    "कर करो डालो रखो করো করে કરો કરી ਕਰ ਕਰੋ କର கொஞ்சம் చేయి ಮಾಡಿ ആക്കൂ"))
 NAME_IT = ('"said_item" is what the person called it, and null when they only point to an entry, such as "the last one". '
            'If what they mean is not in the list, the status is "not_found". If it is not clear, the status is "ask".')
 
