@@ -85,6 +85,8 @@ await click('goal');assert.equal(view(),'goals');openWeek();assert.equal(view(),
 draw(book);
 for(const word of ['₹420','₹980','₹1,880','Saturday','Goa trip','20%','₹800'])assert(page.text.includes(word),word);
 assert.equal(page.text.split('₹1,320').length,2);
+draw({...book,findings:book.findings.slice(0,2)});assert(!has('habit-all'));
+draw(book);assert(has('habit-all'));
 await click('all');assert.match(page.text,/Fewer rides/);
 await click('finding-3');assert(!has('habit-start'));goHome();
 await click('finding-1');assert.match(page.text,/₹47,900/);assert.match(page.text,/Try keeping Saturday/);assert(!has('habit-limit'));goHome();

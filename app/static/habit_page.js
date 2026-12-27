@@ -68,7 +68,7 @@ function overview(data, jobs) {
   return [summary, page(
     lead ? findingCard(data, lead, 0, jobs, true) : note(words('none')),
     choices(data, jobs),
-    ...rows, others.length ? tap('all', jobs.all, fill('show_all', { count: digits(data.findings.length) }), 'pot-link') : null,
+    ...rows, others.length > 1 ? tap('all', jobs.all, fill('show_all', { count: digits(data.findings.length) }), 'pot-link') : null,
     goalRow(data, jobs), data.goal && !data.example ? tap('buy', jobs.buy, t('buy_open'), 'pot-link') : null),
     page(data.where.length ? card(heading(words('where')), categories(data.where)) : null,
       data.grid.length ? calendar(data) : null)];
