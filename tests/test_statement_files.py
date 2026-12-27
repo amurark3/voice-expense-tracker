@@ -112,3 +112,20 @@ def test_lines_that_are_no_payments():
     assert [r["item"] for r in kept] == ["TOTAL", "Tea", "Milk", "Bread"]
     rows, warning = prepare(kept, date(2025, 5, 1))
     assert warning and [r["check"] for r in rows] == [False, True, True, True]
+
+
+def sheet(body):
+    return xlsx([], extra={"xl/worksheets/sheet1.xml": MAIN.format("worksheet", f"<sheetData>{body}</sheetData>"),
+                           "xl/sharedStrings.xml": MAIN.format("sst", "<si><t>" + "ab " * 900000 + "</t></si>")})
+
+
+@pytest.mark.parametrize("data", [
+    sheet(('<row>' + '<c t="s"><v>0</v></c>' * 128 + '</row>') * 1000), sheet("<row>" * 3000 + '<c r="A1"><v>1</v></c>' * 20000 + "</row>" * 3000),
+    b"<table><tr><td>" + b"a<b>" * 150000, b"," * 4000000,
+    xlsx([HEAD], extra={"xl/styles.xml": MAIN.format("styleSheet", f'<numFmts><numFmt numFmtId="1" formatCode="{"[" * 100000}"/></numFmts>')})],
+    ids=["one long text everywhere", "rows in rows", "text in pieces", "only commas", "a long format"])
+def test_small_files_that_ask_for_much_work(data):
+    begun = time.monotonic()
+    with pytest.raises(Problem):
+        file_rows(data)
+    assert time.monotonic() - begun < 2

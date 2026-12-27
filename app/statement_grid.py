@@ -6,6 +6,7 @@ from app.statement_dates import serial
 from app.statement_rows import LIMIT, Problem, _day, _money
 
 MAX_LINES, MAX_COLUMNS = 5000, 128
+TEXT = 8 * 1024 * 1024  # a small workbook can repeat one long text in every cell
 # In each list, the name that says most comes first.
 HEADINGS = {
     "date": "transactiondate|txndate|trandate|transdate|dateoftransaction|transactiondatetime|transactiondateandtime|"
@@ -126,11 +127,14 @@ def _raw(fields, columns, width):
 
 def read_grid(rows):
     info, holder, columns, width, result = {}, "", {}, 0, []
-    joined = False
+    joined, text = False, 0
     for cells in rows:
-        fields = [_cell(cell) for cell in cells]
-        if len(fields) > MAX_COLUMNS and any(fields[MAX_COLUMNS:]):
+        text += sum(map(len, cells))
+        if text > TEXT:
+            raise Problem("limit")
+        if any(cell.strip() for cell in cells[MAX_COLUMNS:]):
             raise Problem("format")
+        fields = [_cell(cell) for cell in cells[:MAX_COLUMNS]]
         if not any(fields) or metadata(fields, info):
             continue
         if not columns or not any(c.isdigit() for c in "".join(fields)):

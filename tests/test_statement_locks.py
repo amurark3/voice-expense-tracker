@@ -54,3 +54,8 @@ def test_aes_example_of_the_standard():
     text = bytes.fromhex("6bc1bee22e409f96e93d7e117393172aae2d8a571e03ac9c9eb76fac45af8e51")
     assert _aes_cbc(key, bytes(range(16)), text).hex() == (
         "7649abac8119b246cee98e9b12e9197d5086cb9b507219ee95db113a917678b2")
+
+
+def test_permissions_written_without_a_space():
+    file = next(f for f in FILES if f.stem == "rc4-128-open").read_bytes()
+    check_pdf(file.replace(b"/P 4294967292", b"/P-4"))
