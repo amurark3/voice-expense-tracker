@@ -139,7 +139,7 @@ def test_no_wrong_saves_even_with_a_confident_model(store, mine, say, text, repl
     seed(store, mine)
     before = store.pots(mine, DAY)
     result = say(confirmed(reply), text)
-    assert not result.batch_id and result.question
+    assert not result.batch_id and (result.question or result.kind == "off_topic")
     assert store.pots(mine, DAY) == before and not store.entries(mine, DAY) and not store.goal(mine)
 
 

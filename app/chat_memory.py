@@ -11,12 +11,23 @@ def latest(turns, key):
     return next((t[key] for t in reversed(turns) if key in t), None)
 
 
+SUBJECTS = {"entries", "pot", "try", "purchase", "finding", "lookup"}
+# Only for the turn itself.
+_PASSING = {"revision", "greeting", "limit", "pick", "was"}
+
+
+def subject(turns):
+    """What was shown last. A turn of small talk shows nothing."""
+    return next((t for t in reversed(turns) if t.keys() & SUBJECTS), {})
+
+
 def extend(before, trace, result, batch, details, change, talk):
     now, language, hints = trace
     turns = recent(before, now)
-    row = dict(at=now.isoformat(), kind=result["kind"], **hints)
+    row = dict(at=now.isoformat(), kind=result["kind"], **{k: v for k, v in hints.items() if k not in _PASSING})
     if batch:
-        row["entries"] = [[c.after.id, c.after.version] for c in reversed(batch[1]) if c.after]
+        if batch[1]:
+            row["entries"] = [[c.after.id, c.after.version] for c in reversed(batch[1]) if c.after]
         if change and hasattr(change, "kind"):
             row["pot"] = [] if change.kind == "remove" else [change.id or batch[0], batch[0]]
         elif change:

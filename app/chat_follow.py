@@ -4,33 +4,23 @@ from datetime import date, timedelta
 from math import ceil
 
 from app.answers import _asked_about, _by_item
-from app.chat_memory import latest
+from app.chat_memory import latest, subject
+from app.chat_phrases import (ALTERNATIVE, BESIDE, EDIT, EDIT_IT, HOW_LONG, IT, LIMITS, MONEY, MONTHLY, MORE, PUT,
+                              REMOVE, SKIP, STATUS, TEA, WHY)
 from app.goal_request import GoalRequest
 from app.gullak import month_end
 from app.i18n import strings
 from app.income_talk import _named_months
+from app.names import find_name
 from app.pot_talk import PotStep, _finish, agreed
 from app.reply import Lookup, Understood
 from app.rules import Action, InvalidAction, paise_of
-from app.speech import YESTERDAY_WORDS, tokens
+from app.speech import YESTERDAY_WORDS, exact, spoken_numbers, tokens
 from app.wording import fit, grouped_money as money, plain, untagged
-
-WHY = set(plain("why|why so much|how come|is that a lot|क्यों|इतना क्यों|কেন|এত কেন|ஏன்|ஏன் இவ்வளவு|ఎందుకు|ఇంత ఎందుకు|का|एवढा का|કેમ|આટલો બધો કેમ|ಏಕೆ|ಇಷ್ಟೇಕೆ|എന്തിന്|എന്തുകൊണ്ട്|ഇത്രയും എന്താ|ਕਿਉਂ|ਇੰਨਾ ਕਿਉਂ|କାହିଁକି|ଏତେ କାହିଁକି").split("|"))
-TEA = plain("chai tea चाय चहा চা டீ தேநீர் టీ ચા ಚಹಾ ചായ ਚਾਹ ଚା").split()
-MORE = set(plain("what else|और क्या|আর কী|வேற என்ன|ఇంకేమైనా|आणखी काय|બીજું શું|ಇನ್ನೇನು|വേറെ എന്ത്|ਹੋਰ ਕੀ|ଆଉ କଣ").split("|"))
-STATUS = set(plain("how is it going|how's it going|कैसा चल रहा है|কেমন চলছে|எப்படி போகுது|ఎలా సాగుతోంది|कसं चाललंय|કેવું ચાલે છે|ಹೇಗೆ ಸಾಗಿದೆ|എങ്ങനെ പോകുന്നു|ਕਿਵੇਂ ਚੱਲ ਰਿਹਾ ਹੈ|କେମିତି ଚାଲିଛି").split("|"))
-TWO = set(plain("actually make it two|make it two|actually make it 2|इसे दो कर दो|दो कर दो|আসলে দুটো করো|இரண்டாக மாற்று|రెండుగా మార్చు|दोन करा|બે કરી દો|ಎರಡು ಮಾಡಿ|രണ്ടാക്കൂ|ਦੋ ਕਰ ਦਿਓ|ଦୁଇଟା କର").split("|"))
-SKIP = set(plain("what if i skip two|दो बार छोड़ दूँ तो|দুবার বাদ দিলে|இரண்டு முறை தவிர்த்தால்|రెండుసార్లు మానేస్తే|दोनदा टाळलं तर|બે વાર ટાળું તો|ಎರಡು ಬಾರಿ ಬಿಟ್ಟರೆ|രണ്ടു തവണ ഒഴിവാക്കിയാൽ|ਦੋ ਵਾਰ ਛੱਡਾਂ ਤਾਂ|ଦୁଇ ଥର ଛାଡ଼ିଲେ").split("|"))
-_MONEY = r"₹?\s*(\d{1,2}(?:,\d{2})*,\d{3}|\d+(?:\.\d{1,2})?)"
-_PUT = r"(?:put # (?:in|into) (?:it|that|this one|the same)|इसमें # डाल दो|उसमें # डाल दो|এতে # রাখো|அதில் # போடு|అందులో # పెట్టు|त्यात # टाक|એમાં # નાખો|ಅದಕ್ಕೆ # ಹಾಕಿ|അതിൽ # ഇടൂ|ਉਸ ਵਿੱਚ # ਪਾ ਦਿਓ|ସେଥିରେ # ରଖ)"
-_ALT = r"(?:and (?:for )?#|what about #|और # में|আর # হলে|# என்றால்|# అయితే|आणि # ला|અને # માં|# ಆದರೆ|# ആണെങ്കിൽ|ਤੇ # ਵਿੱਚ|ଆଉ # ହେଲେ)"
-_MONTHLY = re.compile(r"month|महीन|মাস|மாத|నెల|महिन|મહિન|ತಿಂಗಳ|മാസ|ਮਹੀਨ|ମାସ")
-_REMOVE = {"remove it", "delete it", "remove this one", "इसे हटा दो", "এটা মুছে দাও", "அதை நீக்கு",
-           "దాన్ని తొలగించు", "ते काढा", "એ કાઢી નાખો", "ಅದನ್ನು ತೆಗೆ", "അത് നീക്കൂ", "ਇਹ ਹਟਾਓ", "ଏହା ହଟାଅ"}
 
 
 def _amount(pattern, said):
-    m = re.fullmatch(pattern.replace("#", _MONEY), said)
+    m = re.fullmatch(pattern.replace("#", MONEY), said)
     if m:
         try:
             return paise_of(next(g for g in m.groups() if g).replace(",", ""))
@@ -46,7 +36,7 @@ def ask(words, key="convo_clarify"):
     return _step(PotStep(question=words[key]))
 
 
-def _entry(store, owner, today, words, rows, amount, remove=False):
+def _entry(words, rows, amount, remove=False):
     if not rows or not (amount or remove):
         return ask(words)
     first = rows[0]
@@ -60,11 +50,45 @@ def _entry(store, owner, today, words, rows, amount, remove=False):
     return Understood([action], None, None)
 
 
+def _current(store, owner, today, refs):
+    """The entries in focus, or nothing when one of them was changed or removed since."""
+    rows = {e.id: e for e in store.entries_between(owner, today-timedelta(14), today)} if refs else {}
+    if any(i not in rows or rows[i].version != v for i, v in refs or ()):
+        return []
+    return [rows[i] for i, _ in refs or ()]
+
+
 def _entries(store, owner, today, words, refs, amount, remove=False):
-    rows = {e.id: e for e in store.entries_between(owner, today-timedelta(14), today)}
-    if not refs or any(i not in rows or rows[i].version != v for i, v in refs):
+    return _entry(words, _current(store, owner, today, refs), amount, remove)
+
+
+def pointed(store, owner, text, today, words, understood, turns):
+    """The model found a change in a sentence that names no entry. Only the one entry in focus can be meant."""
+    action, *more = understood.actions
+    if more or action.type != "change" or action.amount_paise and action.amount_paise not in exact(spoken_numbers([text])):
         return ask(words)
-    return _entry(store, owner, today, words, [rows[i] for i, _ in refs], amount, remove)
+    rows = _current(store, owner, today, subject(turns).get("entries"))
+    if len(rows) > 1 and action.amount_paise and not (action.item or action.category or action.day):
+        return _entry(words, rows, action.amount_paise)
+    return understood if [e.id for e in rows] == [action.entry_id] else ask(words)
+
+
+def _in_focus(turns, pots):
+    """The goals talked about that are still there, the newest first."""
+    ids = list(dict.fromkeys(t["pot"][0] for t in reversed(turns) if t.get("pot")))
+    return [p for i in ids for p in pots if p.id == i]
+
+
+def deposit(store, owner, today, lang, step, turns):
+    """The model understood a deposit without a name. The one goal in focus is meant."""
+    waiting = step.waiting or {}
+    if waiting.get("ask") != "which" or waiting["kind"] != "put":
+        return step
+    pots = store.pots(owner, today)
+    p, *others = _in_focus(turns, pots) or [None]
+    if others or not p or [p.id, p.batch] != latest(turns, "pot") or len(waiting["choices"]) != len(pots):
+        return step
+    return _finish(dict(kind="put", id=p.id, batch=p.batch, fields=waiting["fields"]), pots, today, lang)
 
 
 def _plan(p, month, today, words):
@@ -72,8 +96,11 @@ def _plan(p, month, today, words):
     days = (due-today).days
     if days <= 0 or p.left <= 0:
         return ask(words)
-    pace = words["goals_pace"].format(month="₹"+money(min(p.left, ceil(p.left*30/days))),
-                                      day="₹"+money(ceil(p.left/days)))
+    # Round numbers, as on the page of the goal: up, so that they are never too little.
+    monthly = ceil(p.left*30/days/100)
+    monthly = monthly if monthly < 1000 else ceil(monthly/50)*50
+    pace = words["goals_pace"].format(month="₹"+money(min(ceil(p.left/100), monthly)*100),
+                                      day="₹"+money(ceil(p.left/days/100)*100))
     when = words["date_short"].format(day=due.day, month=words[f"month_{month}"])
     name = untagged(p.name)
     q = words["convo_date"].format(name=name, date=when)
@@ -81,17 +108,23 @@ def _plan(p, month, today, words):
     return _step(PotStep(q, name + ". " + pace, waiting=pending))
 
 
+def _which_pot(words, pots, amount):
+    names = ", ".join(untagged(p.name) for p in pots[:3])
+    q = words["convo_choice"].format(names=names, first=untagged(pots[0].name) + " + ₹" + money(amount))
+    return _step(PotStep(q, waiting=dict(ask="destination", choices=[[p.id, p.batch] for p in pots],
+                                         kind="put", fields=dict(amount=amount))))
+
+
 def _pot(store, owner, today, lang, turns, kind, amount=None):
     words = strings(lang)
     pots = store.pots(owner, today)
     ref = latest(turns, "pot")
+    if kind == "put" and amount:
+        choices = _in_focus(turns, pots) if ref else pots
+        if len(choices) > 1:
+            return _which_pot(words, choices, amount)
     p = next((p for p in pots if [p.id, p.batch] == ref), None)
     if not p:
-        if not ref and len(pots) > 1 and kind == "put":
-            names = ", ".join(untagged(p.name) for p in pots[:3])
-            q = words["convo_choice"].format(names=names, first=untagged(pots[0].name) + " + ₹" + money(amount))
-            return _step(PotStep(q, waiting=dict(ask="destination", choices=[[p.id, p.batch] for p in pots],
-                                                  kind=kind, fields=dict(amount=amount))))
         return ask(words, "pots_clarify")
     if kind == "plan":
         return _plan(p, amount, today, words)
@@ -99,7 +132,8 @@ def _pot(store, owner, today, lang, turns, kind, amount=None):
     return _step(_finish(dict(kind=kind, id=p.id, batch=p.batch, fields=fields), pots, today, lang))
 
 
-def _explain(store, owner, sarvam, lang, lookup):
+def explain(store, owner, sarvam, lang, raw):
+    lookup = Lookup(date.fromisoformat(raw["start"]), date.fromisoformat(raw["end"]), raw["category"], raw["item"])
     start, end = lookup.start, lookup.end
     span = (end-start)+timedelta(1)
     since = start - min(span*4, start-date.min)
@@ -109,106 +143,128 @@ def _explain(store, owner, sarvam, lang, lookup):
         return Understood([], None, lookup)
     lines = [f"{untagged(name)} · ₹{money(value)}." for name, value in named[:3]]
     if any(e.day < start-span*3 for e in rows):
-        avg = sum(e.amount_paise for e in rows if e.day < start)//4
+        avg = round(sum(e.amount_paise for e in rows if e.day < start)/400)*100
         lines.append(strings(lang)["convo_average"].format(amount=money(avg)))
     return _step(PotStep(answer=fit(lines)))
 
 
-def _habit(said, turns, words):
-    if said in TWO:
+def _other(question, turns, hints):
+    """"And chai?" after a finding: another one that was found, by its name and nothing more."""
+    for number, name in latest(turns, "names") or ():
+        for called in TEA if plain(name) in TEA else [name]:
+            found = find_name(called, question)
+            if found and tokens([question]) - tokens([found]) <= BESIDE:
+                hints["pick"] = number
+                return "other"
+
+
+def _habit(said, turns, words, hints):
+    about = subject(turns)
+    if said in LIMITS:
+        hints["limit"] = LIMITS[said]
         return "limit"
-    if said in {"for how long", "how long", "कितने दिन", "কত দিন", "எத்தனை நாள்", "ఎన్ని రోజులు", "किती दिवस",
-                "કેટલા દિવસ", "ಎಷ್ಟು ದಿನ", "എത്ര ദിവസം", "ਕਿੰਨੇ ਦਿਨ", "କେତେ ଦିନ"} and latest(turns, "finding"):
+    if said in HOW_LONG and ("finding" in about or "try" in about):
         return "duration"
-    if said in STATUS and latest(turns, "try"):
+    if said in STATUS and "try" in about:
         return "status"
-    if not latest(turns, "finding"):
+    if "finding" not in about:
         return None
     if said in MORE:
         return "more"
     if said in SKIP:
         return "skip"
-    if said in WHY and "finding" in turns[-1]:
+    if said in WHY:
         return "why"
     if said == plain(words["hpage_try"]):
         return "start"
-    if said in {"and chai", "and tea", "और चाय", "আর চা", "டீக்கு", "మరి టీ", "आणि चहा", "અને ચા",
-                "ಮತ್ತೆ ಚಹಾ", "ചായയോ", "ਤੇ ਚਾਹ", "ଆଉ ଚା"}:
-        return "tea"
+    return _other(said, turns, hints)
 
 
-_EDIT = (
-    r"(?:actually )?make (?:the )?(.+?) (?:to )?#", r"(.+?) (?:का |को )?# कर दो",
-    r"(.+?)র খরচ # করো", r"(.+?) செலவை # ஆக மாற்று", r"(.+?) ఖర్చు # చెయ్యి",
-    r"(.+?)चा खर्च # करा", r"(.+?)નો ખર્ચ # કરો", r"(.+?) ಖರ್ಚು # ಮಾಡಿ",
-    r"(.+?) ചെലവ് # ആക്കൂ", r"(.+?) ਦਾ ਖ਼ਰਚਾ # ਕਰੋ", r"(.+?) ଖର୍ଚ୍ଚ # କର")
-
-
-def _correction(store, owner, today, words, said, turns):
-    remove = said in _REMOVE
-    m = next((match for pattern in _EDIT if (match := re.fullmatch(pattern.replace("#", _MONEY), said))), None)
-    if not (m or remove):
+def _correction(store, owner, today, words, said, turns, hints):
+    if said in REMOVE:
+        last = turns[-1] if turns else {}
+        return "remove" if last.get("pot") else _entries(store, owner, today, words, last.get("entries"), None, True)
+    m = next((match for pattern in (*EDIT_IT, *EDIT)
+              if (match := re.fullmatch(pattern.replace("#", MONEY), said))), None)
+    if not m:
         return None
-    if remove and turns and turns[-1].get("pot"):
-        return "remove"
-    amount = None if remove else _amount("#", m[2])
-    if remove or m[1] in {"it", "that", "this one", "the same"}:
-        subject = next((t for t in reversed(turns) if t.keys() & {"entries", "pot", "try", "purchase"}), {})
-        refs = (turns[-1] if remove and turns else subject).get("entries")
-        return _entries(store, owner, today, words, refs, amount, remove)
+    amount, about = _amount("#", m[2]), subject(turns)
+    if m[1] in IT:
+        if "try" in about and amount and amount % 100 == 0 and amount <= 2800:
+            hints["limit"] = amount // 100
+            return "limit"
+        return _entries(store, owner, today, words, about.get("entries"), amount)
     rows = [e for e in store.entries_between(owner, today, today) if plain(e.item) == m[1]]
     if rows:
+        # Seven a week or seven rupees: with a habit in focus, so small a number may be either.
+        if about.keys() & {"try", "finding"} and (amount or 0) <= 700:
+            return ask(words)
         if any(plain(p.name) == m[1] for p in store.pots(owner, today)):
             return _step(PotStep(words["goal_which"].format(item=untagged(rows[0].item))))
         versions = {i: v for t in turns for i, v in t.get("entries", [])}
         if any(e.id in versions and e.version != versions[e.id] for e in rows):
             return ask(words)
-        return _entry(store, owner, today, words, rows, amount)
+        return _entry(words, rows, amount)
+
+
+def _pending(store, owner, today, lang, text, said, pending):
+    """A question that names what it will do. Yes, or one of the names, completes exactly that."""
+    if pending["ask"] == "destination":
+        pots = store.pots(owner, today)
+        chosen = pending["choices"][0] if agreed(text) else next(
+            ([p.id, p.batch] for p in pots if plain(p.name) == said), None)
+        if chosen in pending["choices"]:
+            return _step(_finish(dict(pending, id=chosen[0], batch=chosen[1]), pots, today, lang))
+    if pending["ask"] == "entry" and agreed(text):
+        refs = [(pending["id"], pending["version"])]
+        return _entries(store, owner, today, strings(lang), refs, pending["amount"])
+
+
+def _month(question, lang, words):
+    months = {m for _, m in _named_months(question)}
+    months.update(m for m in range(1, 13) if lang != "en-IN" and any(
+        token.startswith(plain(words[f"month_{m}"])) for token in tokens([question])))
+    return months.pop() if len(months) == 1 else None
+
+
+def _reading(store, owner, sarvam, lang, today, text, question, turns, hints):
+    """Questions only. They may lean on the memory freely."""
+    about = subject(turns)
+    purchase = latest(turns, "purchase")
+    if purchase and (price := _amount(ALTERNATIVE, question)):
+        return Understood([], None, None, goal=GoalRequest("afford", price=price, item=purchase["item"],
+                                                           category=purchase["category"]))
+    if question in STATUS and latest(turns, "pot"):
+        return _pot(store, owner, today, lang, turns, "status")
+    raw = latest(turns, "lookup")
+    if not raw:
+        return None
+    if question in WHY and ("lookup" in about or "entries" in about):
+        hints["lookup"] = raw
+        return explain(store, owner, sarvam, lang, raw)
+    if (tokens([question]) & YESTERDAY_WORDS and len(question.split()) <= 3 and "?" in text
+            and not re.search(r"\d", text)):
+        day = today-timedelta(1)
+        return Understood([], None, Lookup(day, day, raw["category"], raw["item"]))
 
 
 def follow_up(store, owner, sarvam, text, lang, today, turns, talk, hints):
     words = strings(lang)
     said = " ".join(plain(text).replace("’", "'").split()).strip(" .!।")
     question = said.rstrip("?").strip()
-    pending = talk and talk.get("pot")
-    if pending and pending["ask"] == "destination":
-        pots = store.pots(owner, today)
-        chosen = pending["choices"][0] if agreed(text) else next(
-            ([p.id, p.batch] for p in pots if plain(p.name) == said), None)
-        if chosen in pending["choices"]:
-            return _step(_finish(dict(pending, id=chosen[0], batch=chosen[1]), pots, today, lang))
-    if pending and pending["ask"] == "entry" and agreed(text):
-        return _entries(store, owner, today, words, [(pending["id"], pending["version"])], pending["amount"])
-    subject = next((t for t in reversed(turns) if t.keys() & {"try", "entries", "pot", "purchase"}), {})
-    if "?" not in text and "try" in subject and re.fullmatch(r"(?:actually )?make it \d{1,2}", said):
-        hints["limit"] = int(said.split()[-1])
-        return "limit"
-    if habit := _habit(question, turns, words):
-        if habit == "limit" and "try" not in subject:
+    pending = (talk or {}).get("pot") or {"ask": None}
+    if done := _pending(store, owner, today, lang, text, said, pending):
+        return done
+    if habit := _habit(question, turns, words, hints):
+        if habit == "limit" and "try" not in subject(turns):
             return ask(words)
         return "unclear" if "?" in text and habit in ("limit", "start") else habit
-    if amount := _amount(_PUT, said):
+    if amount := _amount(PUT, said):
         return _pot(store, owner, today, lang, turns, "put", amount)
-    correction = _correction(store, owner, today, words, said, turns)
+    correction = _correction(store, owner, today, words, said, turns, hints)
     if correction:
         return _pot(store, owner, today, lang, turns, "remove") if correction == "remove" else correction
-    if _MONTHLY.search(question) and not re.search(r"\d", said):
-        months = {m for _, m in _named_months(question)}
-        months.update(m for m in range(1, 13) if lang != "en-IN" and any(
-            token.startswith(plain(words[f"month_{m}"])) for token in tokens([question])))
-        if len(months) == 1 and latest(turns, "pot"):
-            return _pot(store, owner, today, lang, turns, "plan", months.pop())
-    purchase = latest(turns, "purchase")
-    if purchase and (price := _amount(_ALT, question)):
-        return Understood([], None, None, goal=GoalRequest("afford", price=price, item=purchase["item"],
-                                                           category=purchase["category"]))
-    if question in STATUS and latest(turns, "pot"):
-        return _pot(store, owner, today, lang, turns, "status")
-    if raw := latest(turns, "lookup"):
-        lookup = Lookup(date.fromisoformat(raw["start"]), date.fromisoformat(raw["end"]), raw["category"], raw["item"])
-        if question in WHY:
-            hints["lookup"] = raw
-            return _explain(store, owner, sarvam, lang, lookup)
-        if tokens([question]) & YESTERDAY_WORDS and len(question.split()) <= 3 and "?" in text and not re.search(r"\d", text):
-            day = today-timedelta(1)
-            return Understood([], None, Lookup(day, day, lookup.category, lookup.item))
+    if (pending["ask"] == "date" or MONTHLY.search(question)) and not re.search(r"\d", said) and latest(turns, "pot"):
+        if month := _month(question, lang, words):
+            return _pot(store, owner, today, lang, turns, "plan", month)
+    return _reading(store, owner, sarvam, lang, today, text, question, turns, hints)

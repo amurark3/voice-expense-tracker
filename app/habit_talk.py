@@ -2,17 +2,16 @@
 from datetime import timedelta
 
 from app.chat_memory import latest
-from app.chat_follow import TEA
 from app.entries import week_data
 from app.habit_sums import analyse, estimates, median
 from app.habit_text import cash, figure, missing_text
 from app.habit_tries import by_date, plan_for, show, start, title, update
 from app.habit_words import purpose
-from app.habits import finding
+from app.habits import finding, name_of
 from app.i18n import strings
 from app.pot_sums import first
 from app.pots import PotChange
-from app.wording import grouped_money, plain
+from app.wording import grouped_money
 
 
 def _offer(f, words, plan):
@@ -46,7 +45,7 @@ def _status(db, owner, today, intent, result, current, days, words, pot, prefs):
 
 
 def finish(store, db, owner, request, result, today, context):
-    intent, offer, language, now, turns, limit = context
+    intent, offer, language, now, turns, hints = context
     words = strings(language)
     if intent == "decline":
         return _reply(result, words["goal_never_mind"])
@@ -60,11 +59,13 @@ def finish(store, db, owner, request, result, today, context):
         return _reply(result, words["hpage_running"] + " · " + words["date_short"].format(
             day=figure(words, end.day), month=words[f"month_{end.month}"]))
     if intent == "limit":
+        limit = hints["limit"]
         prior = latest(turns, "try")
         if not (current and prior and prior["id"] == current["id"] and prior["limit"] == current["limit"]
                 and current["kind"] == "often" and current["usual"] > limit and not current["answer"]
                 and (today-current["start"]).days < 7):
             return _reply(result, words["habits_unchanged"])
+        hints["was"] = {"limit": current["limit"]}
         update(db, owner, today, current, days, limit=limit)
         intent = "status"
     if intent in ("stop", "status"):
@@ -77,8 +78,8 @@ def finish(store, db, owner, request, result, today, context):
     findings = estimates(findings)
     previous = latest(turns, "finding")
     f = next((f for f in findings if f.id == previous), findings[0])
-    if intent == "tea":
-        f = next((f for f in findings if plain(f.key) in TEA), None)
+    if intent == "other":
+        f = next((f for f in findings if f.id == hints["pick"]), None)
         if not f:
             return _reply(result, words["habits_no_pattern"])
     elif intent == "more":
@@ -87,11 +88,12 @@ def finish(store, db, owner, request, result, today, context):
         f = findings[(findings.index(f)+1) % len(findings)]
     elif intent == "look":
         f = findings[0]
+    hints["names"] = [[f.id, name_of(f, words)] for f in findings]
     return _finding(store, db, owner, request, result, today, context, f, words, pot, pots, current, entries, tries, days)
 
 
 def _finding(store, db, owner, request, result, today, context, f, words, pot, pots, current, entries, tries, days):
-    intent, offer, language, now, turns, limit = context
+    intent, offer, language, now, turns, hints = context
     shown = finding(f, words, pot, today)
     answer = shown["title"] + ". " + shown["text"]
     if intent == "skip" and f.kind == "often":
@@ -107,6 +109,7 @@ def _finding(store, db, owner, request, result, today, context, f, words, pot, p
             return _create(store, db, owner, request, result, today, f, words)
         return _reply(result, words["habits_unchanged"])
     if intent == "start" and plan and offer == proposed:
+        hints["was"] = {"limit": None}
         attempt = start(db, owner, today, entries, tries, f.id, request)
         view = show(attempt, days, today, words, pot)
         return _reply(dict(result, attempt=view), view["title"] + ". " + view["text"])

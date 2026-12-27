@@ -11,6 +11,8 @@ from app.i18n import strings
 from app.limits import count
 from app.wording import fit, grouped_money, untagged
 
+KEPT = 20
+
 
 def _legacy_language(text, current):
     # Before language was stored with each turn, only the script survives.
@@ -72,4 +74,8 @@ def clip(caller, number, work):
             if kept is not None:
                 return kept
             db.execute("INSERT INTO chat_audio(turn_id,audio) VALUES(?,?)", (number, audio))
+            # Hearing it again soon is free. The sound of a long conversation would fill the database.
+            db.execute("DELETE FROM chat_audio WHERE turn_id IN (SELECT id FROM (SELECT h.id, ROW_NUMBER() OVER"
+                       " (ORDER BY h.id DESC) AS place FROM chat_turns h JOIN chat_audio a ON a.turn_id=h.id"
+                       " WHERE h.list_id=?) kept WHERE place>? AND id<>?)", (owner, KEPT, number))
         return audio

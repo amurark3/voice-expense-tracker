@@ -43,12 +43,19 @@ class Talks(Entries):
         return self.conversation(list_id, None)[0]
 
     def conversation(self, list_id, now):
+        return self.moment(list_id, now)[:2]
+
+    def moment(self, list_id, now):
+        """The open question, what was talked about and the number of edits, in one trip to the database."""
         with self._db() as db:
-            row = db.execute("SELECT data FROM talks WHERE list_id=?", (list_id,)).fetchone()
-        data = json.loads(row[0]) if row and row[0] else {}
+            row = db.execute("SELECT t.data, l.edits FROM lists l LEFT JOIN talks t ON t.list_id=l.id WHERE l.id=?",
+                             (list_id,)).fetchone()
+        if row is None:
+            raise Gone(list_id)
+        data = json.loads(row[0]) if row[0] else {}
         turns = recent(data, now) if now else []
         data.pop("_focus", None)
-        return (None if data.get("_closed") else data or None), turns
+        return (None if data.get("_closed") else data or None), turns, row[1]
 
     def talk_version(self, list_id: int) -> int:
         with self._db() as db:
@@ -70,8 +77,11 @@ class Talks(Entries):
             _put_talk(db, list_id, talk)
 
     def clear_talk(self, list_id: int) -> None:
+        """Drops the open question. What was talked about stays."""
         with self._change(list_id) as db:
-            _put_talk(db, list_id, None)
+            row = db.execute("SELECT data FROM talks WHERE list_id=?", (list_id,)).fetchone()
+            focus = json.loads(row[0]).get("_focus") if row and row[0] else None
+            _put_talk(db, list_id, {"_closed": True, "_focus": focus} if focus else None)
 
     def erase_history(self, list_id: int) -> None:
         with self._change(list_id) as db:
@@ -117,7 +127,9 @@ class Talks(Entries):
             # Compared first, because an answer that only confirms the change to the goal stays true after it.
             up_to_date = edits is not None and _edits(db, list_id) == edits
             batch = None
-            if current and trace and (actions or goal) and trace[2]["revision"] != _edits(db, list_id):
+            # New expenses stay true whatever else changed in the meantime.
+            leaning = goal or any(a.type != "add" for a in actions)
+            if current and trace and leaning and trace[2]["revision"] != _edits(db, list_id):
                 raise Gone(request_id)
             if current and (actions or goal):
                 check_names(db, list_id, actions)
@@ -136,6 +148,8 @@ class Talks(Entries):
             if current:
                 if trace:
                     details = {**(details or {}), "language": trace[1]}
+                    if "was" in trace[2]:
+                        details["try_was"] = trace[2]["was"]
                     prior = json.loads(row["prior"]) if row["prior"] else {}
                     talk = extend(prior, trace, result, batch, details, goal, talk)
                 remember(db, list_id, request_id, result, batch, details or {}, day)

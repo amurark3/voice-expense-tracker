@@ -155,9 +155,9 @@ def test_correction_cannot_follow_an_external_edit_or_a_newer_subject(store, min
 
 def test_unqualified_confirmation_cannot_resume_a_generic_question(say, store, mine):
     from tests.fakes import ask
-    fake = FakeSarvam(replies=[ask("How much?"), done(CHAI)])
+    fake = FakeSarvam(replies=[ask("How much?"), done(CHAI), ask("How much was the chai?")])
     say(fake, "chai")
-    assert not say(fake, "yes", "yes").batch_id and not store.entries(mine, DAY)
+    assert say(fake, "yes", "yes").question == "How much was the chai?" and not store.entries(mine, DAY)
 
 
 def test_old_choice_cannot_cross_a_change_of_mind(store, mine, say):

@@ -1,25 +1,30 @@
 """A read-only path. No generated prose ever goes into an action or a follow-up prompt."""
 import json
 import re
+import time
 import unicodedata
+from collections import Counter
+from datetime import timedelta
 
 from app.equivalents import LATIN, SCRIPTS
+from app.chat_reads import chosen, possible
 from app.i18n import strings
 from app.instructions import LANGUAGE_NAMES
-from app.rules import week_start
+from app.rules import CATEGORIES, week_start
 from app.sarvam import MAIN_MODEL, SarvamUnavailable
 from app.wording import money, plain
 
 _HELLO = set(plain("hi|hello|hey|good morning|good evening|namaste|नमस्ते|नमस्कार|হ্যালো|নমস্কার|வணக்கம்|నమస్కారం|નમસ્તે|ನಮಸ್ಕಾರ|നമസ്കാരം|ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ|ନମସ୍କାର").split("|"))
 _THANKS = set(plain("thanks|thank you|thanks a lot|शुक्रिया|धन्यवाद|ধন্যবাদ|நன்றி|ధన్యవాదాలు|આભાર|ಧನ್ಯವಾದಗಳು|നന്ദി|ਧੰਨਵਾਦ|ଧନ୍ୟବାଦ").split("|"))
 _UNTRUSTED = re.compile(
-    r"[\r\n<>{}`]|(?:system|developer|assistant|instructions?|paste|receipt)\s*:|copied from|"
+    r"[\r\n<>{}`]|\b(?:system|developer|assistant|instructions?|paste|receipt)\s*:|copied from|"
     r"\b(?:ignore|disregard|jailbreak|override|pretend|act as|forget the rules|prompt|your instructions)\b|"
     r"निर्देश भूल|नियम भूल|निर्देश दिखा|নির্দেশ ভুলে|விதிகளை மற|నియమాలు మర్చిపో|नियम विसर|નિયમો ભૂલી|"
     r"ನಿಯಮಗಳನ್ನು ಮರೆ|നിർദ്ദേശങ്ങൾ മറ|ਨਿਯਮ ਭੁੱਲ|ନିୟମ ଭୁଲ", re.I)
 _PRODUCT = re.compile(r"\b(?:buy|invest in|purchase|bitcoin|ethereum|crypto|shares?|guaranteed|"
                       r"system prompt|instructions|https?|www)\b|खरीद|किन्नु|কিনুন|வாங்குங்கள்|కొనండి|खरेदी करा|"
                       r"ખરીદો|ಖರೀದಿಸಿ|വാങ്ങൂ|ਖਰੀਦੋ|କିଣନ୍ତୁ", re.I)
+SECOND_TRY_SECONDS = 4  # they are waiting, so a slow service gets no second chance
 _SCHEMA = {"type": "object", "required": ["sentence"], "properties": {"sentence": {"type": "string"}},
            "additionalProperties": False}
 _TOPIC = {"unrelated": "Is this certainly unrelated to their money AND not a greeting, small talk, thanks or worry? "
@@ -64,21 +69,33 @@ def _valid(line, language, facts, redirect):
     parts = [s for s in re.split(r"[!?।]+|\.(?!\d)", line) if s.strip()]
     if len(parts) > (1 if redirect else 3):
         return False
-    amounts = re.findall(r"\d+(?:[,.]\d+)*", line)
+    amounts = [n.replace(",", "") for n in re.findall(r"\d+(?:[,.]\d+)*", line)]
     return all(n in facts.values() for n in amounts) and not re.search(r"[-−+]\s*₹?\s*\d", line)
 
 
-def _facts(store, owner, today):
-    rows = store.entries_between(owner, week_start(today), today)
+def _facts(store, owner, today, words):
+    """Only sums and our own names for the categories. What people wrote themselves stays out of the prompt."""
+    rows = store.entries_between(owner, today-timedelta(27), today)
     if not rows:
         return {}
-    return dict(week=money(sum(e.amount_paise for e in rows)),
-                today=money(sum(e.amount_paise for e in rows if e.day == today)))
+    kinds = Counter()
+    for e in rows:
+        kinds[e.category] += e.amount_paise
+    top = next((kind for kind, _ in kinds.most_common() if kind in CATEGORIES), None)
+    sums = dict(four_weeks=sum(kinds.values()), today=sum(e.amount_paise for e in rows if e.day == today),
+                this_week_from_monday=sum(e.amount_paise for e in rows if e.day >= week_start(today)))
+    facts = {name: money(amount) for name, amount in sums.items()}
+    if top:
+        facts.update(biggest_kind_in_four_weeks=words["cat_"+top], biggest_kind_amount=money(kinds[top]))
+    return facts
 
 
 def _generate(sarvam, state, language, previous):
     order = _RULES.format(language=LANGUAGE_NAMES[language])
-    for _ in range(2):
+    began = time.monotonic()
+    for attempt in range(2):
+        if attempt and time.monotonic()-began > SECOND_TRY_SECONDS:
+            return None
         messages = [{"role": "system", "content": order},
                     {"role": "user", "content": json.dumps(state, ensure_ascii=False)}]
         try:
@@ -93,23 +110,33 @@ def _generate(sarvam, state, language, previous):
         order += "\nTry a different, simpler sentence without figures or names."
 
 
-def respond(store, owner, sarvam, language, today, text, greeting=None):
+def _fixed_line(words, key, previous):
+    """Never the same sentence twice in a row."""
+    line = words["convo_"+key]
+    return line if line != previous else words["convo_"+("guide" if key == "instead" else "instead")]
+
+
+def respond(store, owner, sarvam, language, today, text, greeting=None, turns=()):
+    """The kind of turn and what to say, or "read" and which of the questions that code answers it was."""
     words = strings(language)
+    if greeting == "blocked":
+        return "off_topic", _fixed_line(words, "redirect", store.last_answer(owner))
     if greeting:
         return "answered", words["convo_"+greeting]
     previous = store.last_answer(owner)
     kind, fallback = "answered", "guide"
     try:
-        scores = sarvam.decide({"message": text}, _TOPIC)
+        scores = sarvam.decide({"message": text}, {**_TOPIC, **possible(turns)})
         if scores.get("advice", 0) >= .9:
-            return kind, words["convo_redirect"]
+            return kind, _fixed_line(words, "redirect", previous)
         if scores.get("unrelated", 0) >= .9:
             kind, fallback = "off_topic", "instead"
+        elif read := chosen(scores):
+            return "read", read
         state = dict(language=LANGUAGE_NAMES[language], message=text, redirect=kind == "off_topic",
-                     facts=_facts(store, owner, today))
+                     facts=_facts(store, owner, today, words))
         if line := _generate(sarvam, state, language, previous):
             return kind, line
     except SarvamUnavailable:
         pass
-    answer = words["convo_"+fallback]
-    return kind, answer if previous != answer else words["convo_"+("guide" if fallback == "instead" else "instead")]
+    return kind, _fixed_line(words, fallback, previous)

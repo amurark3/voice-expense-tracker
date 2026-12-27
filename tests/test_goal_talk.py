@@ -299,7 +299,7 @@ def test_a_cancelled_turn_sets_no_goal(store, mine, say):
 
 
 def test_the_question_stays_open_after_something_off_topic(store, mine, say):
-    sarvam = FakeSarvam(replies=[wish("set", saving=2000), PLANNED, off_topic(), {"correction": 0, "named": 0}, {"unrelated": 1, "advice": 0}, off_topic(), off_topic()])
+    sarvam = FakeSarvam(replies=[wish("set", saving=2000), PLANNED, off_topic(), {"correction": 0, "named": 0}, {"unrelated": 1, "advice": 0, "read": 0}, off_topic(), off_topic()])
     say(sarvam, "save 2000")
     assert "in all" in say(sarvam, "what is the weather", "r2").question
     assert say(sarvam, "9000", "r3").kind == "saved"
