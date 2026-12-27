@@ -454,7 +454,18 @@
   "money_no_income": "ਇਸ ਮਹੀਨੇ ਦੀ ਆਮਦਨ ਨਹੀਂ ਲਿਖੀ।",
   "money_missing_before": "ਪਿਛਲੇ ਮਹੀਨੇ ਦੀ ਆਮਦਨ ਨਹੀਂ ਲਿਖੀ।",
   "money_partial": "ਇਸ ਜਾਂ ਪਿਛਲੇ ਮਹੀਨੇ ਦਾ ਹਿਸਾਬ ਅਧੂਰਾ ਹੈ, ਇਸ ਕਰਕੇ ਹਾਲੇ ਤੁਲਨਾ ਨਹੀਂ ਹੋ ਸਕਦੀ।",
-  "money_compare": "ਪਿਛਲੇ ਮਹੀਨੇ ਨਾਲੋਂ ਬਚੇ ਪੈਸਿਆਂ ਵਿੱਚ {change} ਦਾ ਫ਼ਰਕ ਪਿਆ ਤੇ ਖ਼ਰਚੇ ਵਿੱਚ ਸਭ ਤੋਂ ਵੱਡਾ ਫ਼ਰਕ ({delta}) ਇਸ ਮਦ ਵਿੱਚ ਪਿਆ — {category}।",
-  "money_same": "ਪਿਛਲੇ ਮਹੀਨੇ ਨਾਲੋਂ ਬਚੇ ਪੈਸਿਆਂ ਵਿੱਚ {change} ਦਾ ਫ਼ਰਕ ਪਿਆ ਤੇ ਹਰ ਮਦ ਦਾ ਖ਼ਰਚਾ ਓਨਾ ਹੀ ਰਿਹਾ।",
-  "money_file": "ਇਹ ਕ੍ਰੈਡਿਟ ਕਾਰਡ ਦੀ ਸਟੇਟਮੈਂਟ ਹੈ"
+  "money_file": "ਇਹ ਕ੍ਰੈਡਿਟ ਕਾਰਡ ਦੀ ਸਟੇਟਮੈਂਟ ਹੈ",
+  "money_paid": "ਹੁਣ ਤੱਕ ਭਰੇ",
+  "money_card_payments": "ਕਾਰਡ ਦੇ ਬਿੱਲਾਂ ਲਈ ਭਰੇ",
+  "money_due_total": "ਕੁੱਲ ਭਰਨੇ ਹਨ",
+  "money_full": "ਸਾਰਾ ਬਿੱਲ ਭਰ ਦਿੱਤਾ",
+  "money_receipts": "ਕਿੱਥੋਂ ਕਿੰਨੇ ਪੈਸੇ ਆਏ",
+  "money_more": "{now} ਵਿੱਚ {amount} ਬਚੇ, {then} ਨਾਲੋਂ {change} ਵੱਧ।",
+  "money_less": "{now} ਵਿੱਚ {amount} ਬਚੇ, {then} ਨਾਲੋਂ {change} ਘੱਟ।",
+  "money_equal": "{then} ਵਾਂਗ {now} ਵਿੱਚ ਵੀ {amount} ਬਚੇ।",
+  "money_now_short": "{now} ਵਿੱਚ ਜਿੰਨੇ ਆਏ, ਉਸ ਤੋਂ {amount} ਵੱਧ ਖ਼ਰਚ ਹੋਏ, ਜਦਕਿ {then} ਵਿੱਚ {previous} ਬਚੇ ਸਨ।",
+  "money_was_short": "{now} ਵਿੱਚ {amount} ਬਚੇ, ਜਦਕਿ {then} ਵਿੱਚ ਆਮਦਨ ਨਾਲੋਂ {previous} ਵੱਧ ਖ਼ਰਚ ਹੋਏ ਸਨ।",
+  "money_both_short": "ਦੋਵੇਂ ਮਹੀਨੇ ਆਮਦਨ ਨਾਲੋਂ ਵੱਧ ਖ਼ਰਚ ਹੋਏ, {now} ਵਿੱਚ {amount} ਤੇ {then} ਵਿੱਚ {previous}।",
+  "money_rose": "ਸਭ ਤੋਂ ਵੱਧ ਖ਼ਰਚਾ ਇਸ ’ਤੇ ਵਧਿਆ — {category}, {delta} ਵੱਧ ਲੱਗੇ।",
+  "money_fell": "ਸਭ ਤੋਂ ਵੱਧ ਖ਼ਰਚਾ ਇਸ ’ਤੇ ਘਟਿਆ — {category}, {delta} ਘੱਟ ਲੱਗੇ।"
 }

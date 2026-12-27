@@ -1,5 +1,5 @@
 import { drawMoney, connectMoney } from './money.js';
-useWords('en-IN', { money_compare: '{change} {category} {delta}', money_in: 'Received', money_out: 'Spent' });
+useWords('en-IN', { money_rose: '{category} {delta}', money_in: 'Received', money_out: 'Spent' });
 Node.prototype.style = { setProperty() {} };
 let saved, body;
 globalThis.request = async (url, args) => {
@@ -10,6 +10,7 @@ globalThis.request = async (url, args) => {
 connectMoney(result => { saved = result; }, () => '2025-01-31');
 // From the sidebar, before any month has been opened.
 byId('open-income').click();
+assert.ok('autofocus' in byId('money-item'));
 assert.equal(byId('money-date').value, '2025-01-31');
 byId('money-item').value = 'Shop';
 byId('money-amount').value = '3,000';
@@ -19,7 +20,7 @@ assert.equal(body.amount, 300000);
 saved = null;
 const payment = { date: '2025-01-03', amount: 200 };
 const bill = { ...payment, left: 50, due: payment.date, overdue: true, payments: [payment] };
-const money = { months: [{ month: '2025-01', income: 100, spent: 210, stayed: -110 }],
+const money = { months: [{ month: '2025-01', income: 100, spent: 210, stayed: -110 },    { month: '2024-12', income: 100, spent: 160, stayed: -60 }],
   comparison: { change: -50, category: 'fuel', delta: 70 },
   cards: [{ card: '<img>', in_book: true, bills: [bill], unmatched: [payment] }],
   receipts: [{ ...payment, day: payment.date, item: '<script>', kind: 'salary' }] };
@@ -67,8 +68,10 @@ await byId('money-form').fire('submit');
 assert.deepEqual(attempts[0], attempts[1]);
 assert.equal(attempts[0].amount, 150007);
 byId('money-choice-0').click();
-byId('money-answer').value = 'no';
-byId('money-answer').fire('change');
+assert.ok(byId('money-yes').checked && !byId('money-answer').hidden);
+byId('money-yes').checked = false;
+byId('money-no').checked = true;
+byId('money-no').fire('change');
 byId('money-category').value = 'trips';
 await byId('money-form').fire('submit');
 assert.equal(attempts[2].category, 'trips');
