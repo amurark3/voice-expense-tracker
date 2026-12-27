@@ -6,6 +6,8 @@ from datetime import date
 from difflib import SequenceMatcher
 
 from app.bills import suggestion
+from app.money_cards import cards
+from app.money_statement import classify, decorate, known_money
 from app.rules import CATEGORIES, OTHER
 from app.sarvam import SarvamUnavailable
 from app.statement_rows import prepare
@@ -62,6 +64,7 @@ def matches(db, owner, rows):
     saved = {r[0] for r in db.execute(
         "SELECT s.source FROM statement_sources s JOIN entries e ON e.id=s.entry_id AND e.list_id=s.list_id"
         f" WHERE s.list_id=? AND s.source IN ({','.join('?' for _ in sources)})", [owner, *sources]).fetchall()}
+    money, near = known_money(db, owner, rows)
     existing = defaultdict(set)
     days = [date.fromisoformat(r["date"]).toordinal() for r in rows if r["date"]]
     if days:
@@ -74,8 +77,13 @@ def matches(db, owner, rows):
             for price in {amount, total} - {None}:
                 existing[date.fromisoformat(day).toordinal(), price].add(_plain(item))
     for row in rows:
-        if row["source"] in saved:
+        flow = row.get("flow")
+        if row["source"] in saved or row["source"] in money:
             yield "saved"
+        elif flow in ("income", "payment"):
+            table = "income" if flow == "income" else "card_payments"
+            name = (row.get("card") or row["item"]).strip().casefold()
+            yield "duplicate" if (table, row["date"], name, row["amount"]) in near else ""
         elif row["date"] and row["item"] and _nearby(existing, row):
             yield "duplicate"
         else:
@@ -88,22 +96,29 @@ def _nearby(existing, row):
                for name in existing[number + delta, row["amount"]])
 
 
-def review(caller, records, *, job=None):
+def review(caller, records, *, job=None, card=False):
     rows, warning = prepare(records, caller.today)
     store, owner = caller.store, caller.list_id
+    bill = records[0].get("bill")
+    if card and not bill:
+        bill = dict(card="", date=None, due=None, amount=None)
+    for row, record in zip(rows, records):
+        classify(row, record, bill)
     learned = store.learned(owner)
     unknown = {}
     with store._db() as db:
+        known = cards(db, owner, caller.today)
         for row, duplicate in zip(rows, matches(db, owner, rows)):
             name = row["item"]
             row["reason"] = duplicate or row["reason"]
             row["category"] = _category(name.casefold(), learned)
-            if name and not row["category"] and not row["reason"]:
+            if row["flow"] == "expense" and name and not row["category"] and not row["reason"]:
                 unknown[name] = None
     guesses = {}
     if job and unknown and store.use("statement.categories", job, caller.today, 1):
         guesses = _suggest(caller.sarvam, list(unknown))
     for row in rows:
         row["category"] = row["category"] or guesses.get(row["item"], OTHER)
-        row["selected"] = not row["reason"] and not row["check"]
-    return dict(rows=rows, warning=warning, today=caller.today.isoformat(), customs=store.customs(owner))
+    decorate(rows, known)
+    return dict(rows=rows, bill=bill, cards=[{k: c[k] for k in ("card", "in_book", "category")} for c in known.values()],
+                warning=warning, today=caller.today.isoformat(), customs=store.customs(owner))

@@ -12,6 +12,7 @@ from app.config import Settings
 from app.errors import add_error_handlers
 from app.guard import Guard
 from app.metered import Metered
+from app.money_save import router as money
 from app.routes import router
 from app.pot_routes import router as pots
 from app.signing_in import router as signing_in
@@ -45,6 +46,7 @@ def create_app(settings: Settings, store, sarvam, performer=None) -> FastAPI:
     app.include_router(pots)
     app.include_router(bills)
     app.include_router(statements)
+    app.include_router(money)
     app.include_router(speaking)
     app.include_router(signing_in)
     app.add_api_route("/", page, methods=["GET", "HEAD"])

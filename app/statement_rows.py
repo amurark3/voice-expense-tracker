@@ -60,11 +60,14 @@ def _columns(fields):
 
 
 def _read(text, delimiter):
-    columns, result = {}, []
+    from app.money_statement import bill_info, metadata
+    info, columns, result = {}, {}, []
     reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter, skipinitialspace=True, strict=True)
     for fields in reader:
         if reader.line_num > 5000:
             raise Problem("format")
+        if fields and metadata(fields, info):
+            continue
         if not columns and len(fields) < 3:
             continue
         if len(fields) > 128:
@@ -87,6 +90,8 @@ def _read(text, delimiter):
         if len(fields) != width:
             raw["check"] = True
         result.append(raw)
+    if result and (bill := bill_info(info)):
+        result[0]["bill"] = bill
     return result
 
 
@@ -260,6 +265,7 @@ def prepare(records, today):
         sign, balance, ref = row.pop("sign"), row.pop("balance"), row.pop("ref")
         if (ref, row["amount"]) in reversed_refs:
             row["reason"] = "failed"
+        row["credit"] = sign > 0
         row["reason"] = row["reason"] or ("incoming" if sign > 0 else "")
         row["check"] |= not sign or not row["item"]
         ref = ref if ref.strip("0 -") else ""

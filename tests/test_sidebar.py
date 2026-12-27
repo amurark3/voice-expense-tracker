@@ -7,7 +7,7 @@ def test_phone_actions_and_sidebar_order():
     page = html()
     nav = page.split('<nav id="menu"')[1].split('</nav>')[0]
     order = ['menu-goals', 'menu-chat', 'goals_spending', 'menu-week', 'menu-month',
-             'goals_add', 'menu-bill', 'open-statement', 'open-add', 'menu-language']
+             'goals_add', 'menu-bill', 'open-statement', 'open-add', 'open-income', 'menu-language']
     assert [nav.index(key) for key in order] == sorted(nav.index(key) for key in order)
     dock = page.split('id="dock"')[1].split('<main')[0]
     assert all(key in dock for key in ('open-typed', 'id="mic"', 'open-bill'))

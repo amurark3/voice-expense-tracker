@@ -24,7 +24,7 @@ def test_statement_sheet_and_words():
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node is not installed")
 def test_statement_page_with_fake_browser(tmp_path):
-    for name in ("statement.js", "statement_review.js", "bill_api.js", "dom.js", "format.js", "i18n.js",
+    for name in ("statement.js", "statement_review.js", "money_fields.js", "bill_api.js", "dom.js", "format.js", "i18n.js",
                  "languages.js", "labels.js"):
         shutil.copy(STATIC / name, tmp_path)
     (tmp_path / "package.json").write_text('{"type":"module"}')

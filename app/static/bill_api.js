@@ -32,7 +32,8 @@ async function smaller(file) {
 
 export const readBill = (file, controller) => readDocument('/api/bills', file, controller, true);
 
-export async function readDocument(base, file, controller, photo = false) {
+export async function readDocument(base, file, controller, photo = false, card = false) {
+  const suffix = card ? '?card=true' : '';
   const { signal } = controller;
   let timer = setTimeout(() => controller.abort(), 120000);
   let cancel;
@@ -40,7 +41,7 @@ export async function readDocument(base, file, controller, photo = false) {
     const body = photo ? await smaller(file) : file;
     if (photo && (!body || body.size > limit)) return { reason: 'bill_format' };
     if (signal.aborted) throw new Error();
-    const draft = await request(base, body, signal);
+    const draft = await request(base + suffix, body, signal);
     if (!draft.job) return draft;
     clearTimeout(timer);
     timer = setTimeout(() => controller.abort(), photo ? 120000 : 300000);
@@ -53,7 +54,7 @@ export async function readDocument(base, file, controller, photo = false) {
     for (;;) {
       if (signal.aborted) throw new Error();
       try {
-        const result = await request(path, undefined, signal);
+        const result = await request(path + suffix, undefined, signal);
         if (!result.waiting) return result;
         failures = 0;
       } catch (error) {

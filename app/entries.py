@@ -4,6 +4,7 @@ from dataclasses import asdict, dataclass, replace
 from datetime import date
 
 from app.database import Database, Gone
+from app.money_tables import undo_money
 from app.goals import GoalChange, change_goal, undo_goal
 from app.pots import POT_QUERY, PotChange, change_pot, pot_args, read_pot, undo_pot
 from app.rules import CATEGORIES, Action, today_india
@@ -242,12 +243,15 @@ class Entries(Database):
                 return
             for change in _net(_load(row["changes"])):
                 self._undo_one(db, list_id, change)
+            if not undo_money(db, list_id, batch_id):
+                raise UndoConflict
             if not all(undo_goal(db, list_id, note) for note in _goal_notes(row["changes"])):
                 raise UndoConflict
             for item in json.loads(row["changes"]):
                 if "pot" in item and not undo_pot(db, list_id, item["pot"]):
                     raise UndoConflict
-            self._entries_changed(db, list_id)
+            if row["changes"] != "[]":
+                self._entries_changed(db, list_id)
             db.execute("UPDATE chat_turns SET undone=1 WHERE list_id=? AND batch_id=?", (list_id, batch_id))
             db.execute("UPDATE batches SET undone=1 WHERE id=?", (batch_id,))
 
@@ -263,7 +267,10 @@ class Entries(Database):
         except Gone as error:
             raise UndoConflict from error
         if current.version != change.after.version:
-            raise UndoConflict
+            # Undoing a card statement can restore the original payment at a newer version.
+            if replace(current, version=change.after.version) != change.after or not db.execute(
+                    "SELECT 1 FROM card_entries WHERE list_id=? AND entry_id=?", (list_id, current.id)).fetchone():
+                raise UndoConflict
         if change.before is None:
             db.execute("DELETE FROM entries WHERE id=?", (current.id,))
         else:

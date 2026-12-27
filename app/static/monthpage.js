@@ -141,6 +141,7 @@ export function createMonthPage(actions) {
       inPage('before').disabled = found.month <= found.first;
       inPage('after').disabled = found.month >= found.last;
       drawCover(found, chosen);
+      actions.drawMoney?.(found);
       for (const [name, parts] of [['day', drawDay], ['split', drawSplit], ['list', drawList]]) {
         const nodes = parts(found, chosen).filter(Boolean);
         inPage(name).hidden = !nodes.length;
@@ -157,6 +158,7 @@ export function createMonthPage(actions) {
   function drawWaiting(month) {
     inPage('name').textContent = month ? monthName(month) : '';
     news.textContent = '';
+    actions.drawMoney?.(null);
     for (const name of ['total', 'than', 'days', 'day', 'split', 'list']) inPage(name).replaceChildren();
     inPage('days').removeAttribute('aria-label');
     inPage('before').disabled = true;

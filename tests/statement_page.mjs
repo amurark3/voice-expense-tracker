@@ -4,6 +4,7 @@ import { byId } from './dom.js';
 
 const nodes = {};
 class Node {
+  querySelectorAll() { return []; }
   constructor(tag) {
     this.tag = tag;
     this.value = '';
@@ -29,7 +30,7 @@ globalThis.document = {
 };
 import { connectStatements } from './statement.js';
 byId("icon-edit").content = { firstElementChild: { cloneNode: () => new Node("edit") } };
-useWords('en-IN', { statement_privacy: '{reader} reads {pdf}', statement_save: 'Add {count} expenses, {amount}', statement_one: 'Add {count} expense, {amount}',
+useWords('en-IN', { money_privacy: '{reader} reads {pdf}', statement_save: 'Add {count} expenses, {amount}', statement_one: 'Add {count} expense, {amount}',
   statement_tip: '{item} {count} {amount}', statement_single: '{item} {amount}' });
 const at = name => byId('statement-' + name);
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -108,3 +109,24 @@ pdf = true;
 await pick();
 assert.ok(polls);
 at('sheet').close();
+
+const { review, selection } = await import('./statement_review.js');
+const part = { ...row, flow: 'payment', reason: 'card', card: 'Mint', category: null };
+const pay = { ...row, flow: 'income', kind: 'salary' };
+const draft = { cards: [], rows: [part, { ...part, source: 'other' }, pay], customs: [], today: row.date };
+const mixed = review(draft);
+assert.equal(selection(mixed), null);
+const answer = byId('money-pay-0-answer');
+answer.value = 'no';
+answer.fire('change');
+assert.equal(selection(mixed), null);
+byId('money-pay-0-category').value = 'health';
+const picked = selection(mixed);
+assert.equal(picked[0].in_book, false);
+assert.equal(picked[1].category, 'health');
+assert.equal(picked[2].kind, 'salary');
+assert.equal(picked[2].flow, 'income');
+const bill = { card: 'Mint', amount: 3450, date: row.date, due: '2025-02-10' };
+const statement = review({ ...draft, bill, rows: [{ ...row, flow: 'purchase' }, { ...row, flow: 'skip', reason: 'received' }] });
+assert.equal(selection(statement).length, 1);
+assert.deepEqual(statement.bill.read(), bill);

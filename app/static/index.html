@@ -26,11 +26,13 @@
   <link rel="stylesheet" href="/static/statement.css">
   <link rel="stylesheet" href="/static/chat.css">
   <link rel="stylesheet" href="/static/goals.css">
+  <link rel="stylesheet" href="/static/money.css">
   <script type="module" src="/static/app.js"></script>
 </head>
 <body>
   <template id="goal-pot"><svg viewBox="0 0 100 100" class="jar" aria-hidden="true"><defs><clipPath><path d="M50 18C22 18 9 36 9 56s16 34 41 34 41-14 41-34S78 18 50 18z"/></clipPath></defs><path fill="var(--clay)" d="M50 18C22 18 9 36 9 56s16 34 41 34 41-14 41-34S78 18 50 18z"/><g class="inside"><g class="level" fill="var(--haldi)"><rect y="22" width="100" height="100"/><g stroke="currentColor" stroke-width="2"><ellipse cx="22" cy="22" rx="9" ry="4"/><ellipse cx="41" cy="23" rx="9" ry="4"/><ellipse cx="60" cy="22" rx="9" ry="4"/><ellipse cx="79" cy="23" rx="9" ry="4"/></g></g></g><g fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M50 18C22 18 9 36 9 56s16 34 41 34 41-14 41-34S78 18 50 18zM39 17c2-7 20-7 22 0M34 95h32"/><path d="M41 28h18" stroke-width="4.5"/></g><circle cx="50" cy="10" r="7" fill="var(--haldi)" stroke="#5d0f16" stroke-width="2"/></svg></template>
   <template id="icon-camera"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg></template>
+  <template id="icon-coins"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M12 5.5v5M9.8 8.3l2.2 2.2 2.2-2.2M4 15v4h16v-4"/></svg></template>
   <template id="icon-statement"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/></svg></template>
   <template id="icon-chat"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h6l3 2 3-2h6v15h-6l-3 2-3-2H3zM12 6v14M6 9h3m-3 4h3m6-4h3m-3 4h3"/></svg></template>
   <template id="icon-mic"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22M8.5 22h7"/></svg></template>
@@ -106,6 +108,7 @@
       <button type="button" id="menu-bill" class="menu-entry" data-trigger="open-bill" data-icon="camera"><span class="menu-words" data-i18n="goals_bill"></span></button>
       <button type="button" id="open-statement" class="menu-entry" data-icon="statement" aria-haspopup="dialog"><span class="menu-words" data-i18n="goals_statement"></span></button>
       <button type="button" id="open-add" class="menu-entry" data-icon="form" aria-haspopup="dialog"><span class="menu-words" data-i18n="add_title"></span></button>
+      <button type="button" id="open-income" class="menu-entry" data-icon="coins" aria-haspopup="dialog"><span class="menu-words" data-i18n="money_add"></span></button>
       <button type="button" id="menu-language" class="menu-entry" data-icon="language" aria-haspopup="dialog"><span class="menu-words"><span class="menu-about" data-i18n="change_language"></span> <span id="menu-language-name"></span></span></button>
     </nav>
     <div id="dock" class="dock">
@@ -183,6 +186,7 @@
         </header>
         <div id="month-pages" class="month-pages">
           <div id="month-status" role="status"></div>
+          <section id="money" aria-label="" data-i18n-label="money_months"></section>
           <section id="month-day" hidden></section>
           <section id="month-split" hidden></section>
           <section id="month-list" hidden></section>
@@ -227,12 +231,20 @@
       </div>
     </main>
   </div>
+
+  <dialog id="money-sheet" class="sheet" aria-labelledby="money-title">
+    <form id="money-form">
+      <div class="sheet-head"><h2 id="money-title"></h2><button type="button" class="icon-button" data-close data-icon="close" data-i18n-label="close"></button></div>
+      <div id="money-fields"></div><p id="money-error" class="form-error" role="alert"></p>
+      <button type="submit" id="money-save" class="button primary wide" data-i18n="save"></button>
+    </form>
+  </dialog>
   <dialog id="statement-sheet" class="sheet" aria-labelledby="statement-title">
     <div class="sheet-head">
       <h2 id="statement-title" tabindex="-1" autofocus></h2>
       <button type="button" class="icon-button" data-close data-icon="close" data-i18n-label="close"></button>
     </div>
-    <p id="statement-privacy"></p>
+    <p id="statement-privacy"></p><label id="statement-type"><input type="checkbox" id="statement-card"><span data-i18n="money_file"></span></label>
     <p id="statement-status" role="status"></p>
     <button type="button" id="statement-choose" class="button primary wide" aria-describedby="statement-privacy statement-status"></button>
     <input hidden type="file" id="statement-file" accept=".pdf,.csv,application/pdf,text/csv">

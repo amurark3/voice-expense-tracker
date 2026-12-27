@@ -12,7 +12,7 @@ const at = name => byId('statement-' + name);
 const fileWords = key => fill(key, { pdf: 'PDF', csv: 'CSV', reader: 'Sarvam', size: '5 MB' });
 
 function problem(code) {
-  if (['limit', 'invalid', 'no_visitor'].includes(code)) return 'err_' + code;
+  if (['limit', 'invalid', 'no_visitor', 'undo_conflict'].includes(code)) return 'err_' + code;
   if (['statement_locked', 'statement_limit', 'statement_format'].includes(code)) return code;
   return code === 'too_large' ? 'statement_limit' : 'statement_error';
 }
@@ -27,7 +27,7 @@ async function record(view, fields, onDone) {
     if (result.duplicates) {
       view.list.inert = false;
       recheck(view, result.duplicates);
-    } else if (!result.changes.length) {
+    } else if (!result.batch_id) {
       view.list.inert = false;
       for (const row of view.picked()) {
         row.pick.checked = false;
@@ -37,6 +37,11 @@ async function record(view, fields, onDone) {
       view.error.textContent = t('statement_saved');
     } else {
       if (at('save') === view.save) closeSheet('statement-sheet');
+      if (!result.tip || fields.bill || fields.rows.some(r => r.flow && r.flow !== 'expense')) {
+        result.answer = t('money_saved');
+        onDone(result);
+        return;
+      }
       const { item, count, amount } = result.tip;
       const key = result.tip.plan ? 'statement_plan' : count > 1 ? 'statement_tip' : 'statement_single';
       result.answer = fill(key, { item, count, amount: rupees(amount / 100) });
@@ -44,7 +49,7 @@ async function record(view, fields, onDone) {
     }
   } catch (error) {
     // If the reply was lost, retry exactly the same selection and id.
-    if (['invalid', 'limit', 'no_visitor'].includes(error.code)) {
+    if (['invalid', 'limit', 'no_visitor', 'undo_conflict'].includes(error.code)) {
       view.list.inert = false;
       view.error.textContent = t(problem(error.code));
     } else {
@@ -58,7 +63,7 @@ async function record(view, fields, onDone) {
 }
 
 function show(draft, onDone) {
-  at('title').textContent = t('statement_review');
+  at('title').textContent = t('money_review');
   at('status').textContent = draft.warning ? t('statement_warning') : '';
   at('privacy').hidden = true;
   const view = review(draft);
@@ -67,20 +72,23 @@ function show(draft, onDone) {
   view.save.addEventListener('click', () => {
     if (view.busy || view.save.disabled) return;
     const rows = selection(view);
-    if (rows?.length) during(view.save, record(view, view.retry ?? { rows, request_id: newId() }, onDone));
+    if (!rows) return;
+    const bill = view.bill?.read();
+    if (view.bill && !bill) { view.error.textContent = t('err_invalid'); return; }
+    if (rows.length || bill) during(view.save, record(view, view.retry ?? { rows, bill, request_id: newId() }, onDone));
   });
 }
 
 async function read(file, controller, onDone) {
-  at('choose').hidden = true;
+  at('type').hidden = at('choose').hidden = true;
   at('status').textContent = t('statement_wait');
   try {
     if (file.size > 5 * 1024 * 1024) throw { code: 'too_large' };
-    const draft = await readDocument(base, file, controller);
+    const draft = await readDocument(base, file, controller, false, at('card').checked);
     if (!controller.signal.aborted && at('sheet').open) show(draft, onDone);
   } catch (error) {
     if (controller.signal.reason === 'closed' || !at('sheet').open) return;
-    at('choose').hidden = false;
+    at('type').hidden = at('choose').hidden = false;
     at('status').textContent = fileWords(problem(error.code));
     at('choose').focus();
   }
@@ -90,10 +98,10 @@ export function connectStatements(onDone) {
   let controller;
   const file = at('file');
   byId('open-statement').addEventListener('click', () => {
-    at('title').textContent = t('statement_open');
-    at('privacy').hidden = at('choose').hidden = false;
+    at('title').textContent = t('money_open');
+    at('card').checked = at('type').hidden = at('privacy').hidden = at('choose').hidden = false;
     for (const part of ['privacy', 'choose', 'limit']) {
-      at(part === 'limit' ? 'status' : part).textContent = fileWords('statement_' + part);
+      at(part === 'limit' ? 'status' : part).textContent = fileWords(part === 'privacy' ? 'money_privacy' : 'statement_' + part);
     }
     openSheet('statement-sheet');
   });
