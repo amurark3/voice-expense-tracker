@@ -47,42 +47,82 @@ def _similar(a, b):
         a in b or b in a or SequenceMatcher(None, a, b).ratio() >= .8)
 
 
+def _entries(db, owner, rows):
+    days = [date.fromisoformat(r["date"]).toordinal() for r in rows if r["date"]]
+    if not days:
+        return []
+    first = date.fromordinal(max(1, min(days)-1))
+    last = date.fromordinal(min(date.max.toordinal(), max(days)+1))
+    return db.execute("SELECT e.id,e.day,e.item,e.amount_paise,b.total FROM entries e LEFT JOIN bill_totals b"
+                      " ON e.id=b.entry_id WHERE e.list_id=? AND e.day BETWEEN ? AND ?",
+                      (owner, first.isoformat(), last.isoformat())).fetchall()
+
+
+def _status(row, saved, money, near, existing):
+    flow = row.get("flow")
+    if row["source"] in saved or row["source"] in money:
+        return "saved"
+    if flow in ("income", "payment"):
+        return "duplicate" if row["date"] and _money_nearby(near, row) else ""
+    return "duplicate" if _nearby(existing, row) else ""
+
+
+def _money_nearby(near, row):
+    table = "income" if row["flow"] == "income" else "card_payments"
+    if not row["source"]:  # Typed by the person, who knows about the one of yesterday.
+        name = (row.get("card") or row["item"]).strip().casefold()
+        return (table, row["date"], name, row["amount"]) in near
+    days = _around(row["date"])
+    return any(t == table and day in days and amount == row["amount"] for t, day, _, amount in near)
+
+
+def _around(day):
+    """The day itself first, because a payment is often told or booked a day apart."""
+    number = date.fromisoformat(day).toordinal()
+    return [date.fromordinal(n).isoformat() for n in (number, number - 1, number + 1) if 1 <= n <= date.max.toordinal()]
+
+
 def matches(db, owner, rows):
     """Check again under the list lock at save, including the original price of shared bills."""
     sources = [row["source"] for row in rows]
-    saved = {r[0] for r in db.execute(
-        "SELECT s.source FROM statement_sources s JOIN entries e ON e.id=s.entry_id AND e.list_id=s.list_id"
-        f" WHERE s.list_id=? AND s.source IN ({','.join('?' for _ in sources)})", [owner, *sources]).fetchall()}
+    saved = dict(tuple(r) for r in db.execute(
+        "SELECT s.source,s.entry_id FROM statement_sources s JOIN entries e ON e.id=s.entry_id AND e.list_id=s.list_id"
+        f" WHERE s.list_id=? AND s.source IN ({','.join('?' for _ in sources)})", [owner, *sources]).fetchall())
     money, near = known_money(db, owner, rows)
-    existing = defaultdict(set)
-    days = [date.fromisoformat(r["date"]).toordinal() for r in rows if r["date"]]
-    if days:
-        first = date.fromordinal(max(1, min(days)-1))
-        last = date.fromordinal(min(date.max.toordinal(), max(days)+1))
-        entries = db.execute("SELECT e.day,e.item,e.amount_paise,b.total FROM entries e LEFT JOIN bill_totals b"
-                             " ON e.id=b.entry_id WHERE e.list_id=? AND e.day BETWEEN ? AND ?",
-                             (owner, first.isoformat(), last.isoformat())).fetchall()
-        for day, item, amount, total in entries:
-            for price in {amount, total} - {None}:
-                existing[date.fromisoformat(day).toordinal(), price].add(_plain(item))
-    for row in rows:
-        flow = row.get("flow")
-        if row["source"] in saved or row["source"] in money:
-            yield "saved"
-        elif flow in ("income", "payment"):
-            table = "income" if flow == "income" else "card_payments"
-            name = (row.get("card") or row["item"]).strip().casefold()
-            yield "duplicate" if (table, row["date"], name, row["amount"]) in near else ""
-        elif row["date"] and row["item"] and _nearby(existing, row):
-            yield "duplicate"
-        else:
-            yield ""
+    existing = defaultdict(dict)
+    for number, day, item, amount, total in _entries(db, owner, rows):
+        for price in {amount, total} - {None}:
+            existing[day, price][number] = _plain(item)
+    result = [_status(row, saved, money, near, existing) for row in rows]
+    explained = {saved[s] for s in sources if s in saved}
+    for row, status in zip(rows, result):
+        if status == "duplicate" and row.get("flow") not in ("income", "payment"):
+            explained.update(_nearby(existing, row))
+    return _other_words(rows, result, existing, explained)
+
+
+def _other_words(rows, result, existing, explained):
+    """"Auto" in the book may be "Ravi Kumar" at the bank. One entry explains one payment, on the same day before others."""
+    result, explained = list(result), set(explained)
+    for nearest in (True, False):
+        for i, row in enumerate(rows):
+            if result[i] or row.get("reason") or not row["date"] or row.get("flow") in ("income", "payment"):
+                continue
+            days = _around(row["date"])
+            left = [n for day in (days[:1] if nearest else days[1:]) for n in existing.get((day, row["amount"]), ())
+                    if n not in explained]
+            if left:
+                result[i] = "duplicate"
+                explained.add(left[0])
+    return result
 
 
 def _nearby(existing, row):
-    number = date.fromisoformat(row["date"]).toordinal()
-    return any(_similar(_plain(row["item"]), name) for delta in (-1, 0, 1)
-               for name in existing[number + delta, row["amount"]])
+    """The entries with the same price and much the same name."""
+    if not row["date"] or not row["item"]:
+        return []
+    return [number for day in _around(row["date"]) for number, name in existing.get((day, row["amount"]), {}).items()
+            if _similar(_plain(row["item"]), name)]
 
 
 def review(caller, records, *, job=None, card=False):

@@ -24,14 +24,14 @@ _BANK = re.compile(r"(?:(?:yes|hdfc|icici|axis|kotak(?: mahindra)?|idfc(?: first
                    r"indian|paytm payments?|airtel payments?|punjab national|central|uco|au small finance|city union|karur vysya|"
                    r"south indian|jio payments?|fino payments?|india post payments?) ban?k?|state bank(?: of ?i?n?d?i?a?)?|bank of \w+|"
                    r"hdfcbank|icicibank|axisbank|yesbank)(?: (?:of india|ltd|limited|li?m?))*", re.I)
-_CASH = re.compile(r"\W*(?:atw|nwd|eaw|atl|nfs\W+cash|cash w(?:dl|ithdrawal))\b", re.I)
+_CASH = re.compile(r"\W*(?:atw|nwd|eaw|atl|nfs\W+cash|cwdr|(?:cash|csh) w(?:dl?|dr|ithdrawal))\b", re.I)
 _BANK_ITSELF = (
     (re.compile(r"\bint(?:erest)?\.?\s*(?:pd|paid|cr(?:edit)?|credited)\b|\bcredit interest\b", re.I), "Interest"),
     (re.compile(r"\batm\s*card\W*(?:amc|annual)|\bdebit card (?:annual|amc)|\bdcardfee\b", re.I), "Debit Card Fee"),
     (re.compile(r"\bsms (?:alert )?(?:charges?|chgs?|chrgs?)\b", re.I), "SMS Charges"),
     (re.compile(r"\bconsolidated charges\b|\b(?:bank|service|min(?:imum)? bal(?:ance)?) (?:charges?|chgs?|chrgs?)\b|"
                 r"\bnon maint\w*", re.I), "Bank Charges"))
-_AFTER = re.compile(r"(?<=\S)\s*\b(?:upi transaction id|upi ref|transaction id|txn id|order id|utr|paid by|debited from|"
+AFTER = re.compile(r"(?<=\S)\s*\b(?:upi transaction id|upi ref|transaction id|txn id|order id|utr|paid by|debited from|"
                     r"credited to)\b.*", re.I | re.S)
 
 
@@ -101,7 +101,7 @@ def merchant(text):
         return name
     shop = _known_shop(text)
     sent = re.search(r"\b(?:upi|imps|neft|rtgs)", text, re.I)
-    text = _START.sub("", _AFTER.sub("", text), count=1) if _START.match(text) else _AFTER.sub("", text)
+    text = _START.sub("", AFTER.sub("", text), count=1) if _START.match(text) else AFTER.sub("", text)
     text = re.sub(r"[^/|:;\s]*@[^/|:;\s]*", " ", text.replace("-", "/"))
     text = re.sub(r"\b(?:to transfer|by transfer|paid to|(?:money )?sent to|(?:money )?received from|payment to|me dc si)\b", "", text,
                   flags=re.I)

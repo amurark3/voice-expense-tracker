@@ -35,6 +35,8 @@ SUMMARY = re.compile(
     r"[\W\d]*", re.I)
 HOLDER = re.compile(r"\W*(?:account |customer |a/?c )?(?:holder(?:'?s)?(?: name)?|name)\s*(?:[:-]+\s*(.*))?", re.I)
 
+TITLED = re.compile(r"(?:mr|mrs|ms|miss|shri|smt)\b\.?(?: [a-z.]+){2,5}", re.I)
+
 
 def _key(field):
     key = re.sub("[^a-z]", "", field.lower())
@@ -74,6 +76,8 @@ def _cell(value):
 
 def _holder(fields):
     """Whose account it is, only to see which payments went to their own name."""
+    if TITLED.fullmatch(fields[0]):
+        return fields[0]
     for i, field in enumerate(fields[:4]):
         match = HOLDER.fullmatch(field)
         if match:

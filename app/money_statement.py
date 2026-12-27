@@ -1,5 +1,6 @@
 """Only deterministic rules for cash flow. Leave ambiguous credits for review."""
 import re
+from datetime import date
 from hashlib import sha256
 
 from app.statement_rows import _day, _money, merchant
@@ -97,6 +98,9 @@ def known_money(db, owner, rows):
         return set(), set()
     days = [r["date"] for r in rows if r["date"]]
     start, end = (min(days), max(days)) if days else ("0001-01-01", "0001-01-01")
+    if days:  # A payment is often told or booked a day apart.
+        start = date.fromordinal(max(1, date.fromisoformat(start).toordinal() - 1)).isoformat()
+        end = date.fromordinal(min(date.max.toordinal(), date.fromisoformat(end).toordinal() + 1)).isoformat()
     existing, near = set(), set()
     for table, name, amount in (("income", "item", "amount_paise"), ("card_payments", "card", "amount")):
         records = db.execute(f"SELECT source,day,{name},{amount} FROM {table} WHERE list_id=? AND"
