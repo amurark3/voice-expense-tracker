@@ -105,6 +105,7 @@ def answer(sarvam, store, list_id: int, lookup: Lookup, language: str, today: da
                            language)
     if details is not None:
         details["spent"] = spending(lookup, entries)
+        details["references"] = [[e.id, e.version] for e in entries[:3]]
     names = _names(sarvam, store, list_id, language, _to_name(entries, lookup), may_ask)
     words = strings(language, names)
     when = period(lookup.start, lookup.end, today, words)

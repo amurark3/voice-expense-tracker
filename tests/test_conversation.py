@@ -127,3 +127,50 @@ def test_clear_language_and_corrections(store, mine, say):
     assert not store.conversation(mine, NOW)[1]
     assert say(fake, "remove it", "remove").question
     assert len(store.entries(mine, DAY)) == 1
+
+
+def test_viewed_goal_is_the_destination_and_stale_confirmation_is_not_permission(store, mine, say):
+    from app.pots import PotChange
+    number = seed(store, mine, "Trip")
+    seed(store, mine, "Car")
+    fake = confirmed(proposal("status", name="Trip"))
+    assert "Trip" in say(fake, "How is Trip doing?").answer
+    assert say(fake, "put 30 in that", "in").batch_id
+    assert store.pots(mine, DAY)[0].saved == 13000
+    assert say(fake, "how much a month by June?", "when").question
+    store.apply(mine, [], "edit", PotChange(DAY, "put", number, {"amount": 100}))
+    assert say(fake, "yes", "yes").question
+    assert not store.pots(mine, DAY)[0].due
+
+
+def test_correction_cannot_follow_an_external_edit_or_a_newer_subject(store, mine, say):
+    from app.rules import Action
+    fake = FakeSarvam(replies=[done(CHAI)])
+    e = say(fake, "chai 40").changes[0].after
+    store.apply(mine, [Action("change", e.id, None, 5000, None, None)], "elsewhere")
+    assert say(fake, "make the chai 45", "b").question
+    assert store.entry(mine, e.id).amount_paise == 5000
+    assert say(fake, "make it 20", "c").question
+
+
+def test_unqualified_confirmation_cannot_resume_a_generic_question(say, store, mine):
+    from tests.fakes import ask
+    fake = FakeSarvam(replies=[ask("How much?"), done(CHAI)])
+    say(fake, "chai")
+    assert not say(fake, "yes", "yes").batch_id and not store.entries(mine, DAY)
+
+
+def test_old_choice_cannot_cross_a_change_of_mind(store, mine, say):
+    fake = FakeSarvam()
+    say(fake, "60000 for a phone")
+    say(fake, "how much a month by June?", "offer")
+    say(fake, "thanks", "thanks")
+    assert not say(fake, "yes", "yes").batch_id and not store.pots(mine, DAY)[0].due
+
+
+def test_an_edited_goal_and_an_expense_of_its_name_are_ambiguous(store, mine, say):
+    seed(store, mine, "Phone")
+    fake = FakeSarvam(replies=[done(dict(CHAI, item="Phone"))])
+    say(fake, "Phone 40")
+    assert say(fake, "make the phone 60", "edit").question
+    assert store.entries(mine, DAY)[0].amount_paise == 4000

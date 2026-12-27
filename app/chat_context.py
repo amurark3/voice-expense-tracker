@@ -10,7 +10,7 @@ def refine(first, turns, text, read):
     if first.chat or first.actions or first.goal or first.pot or first.income or first.not_found:
         return first
     filters = [t["lookup"] for t in turns if "lookup" in t]
-    if not filters or "lookup" not in turns[-1] or turns[-1].get("entries"):
+    if not filters or "lookup" not in turns[-1] or turns[-1]["kind"] == "saved":
         return first
     if first.lookup and not re.search(r"^(and|what about|how about|then|also)\b|[^\x00-\x7F]", text, re.I):
         return first

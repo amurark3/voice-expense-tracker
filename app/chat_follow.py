@@ -158,6 +158,11 @@ def _correction(store, owner, today, words, said, turns):
         return _entries(store, owner, today, words, refs, amount, remove)
     rows = [e for e in store.entries_between(owner, today, today) if plain(e.item) == m[1]]
     if rows:
+        if any(plain(p.name) == m[1] for p in store.pots(owner, today)):
+            return _step(PotStep(words["goal_which"].format(item=untagged(rows[0].item))))
+        versions = {i: v for t in turns for i, v in t.get("entries", [])}
+        if any(e.id in versions and e.version != versions[e.id] for e in rows):
+            return ask(words)
         return _entry(store, owner, today, words, rows, amount)
 
 
@@ -174,10 +179,13 @@ def follow_up(store, owner, sarvam, text, lang, today, turns, talk, hints):
             return _step(_finish(dict(pending, id=chosen[0], batch=chosen[1]), pots, today, lang))
     if pending and pending["ask"] == "entry" and agreed(text):
         return _entries(store, owner, today, words, [(pending["id"], pending["version"])], pending["amount"])
-    if "?" not in text and latest(turns, "try") and re.fullmatch(r"(?:actually )?make it \d{1,2}", said):
+    subject = next((t for t in reversed(turns) if t.keys() & {"try", "entries", "pot", "purchase"}), {})
+    if "?" not in text and "try" in subject and re.fullmatch(r"(?:actually )?make it \d{1,2}", said):
         hints["limit"] = int(said.split()[-1])
         return "limit"
     if habit := _habit(question, turns, words):
+        if habit == "limit" and "try" not in subject:
+            return ask(words)
         return "unclear" if "?" in text and habit in ("limit", "start") else habit
     if amount := _amount(_PUT, said):
         return _pot(store, owner, today, lang, turns, "put", amount)

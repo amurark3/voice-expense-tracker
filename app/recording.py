@@ -323,6 +323,8 @@ def _regular(store, sarvam, list_id, text, language, request_id, now, version, u
     if understood.lookup:
         trace[2]["lookup"] = dict(start=str(understood.lookup.start), end=str(understood.lookup.end),
                                   category=understood.lookup.category, item=understood.lookup.item)
+    if understood.pot and step.focus:
+        trace[2]["pot"] = list(step.focus)
     if step.waiting and understood.pot and step.waiting.get("id"):
         trace[2]["pot"] = [step.waiting["id"], step.waiting.get("batch")]
     details = {}
@@ -337,6 +339,8 @@ def _regular(store, sarvam, list_id, text, language, request_id, now, version, u
         # A change that was just saved must be confirmed at once, so then only names known already are translated.
         spent = understood.lookup and answer(sarvam, store, list_id, understood.lookup, language, today,
                                              not understood.actions, details)
+        if "references" in details:
+            trace[2]["entries"] = details.pop("references")
         return fit([*filter(None, (goal.answer, spent))]), edits
 
     edits = None

@@ -32,6 +32,7 @@ class PotStep:
     answer: str | None = None
     change: PotChange | None = None
     waiting: dict | None = None
+    focus: tuple[int, int] | None = None
 
 
 def _literal(name, text):
@@ -173,7 +174,7 @@ def _finish(pending, pots, today, language, confirmed=False):
     elif not p or p.batch != pending.get("batch"):
         return PotStep(words["pots_clarify"])
     if kind == "status":
-        return PotStep(answer=view(p, today, language)["text"])
+        return PotStep(answer=view(p, today, language)["text"], focus=(p.id, p.batch))
     name = untagged(fields.get("name") or p.name)
     if kind == "create" and not fields.get("target") or kind in ("put", "take") and not fields.get("amount"):
         return _ask(words, "amount", pending, name=name)
