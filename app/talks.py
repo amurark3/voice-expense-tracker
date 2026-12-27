@@ -4,6 +4,7 @@ import json
 from app.database import Gone
 from app.entries import Change, Entries, saved_batch
 from app.goals import GoalChange
+from app.income_book import check_names
 from app.history import complete, remember
 from app.pots import PotChange
 from app.rules import Action, today_india
@@ -109,6 +110,7 @@ class Talks(Entries):
             up_to_date = edits is not None and _edits(db, list_id) == edits
             batch = None
             if current and (actions or goal):
+                check_names(db, list_id, actions)
                 # _put_talk below already replaces the last answer in this transaction.
                 batch = self._apply(db, list_id, actions, request_id, goal, replacing_answer=True)
             if current and income:

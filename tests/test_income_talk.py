@@ -298,3 +298,14 @@ def test_no_edit_when_unclear(text, raw, say, store, mine):
     say(confirmed(reply()), "salary received 42000")
     assert not say(confirmed(raw), text, "edit").batch_id
     assert receipts(store, mine)[0]["amount_paise"] == 4200000
+
+
+def test_bare_source_shared_by_an_expense_and_receipt_is_ambiguous(say, store, mine):
+    from tests.fakes import same
+    from tests.test_store import add
+    expense = store.apply(mine, [add("Papa", 500000)], "family")[1][0].after
+    assert say(confirmed(reply("gift", 5000, item="Papa")), "Papa ne 5000 diye").batch_id
+    deletion = done(dict(type="delete", entry_id=expense.id, said_item="Papa"))
+    result = say(FakeSarvam(replies=[deletion, same(True)]), "remove Papa", "ambiguous")
+    assert not result.batch_id and result.question
+    assert store.entries(mine, DAY) == [expense] and len(receipts(store, mine)) == 1

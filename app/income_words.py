@@ -24,7 +24,7 @@ KINDS = {
 પગાર* વેતન ಸಂಬಳ* ವೇತನ* ശമ്പള* ശമ്പളം ਤਨਖਾਹ* ਤਨਖ਼ਾਹ* ਤਨਖਾ* ଦରମା* ବେତନ*"""),
     "interest": _signs("""interest byaaj byaj vyaj ब्याज सूद व्याज সুদ* வட்டி* వడ్డీ* వడ్డి વ્યાજ* ಬಡ್ಡಿ* പലിശ* ਵਿਆਜ* ਸੂਦ ସୁଧ*"""),
     "business": _signs("""shop store sales business client* freelance* dukaan* dukan* bikri दुकान* बिक्री कारोबार*
-दुकानातून विक्री* দোকান* বিক্রি* கடை* வியாபார* దుకాణ* షాపు* అమ్మక* દુકાન* વેચાણ* ಅಂಗಡಿ* ವ್ಯಾಪಾರ* കടയിൽ* കടയിലെ*
+दुकानातून विक्री* দোকান* বিক্রি* கடை கடையில்* கடையின் கடைக்கு கடையிலிருந்து வியாபார* దుకాణ* షాపు* అమ్మక* દુકાન* વેચાણ* ಅಂಗಡಿ* ವ್ಯಾಪಾರ* കടയിൽ* കടയിലെ*
 കച്ചവട* ਦੁਕਾਨ* ਵਿਕਰੀ* ଦୋକାନ* ବିକ୍ରି*"""),
     "gift": _signs("""gift shagun तोहफा तोहफ़ा उपहार शगुन भेट बक्षीस উপহার* பரிசு* కానుక* బహుమతి* ભેટ*
 ಉಡುಗೊರೆ* സമ്മാന* ਤੋਹਫ਼ਾ ਤੋਹਫਾ ଉପହାର*"""),
@@ -52,7 +52,7 @@ kya kab agar chahiye milega milegi aayegi aayega mat udhaar
 কি কবে যদি পাব আসবে ধার ঋণ இல்லை வேண்டாம் வரும் கிடைக்கும் கடன் వద్దు రాలేదు వస్తుంది వస్తే అప్పు
 નથી આવશે મળશે જો ઉધાર નહીં ಇಲ್ಲ ಬೇಡ ಬಂದಿಲ್ಲ ಬರುತ್ತದೆ ಸಾಲ കിട്ടും വരും ഇല്ല കിട്ടിയില്ല കടം
 ਕੀ ਜੇ ਮਿਲੇਗੀ ਆਵੇਗੀ ਕਰਜ਼ਾ କି ଯଦି ଆସିବ ମିଳିବ ଋଣ""")
-OUT = _signs("""i_gave gave_papa gave_dad gave_mom gave_to lent paid_salary i_paid paid_for spent bought sent_to got_a got_an मला_द्यायचे
+OUT = _signs("""i_gave gave_papa gave_dad gave_mom gave_to lent paid_salary i_paid paid_for spent bought purchased liya li liye kharida kharidi खरीदा लिया ली लिए কিনেছি வாங்கினேன் కొన్నాను घेतले લીધું ಕೊಂಡೆ വാങ്ങി ਖਰੀਦਿਆ କିଣିଲି sent_to got_a got_an मला_द्यायचे
 maine मैंने को_दिए को_दिये खर्च* दिले_मी দিলাম கொடுத்தேன் ఇచ్చాను આપ્યા_મેં ಕೊಟ್ಟೆ കൊടുത്തു ਦਿੱਤੇ_ਮੈਂ ଦେଲି""")
 CORRECTION = _signs("""change correct update replace make actually badal* बदल* सुधार* करो कर_दो বদল* করো
 மாற்ற* மாத்த* మార్చ* दुरुस्त बदल* कर* બદલ* સુધાર* ಬದಲ* ತಿದ್ದ* മാറ്റ* തിരുത്ത* ਬਦਲ* ਸੋਧ* ବଦଳ* ସୁଧାର*""")
@@ -83,7 +83,7 @@ def protected(text):
     return (RETURN.search(text) or receipt(text) or STAYED.search(text) and "?" in text or KINDS["salary"].search(text)
             or KINDS["interest"].search(text) or KINDS["other"].search(text)
             or (KINDS["gift"].search(text) or KINDS["business"].search(text))
-            and (REMOVE.search(text) or CORRECTION.search(text)))
+            and not OUT.search(text) and (REMOVE.search(text) or CORRECTION.search(text)))
 
 # A word amount still needs independent verification of its value.
 NUMBER_WORD = _signs("""one two three four five six seven eight nine ten twenty thirty forty fifty sixty seventy eighty ninety

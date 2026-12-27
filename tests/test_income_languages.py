@@ -82,3 +82,16 @@ def test_wrong_order_cannot_reverse_a_correction(say):
     say(confirmed(reply(amount=43000)), "salary received 43000")
     result = say(confirmed(reply(amount=42000, old=43000, op="change")), "salary was 43000, not 42000", "b")
     assert not result.batch_id
+
+
+def test_calendar_names_are_not_substrings_of_other_words():
+    from app.income_talk import _month
+    from app.wording import plain
+    from app.i18n import LANGUAGES
+    suffixes = ("में", "মাসে", "மாதம்", "లో", "मध्ये", "માં", "ತಿಂಗಳಲ್ಲಿ", "മാസം", "ਵਿੱਚ", "ରେ", "in")
+    for lang, suffix in zip(LANGUAGES, suffixes, strict=True):
+        for m in range(1, 13):
+            text = strings(lang)[f"month_{m}"] + " " + suffix
+            assert _month(plain(text), DAY) == DAY.replace(month=m, day=1)
+    assert _month("maybe", DAY) is None
+    assert _month("इस महीने में", DAY) == DAY.replace(day=1)

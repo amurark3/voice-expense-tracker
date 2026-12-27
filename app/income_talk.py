@@ -37,8 +37,17 @@ def _months():
     return {plain(strings(lang)[f"month_{m}"]): m for lang in LANGUAGES for m in range(1, 13)}
 
 
+def _named_months(text):
+    # Short names can be prefixes of unrelated words in another language.
+    # Longer names may carry a grammatical ending in the same word.
+    for token in tokens([text]):
+        for word, number in _months().items():
+            if token == word or len(word) > 3 and not word.isascii() and token.startswith(word):
+                yield word, number
+
+
 def _month(text, today):
-    found = {m for word, m in _months().items() if word in text}
+    found = {m for _, m in _named_months(text)}
     if len(found) > 1:
         raise InvalidAction("months")
     if found:
@@ -60,7 +69,7 @@ def _day(text, today, said):
         actual = date.fromisoformat(iso.group())
         text = text.replace(iso.group(), "", 1)
     elif month:
-        when = next((k for k, m in _months().items() if m == month.month and k in text), None)
+        when = next((k for k, m in _named_months(text) if m == month.month), None)
         if not when:
             raise InvalidAction("day")
         match = re.search(r"(?<![\d,])(\d{1,2})(?:st|nd|rd|th)?\s+" + re.escape(when), text)

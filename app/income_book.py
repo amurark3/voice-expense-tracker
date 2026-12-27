@@ -87,3 +87,18 @@ def card(change):
         return row and dict(item=row["item"], date=row["day"], amount=row["amount_paise"] / 100, kind=row["kind"])
 
     return {key: side(value) for key, value in change.items()}
+
+
+class SharedName(Exception):
+    """A proposed spoken expense edit could instead refer to a receipt."""
+
+
+def check_names(db, owner, actions):
+    targets = [action.entry_id for action in actions if action.type != "add"]
+    if not targets:
+        return
+    marks = ",".join("?" * len(targets))
+    if db.execute("SELECT 1 FROM entries e JOIN income i ON i.list_id=e.list_id"
+                  " AND LOWER(TRIM(i.item))=LOWER(TRIM(e.item))"
+                  f" WHERE e.list_id=? AND e.id IN ({marks}) LIMIT 1", (owner, *targets)).fetchone():
+        raise SharedName

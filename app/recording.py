@@ -9,6 +9,7 @@ from app.goal_request import GoalRequest, answered, is_called_off, joined, retol
 from app.goal_signs import names_a_box, names_a_goal, never_mind, was_not_bought
 from app.goal_talk import Step, called_off, respond, running, usual_since, which_gullak
 from app.i18n import strings
+from app.income_book import SharedName
 from app.income_talk import resume
 from app.interpret import Understood, interpret
 from app.pot_sums import first, suggested
@@ -245,6 +246,13 @@ def _fixed(store, list_id, request_id, version, understood, language, text, talk
     return _read(request_id, *store.end_turn(list_id, request_id, version, result, talk, [], store.edits(list_id), day=today))
 
 
+def _which_income(store, owner, request, version, text, language, now, today):
+    question = Understood([], strings(language)["income_which"], None, which_entry=True)
+    result, talk = _outcome(question, text, [], 0, now)
+    talk.update(income=None, messages=[])
+    return _read(request, *store.end_turn(owner, request, version, result, talk, [], day=today))
+
+
 def handle(store, sarvam, list_id: int, text: str, language: str, request_id: str, now: datetime,
            version: int | None = None) -> Result:
     """One turn. If the conversation is no longer at the given version, the turn was cancelled."""
@@ -283,9 +291,11 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
         result = {**result, "answer": text_said}
         if understood.lookup and not understood.goal and not understood.pot and not still_open:
             still_open = context(recent, now, text, text_said)
-    ended = store.end_turn(list_id, request_id, version, result, still_open, understood.actions, edits, step.change,
-                           details=details, day=today)
-    # Raises when the turn was cancelled, before anything is answered.
+    try:
+        ended = store.end_turn(list_id, request_id, version, result, still_open, understood.actions, edits, step.change,
+                               details=details, day=today)
+    except SharedName:
+        return _which_income(store, list_id, request_id, version, text, language, now, today)
     done = _read(request_id, *ended)
     if answers and understood.actions:
         # Answered only now, so that it counts what was just saved.
