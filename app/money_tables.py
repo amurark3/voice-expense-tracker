@@ -33,6 +33,7 @@ def undo_money(db, owner, batch, income=None):
     if db.execute("SELECT 1 FROM card_choices a JOIN card_choices b ON a.list_id=b.list_id AND a.card=b.card"
                   " WHERE a.list_id=? AND a.batch=? AND b.batch>a.batch", (owner, batch)).fetchone():
         return False
+    db.execute("UPDATE talks SET answer=NULL WHERE list_id=? AND data LIKE ?", (owner, '%"income_answer": true%'))
     for table in ("income", "card_bills", "card_choices", "card_payments", "card_entries"):
         db.execute(f"DELETE FROM {table} WHERE list_id=? AND batch=?", (owner, batch))
     return restore(db, owner, income)

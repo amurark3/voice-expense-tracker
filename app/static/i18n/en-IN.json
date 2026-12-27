@@ -457,5 +457,17 @@
   "money_compare": "Compared with the month before, the change in money left was {change}, with the biggest spending change in {category} ({delta}).",
   "money_same": "Compared with the month before, the change in money left was {change}, with spending unchanged in every category.",
   "money_file": "This is a credit card statement",
-  "income_on_time": "You’re still on track to reach your goal on time."
+  "income_on_time": "You’re still on track to reach your goal on time.",
+  "income_clarify": "What money actually came in, and how much? I haven’t recorded anything.",
+  "income_amount": "How much came in?",
+  "income_duplicate": "This looks like an entry already in your book. Add it again?",
+  "income_which": "Which income entry? Please say the kind, date and original amount with the change.",
+  "income_add": "{kind} · {date} · ₹{amount} came in.",
+  "income_change": "{kind} · {date} · Changed the amount received to ₹{amount}.",
+  "income_delete": "{kind} · {date} · Removed ₹{amount} from income.",
+  "income_none": "{month} · No income recorded.",
+  "income_in": "{month} · ₹{amount} came in.",
+  "income_stayed": "{month} · ₹{amount} left after spending.",
+  "income_short": "{month} · You spent ₹{amount} more than came in.",
+  "income_partial": "The book covers only part of the month."
 }

@@ -457,5 +457,17 @@
   "money_compare": "আগের মাসের তুলনায় হাতে থাকা টাকার ফারাক {change}, আর খরচ সবচেয়ে বেশি বদলেছে {category} খাতে ({delta})।",
   "money_same": "আগের মাসের তুলনায় হাতে থাকা টাকার ফারাক {change}, সব খাতে খরচ একই আছে।",
   "money_file": "এটা ক্রেডিট কার্ডের স্টেটমেন্ট",
-  "income_on_time": "তবুও সময়মতো টাকা জমে যাবে।"
+  "income_on_time": "তবুও সময়মতো টাকা জমে যাবে।",
+  "income_clarify": "কোথা থেকে কত টাকা হাতে পেলেন? এখনও কিছু লিখিনি।",
+  "income_amount": "কত টাকা পেলেন?",
+  "income_duplicate": "মনে হচ্ছে খাতায় আগেই লেখা আছে। আবার যোগ করব?",
+  "income_which": "কোন আয়টা? কী বদলাব বলার সময় তারিখ, টাকার উৎস আর আগের অঙ্কটাও বলুন।",
+  "income_add": "{kind} · {date} তারিখে ₹{amount} পেলেন।",
+  "income_change": "{kind} · {date} তারিখের আয় ঠিক করে ₹{amount} লিখলাম।",
+  "income_delete": "{kind} · {date} তারিখের ₹{amount} আয়ের হিসাব থেকে সরালাম।",
+  "income_none": "{month} মাসে কোনও আয় লেখা নেই।",
+  "income_in": "{month} মাসে ₹{amount} এসেছে।",
+  "income_stayed": "{month} মাসে খরচের পর ₹{amount} বাকি ছিল।",
+  "income_short": "{month} মাসে আয়ের চেয়ে ₹{amount} বেশি খরচ হয়েছে।",
+  "income_partial": "পুরো মাসের হিসাব নেই।"
 }

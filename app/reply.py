@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from app.goal_request import GoalRequest, read_goal, without_wishes
+from app.income_talk import IncomeStep, income_proposal
 from app.pot_talk import PotStep, proposal
 from app.questions import clean_question
 from app.rules import CATEGORIES, MAX_ITEM, OTHER, Action, InvalidAction, own_category, validate
@@ -36,6 +37,7 @@ class Understood:
     correcting: bool = False  # the question may be about a change or removal, so its answer may buy nothing unchecked
     doubted: frozenset[int] = frozenset()  # the question is whether these prices, said in words, are right
     proposal: str = ""
+    income: IncomeStep | None = None
     pot: PotStep | None = None
     goal_alone: bool = False  # no other use for a number, even before we drop purchases that were only wishes
 
@@ -126,6 +128,9 @@ def parse(reply: str, speech: Speech, customs: list[str], learned: dict[str, str
     data = json.loads(reply)
     if not isinstance(data, dict) or data.get("status") not in ("done", "ask", "off_topic", "not_found"):
         raise InvalidAction("status")
+    income = income_proposal(data, speech, pots, decide, initial)
+    if income:
+        return Understood([], income.question, None, income=income)
     step = proposal(data, speech, pots, decide, initial, pending)
     if step:
         return Understood([], step.question, None, pot=step)

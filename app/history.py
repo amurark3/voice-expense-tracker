@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from app.entries import _goal_notes, _load, _net
 from app.goals import _read
+from app.income_book import card, note, superseded
 from app.pots import can_undo_pot, pot_versions
 from app.rules import today_india
 
@@ -107,5 +108,12 @@ def history(store, owner, today, before):
         current = _read(db, owner)
         notes = [next((item["pot"] for item in json.loads(r["changes"]) if "pot" in item), None) for r in rows[:PAGE]]
         pots = pot_versions(db, owner) if any(notes) else {}
+        income = [note(row["changes"]) for row in rows[:PAGE]]
+        changed = superseded(db, owner) if any(income) else set()
     turns = [_turn(row, group, versions, current, pot, pots) for row, group, pot in zip(rows, changes, notes)]
+    for turn, change in zip(turns, income):
+        if change:
+            turn["income"] = card(change)
+            if turn["batch_id"] in changed and turn["status"] == "undo":
+                turn["status"] = "changed"
     return {"turns": turns, "next": turns[-1]["id"] if len(rows) > PAGE else None}

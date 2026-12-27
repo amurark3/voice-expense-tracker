@@ -457,5 +457,17 @@
   "money_compare": "पिछले महीने के मुकाबले बची रकम में {change} का फ़र्क़ पड़ा और खर्च में सबसे बड़ा बदलाव ({delta}) इस मद में हुआ — {category}।",
   "money_same": "पिछले महीने से बची रकम में {change} का फ़र्क़ पड़ा और हर मद का खर्च उतना ही रहा।",
   "money_file": "यह क्रेडिट कार्ड का स्टेटमेंट है",
-  "income_on_time": "फिर भी पैसे समय पर जुड़ जाएँगे।"
+  "income_on_time": "फिर भी पैसे समय पर जुड़ जाएँगे।",
+  "income_clarify": "कहाँ से कितने पैसे मिले थे? अभी कुछ नहीं लिखा है।",
+  "income_amount": "कितने पैसे आए?",
+  "income_duplicate": "ये बही में पहले से लिखा लगता है। फिर से जोड़ूँ?",
+  "income_which": "कौन सी आमदनी? जो बदलना है उसके साथ बताइए कि कब, कहाँ से और कितने पैसे लिखे थे।",
+  "income_add": "{kind} · {date} को ₹{amount} आए।",
+  "income_change": "{kind} · {date} की आमदनी सुधारकर ₹{amount} कर दी।",
+  "income_delete": "{kind} · {date} की ₹{amount} की आमदनी हटा दी।",
+  "income_none": "{month} में कोई आमदनी नहीं लिखी है।",
+  "income_in": "{month} में ₹{amount} आए।",
+  "income_stayed": "{month} में खर्च के बाद ₹{amount} बचे।",
+  "income_short": "{month} में आमदनी से ₹{amount} ज़्यादा खर्च हुए।",
+  "income_partial": "पूरे महीने का हिसाब नहीं है।"
 }

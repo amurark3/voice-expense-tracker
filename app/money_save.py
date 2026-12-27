@@ -164,7 +164,8 @@ def _apply(db, caller, body, rows, touched):
         batch = db.execute("INSERT INTO batches(list_id,request_id,changes,day) VALUES (?,?,'[]',?) RETURNING id",
                            (owner, body.request_id, today_india().isoformat())).fetchone()[0]
         changes = []
-    _insert(db, owner, batch, rows, changes)
+    if _insert(db, owner, batch, rows, changes):
+        db.execute("UPDATE talks SET answer=NULL WHERE list_id=? AND data LIKE ?", (owner, '%"income_answer": true%'))
     if body.bill:
         add_bill(db, owner, batch, touched[body.bill.card], body.bill, any(r.flow == "purchase" for r in rows))
     for name, card in touched.items():

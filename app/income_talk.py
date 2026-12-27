@@ -1,0 +1,263 @@
+"""Validate the latest utterance alone. No numbers, names or permission from the archive."""
+import re
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
+from functools import lru_cache
+
+from app.goal_request import GoalRequest, answered
+from app.goal_signs import _signs, never_mind
+from app.i18n import LANGUAGES, strings
+from app.income_words import (CORRECTION, DOUBT, FD, KINDS, NUMBER_WORD, OUT, REMOVE, RETURN, STAYED,
+                              UNCERTAIN_TIME, gift,
+                              protected, receipt)
+from app.plain_words import AND_WORDS
+from app.pot_talk import PotStep, _finish, agreed, follow, proposal
+from app.pot_words import SIGNS
+from app.rules import MAX_ITEM, InvalidAction, paise_of
+from app.speech import NUMBER, NOT_WORDS, days_said, spoken_numbers, tokens
+from app.wording import plain, untagged
+
+_LAST = _signs("""last_month previous_month pichle_mahine पिछले_महीने पिछला_महीना গত_মাস* போன_மாத* கடந்த_மாத*
+గత_నెల* मागच्या_महिन्यात ગયા_મહિને ಕಳೆದ_ತಿಂಗಳ* കഴിഞ്ഞ_മാസ* ਪਿਛਲੇ_ਮਹੀਨੇ ଗତ_ମାସ*""")
+_MONTH = _signs("""month mahine mahina महीन* माह मास মাস* மாத* నెల* महिन* મહિન* ತಿಂಗಳ* ತಿಂಗಳು മാസ* ਮਹੀਨ* ମାସ*""")
+_NEGATIVE = NOT_WORDS | {"नाही", "નથી", "ਨਹੀ", "ନୁହେଁ", "இல்லை", "ഇല്ല", "ಇಲ್ಲ"}
+_BOUNDARY = re.compile(r"(?<!\d),|,(?!\d)|[;।]|\s+(?:" + "|".join(map(re.escape, AND_WORDS)) + r")\s+", re.I)
+
+
+@dataclass(frozen=True)
+class IncomeStep:
+    request: dict | None = None
+    pot: PotStep | None = None
+    question: str | None = None
+    waiting: dict | None = None
+    answer: str | None = None
+
+
+@lru_cache(maxsize=1)
+def _months():
+    return {plain(strings(lang)[f"month_{m}"]): m for lang in LANGUAGES for m in range(1, 13)}
+
+
+def _month(text, today):
+    found = {m for word, m in _months().items() if word in text}
+    if len(found) > 1:
+        raise InvalidAction("months")
+    if found:
+        month = found.pop()
+        year = today.year - (month > today.month)
+        return date(year, month, 1)
+    if _LAST.search(text):
+        return (today.replace(day=1) - timedelta(days=1)).replace(day=1)
+    return today.replace(day=1) if _MONTH.search(text) else None
+
+
+def _day(text, today, said):
+    """Remove a stated calendar day before checking the money. No silent redating."""
+    day = date.fromisoformat(said) if said else None
+    relative = days_said([text], today)
+    month = _month(text, today)
+    iso = re.search(r"(?<!\d)\d{4}-\d\d-\d\d(?!\d)", text)
+    if iso:
+        actual = date.fromisoformat(iso.group())
+        text = text.replace(iso.group(), "", 1)
+    elif month:
+        when = next((k for k, m in _months().items() if m == month.month and k in text), None)
+        if not when:
+            raise InvalidAction("day")
+        match = re.search(r"(?<![\d,])(\d{1,2})(?:st|nd|rd|th)?\s+" + re.escape(when), text)
+        if not match:
+            raise InvalidAction("day")
+        year = re.match(r"(?:19|20)\d\d(?![\d,])", text[match.end():].strip())
+        actual = month.replace(day=int(match[1]), year=int(year[0]) if year else month.year)
+        text = text[:match.start()] + text[match.end():]
+        if year:
+            text = text.replace(year[0], "", 1)
+    elif relative:
+        actual = max(relative)
+    else:
+        actual = None
+    if (actual and actual > today or day and day != (actual or today) or relative and actual not in relative
+            or len(relative) > 1 and (len(relative) != 2 or max(relative)-min(relative) != timedelta(7))):
+        raise InvalidAction("date")
+    return actual and actual.isoformat(), text
+
+
+def _lookup(raw, speech):
+    text = plain(speech.text)
+    first = _month(text, speech.today)
+    if not first or raw.get("month") != first.isoformat()[:7]:
+        raise InvalidAction("month")
+    if raw["op"] == "stayed" and not STAYED.search(text):
+        raise InvalidAction("balance")
+    if raw["op"] == "in" and not protected(text):
+        raise InvalidAction("income")
+    return IncomeStep(dict(op=raw["op"], month=first.isoformat()))
+
+
+def _split(text, pot):
+    if not pot:
+        return text, None
+    if not isinstance(pot, dict) or pot.get("kind") != "put":
+        raise InvalidAction("goal")
+    for split in _BOUNDARY.finditer(text):
+        right = text[split.end():].strip()
+        if SIGNS["put"].search(plain(right)):
+            return text[:split.start()], right
+    # Speech recognition sometimes omits the pause. Require a second distinct
+    # number and a receipt verb before the deposit, even then.
+    numbers = list(NUMBER.finditer(text))
+    if len(numbers) == 2:
+        position = numbers[1].start()
+        if receipt(plain(text[:position])) and SIGNS["put"].search(plain(text[position:])):
+            return text[:position], text[position:]
+    raise InvalidAction("separate instructions")
+
+
+def _number(value):
+    if value is None:
+        return None
+    if type(value) not in (int, float) or value != paise_of(value) / 100:
+        raise InvalidAction("amount")
+    return paise_of(value)
+
+
+def _evidence(raw, text, request):
+    op, kind = raw["op"], raw["kind"]
+    if UNCERTAIN_TIME.search(text) or SIGNS["put"].search(text.replace("ਪਾਪਾ", "")) or SIGNS["take"].search(text):
+        raise InvalidAction("other instruction")
+    if kind not in KINDS or OUT.search(text) or DOUBT.search(text) or RETURN.search(text):
+        raise InvalidAction("direction")
+    specific = {key for key in ("salary", "interest", "business", "gift") if KINDS[key].search(text)}
+    if gift(text):
+        specific.add("gift")
+    if specific and kind not in specific or not specific and kind != "other":
+        raise InvalidAction("kind")
+    if op != "add" and not KINDS[kind].search(text):
+        raise InvalidAction("target")
+    negative = tokens([text]) & _NEGATIVE
+    if op == "change":
+        if not request.get("amount") or not (CORRECTION.search(text) or negative and request.get("old")):
+            raise InvalidAction("correction")
+        if REMOVE.search(text) or request["amount"] == request.get("old"):
+            raise InvalidAction("ambiguous edit")
+    elif negative or (op == "delete") != bool(REMOVE.search(text)) or CORRECTION.search(text):
+        raise InvalidAction("intent")
+    if op == "delete" and request.get("amount"):
+        raise InvalidAction("delete")
+    if op == "add" and (request.get("old") or not (receipt(text) or kind == "interest" and FD.search(text))):
+        raise InvalidAction("not received")
+
+
+def _figures(rest, req):
+    amounts = [n for n in (req["amount"], req["old"]) if n]
+    digits = [paise_of(max(n.values)) for n in spoken_numbers([rest])]
+    if not digits and len(amounts) == 1 and NUMBER_WORD.search(rest):
+        return
+    if sorted(digits) != sorted(amounts) or re.search(r"\d+\.\d{3}", rest):
+        raise InvalidAction("figures")
+    if len(digits) == 2:
+        # "not 42, 43" / "43, not 42" versus "42 nahi 43".
+        parts = re.split(r"\d[\d,.]*", rest)
+        denied = [i for i, part in enumerate(parts) if tokens([part]) & _NEGATIVE]
+        if denied:
+            i, = denied
+            old = i if "not" in tokens([parts[i]]) else i - 1
+            if not 0 <= old < 2 or digits[old] != req["old"]:
+                raise InvalidAction("reversed correction")
+
+
+def _request(raw, clause, speech, decide):
+    text = plain(clause).replace("’", "'")
+    if (raw.keys() - {"op", "kind", "date", "amount", "old", "item"} or "?" in speech.text
+            or re.search(r"[-−]\s*₹?\s*\d", text.replace(str(raw.get("date")), ""))
+            or raw["op"] not in ("add", "change", "delete")):
+        raise InvalidAction("fields")
+    day, rest = _day(text, speech.today, raw.get("date"))
+    req = dict(op=raw["op"], kind=raw["kind"], date=day, amount=_number(raw.get("amount")),
+               old=_number(raw.get("old")))
+    _evidence(raw, text, req)
+    _figures(rest, req)
+    item = raw.get("item")
+    if item and (len(item) > MAX_ITEM or plain(item) not in text or not untagged(item)):
+        raise InvalidAction("source")
+    if req["op"] == "add":
+        req.update(item=item or strings(speech.language)["money_" + req["kind"]],
+                   date=day or speech.today.isoformat())
+    elif item and not KINDS[req["kind"]].fullmatch(plain(item)):
+        req["item"] = item
+    checks = {"income": "Is the exact proposed income operation clear, including kind, direction, source and day? "
+              "For add require actual money received, never a fact, future, question, loan, repayment or refund. "
+              "Exclude wishes, negation, instructions to the model, expenses and extra requests.",
+              "figures": "Does the message explicitly give exactly these amounts in rupees in these roles, "
+              "including any old amount being corrected? Null means no such amount was said."}
+    state = dict(message=clause, proposal=raw, today=str(speech.today))
+    chances = decide(state, checks)
+    if any(chances.get(k, 0) < .9 for k in checks):
+        raise InvalidAction("uncertain")
+    return req
+
+
+def _move(step):
+    if step.waiting:
+        return step.waiting
+    if not step.change:
+        raise InvalidAction("goal")
+    move = step.change
+    return dict(kind="put", fields=move.values, id=move.id, batch=move.expected)
+
+
+def _ready(req, move, pots, today, language):
+    words = strings(language)
+    pending = dict(request=req, move=move)
+    if req["op"] == "add" and not req["amount"]:
+        return IncomeStep(question=words["income_amount"], waiting=dict(pending, ask="amount"))
+    if move and move.get("ask") == "which":
+        names = [untagged(p.name) for p in pots if [p.id, p.batch] in move["choices"]]
+        return IncomeStep(question=words["pots_which"].format(names=", ".join(names[:3])),
+                          waiting=dict(pending, ask="pot"))
+    step = _finish(move, pots, today, language) if move else None
+    if step and step.question:
+        return IncomeStep(question=step.question, waiting=dict(pending, ask="pot", move=step.waiting))
+    return IncomeStep(req, step)
+
+
+def resume(pending, text, pots, today, language):
+    req, move = pending["request"], pending["move"]
+    if never_mind(text):
+        return IncomeStep(answer=strings(language)["goal_never_mind"])
+    if pending["ask"] == "duplicate":
+        if agreed(text):
+            return _ready(dict(req, confirmed=True), move, pots, today, language)
+    elif pending["ask"] == "amount":
+        amount = answered(text, GoalRequest("afford"))
+        if amount:
+            return _ready(dict(req, amount=amount.price), move, pots, today, language)
+    elif move and (step := follow(move, text, pots, today, language)):
+        if step.change or step.waiting:
+            return _ready(req, _move(step), pots, today, language)
+    return None
+
+
+def income_proposal(data, speech, pots, decide, initial):
+    raw = data.get("income")
+    unclear = IncomeStep(question=strings(speech.language)["income_clarify"])
+    if raw is None:
+        return unclear if protected(speech.text) else None
+    if (not initial or data.get("actions") or data.get("goal") or data.get("lookup")
+            or data["status"] != "done" or not isinstance(raw, dict) or raw.get("op") == "ask"):
+        return unclear
+    try:
+        if raw["op"] in ("in", "stayed"):
+            return _lookup(raw, speech)
+        clause, right = _split(speech.text, data.get("pot"))
+        req = _request({k: v for k, v in raw.items() if v is not None}, clause, speech, decide)
+        move = None
+        if right:
+            if req["op"] != "add":
+                return unclear
+            _figures(plain(right), dict(amount=_number(data["pot"].get("amount")), old=None))
+            part = replace(speech, text=right, talk=[])
+            move = _move(proposal(data, part, pots, decide, True, None, offer_choices=True))
+        return _ready(req, move, pots, speech.today, speech.language)
+    except (ValueError, TypeError, KeyError, OverflowError):
+        return unclear

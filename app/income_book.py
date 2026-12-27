@@ -2,6 +2,8 @@
 import json
 from dataclasses import dataclass
 
+from app.wording import plain
+
 
 @dataclass
 class Receipt:
@@ -29,7 +31,9 @@ def _target(db, owner, request):
             query += f" AND {field}=?"
             args.append(request[key])
     found = db.execute(query + " LIMIT 2", args).fetchall()
-    return dict(found[0]) if len(found) == 1 else None
+    if len(found) != 1 or request.get("item") and plain(request["item"]) != plain(found[0]["item"]):
+        return None
+    return dict(found[0])
 
 
 def prepare(db, owner, today, request):
@@ -75,3 +79,11 @@ def restore(db, owner, change):
                      (old["id"], owner, old["batch"], old["item"], old["amount_paise"], old["day"],
                       old["kind"], old["source"])).fetchone()
     return bool(row)
+
+
+def card(change):
+    """Don't expose the source fingerprint or internal batch ids in chat."""
+    def side(row):
+        return row and dict(item=row["item"], date=row["day"], amount=row["amount_paise"] / 100, kind=row["kind"])
+
+    return {key: side(value) for key, value in change.items()}
