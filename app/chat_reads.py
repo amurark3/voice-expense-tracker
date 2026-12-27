@@ -20,6 +20,8 @@ HABITS = ("look", "why", "more", "status", "stop")
 _ANSWERS = {
     "accept": "The offer is something to try for one week. Does the message clearly agree to begin it now, and say or "
               "ask nothing else?",
+    "begin": "They were just told how much they could save by buying one thing less often. Does the message say, in words "
+             "of its own and not only yes or okay, that they will try that now, and ask nothing else?",
     "refuse": "Does the message say no, not now, or that they have not decided or thought of anything yet?",
 }
 
@@ -51,16 +53,18 @@ def about_habits(sarvam, text, talk, turns):
         return None
     if offer and not offer.get("goal_question") and agreed(text):
         return "start"
-    questions = {**possible(turns), **(_ANSWERS if offer else {})}
+    # Before they said what they are saving for, the question on the page is another one, so a yes begins nothing.
+    accept = "begin" if offer and offer.get("goal_question") else "accept"
+    questions = {**possible(turns), **({key: _ANSWERS[key] for key in (accept, "refuse")} if offer else {})}
+    state = {"offer": offer["finding"]["text"] if accept == "begin" else talk["question"]} if offer else {}
     try:
-        scores = sarvam.decide({"offer": talk["question"] if offer else None, "message": text}, questions)
+        scores = sarvam.decide({**state, "message": text}, questions)
     except SarvamUnavailable:
         return None
-    accept, refuse = scores.get("accept", 0), scores.get("refuse", 0)
-    if offer and max(accept, refuse) >= CLEAR and min(accept, refuse) <= 1 - SURE:
-        if refuse > accept:
+    yes, no = scores.get(accept, 0), scores.get("refuse", 0)
+    if offer and max(yes, no) >= CLEAR and min(yes, no) <= 1 - SURE:
+        if no > yes:
             return "decline"
-        # No try begins before they said what they are saving for, and none from a question.
-        return "start" if offer.get("plan") and not offer.get("goal_question") and "?" not in text else None
+        return "start" if offer.get("plan") and "?" not in text else None
     wanted = chosen(scores)
     return wanted if wanted in HABITS else None

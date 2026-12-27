@@ -244,3 +244,21 @@ def test_an_expense_after_that_question_is_no_goal(text, store, mine, say):
     fake = Prism()
     fake.replies = [ask("What was it?")] * 4
     assert not say(fake, text, "b").batch_id and not store.pots(mine, DAY)
+
+
+def test_words_of_their_own_begin_a_try_without_a_goal_but_a_yes_does_not(store, mine, say):
+    habit(store, mine)
+    say(FakeSarvam(), "where can I save?", "a")
+    assert not say(Prism("accept"), "yes, sure", "b").attempt  # the open question was what they are saving for
+    say(FakeSarvam(), "where can I save?", "c")
+    assert say(Prism("begin"), "okay, let me have a go at that", "d").attempt["state"] == "running"
+
+
+@pytest.mark.parametrize("line", ["en:For a new phone, 20,000 rupees", "hi:नए फोन के लिए 20,000 रुपये", "ta:புது போனுக்கு 20,000 ரூபாய்",
+                                  "kn:ಹೊಸ ಫೋನ್‌ಗೆ 20,000 ರೂಪಾಯಿ", "ml:പുതിയ ഫോണിന് 20,000 രൂപ"])
+def test_a_phone_with_its_amount_answers_what_for_at_once(line, store, mine, say):
+    lang, text = line.split(":")
+    habit(store, mine)
+    say(FakeSarvam(), "where can I save?", "a", language=lang+"-IN")
+    assert say(FakeSarvam(), text, "b", language=lang+"-IN").batch_id
+    assert store.pots(mine, DAY)[0].target == 2000000

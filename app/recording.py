@@ -264,6 +264,8 @@ def _heard(store, sarvam, list_id, text, language, now, hints):
     followup = follow_up(store, list_id, sarvam, text, language, today, turns, talk, hints)
     if followup:
         return followup, talk if isinstance(followup, str) else None, turns, today
+    if talk and (talk.get("habit") or {}).get("goal_question") and undated(text):
+        return _understand(store, sarvam, list_id, text, language, None, today, []), None, turns, today
     head, _, rest = text.partition(",")
     habit = agreed(head) and intent(rest, talk) or intent(text, talk)
     if habit in (None, "unclear"):
