@@ -29,7 +29,7 @@ _ANSWERS = {
 def possible(turns):
     """The questions that fit what was shown last."""
     about = subject(turns)
-    keys = ["look", "status", "stop"]
+    keys = ["look", "status", *(["stop"] if "try" in about else [])]  # ending one is no matter of guessing
     if "finding" in about:
         keys += ["why", "more"]
     elif about.get("pot"):

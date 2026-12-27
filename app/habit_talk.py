@@ -42,13 +42,14 @@ def _create(store, db, owner, request, result, today, fields, words):
     return dict(result, kind="saved", answer=answer), None, batch
 
 
-def _status(db, owner, today, intent, result, current, days, language, pot, prefs):
+def _status(db, owner, today, intent, result, current, days, language, pot, prefs, hints):
     words = strings(language)
     view = current and show(current, days, today, words, pot, prefs)
     if not view or intent == "stop" and view["state"] != "running":
         return _reply(result, words["habits_none"])
     if intent == "stop":
         update(db, owner, today, current, days, answer="stopped")
+        hints["was"] = {"limit": current["limit"], "ended": True}
         view = show(current, days, today, words, pot, prefs)
     return _reply(dict(result, attempt=view), sentences(language, view["title"], view["text"]))
 
@@ -82,7 +83,7 @@ def finish(store, db, owner, request, result, today, context):
         update(db, owner, today, current, days, limit=limit)
         intent = "status"
     if intent in ("stop", "status"):
-        return _status(db, owner, today, intent, result, current, days, language, pot, prefs)
+        return _status(db, owner, today, intent, result, current, days, language, pot, prefs, hints)
     count, missing, findings = analyse(entries, today)
     if missing:
         return _reply(result, missing_text(words, missing, count))
