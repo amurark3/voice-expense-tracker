@@ -6,6 +6,7 @@ from datetime import date
 from difflib import SequenceMatcher
 
 from app.bills import suggestion
+from app.money_statement import known_money
 from app.rules import CATEGORIES, OTHER
 from app.sarvam import SarvamUnavailable
 from app.statement_rows import prepare
@@ -62,6 +63,7 @@ def matches(db, owner, rows):
     saved = {r[0] for r in db.execute(
         "SELECT s.source FROM statement_sources s JOIN entries e ON e.id=s.entry_id AND e.list_id=s.list_id"
         f" WHERE s.list_id=? AND s.source IN ({','.join('?' for _ in sources)})", [owner, *sources]).fetchall()}
+    money, near = known_money(db, owner, rows)
     existing = defaultdict(set)
     days = [date.fromisoformat(r["date"]).toordinal() for r in rows if r["date"]]
     if days:
@@ -74,8 +76,13 @@ def matches(db, owner, rows):
             for price in {amount, total} - {None}:
                 existing[date.fromisoformat(day).toordinal(), price].add(_plain(item))
     for row in rows:
-        if row["source"] in saved:
+        flow = row.get("flow")
+        if row["source"] in saved or row["source"] in money:
             yield "saved"
+        elif flow in ("income", "payment"):
+            table = "income" if flow == "income" else "card_payments"
+            name = (row.get("card") or row["item"]).strip().casefold()
+            yield "duplicate" if (table, row["date"], name, row["amount"]) in near else ""
         elif row["date"] and row["item"] and _nearby(existing, row):
             yield "duplicate"
         else:

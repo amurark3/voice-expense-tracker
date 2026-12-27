@@ -2,6 +2,7 @@
 from calendar import monthrange
 from datetime import date, timedelta
 
+from app.money_month import report
 from app.rules import CATEGORIES, InvalidAction
 from app.views import entry_view, names_view
 
@@ -68,5 +69,6 @@ def month_view(store, list_id: int, asked: str | None, today: date, language: st
             "entries": [entry_view(e) for e in found.entries[:LISTED]], "more": len(found.entries) > LISTED,
             "previous": _before(found, before[0], first, today),
             # The month before this one is always open, so that a new visitor can fill it in.
-            "first": _name(min(found.earliest or last_month, last_month)), "last": _name(today),
+            "last": _name(today), **report(store, list_id, first, min(_month_end(first), today), today,
+                                           _name(min(found.earliest or last_month, last_month))),
             "names": names_view(language, store.shown_names(list_id, language, sorted(names)))}

@@ -3,6 +3,8 @@
 Every table must be created here. That closes it to Supabase's public roles in the same transaction.
 """
 
+from app.money_tables import TABLES
+
 _TABLES = """
 CREATE TABLE IF NOT EXISTS lists (
   id {id}, language TEXT NOT NULL, edits {int} NOT NULL DEFAULT 0);
@@ -54,6 +56,8 @@ CREATE TABLE IF NOT EXISTS goals (
   list_id {int} PRIMARY KEY REFERENCES lists(id), first_day {day} NOT NULL, last_day {day} NOT NULL,
   money {int} NOT NULL, saving {int} NOT NULL, after_entry {int} NOT NULL, batch {int} NOT NULL);
 """
+
+_TABLES += TABLES
 
 # AUTOINCREMENT, because the number of a deleted list, entry or batch must never come back.
 SQLITE = _TABLES.format(id="INTEGER PRIMARY KEY AUTOINCREMENT", int="INTEGER", day="TEXT", bytes="BLOB")
