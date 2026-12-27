@@ -59,7 +59,7 @@ def matches(db, owner, rows):
                              " LEFT JOIN bill_totals b"
                              " ON e.id=b.entry_id WHERE e.list_id=? AND e.day BETWEEN ? AND ?",
                              (owner, first.isoformat(), last.isoformat())).fetchall()
-        back = db.execute("SELECT day,item,amount,NULL,source FROM pay_refunds WHERE list_id=? AND day BETWEEN ? AND ?",
+        back = db.execute("SELECT day,item,amount,NULL,source FROM pay_returns WHERE list_id=? AND day BETWEEN ? AND ?",
                           (owner, first.isoformat(), last.isoformat())).fetchall()
         for day, item, amount, total, source in [*entries, *back]:
             for price in {amount, total} - {None}:
