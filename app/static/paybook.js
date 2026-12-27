@@ -3,7 +3,7 @@ import { send } from './api.js';
 import { CATEGORIES } from './format.js';
 
 const PATIENCE = 4000;
-const EMPTY = { entries: [], income: [], saved: [], gone: [], refunds: [], cards: [], learned: {}, shops: {} };
+const EMPTY = { entries: [], income: [], saved: [], gone: [], refunds: [], back: [], cards: [], learned: {}, shops: {} };
 const STEADY = 500000; // From here on, the same payer and amount every month is a salary. In paise.
 const FIRM = /\b(?:ltd|limited|pvt|private|llp|inc|corp|company|technologies|solutions|services|industries|enterprises|bank)\b/i;
 
@@ -47,7 +47,7 @@ export async function standing(draft, book) {
   if (book.gone.includes(source)) return 'gone';
   const same = (row, days) => row.amount === draft.amount && apart(row.date, draft.date) <= days;
   if (draft.flow === 'income') return book.income.some(row => same(row, 1) && alike(row.item, draft.item)) ? 'near' : null;
-  return book.entries.some(row => same(row, 1) && (alike(row.item, draft.item) || alike(row.item, draft.named) ||
+  return [...book.entries, ...book.back].some(row => same(row, 1) && (alike(row.item, draft.item) || alike(row.item, draft.named) ||
     (same(row, 0) && (!draft.item || (row.source && !draft.reference))))) ? 'near' : null;
 }
 

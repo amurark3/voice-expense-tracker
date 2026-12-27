@@ -110,3 +110,45 @@ def test_a_refund_comes_off_once_and_can_be_undone(make):
     assert whole["changes"][0]["after"] is None and not entries(client)
     client.post(f"/api/batches/{whole['batch_id']}/undo")
     assert entries(client)[0]["amount"] == 250
+
+
+SHEET = ("Date,Details,Debit,Credit,Ref No,Balance\n{day},CHAAYOS,250,,,500\n{day},UPI/DR/611112223333/CHAAYOS,250,,,250\n"
+         "{day},Chaayos,150,,,9\n")
+
+
+def statement(client, sheet, **words):
+    day = today_india().strftime("%d/%m/%Y")
+    return client.post("/api/statements", content=sheet.format(day=day, **words).encode()).json()["data"]["rows"]
+
+
+def test_a_statement_does_not_bring_back_what_a_refund_took_off(make):
+    for amount, left in ((10000, "duplicate"), (25000, "")):
+        client = make()
+        join(client)
+        entry = payment(client, item="Chaayos").json()["data"]["changes"][0]["after"]["id"]
+        undo = take_off(client, entry, amount).json()["data"]["batch_id"]
+        assert [r["reason"] for r in statement(client, SHEET)] == ["duplicate", "duplicate", left]
+        assert book(client)["back"] == [dict(item="Chaayos", amount=25000, date=DAY)]
+        client.post(f"/api/batches/{undo}/undo")
+        assert not book(client)["back"]
+        assert [r["reason"] for r in statement(client, SHEET)] == ["duplicate", "duplicate", ""]
+
+
+def test_a_statement_knows_income_and_card_bills_from_messages(make):
+    client = make()
+    join(client)
+    for ref, more in (("i", dict(flow="income", item="My salary", kind="salary", amount=4500000)),
+                      ("c", dict(flow="payment", card="HDFC", in_book=True, amount=500000))):
+        assert client.post("/api/money", json=dict(more, date=DAY, source=source(ref), request_id=ref)).is_success
+    sheet = ("Date,Details,Debit,Credit,Balance\n{day},NEFT CR-ACME LTD-SALARY DEC,,45000,5\n"
+             "{day},HDFC CREDIT CARD PAYMENT XX1234,5000,,5\n{day},HDFC CREDIT CARD PAYMENT XX1234,5001,,5\n")
+    assert [r["reason"] for r in statement(client, sheet)] == ["duplicate", "duplicate", "card"]
+
+
+def test_two_friends_who_send_the_same_are_two(make):
+    client = make()
+    join(client)
+    assert several(client, row("a", "income", item="Ramesh", kind="gift"), request="1").json()["data"]["batch_id"]
+    assert several(client, row("b", "income", item="Suresh", kind="gift"), row("c", item="Metro"), request="2").json()["data"]["batch_id"]
+    assert several(client, row("d", item="Dosa Hut"), request="3").json()["data"]["batch_id"]
+    assert several(client, row("e", item="Dosa Hut"), request="4").json()["data"] == {"duplicates": [0]}

@@ -54,11 +54,13 @@ def _read(db, owner, today):
     income = [dict(row) for row in db.execute(
         "SELECT item,amount_paise AS amount,kind,day AS date,source FROM income WHERE list_id=? AND day>=?"
         " ORDER BY day DESC,id DESC LIMIT ?", (owner, str(today - timedelta(INCOME_DAYS)), MANY)).fetchall()]
-    refunds = [row[0] for row in db.execute("SELECT source FROM pay_refunds WHERE list_id=?", (owner,)).fetchall()]
+    refunds = db.execute("SELECT source,item,amount,day FROM pay_refunds WHERE list_id=? ORDER BY batch DESC LIMIT ?",
+                         (owner, MANY)).fetchall()
     alive = {row[0] for row in db.execute(
         "SELECT e.id FROM entries e JOIN statement_sources s ON s.entry_id=e.id AND s.list_id=e.list_id"
         " WHERE e.list_id=? AND s.source LIKE ?", (owner, "pay:%")).fetchall()}
-    return dict(entries=[{**e, "source": paid.get(e["id"])} for e in entries], income=income, refunds=refunds,
+    return dict(entries=[{**e, "source": paid.get(e["id"])} for e in entries], income=income,
+                refunds=[row[0] for row in refunds], back=[dict(item=r[1], amount=r[2], date=r[3]) for r in refunds],
                 saved=[source for number, source in paid.items() if number in alive],
                 gone=[source for number, source in paid.items() if number not in alive],
                 cards=[{key: card[key] for key in ("card", "in_book", "category")}
@@ -97,7 +99,8 @@ def refund(caller: Visitor, body: Refund):
                                        (owner, body.source)).fetchone():
             done = None, []
         if done is None:
-            left = _find(db, owner, body.entry).amount_paise - body.amount
+            entry = _find(db, owner, body.entry)
+            left = entry.amount_paise - body.amount
             if left < 0:
                 raise InvalidAction("amount")
             [used] = _count(db, caller.today, ("edit", str(owner)))
@@ -105,5 +108,7 @@ def refund(caller: Visitor, body: Refund):
                 raise ApiError("limit")
             action = Action("change" if left else "delete", body.entry, None, left or None, None, None)
             done = store._apply(db, owner, [action], body.request_id)
-            db.execute("INSERT INTO pay_refunds(list_id,source,batch) VALUES (?,?,?)", (owner, body.source, done[0]))
+            # What it cost before, so that a bank statement or a second message does not bring it back.
+            db.execute("INSERT INTO pay_refunds(list_id,source,batch,item,amount,day) VALUES (?,?,?,?,?,?)",
+                       (owner, body.source, done[0], entry.item, entry.amount_paise, entry.day.isoformat()))
     return ok(with_nudge(caller, changes_view(*done)))

@@ -25,7 +25,8 @@ CREATE TABLE IF NOT EXISTS card_entries (
 CREATE INDEX IF NOT EXISTS payment_entries ON card_entries(list_id,payment);
 CREATE TABLE IF NOT EXISTS pay_refunds (
  list_id {int} NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
- source TEXT NOT NULL, batch {int} NOT NULL, PRIMARY KEY(list_id, source));
+ source TEXT NOT NULL, batch {int} NOT NULL,
+ item TEXT NOT NULL, amount {int} NOT NULL, day {day} NOT NULL, PRIMARY KEY(list_id, source));
 """
 
 

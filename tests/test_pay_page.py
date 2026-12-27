@@ -16,7 +16,7 @@ AROUND = {
       export const recall = name => kept[name] ?? null;
       export const remember = (name, value) => { kept[name] = value; };""",
 }
-BOOK = dict(entries=[], income=[], saved=[], gone=[], refunds=[], cards=[], learned={"corner shop": "groceries"}, shops=RULES)
+BOOK = dict(entries=[], income=[], saved=[], gone=[], refunds=[], back=[], cards=[], learned={"corner shop": "groceries"}, shops=RULES)
 
 
 def spent(item, amount, date="2026-12-27", **more):
@@ -62,6 +62,8 @@ def test_what_is_in_the_book_already(tmp_path):
     found = judge(tmp_path, f"Promise.all({json.dumps(asked)}.map(d => part.standing(d, book)))", entries=entries,
                   income=[dict(item="acme", amount=100, date="2026-12-27", kind="other", source=None)])
     assert found == ["near", None, None, None, "near", None, "near", None]
+    back = [dict(item="Chaayos", amount=25000, date="2026-12-27")]
+    assert judge(tmp_path, f"part.standing({json.dumps(asked[0])}, book)", back=back) == "near", "a refund made it smaller"
 
 
 def test_kinds_of_income(tmp_path):
@@ -116,7 +118,7 @@ def test_the_phone_learns_without_keeping_the_name(tmp_path):
 
 def test_the_link_leaves_the_address_at_once(tmp_path):
     links = ["#pay=" + s for s in ("Rs%2020%20paid%20to%20Tea", "Rs 20 paid to 100% Tea", "%zz", "hello", "x" * 50000)]
-    found = run(tmp_path, "paymessage.js", {"paylink.js": (STATIC / "paylink.js").read_text()}, f"""
+    found = run(tmp_path, "paymessage.js", {name: (STATIC / name).read_text() for name in ("paylink.js", "payadvice.js")}, f"""
       const log = [], events = {{}};
       globalThis.location = {{ hash: '#paid', pathname: '/', search: '' }};
       globalThis.history = {{ state: 7, replaceState(state, _, url) {{ log.push(state + url); location.hash = ''; }} }};

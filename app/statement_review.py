@@ -59,7 +59,9 @@ def matches(db, owner, rows):
                              " LEFT JOIN bill_totals b"
                              " ON e.id=b.entry_id WHERE e.list_id=? AND e.day BETWEEN ? AND ?",
                              (owner, first.isoformat(), last.isoformat())).fetchall()
-        for day, item, amount, total, source in entries:
+        back = db.execute("SELECT day,item,amount,NULL,source FROM pay_refunds WHERE list_id=? AND day BETWEEN ? AND ?",
+                          (owner, first.isoformat(), last.isoformat())).fetchall()
+        for day, item, amount, total, source in [*entries, *back]:
             for price in {amount, total} - {None}:
                 names = existing[date.fromisoformat(day).toordinal(), price]
                 names.add(_plain(item))
@@ -72,17 +74,27 @@ def matches(db, owner, rows):
         elif flow in ("income", "payment"):
             table = "income" if flow == "income" else "card_payments"
             name = (row.get("card") or row["item"]).strip().casefold()
-            yield "duplicate" if (table, row["date"], name, row["amount"]) in near else ""
+            here = {(table, row["date"], name, row["amount"])}
+            if not _from_message(row):
+                here.add((table, row["date"], None, row["amount"]))
+            yield "duplicate" if here & near else ""
         elif row["date"] and _nearby(existing, row):
             yield "duplicate"
         else:
             yield ""
 
 
+def _from_message(row):
+    """It has a name and a mark of its own, so the same amount alone says nothing."""
+    return (row["source"] or "").startswith("pay:")
+
+
 def _nearby(existing, row):
     number = date.fromisoformat(row["date"]).toordinal()
-    return any(name is None or (row["item"] and _similar(_plain(row["item"]), name)) for delta in (-1, 0, 1)
-               for name in existing[number + delta, row["amount"]])
+    names = set().union(*(existing[number + delta, row["amount"]] for delta in (-1, 0, 1)))
+    if None in names and not _from_message(row):
+        return True
+    return bool(row["item"]) and any(name and _similar(_plain(row["item"]), name) for name in names)
 
 
 def review(caller, records, *, job=None, card=False):
