@@ -8,6 +8,8 @@ from app.goal_signs import names_a_box, names_a_goal, never_mind, was_not_bought
 from app.goal_talk import Step, called_off, respond, usual_since, which_gullak
 from app.i18n import strings
 from app.interpret import Understood, interpret
+from app.pot_sums import first
+from app.pot_talk import follow
 from app.rules import INDIA
 from app.speech import NOT_WORDS, tokens
 from app.store import Change, Gone
@@ -145,6 +147,14 @@ def _ambiguous_box(result, entries, shown, text, talk):
 def _understand(store, sarvam, list_id: int, text: str, language: str, talk: dict | None, today: date,
                 checked: list[dict]) -> Understood:
     """checked: the purchase they asked about just before, when no question is open."""
+    pots = store.pots(list_id, today)
+    pending = talk and talk.get("pot")
+    if pending:
+        step = follow(pending, text, pots, today, language)
+        if step:
+            return Understood([], step.question, None, pot=step)
+        if pending["ask"] != "name":
+            talk = None
     waiting = _waiting(talk)
     if talk and talk.get("doubted") and never_mind(text) and not tokens([text]) & NOT_WORDS:
         return CALLED_OFF
@@ -160,7 +170,7 @@ def _understand(store, sarvam, list_id: int, text: str, language: str, talk: dic
                            customs, store.learned(list_id), talk["messages"] if talk else checked, today,
                            correcting=bool(talk and (talk.get("correcting") or talk.get("which_entry"))), shown=shown,
                            doubted=frozenset(talk.get("doubted", ()) if talk else ()), waiting=_waiting(_put_off(talk)),
-                           proposal=talk.get("proposal", "") if talk else "")
+                           pots=pots, pending=pending, proposal=talk.get("proposal", "") if talk else "")
     if is_called_off(text, waiting, understood.goal):
         return CALLED_OFF
     box = _ambiguous_box(understood, entries, shown, text, talk)
@@ -175,6 +185,12 @@ def _ended(understood: Understood, step: Step, text: str, talk: dict | None, now
     if understood.goal:
         return _ended_goal_turn(understood, step, text, earlier, asked, now)
     result, still_open = _outcome(understood, text, earlier, asked, now)
+    if understood.pot:
+        if step.change:
+            result["kind"] = "saved"
+        if still_open:
+            still_open["pot"] = step.waiting
+        return result, still_open
     if still_open and understood.doubted and _put_off(talk):
         still_open = {**still_open, "later": _put_off(talk)}
     before = _still_asked(talk, now) if understood.actions else None
@@ -189,7 +205,8 @@ def _step(store, list_id: int, goal: GoalRequest | None, language: str, today: d
     state = store.goal(list_id)
     # Only someone without a goal is told what they usually spend.
     entries = store.entries_between(list_id, usual_since(today), today) if goal.kind == "afford" and goal.price else []
-    return respond(goal, state, entries, language, today)
+    pot = first(store.pots(list_id, today)) if goal.kind == "afford" else None
+    return respond(goal, state, entries, language, today, pot)
 
 
 def handle(store, sarvam, list_id: int, text: str, language: str, request_id: str, now: datetime,
@@ -212,7 +229,7 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
         result = {"kind": fixed, "transcript": text, "answer": strings(language)[fixed],
                   "question": talk and talk["question"]}
         return _read(request_id, *store.end_turn(list_id, request_id, version, result, talk, [], store.edits(list_id)))
-    step = _step(store, list_id, understood.goal, language, today)
+    step = understood.pot or _step(store, list_id, understood.goal, language, today)
     result, still_open = _ended(understood, step, text, talk, now)
     answers = bool(understood.lookup or step.answer)
 
@@ -220,7 +237,7 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
         """The answer, and the number of edits it is based on."""
         edits = store.edits(list_id)
         # Worked out again unless it confirms a change, so that it counts everything up to now.
-        goal = step if step.change or step.question else _step(store, list_id, understood.goal, language, today)
+        goal = step if understood.pot or step.change or step.question else _step(store, list_id, understood.goal, language, today)
         # A change that was just saved must be confirmed at once, so then only names known already are translated.
         spent = understood.lookup and answer(sarvam, store, list_id, understood.lookup, language, today,
                                              not understood.actions)

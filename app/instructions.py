@@ -3,6 +3,7 @@ import json
 from datetime import date, timedelta
 
 from app.goal_words import GOAL_FIRST, GOAL_RULES
+from app.pot_words import POT_RULES, KINDS as POT_KINDS
 from app.rules import CATEGORIES, week_start
 from app.speech import entry_line, shown_as
 from app.store import Entry
@@ -38,12 +39,17 @@ GOAL_SCHEMA = _object(
     kind={"type": "string", "enum": ["set", "remove", "status", "afford"]},
     saving=_nullable("number"), money=_nullable("number"), price=_nullable("number"),
     item=_nullable("string"), category=_nullable("string"))
+POT_SCHEMA = _object(
+    required=["kind"], kind={"type": "string", "enum": list(POT_KINDS)},
+    name=_nullable("string"), rename=_nullable("string"), by=_nullable("string"), icon=_nullable("string"),
+    target=_nullable("number"), amount=_nullable("number"), monthly=_nullable("number"))
 SCHEMA = _object(
     required=["status", "question", "lookup", "actions"],
     status={"type": "string", "enum": ["done", "ask", "off_topic", "not_found"]},
     question=_nullable("string"),
     lookup={"anyOf": [LOOKUP_SCHEMA, {"type": "null"}]},
     actions={"type": "array", "items": ACTION_SCHEMA},
+    pot={"anyOf": [POT_SCHEMA, {"type": "null"}]},
     goal={"anyOf": [GOAL_SCHEMA, {"type": "null"}]})
 
 QUESTION_SCHEMA = _object(question={"type": "string"})
@@ -75,7 +81,7 @@ First decide what the speech is:
 - Asking to change or remove an expense is always on topic, whether it is in the list or not. When it names a thing
   that can be bought or paid for and that is not in the list, the status is "not_found", never "off_topic".
 
-Reply fields, all always present except goal, which is described further below:
+Reply fields, all always present except pot and goal, which are described further below:
 - status: "done", "ask", "off_topic" or "not_found".
 - question: null when status is "done".
 - lookup: null unless the speech is a question about past spending.
@@ -165,13 +171,13 @@ def _ranges(today: date) -> str:
 
 
 def instructions(language: str, entries: list[Entry], customs: list[str], today: date,
-                 shown: dict[str, str]) -> str:
+                 shown: dict[str, str], pots=()) -> str:
     own = [{"name": name, **shown_as(name, shown)} if shown_as(name, shown) else name for name in customs]
     return INSTRUCTIONS.format(
         language=LANGUAGE_NAMES.get(language, language),
         today=today.isoformat(), weekday=today.strftime("%A"), ranges=_ranges(today),
         categories="\n".join(f"- {key}: {about}" for key, about in CATEGORIES.items()),
-        customs=json.dumps(own, ensure_ascii=False), goal_first=GOAL_FIRST, goal_rules=GOAL_RULES,
+        customs=json.dumps(own, ensure_ascii=False), goal_first=GOAL_FIRST, goal_rules=GOAL_RULES + POT_RULES + json.dumps([p.name for p in pots], ensure_ascii=False),
         entries="\n".join(entry_line(entry, shown) for entry in entries) or "none")
 
 

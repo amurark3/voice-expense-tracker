@@ -9,6 +9,7 @@ from app.goals import GoalChange
 from app.gullak import (
     Days, Goal, Outcome, Standing, buying, is_possible, month_end, new_goal, standing, with_saving)
 from app.i18n import strings
+from app.pot_page import comparison
 from app.store import Entry
 from app.summary import EVERYDAY
 from app.wording import fit, money, sentence
@@ -170,15 +171,18 @@ def current_purchase():
         _purchase.reset(token)
 
 
-def _affording(request: GoalRequest, state: State, entries: list[Entry], words: dict[str, str], today: date) -> Step:
+def _affording(request: GoalRequest, state: State, entries: list[Entry], words: dict[str, str], today: date, pot) -> Step:
     if request.price is None:
         return Step(words["goal_ask_price"], waiting=request)
     now = running(state, today)
-    if now is None:
+    if pot:
+        _, answer = comparison(pot, request.price, now, today, words, request.item)
+    elif now is None:
         return Step(answer=_without_goal(request.price, entries, words, today))
-    result, verdict = buying(now, request.price), advice(request, now)
-    answer = fit([*([words[verdict]] if verdict else []),
-                  _numbers(result, now, words, request.category in OPTIONAL)])
+    else:
+        result, verdict = buying(now, request.price), advice(request, now)
+        answer = fit([*([words[verdict]] if verdict else []),
+                      _numbers(result, now, words, request.category in OPTIONAL)])
     found = _purchase.get()
     if found is not None:
         found.update(answer=answer, order={"amount": request.price / 100, "thing": request.item, "category": request.category})
@@ -194,13 +198,13 @@ def which_gullak(item: str, language: str) -> Step:
     return Step(question=sentence(strings(language)["goal_which"], item=item), which_entry=True)
 
 
-def respond(request: GoalRequest, state: State, entries: list[Entry], language: str, today: date) -> Step:
+def respond(request: GoalRequest, state: State, entries: list[Entry], language: str, today: date, pot=None) -> Step:
     """entries: those since usual_since(), needed only to say whether something can be afforded without a goal."""
     words = strings(language)
     if request.kind == "set":
         return _setting(request, state, words, today)
     if request.kind == "afford":
-        return _affording(request, state, entries, words, today)
+        return _affording(request, state, entries, words, today, pot)
     if request.kind == "remove" and state:
         return Step(answer=words["goal_removed"], change=GoalChange(today))
     return Step(answer=how_it_goes(state, language, today))
