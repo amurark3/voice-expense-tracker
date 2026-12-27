@@ -27,7 +27,12 @@ def noted(view: dict, note: dict | None) -> dict:
 
 
 def result_view(result: Result) -> dict:
-    return {"kind": result.kind, "transcript": result.transcript, "question": result.question,
+    cards = {}
+    if result.habit:
+        cards["habit"] = result.habit
+    if result.attempt:
+        cards["try"] = result.attempt
+    return {**cards, "kind": result.kind, "transcript": result.transcript, "question": result.question,
             "answer": result.answer, **changes_view(result.batch_id, result.changes)}
 
 

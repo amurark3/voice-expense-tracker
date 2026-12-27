@@ -4,9 +4,11 @@ from datetime import timedelta
 from app.entries import week_data
 from app.habit_sums import analyse
 from app.habit_tries import by_date, plan_for, show, start, title, update
+from app.habit_words import purpose
 from app.habits import finding
 from app.i18n import strings
 from app.pot_sums import first
+from app.pots import PotChange
 from app.wording import grouped_money
 
 
@@ -17,10 +19,30 @@ def _offer(f, words, plan):
 
 
 def _reply(result, answer):
-    return dict(result, answer=answer), None
+    return dict(result, answer=answer), None, None
 
 
-def finish(db, owner, request, result, today, context):
+def _create(store, db, owner, request, result, today, f, words):
+    fields = purpose(result["transcript"])
+    if not fields or store._batch(db, owner, request):
+        return _reply(result, words["habits_unchanged"])
+    change = PotChange(today, "create", None, dict(fields, monthly=f.saves))
+    batch = store._apply(db, owner, [], request, change, replacing_answer=True)
+    answer = words["pots_create"].format(name=fields["name"], amount=grouped_money(fields["target"]))
+    return dict(result, kind="saved", answer=answer), None, batch
+
+
+def _status(db, owner, today, intent, result, current, days, words, pot):
+    view = current and show(current, days, today, words, pot)
+    if not view or intent == "stop" and view["state"] != "running":
+        return _reply(result, words["habits_none"])
+    if intent == "stop":
+        update(db, owner, today, current, days, answer="stopped")
+        view = show(current, days, today, words, pot)
+    return _reply(dict(result, attempt=view), view["title"] + ". " + view["text"])
+
+
+def finish(store, db, owner, request, result, today, context):
     intent, offer, language, now = context
     words = strings(language)
     if intent in ("unclear", "expired"):
@@ -28,15 +50,8 @@ def finish(db, owner, request, result, today, context):
     pots, entries, tries, _ = week_data(db, owner, today-timedelta(99), today)
     days, pot = by_date(entries), first(pots)
     current = tries[0] if tries else None
-    view = current and show(current, days, today, words, pot)
-    running = view and view["state"] == "running"
     if intent in ("stop", "status"):
-        if not view or intent == "stop" and not running:
-            return _reply(result, words["habits_none"])
-        if intent == "stop":
-            update(db, owner, today, current, days, answer="stopped")
-            return _reply(result, words["habits_stopped"])
-        return _reply(result, view["title"] + ". " + view["text"])
+        return _status(db, owner, today, intent, result, current, days, words, pot)
     _, missing, findings = analyse(entries, today)
     if missing:
         return _reply(result, words["habits_missing"].format(**missing))
@@ -45,14 +60,24 @@ def finish(db, owner, request, result, today, context):
     f = findings[0]
     shown = finding(f, words, pot, today)
     answer = shown["title"] + ". " + shown["text"]
-    if running or f.kind in ("same", "well"):
-        return _reply(result, answer)
-    plan = plan_for(f)
-    proposed = dict(plan=plan, day=str(today), previous=current and current["id"])
-    if intent == "start" and offer == proposed:
+    running = current and not current["answer"] and (today-current["start"]).days < 7
+    plan = plan_for(f) if not running and f.kind not in ("same", "well") else None
+    proposed = dict(plan=plan, day=str(today), previous=current and current["id"], finding=shown,
+                    goal_question=not pot, pot=pot and pot.id)
+    if intent == "purpose":
+        if not pot and f.saves and offer == proposed:
+            return _create(store, db, owner, request, result, today, f, words)
+        return _reply(result, words["habits_unchanged"])
+    if intent == "start" and plan and offer == proposed:
         attempt = start(db, owner, today, entries, tries, f.id, request)
         view = show(attempt, days, today, words, pot)
-        return _reply(result, view["title"] + ". " + view["text"])
-    question = _offer(f, words, plan)
+        return _reply(dict(result, attempt=view), view["title"] + ". " + view["text"])
+    result = dict(result, habit=shown)
+    if not pot and f.saves:
+        question = words["habits_next" if pots else "habits_question"]
+    elif plan:
+        question = _offer(f, words, plan)
+    else:
+        return _reply(result, answer)
     return (dict(result, kind="ask", answer=answer, question=question),
-            dict(at=now.isoformat(), question=question, habit=proposed, asked=1, messages=[]))
+            dict(at=now.isoformat(), question=question, habit=proposed, asked=1, messages=[]), None)

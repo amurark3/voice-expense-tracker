@@ -119,7 +119,8 @@ class Talks(Entries):
                 up_to_date = True
             if current and habit:
                 from app.habit_talk import finish as finish_habit
-                result, talk = finish_habit(db, list_id, request_id, result, day, habit)
+                result, talk, batch = finish_habit(self, db, list_id, request_id, result, day, habit)
+                details = {key: result[field] for key, field in (("habit", "habit"), ("try", "attempt")) if field in result}
                 up_to_date = True
             kept = result if current else CANCELLED
             if current:

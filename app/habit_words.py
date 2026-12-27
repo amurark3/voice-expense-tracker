@@ -65,10 +65,40 @@ def intent(text, last, talk):
     if kind:
         return kind
     if last and last.get("habit"):
+        if last["habit"].get("goal_question") and about_goal(said):
+            return "purpose" if offer and purpose(text) else "unclear"
         if said in YES | {"yes please", "हाँ जी", "हां जी", "haan ji"} and "?" not in text:
-            return "start" if offer else "expired"
+            return "start" if offer and not offer.get("goal_question") else "expired"
         if not any(map(str.isdigit, said)) or tokens([said]) & YES:
             return "unclear"
     if _UNCLEAR.search(said):
         return "unclear"
     return None
+
+
+# Names alone and amounts alone are never permission. Require a complete answer to the purpose question.
+_NAMES = {
+    "phone": """phone|new phone|mobile|mobile phone|फोन|फ़ोन|नया फोन|मोबाइल|ফোন|নতুন ফোন|மொபைல்|போன்|புதிய போன்|ఫోన్|కొత్త ఫోన్|नवीन फोन|ફોન|નવો ફોન|ಫೋನ್|ಹೊಸ ಫೋನ್|ഫോൺ|പുതിയ ഫോൺ|ਫੋਨ|ਨਵਾਂ ਫੋਨ|ଫୋନ|ନୂଆ ଫୋନ""",
+    "trip": "trip|goa trip|holiday|सैर|यात्रा|गोवा|ভ্রমণ|பயணம்|ప్రయాణం|सहल|પ્રવાસ|ಪ್ರವಾಸ|യാത്ര|ਸਫ਼ਰ|ଯାତ୍ରା",
+    "emergency": "emergencies|emergency|आपातकाल|मुसीबत|জরুরি প্রয়োজন|அவசரம்|అత్యవసరం|अडचण|કટોકટી|ತುರ್ತು|അടിയന്തരാവശ്യം|ਐਮਰਜੈਂਸੀ|ଜରୁରୀ କାମ",
+}
+_PURPOSE = {plain(name): icon for icon, values in _NAMES.items() for name in values.split("|")}
+_TARGET = re.compile(r"(.+?)(?:,\s*|\s+)₹?\s*(\d{1,2}(?:,\d{2})*,\d{3}|\d{1,3},\d{3}|\d+)(?:\.(\d{1,2}))?")
+
+
+def purpose(text):
+    answer = text.strip().rstrip("।!").strip()
+    m = _TARGET.fullmatch(answer)
+    if not m:
+        return None
+    name = re.sub(r"^(?:a |an |for )", "", m[1].strip(), flags=re.I)
+    icon = _PURPOSE.get(plain(name))
+    if not icon:
+        return None
+    amount = int(m[2].replace(",", ""))*100+int((m[3] or "0").ljust(2, "0"))
+    if 0 < amount <= 100000000:
+        return dict(name=name, target=amount, icon=icon)
+
+
+def about_goal(text):
+    return any(plain(text).startswith(prefix+name) for name in _PURPOSE for prefix in ("", "a ", "an ", "for "))

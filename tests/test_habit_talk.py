@@ -8,7 +8,7 @@ from tests.fakes import FakeSarvam, done, wish
 from tests.test_goal_check import NOW, build  # noqa: F401
 from tests.test_habits import seed
 from tests.test_habit_tries import read
-from tests.test_pots import data, undo
+from tests.test_pots import add, data, undo
 
 CASES = [
     ("en", "Where can I save?", "I'll try it", "How is my try going?", "Stop the try"),
@@ -26,17 +26,24 @@ CASES = [
 
 
 @pytest.mark.parametrize("language,ask,begin,status,stop", CASES)
-def test_try_conversation(language, ask, begin, status, stop, build):
+@pytest.mark.parametrize("has_goal", [True, False])
+def test_try_conversation(language, ask, begin, status, stop, build, has_goal):
     c = build(goal=False)
     join(c, language+"-IN")
     seed(c)
+    if has_goal:
+        add(c, monthly=3000)
     first = read(c)["findings"][0]
     answer = data(write(c, ask))
+    assert answer["habit"] == first
     assert first["text"] in answer["answer"] and answer["question"] and "Swiggy" in answer["answer"]
     assert not read(c)["try"] and data(c.get("/api/week"))["question"] == answer["question"]
     started = data(write(c, begin, "yes"))
     assert read(c)["try"]["state"] == "running"
+    assert started["try"] == read(c)["try"]
     assert started == data(write(c, begin, "yes"))
+    turns = data(c.get("/api/chat"))["turns"]
+    assert turns[0]["try"] == started["try"] and turns[1]["habit"] == first
     assert "Swiggy" in data(write(c, status, "status"))["answer"]
     assert not data(write(c, stop, "stop"))["batch_id"] and read(c)["try"]["state"] == "stopped"
     assert read(c)["expenses"] == 22
@@ -48,6 +55,7 @@ def test_mic_then_plain_yes_and_stale_yes(make, monkeypatch):
     c = make(fake)
     join(c, "en-IN")
     seed(c)
+    add(c)
     answer = data(record(c))
     assert answer["question"] and "Swiggy" in answer["answer"]
     store = c.app.state.store
@@ -98,3 +106,32 @@ def test_normal_purchase_after_offer_is_independent(build):
     result = data(write(c, "Swiggy 150", "bought"))
     assert result["batch_id"] and result["nudge"]["kind"] == "after"
     assert not read(c)["try"] and read(c)["expenses"] == 23
+
+
+@pytest.mark.parametrize("lang,name", list(zip([c[0] for c in CASES], [
+    "A phone", "फोन", "ফোন", "போன்", "ఫోన్", "फोन", "ફોન", "ಫೋನ್", "ഫോൺ", "ਫੋਨ", "ଫୋନ"])))
+def test_goal_answer_is_one_undoable_change(lang, name, build):
+    c = build(goal=False)
+    join(c, lang+"-IN")
+    seed(c)
+    answer = data(write(c, next(case[1] for case in CASES if case[0] == lang)))
+    assert answer["question"]
+    if lang == "en":
+        assert answer["question"] == "What would you like it for?"
+    result = data(write(c, name+", 20,000", "phone"))
+    assert result["batch_id"] and not result["changes"] and not read(c)["try"]
+    goal, = data(c.get("/api/goals"))["goals"]
+    assert goal["target"] == 20000 and goal["icon"] == "phone" and goal["monthly"] == answer["habit"]["saves"]
+    data(undo(c, result["batch_id"]))
+    assert read(c)["goal"] is None
+
+
+@pytest.mark.parametrize("reply", ["no", "nothing yet", "yes", "a phone, 20,000?", "a phone, -200", "a phone 20 or 300"])
+def test_goal_question_is_not_permission_to_start_or_spend(build, reply):
+    c = build(goal=False)
+    seed(c)
+    data(write(c, "where can I save?"))
+    result = data(write(c, reply, "reply"))
+    assert not result["question"] and not result["batch_id"]
+    page = read(c)
+    assert not page["try"] and not page["goal"] and page["expenses"] == 22

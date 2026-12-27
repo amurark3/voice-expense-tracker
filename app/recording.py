@@ -38,6 +38,8 @@ class Result:
     batch_id: int | None = None
     changes: tuple[Change, ...] = ()
     transcript: str | None = None
+    habit: dict | None = None
+    attempt: dict | None = None
 
 
 def _is_recent(talk: dict | None, now: datetime) -> bool:
