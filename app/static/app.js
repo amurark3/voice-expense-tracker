@@ -1,4 +1,3 @@
-// Starts the page and connects its parts.
 import { getWeek, setLanguage } from './api.js';
 import { connectBills } from './bill.js';
 import { bookForms } from './bookforms.js';
@@ -6,6 +5,7 @@ import { createChat } from './chat.js';
 import { copyLink, insideAnotherApp, openElsewhere } from './device.js';
 import { drawer } from './drawer.js';
 import { byId, measure, placeIcons } from './dom.js';
+import { createGoals } from './goals.js';
 import { CATEGORIES, indiaDay } from './format.js';
 import { language, loadWords, t, useWords } from './i18n.js';
 import { LANGUAGES } from './languages.js';
@@ -23,7 +23,7 @@ import { currentSlip, drawActions, drawSlip, refitSlip, setSlip, setToday } from
 import { closeAction, copyAction, retryAction } from './slips.js';
 import { connectStatements } from './statement.js';
 import { createTalk } from './talk.js';
-import { connectViews, goHome, leaveViews, restoreView } from './views.js';
+import { connectViews, openWeek, leaveViews, restoreView } from './views.js';
 import { drawWaiting, drawWeek, focusEntry } from './week.js';
 import { prepareWelcome } from './welcome.js';
 
@@ -38,11 +38,12 @@ let trouble = null; // the slip about a failed start, until a list arrives
 const today = () => serverDay ?? indiaDay(Date.now()); // the phone's clock may be wrong
 const withoutList = () => ({ today: today(), total: 0, categories: [], entries: [], customs: [], question: null, savings: null });
 
-const talk = createTalk({ refresh, askPrice: (order) => byId('chat').hidden && buy.ask(order), openAdd, openEntry, onNoVisitor: showPicker, whereItWent: (changes) => month.whereItWent(changes) });
+const talk = createTalk({ refresh, askPrice: (order) => (byId('chat').hidden || week?.goals?.goals.length) && buy.ask(order), openAdd, openEntry, onNoVisitor: showPicker, whereItWent: (changes) => month.whereItWent(changes) });
 const chat = createChat({ talk, refresh, today, showPicker });
 const month = createMonth({ openForm, openEntry, onNoVisitor: showPicker, today, serverDay: () => serverDay });
 const { sheet, buy, savings } = bookForms({ today, week: () => week, refresh, saved: talk.savedByHand, showPicker });
 
+const goals = createGoals({ refresh, saved: talk.savedByHand, limit: savings.open, buy: () => byId('buy-open').click(), showPicker });
 function openForm(day) {
   sheet.open(null, week ?? withoutList(), day);
 }
@@ -51,7 +52,6 @@ function openForm(day) {
 function openAdd() {
   openForm(month.day() ?? undefined);
 }
-
 function openEntry(entry) {
   // The month can be there before the list. The form still needs the entry's own category to choose from.
   const known = week ?? { ...withoutList(), customs: CATEGORIES.includes(entry.category) ? [] : [entry.category] };
@@ -60,20 +60,19 @@ function openEntry(entry) {
   // The slip may hold an older version than the list.
   sheet.open(known.entries.find((one) => one.id === entry.id) ?? entry, known);
 }
-
 function switchLanguage(code, words) {
   useWords(code, words);
   remember(REMEMBERED, code);
   talk.forgetAnswer();
 }
-
 function drawBook() {
   drawWeek(week, openEntry);
-  savings.draw(week.savings);
+  byId('cover').hidden = byId('pages').hidden;
+  goals.draw(week);
+  savings.draw(week.goals?.month ?? week.savings, week.goals?.goals);
   buy.redraw(week);
   chat.refresh();
 }
-
 function draw() {
   drawMenu();
   drawBook();
@@ -83,7 +82,6 @@ function draw() {
   sheet.redraw(week);
   drawHelp();
 }
-
 function keep(latest) {
   week = latest;
   learnNames(week.names);
@@ -94,7 +92,8 @@ function keep(latest) {
 }
 
 /** Reloads the list. Only the newest reply counts, and the old list stays when there is none. */
-async function refresh() {
+async function refresh(turn) {
+  const before = week?.goals;
   month.refresh();
   asked += 1;
   const mine = asked;
@@ -118,11 +117,11 @@ async function refresh() {
   }
   keep(latest);
   drawBook();
+  if (turn?.kind) goals.voice(turn, before);
   if (trouble && currentSlip() === trouble) setSlip(null);
   talk.syncQuestion(week.question);
   return true;
 }
-
 function showPicker() {
   for (const open of document.querySelectorAll('dialog[open]')) open.close();
   week = null;
@@ -133,7 +132,6 @@ function showPicker() {
   byId('welcome').hidden = true;
   byId('choose-language').hidden = false;
 }
-
 function showBook() {
   byId('picker').hidden = true;
   byId('book').hidden = false;
@@ -207,10 +205,10 @@ async function openBook(code) {
   setToday(today());
   drawMenu();
   drawWaiting();
+  byId('cover').hidden = true;
   drawMic();
   showBook();
 }
-
 function startFailed(code) {
   week = withoutList();
   draw();
@@ -254,14 +252,12 @@ function returned() {
   refresh();
   if (navigator.onLine) talk.backOnline();
 }
-
 function openLanguages() {
   if (choosing) return;
   byId('settings-error').textContent = '';
   drawLanguages('settings-list', (code, tapped) => (code === language() ? closeSheet('settings-sheet') : choose(code, 'settings', tapped)));
   openSheet('settings-sheet');
 }
-
 function connect() {
   byId('get-started').addEventListener('click', () => {
     showPicker();
@@ -278,7 +274,7 @@ function connect() {
   byId('open-typed').addEventListener('click', () => openSheet('typed-sheet'));
   byId('open-add').addEventListener('click', openAdd);
   connectViews();
-  connectMenu(drawer(), { week: goHome, month: month.open, savings: savings.open, chat: chat.open, language: openLanguages });
+  connectMenu(drawer(), { week: openWeek, goals: goals.open, month: month.open, savings: savings.open, chat: chat.open, language: openLanguages });
   const onImport = result => { talk.savedByHand(result); refresh(); };
   connectBills({ openAdd, onDone: onImport });
   connectStatements(onImport);

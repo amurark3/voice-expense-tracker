@@ -15,8 +15,9 @@ export function createSavings({ onDone, onFailed, today }) {
     onDone: (result, words) => { if (result.batch_id) onDone({ ...result, answer: words() }); },
   });
 
-  function draw(latest) {
-    savings = latest;
+  function draw(latest, goals = []) {
+    const suggested = goals.filter(g => g.by).reduce((sum, g) => sum + Math.round((g.needs_month ?? 0) * 100), 0) / 100;
+    savings = latest && { ...latest, suggested };
     drawSign(savings);
     if (!savings) return;
     if (isOpen()) drawSavings(savings, today(), true);

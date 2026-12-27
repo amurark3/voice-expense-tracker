@@ -2,7 +2,7 @@
 import { send } from './api.js';
 import { readOut, stopVoice, unlock } from './buyvoice.js';
 import { byId } from './dom.js';
-import { readAmount, rupees } from './format.js';
+import { dateName, readAmount, rupees } from './format.js';
 import { fill, t } from './i18n.js';
 import { waitAt } from './loader.js';
 import { closeSheet, openSheet } from './sheets.js';
@@ -10,9 +10,37 @@ import { closeSheet, openSheet } from './sheets.js';
 const part = (name) => byId(`buy-${name}`);
 const amount = (value) => value === null ? '—' : rupees(value);
 
-function compare({ now, after, price, takes, text }, thing) {
+function impact(goal) {
+  const { name, days, share, from, to } = goal;
+  if (days === 0) return t('goals_fits');
+  if (days != null) return fill(days === 1 ? 'goals_one_cost' : 'goals_cost', { count: days, name });
+  if (share != null) return fill('goals_share', { share: new Intl.NumberFormat('en-IN',
+    { style: 'percent', maximumFractionDigits: 2 }).format(share), name });
+  return from && from === to ? t('goals_fits') : name;
+}
+
+function comparison(goal, hasNumbers) {
+  part('result').dataset.named = String(Boolean(goal));
+  part('goal').hidden = !goal;
+  part('numbers').hidden = !hasNumbers;
+  part('numbers').open = !goal;
+  part('disclosure').hidden = !goal;
+  part('later').textContent = goal ? fill('goals_wait', { name: goal.name }) : t('buy_later');
+  part('later').className = goal ? 'button primary wide' : 'button';
+  part('another').className = goal ? 'button' : 'button primary wide';
+  part('summary').setAttribute('aria-describedby', goal ? 'buy-impact buy-dates' : 'buy-answer buy-takes');
+  if (!goal) return;
+  part('impact').textContent = impact(goal);
+  part('dates').hidden = !(goal.from && goal.to);
+  part('from-label').textContent = goal.name + ' · ' + t('buy_now');
+  part('from').textContent = goal.from ? dateName(goal.from) : '';
+  part('to').textContent = goal.to ? dateName(goal.to) : '';
+}
+
+function compare({ now, after, price, takes, text, goal }, thing) {
+  comparison(goal, Boolean(now && after));
   part('summary').textContent = [thing, rupees(price)].filter(Boolean).join(' · ');
-  for (const row of ['today', 'tomorrow', 'goal']) {
+  for (const row of now && after ? ['today', 'tomorrow', 'goal'] : []) {
     part(`now-${row}`).textContent = amount(now[row]);
     part(`after-${row}`).textContent = amount(after[row]);
   }
@@ -75,7 +103,7 @@ function submit(state, event) {
 }
 
 function present(state, order, answer, buying) {
-  if (!answer.now || !answer.after) {
+  if (!answer.goal && (!answer.now || !answer.after)) {
     close(state);
     state.refresh();
     return;
@@ -97,7 +125,7 @@ async function check(state, order, buying = false) {
   try {
     const answer = await send('/goal/check', { method: 'POST', json: order });
     if (!current()) return;
-    if (answer.now && (answer.today !== state.day || answer.language !== state.language)) {
+    if ((answer.now || answer.goal) && (answer.today !== state.day || answer.language !== state.language)) {
       // The refresh calls redraw with the new day and language. Keep the pending price for it.
       stopVoice();
       inputs();
@@ -126,11 +154,11 @@ function update(state, order) {
 
 function redraw(state, week) {
   const { today, language, entries, savings } = week;
-  const version = JSON.stringify([today, language, entries, savings?.goal]);
+  const version = JSON.stringify([today, language, entries, savings?.goal, week.goals]);
   if (version === state.version) return;
   Object.assign(state, { version, day: today, language });
   if (!part('sheet').open) return;
-  if (!savings?.note || savings.goal?.over) return close(state);
+  if (!week.goals?.goals.length && (!savings?.note || savings.goal?.over)) return close(state);
   const order = state.pending?.order ?? state.shown?.order;
   if (order) update(state, order);
 }

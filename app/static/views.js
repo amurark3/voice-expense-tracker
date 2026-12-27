@@ -1,8 +1,7 @@
-// Which view is open: the week, the month or the savings. The phone's Back button always leads back to the week.
 import { byId } from './dom.js';
 import { markMenu } from './menu.js';
 
-const HOME = 'week';
+let HOME = 'week';
 const views = new Map(); // name -> { isState, show }
 const watchers = [];
 let now = HOME;
@@ -20,8 +19,8 @@ export const onView = (job) => { watchers.push(job); };
 const nameOf = (state) => [...views].find(([, { isState }]) => isState(state))?.[0];
 
 function arrange() {
-  for (const part of ['cover', 'pages']) byId(part).hidden = now !== HOME;
-  markMenu(now);
+  for (const part of ['cover', 'pages']) byId(part).hidden = now !== 'week';
+  markMenu(now === 'pot' ? 'goals' : now);
   watchers.forEach((job) => job(now));
 }
 
@@ -52,7 +51,7 @@ function comeHome() {
   const hadFocus = byId('views').contains(document.activeElement);
   turnTo(HOME);
   window.scrollTo(0, homeScroll);
-  if (hadFocus) byId('menu-week').focus({ preventScroll: true });
+  if (hadFocus) (byId('menu')?.inert ? byId('menu-toggle') : byId('menu-' + HOME)).focus({ preventScroll: true });
 }
 
 /** Without the Back button, when the list itself is gone. */
@@ -64,7 +63,7 @@ export function leaveViews() {
 /** After a reload, the view that was open opens again. */
 export function restoreView() {
   const { state } = window.history;
-  if (now === HOME && nameOf(state)) views.get(nameOf(state)).show(state);
+  if (HOME === 'week' && now === HOME && nameOf(state)) views.get(nameOf(state)).show(state);
 }
 
 export function connectViews() {
@@ -74,3 +73,22 @@ export function connectViews() {
   });
   arrange();
 }
+
+// The week remains the landing page until the server offers named goals.
+export function landing(named) {
+  const next = named ? 'goals' : 'week';
+  if (next === HOME) return;
+  HOME = next;
+  homeScroll = 0;
+  window.history.replaceState(null, '');
+  turnTo(HOME);
+  window.scrollTo(0, 0);
+}
+
+export function openWeek() {
+  if (HOME === 'week') return goHome();
+  takeStep({ view: 'week' });
+  turnTo('week');
+  window.scrollTo(0, 0);
+}
+addView('week', { isState: state => state?.view === 'week', show: () => turnTo('week') });

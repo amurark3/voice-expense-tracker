@@ -37,7 +37,7 @@ function drawCover(week) {
 /** Scrolls just enough for the first touched entry to be seen above the dock. */
 function revealTouched() {
   const row = byId('pages').querySelector('.touched');
-  if (!reveal || !row) return;
+  if (!reveal || !row || byId("pages").hidden) return;
   reveal = false;
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // The dock has its new height only after the next layout.

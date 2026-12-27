@@ -56,7 +56,7 @@ export function createGoalSheet({ onDone, onFailed }) {
     const date = dateName(isChange() ? goal().last : savings.until);
     part('title').textContent = t(savings.goal?.over ? 'savings_again' : 'savings_title');
     part('money-label').textContent = fill('goal_ask_money', { date });
-    part('saving-label').textContent = fill('goal_ask_saving', { date });
+    part('saving-label').textContent = fill('goals_keep', { date });
     part('save').textContent = t(goal() && !isChange() ? 'savings_again' : 'save');
     part('kinds').hidden = !goal();
     part('money-row').hidden = isChange();
@@ -72,7 +72,7 @@ export function createGoalSheet({ onDone, onFailed }) {
     part('only').checked = Boolean(goal());
     part('fresh').checked = !goal();
     part('money').value = numbers && !goal() ? String(numbers.money) : '';
-    part('saving').value = numbers ? String(numbers.saving) : '';
+    part('saving').value = String(goal()?.saving ?? (savings.suggested || numbers?.saving || ''));
     complain(null);
     drawWords();
     openSheet('goal-sheet');

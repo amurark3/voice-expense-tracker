@@ -241,3 +241,17 @@ def test_a_correction_in_another_tab_prompts_a_refresh_without_sending_the_book(
       channel.onmessage();
       report([messages,refreshes]);
     """) == [[None, None, None], 1]
+
+
+def test_goal_impact_is_read_only_even_without_a_limit(tmp_path):
+    assert sheet(tmp_path, """
+      const goal={id:3,name:'Goa <img>',days:12,from:'2027-03-31',to:'2027-04-12',share:null};
+      type('4000'); check(); await reply(0,{...answer,goal});
+      const above=[read('impact'),read('later'),partOf('numbers').open];
+      click('another'); type('300'); check(); await reply(1,{...cheap,goal:{...goal,days:0,to:goal.from}});
+      const fits=read('impact');
+      click('another'); type('300'); check();
+      await reply(2,{...cheap,now:null,after:null,goal:{...goal,days:null,from:null,to:null,share:0.25}});
+      report([above,fits,read('impact'),partOf('numbers').hidden,drafts]);
+    """) == [['goals_cost {"count":12,"name":"Goa <img>"}', 'goals_wait {"name":"Goa <img>"}', False],
+             'goals_fits', 'goals_share {"share":"25%","name":"Goa <img>"}', True, []]
