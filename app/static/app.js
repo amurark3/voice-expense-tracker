@@ -5,6 +5,7 @@ import { createChat } from './chat.js';
 import { copyLink, insideAnotherApp, openElsewhere } from './device.js';
 import { drawer } from './drawer.js';
 import { byId, measure, placeIcons } from './dom.js';
+import { createHabits } from './habits.js';
 import { createGoals } from './goals.js';
 import { CATEGORIES, indiaDay } from './format.js';
 import { language, loadWords, t, useWords } from './i18n.js';
@@ -45,6 +46,7 @@ const month = createMonth({ drawMoney, openForm, openEntry, onNoVisitor: showPic
 const { sheet, buy, savings } = bookForms({ today, week: () => week, refresh, saved: talk.savedByHand, showPicker });
 
 const goals = createGoals({ refresh, saved: talk.savedByHand, limit: savings.open, buy: buy.open, showPicker });
+const habits = createHabits({ refresh, saved: talk.savedByHand, goals, buy: buy.open, showPicker });
 function openForm(day) {
   sheet.open(null, week ?? withoutList(), day);
 }
@@ -70,6 +72,7 @@ function drawBook() {
   drawWeek(week, openEntry);
   byId('cover').hidden = byId('pages').hidden;
   goals.draw(week);
+  habits.draw(week);
   savings.draw(week.goals?.month ?? week.savings, week.goals?.goals);
   buy.redraw(week);
   chat.refresh();
@@ -127,6 +130,7 @@ function showPicker() {
   for (const open of document.querySelectorAll('dialog[open]')) open.close();
   week = null;
   goals.draw(withoutList());
+  habits.draw(withoutList());
   month.leave();
   leaveViews();
   byId('book').hidden = true;
@@ -276,7 +280,7 @@ function connect() {
   byId('open-typed').addEventListener('click', () => openSheet('typed-sheet'));
   byId('open-add').addEventListener('click', openAdd);
   connectViews();
-  connectMenu(drawer(), { week: openWeek, goals: goals.open, month: month.open, savings: savings.open, chat: chat.open, language: openLanguages });
+  connectMenu(drawer(), { habits: habits.home, week: openWeek, goals: goals.open, month: month.open, savings: savings.open, chat: chat.open, language: openLanguages });
   const onImport = result => { talk.savedByHand(result); refresh(); };
   connectBills({ openAdd, onDone: onImport });
   connectStatements(onImport);

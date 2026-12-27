@@ -1,6 +1,7 @@
 // The slip above the mic: what was heard, exactly what changed, and what can be done about it.
 import { button, byId, el, icon } from './dom.js';
 import { dayName, rupees } from './format.js';
+import { nudge } from './habit_nudge.js';
 import { fill, t } from './i18n.js';
 import { categoryNode, categoryPair, nameNode, namePair } from './labels.js';
 import { during } from './loader.js';
@@ -79,6 +80,8 @@ function drawWords() {
   if (shown?.note) parts.push(el('p', { class: shown.text ? 'slip-note' : 'slip-text' }, t(shown.note)));
   if (shown?.left) parts.push(el('p', { class: 'slip-text' }, whatIsLeft(shown.left)));
   if (shown?.text) parts.push(el('p', { class: 'slip-text' }, shown.text));
+  const hint = nudge(shown?.nudge, 'habit-slip-mute');
+  if (hint) parts.push(hint);
   byId('slip-words').replaceChildren(...parts);
 }
 

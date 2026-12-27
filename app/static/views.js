@@ -20,7 +20,7 @@ const nameOf = (state) => [...views].find(([, { isState }]) => isState(state))?.
 
 function arrange() {
   for (const part of ['cover', 'pages']) byId(part).hidden = now !== 'week';
-  markMenu(now === 'pot' ? 'goals' : now);
+  markMenu(now === 'pot' ? 'goals' : now === 'habit' ? 'habits' : now);
   watchers.forEach((job) => job(now));
 }
 
@@ -74,9 +74,9 @@ export function connectViews() {
   arrange();
 }
 
-// The week remains the landing page until the server offers named goals.
-export function landing(named) {
-  const next = named ? 'goals' : 'week';
+// Older books can still open while the new endpoints roll out.
+export function landing(named, habits) {
+  const next = habits ? 'habits' : named ? 'goals' : 'week';
   if (next === HOME) return;
   HOME = next;
   homeScroll = 0;

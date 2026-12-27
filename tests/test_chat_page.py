@@ -22,7 +22,7 @@ def test_chat_is_a_view_with_its_own_language():
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node is not installed")
 def test_conversation(tmp_path):
-    files = {name: (STATIC / name).read_text() for name in ("chatpage.js", "dom.js", "labels.js")}
+    files = {name: (STATIC / name).read_text() for name in ("chatpage.js", "dom.js", "labels.js", "habit_charts.js", "languages.js", "sums.js")}
     files.update({
         "api.js": """export const send = (...args) => globalThis.request(...args);
                      export const undoBatch = async id => undos.push(id);""",
@@ -31,7 +31,7 @@ def test_conversation(tmp_path):
           export const takeStep = s => globalThis.step = s;
           export const turnTo = name => watch(globalThis.now = name);
           export const view = () => globalThis.now;""",
-        "format.js": "export const dayName = String, customName = String, categoryName = String, rupees = n => '₹'+n;",
+        "format.js": "export const dateName = String, dayName = String, customName = String, categoryName = String, rupees = n => '₹'+n;",
         "names.js": "export const shownName = String, shownBeside = String;",
         "i18n.js": "export const t = String, language = () => 'en-IN', fill = (_, v) => JSON.stringify(v);",
         "mic.js": "export const micState = () => 'ready';",

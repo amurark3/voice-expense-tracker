@@ -16,12 +16,19 @@ class GoalBook {
   page = byId('goals');
   generation = 0;
   acting = false;
-  open = goHome;
+  open = () => {
+    if (!this.week?.habits) return goHome();
+    takeStep({ view: 'goals' });
+    turnTo('goals');
+    window.scrollTo(0, 0);
+    this.page.focus({ preventScroll: true });
+  };
 
   constructor({ refresh, saved, limit, buy, showPicker }) {
     Object.assign(this, { refresh, saved, showPicker });
     const forms = goalForms({ showPicker, write: this.write, read: this.getDetail, report: this.report, today: () => this.week.today });
-    this.jobs = { ...forms, limit, buy, week: openWeek, select: this.select, open: goHome, first: this.first, undo: this.undo };
+    this.jobs = { ...forms, limit, buy, week: openWeek, select: this.select, open: this.open, first: this.first, undo: this.undo };
+    addView('goals', { isState: s => this.week?.goals && s?.view === 'goals', show: () => turnTo('goals') });
     addView('pot', { isState: state => this.week?.goals && state?.pot != null, show: this.show });
     onView(this.drawPage);
   }
@@ -69,7 +76,7 @@ class GoalBook {
     if (!visible() || !this.week?.goals) return;
     if (view() === 'goals') return this.render(...overview(this.week, this.jobs));
     const goal = list(this.week.goals).find(g => g.id === this.selected);
-    if (!goal) return goHome();
+    if (!goal) return this.open();
     return this.load(goal, this.generation);
   };
 
@@ -92,7 +99,7 @@ class GoalBook {
     const options = remove ? { method } : { method, json: { ...body, request_id } };
     const result = await send(remove ? url + '?request_id=' + encodeURIComponent(request_id) : url, options);
     if (result.batch_id && !before) this.saved({ changes: [], ...result, answer: result.answer || t('mic_done') });
-    if (remove || url.endsWith('/first')) goHome();
+    if (remove || url.endsWith('/first')) this.open();
     if (!await this.refresh()) return this.report('err_start');
     if (before || remove) return;
     // A starting balance or a smaller target can fill the pot in one step.
@@ -128,7 +135,7 @@ class GoalBook {
     byId('menu-goals').hidden = !enabled;
     byId('menu-savings').hidden = enabled;
     if (!enabled) { this.page.replaceChildren(); byId('named-sheet').close(); }
-    landing(enabled);
+    landing(enabled, latest.habits);
     this.drawPage();
   }
 

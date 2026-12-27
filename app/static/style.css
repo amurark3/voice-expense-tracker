@@ -192,7 +192,7 @@ button { cursor: pointer; touch-action: manipulation; }
 .picker-cover { isolation: isolate; padding: calc(env(safe-area-inset-top) + var(--s2)) var(--edge) 0; }
 .spoken { display: flex; align-items: center; gap: var(--s2); padding-block: var(--s2) var(--s2); font-size: 1.25rem; font-weight: 700; }
 .written {
-  --amounts: 6.75rem;
+  --amounts: min(44%, 6.75rem);
   position: relative;
   z-index: 1;
   padding: var(--s2) 0 var(--s4);
@@ -201,7 +201,9 @@ button { cursor: pointer; touch-action: manipulation; }
   font-weight: 600;
 }
 .written::before { content: ""; position: absolute; inset: 0 var(--amounts) 0 auto; width: 1px; background: var(--fold); }
-.written li { display: flex; justify-content: space-between; padding: 0 var(--s4); }
+.spoken, .written, .welcome { overflow-wrap: anywhere; }
+.written li { display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--amounts) - var(--s4)); padding: 0 var(--s4); }
+.written li > :first-child { padding-right: 8px; }
 .spoken .icon { color: var(--haldi); }
 .written .example-total {
   margin-top: var(--s2);
@@ -225,7 +227,7 @@ button { cursor: pointer; touch-action: manipulation; }
   font-size: var(--text-l);
   text-wrap: pretty;
 }
-.welcome .button { flex-direction: row-reverse; width: 100%; min-height: 54px; font-size: var(--text-l); }
+.welcome .button { max-width: 100%; flex-direction: row-reverse; width: 100%; min-height: 54px; font-size: var(--text-l); }
 .welcome .icon { width: 1.1em; height: 1.1em; }
 @media (max-width: 47.49em) and (min-height: 680px) {
   .picker:has(#welcome:not([hidden])) .picker-cover { padding-top: calc(env(safe-area-inset-top) + 5vh); }
