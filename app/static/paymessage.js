@@ -1,28 +1,30 @@
 // Reduce a short notification to editable fields. Never return the text or an account identifier.
+import { withoutAdvice } from './payadvice.js';
+
 const STOP = [
   /\b(?:paid|sent|debited|spent|charged)\s*\?|\b(?:alert|sms|message|notification) sent|\bsent (?:a |an )?(?:message|notification|sms|alert|reminder)\b/i,
-  /\b(otp|o\.t\.p|one[ -]?time|passcode|password|pin|verification code|cvv|collect|requests?|requested|approve|accept)\b/i,
-  /\b(fail\w*|unsuccessful|declin\w*|pending|process\w*|initiated|in progress|unknown|rejected|cancel\w*|incomplete|timed? out|timeout|denied|blocked|hold|on hold|unsuccessful|awaiting)\b/i,
+  /\b(otp|o\.t\.p|one[ -]?time|passcode|password|pin|verification code|cvv|code(?: is)?[ :]*\d{4,8}|collect|requests?|requested|approve|accept)\b/i,
+  /\b(fail\w*|unsuccessful|declin\w*|pending|process(?!ed\b)\w*|initiated|in progress|unknown|rejected|cancel\w*|incomplete|timed? out|timeout|denied|blocked|hold|on hold|unsuccessful|awaiting)\b/i,
   /\b(revoked|cash[ -]?back|offer\w*|rewards?|earn|get|discount|win|won|save[ds]?|voucher|coupon|reminder|due|overdue|outstanding)\b|%\s*off/i,
-  /\b(will|would|shall|may|might|could|scheduled|upcoming|tomorrow|to be|about to|pre[ -]?debit|if (?:any )?(?:amount|money|debited)|not (?:been |yet |be |successfully )?(?:paid|sent|debited|charged|successful|completed)|no money|insufficient|in case|if debited|hasn.t been|wasn.t|isn.t|not processed|not gone through|couldn.t|dispute raised|unpaid|expiry|expired)\b/i,
+  /\b(will|would|shall|may (?:also |not )?(?:be|have|get|take|attract|incur)|might|could|can be|must be|should be|scheduled|upcoming|tomorrow|to be|about to|pre[ -]?debit|if (?:any )?(?:amount|money|debited)|not (?:been |yet |be |successfully )?(?:paid|sent|debited|charged|successful|completed)|no money|insufficient|in case|if debited|hasn.t been|wasn.t|isn.t|not processed|not gone through|couldn.t|dispute raised|unpaid|expiry|expired)\b/i,
   /\b(?:mandate|autopay|auto debit)\b.*\b(?:set[ -]?up|registered|created|approved|activated|registration|authori[sz]ed|scheduled)\b/i,
-  /\bwithdraw\w*|\batm\b|\bcash (?:wdl|w\/d)\b/i, // Cash is not spent yet.
+  /\bwithdraw\w*|\batm\b(?![ /-]*(?:cum|card|debit)\b)|\bcash (?:wdl|w\/d)\b/i, // Cash is not spent yet.
   /\bwe(?:.ve| have)? received\b|\breceived (?:with thanks|(?:your|a) payment|from you)\b|\b(?:thank you|thanks) for (?:your |the )?payment\b/i,
   /असफल|विफल|लंबित|नहीं|अनुरोध|रद्द|अयशस्वी|ব্যর্থ|ফেরত|বাতিল|નિષ્ફળ|રદ થય|ਅਸਫਲ|ਰੱਦ|ବିଫଳ|ବାତିଲ|தோல்வி|நிலுவை|ரத்து|విఫల|రద్దు|ವಿಫಲ|ರದ್ದು|പരാജയ|റദ്ദാ/u,
 ];
 const BACK = /\b(?:revers\w*|refund\w*|return\w*|chargeback)\b|वापस|परतावा|ফেরত/iu;
 const CAME_BACK = /\b(?:refunded|reversed|returned|credited|received)\b/i;
 const SELF = /\bself(?:[ -]transfer)?\b|\b(?:your )?own (?:bank )?(?:a\/c|account|acct)\b|\bdebited (?:from |to )?(?:your |a\/c|account|acct).*\bcredited to your (?:other |own )?(?:a\/c|account|acct)\b/i;
-const CARD = /\bcard bill\b|\bcredit card payment\b(?! .{0,30}\bat\b)|\bpaid to your (?:credit )?card\b|\bpayment (?:of .{1,30})?(?:is |was |has been )?(?:received|credited) (?:on|to|for|towards|in) (?:your )?.{0,30}\bcard\b/i;
+const CARD = /\bcard (?:[x*•\d]+ )?bill\b|\b(?:to|towards|for) (?:your )?[a-z]+(?: bank)? credit card\b(?!.{0,40}\bat\b)|\bcredit card payment\b(?! .{0,30}\bat\b)|\bpaid to your (?:credit )?card\b|\bpayment (?:of .{1,30})?(?:is |was |has been )?(?:received|credited) (?:on|to|for|towards|in) (?:your )?.{0,30}\bcard\b/i;
 const KINDS = Object.entries({
   salary: /\b(?:salary|sal(?: cr(?:edit)?)?|payroll|wages?|pension|stipend)\b|वेतन|तनख़?्वाह/iu,
   interest: /\b(?:interest|int[. ]*(?:pd|paid|cr(?:edit)?))\b|ब्याज/iu,
   gift: /\b(?:gift|shagun)\b|शगुन/iu,
   business: /\b(?:invoice|settlement|freelance)\b/i,
 });
-const OUT = /\b(?:debited|spent|paid|sent|charged|transferred|payment (?:was )?(?:successful|complete[dt]?|done)|payment .{1,85} (?:successful|completed)|(?:debit |credit )?card .{0,35}used (?:at|for)|purchased)\b/i;
+const OUT = /\b(?:debited|spent|paid|sent|charged|transferred|payment (?:was )?(?:successful|complete[dt]?|done)|payment .{1,85} (?:successful|completed)|(?:debit |credit )?card .{0,35}used (?:at|for)|purchased|processed successfully|successfully processed)\b|\bdr\.? from\b|^(?:[a-z]+ bank: )?debit (?:inr|rs\.?|₹) ?\d/i;
 const IN = /\b(?:received|(?:sent|paid|transferred) (?:to )?you\b|credited to your|(?:your |a\/c |account |acct )(?:(?!debited).){0,24}credited\b)/i;
-const BALANCE = /\b(?:bal(?:ance)?|limit|available|avl|avail|avbl|lien|outstanding)\b[ .:-]*(?:(?:is|of|in|a\/c|amt|as on|now|xx\d+)\s*)*$/i;
+const BALANCE = /\b(?:(?:avl|avlbl|avbl|avail|aval|total|new)?(?:bal(?:ance)?|limit|lmt)|(?:avl|avlbl|avbl|avail|aval)\.? amt|available|avl|avlbl|avail|avbl|aval|lien|outstanding)\b[ .:-]*(?:(?:is|of|in|a\/c|amt|as on|now|xx\d+)[\s.:-]*)*$/i;
 const MONEY = /(?:\bdebited by (?=\d)|₹|\b(?:inr|rs\.?))\s*([\d,.]+)(?!\w)/gi;
 
 function direction(text) {
@@ -44,7 +46,12 @@ function direction(text) {
   return 'expense';
 }
 
+const FOREIGN = /\b(?:usd|eur|gbp|aed|sgd|aud|cad|jpy|thb|myr|sar|qar|chf|cny|npr|lkr|bdt) ?\d|[$€£] ?\d/i;
+const LAKHS = /(?:₹|\b(?:inr|rs\.?)) ?[\d,.]+ ?(?:lakhs?|lacs?|crores?|thousand|k)\b/i;
+
+/** undefined when none is named, null when only the person can tell. */
 function price(text) {
+  if (FOREIGN.test(text) || LAKHS.test(text)) return null;
   const amounts = [];
   for (const match of text.matchAll(MONEY)) {
     if (BALANCE.test(text.slice(0, match.index))) continue;
@@ -55,7 +62,7 @@ function price(text) {
     if (!amount || amount > 100000000) return;
     amounts.push(amount);
   }
-  if (amounts.length) return amounts.length === 1 ? amounts[0] : null;
+  if (amounts.length) return new Set(amounts).size === 1 ? amounts[0] : null;
 }
 
 function calendar(y, m, d) {
@@ -64,15 +71,24 @@ function calendar(y, m, d) {
   return !Number.isNaN(+value) && value.toISOString().slice(0, 10) === plain ? plain : '';
 }
 
+/** A day without its year is the last one that has come. */
+function latest(d, m) {
+  const now = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+  const day = calendar(now.slice(0, 4), m, d);
+  return day > now ? calendar(String(now.slice(0, 4) - 1), m, d) : day;
+}
+
 /** null when no day is named, and '' when one is that cannot be. */
 function day(text) {
-  const iso = text.match(/\b(20\d\d)-(\d\d)-(\d\d)\b/);
-  if (iso) return calendar(...iso.slice(1));
+  const iso = text.match(/\b(20\d\d)([-:/])(\d\d)\2(\d\d)\b/);
+  if (iso) return calendar(iso[1], iso[3], iso[4]);
   const found = text.match(/(?:^|[^\d.,/-])(\d{1,2})([./-])(\d{1,2})\2(\d{4}|\d{2})\b/);
   const months = 'jan feb mar apr may jun jul aug sep oct nov dec';
   const named = text.match(new RegExp('\\b(\\d{1,2})[ ./-]?(' + months.replaceAll(' ', '|') + ')[a-z]*[ ,./-]*(\\d{4}|\\d{2})\\b', 'i'));
   if (named) return calendar(named[3].padStart(4, '20'), months.split(' ').indexOf(named[2].toLowerCase()) + 1, named[1]);
-  return found ? calendar(found[4].padStart(4, '20'), found[3], found[1]) : null;
+  if (found) return calendar(found[4].padStart(4, '20'), found[3], found[1]);
+  const short = text.match(new RegExp('\\bon (\\d{1,2})[ /-]?(\\d{1,2}|(?:' + months.replaceAll(' ', '|') + ')[a-z]*)(?![\\w/:-]|\\.\\d)', 'i'));
+  return short ? latest(short[1], +short[2] || months.split(' ').indexOf(short[2].slice(0, 3).toLowerCase()) + 1) : null;
 }
 
 function reference(text) {
@@ -99,15 +115,21 @@ function clean(part) {
 /** The name to find a card by. Its number stays behind. */
 const bank = text => text.match(/\b(?:hdfc|sbi|icici|axis|kotak|amex|hsbc|idfc|rbl|yes|indusind)\b/i)?.[0].toUpperCase() ?? '';
 
+// Where a name ends.
+const CUT = /[,;()|<>₹]|\.(?![a-z])|\b(?:via|using|on|from|has|have|is|was|to your|in your|UPI|ref(?:erence|no)?|txn|transaction|utr|rrn|avl|bal|if|not|never|call|for|successful\w*|bank ref|credited|as per|with|through|debited|paid|thru|INR|rs)\b/i;
+
 function merchant(text, flow) {
   const label = flow !== 'expense' ? /\b(?:from|by|at|for)\b/i : /\b(?:to|towards|at|payee|merchant)\b/i;
   const narration = text.match(/\bUPI\/(?:(?:DR|P2[AM])\/)?\d+\/([^/.]+)/i);
-  if (narration) return clean(narration[1]);
+  if (narration) return clean(narration[1].split(CUT)[0].trim());
   const wire = text.match(/\b(?:neft|imps|rtgs|ach|nach)(?: ?(?:cr|dr|inward))?[-/*:]([^.;]+)/i);
   if (wire) return wire[1].split(/[-/*:]/).map(part => /\d/.test(part) ? '' : clean(part.trim())).find(Boolean) ?? '';
+  const service = text.match(/\bfor ([\p{L}\p{M} ]+?) (?:as per|via|through)(?: upi| your)* (?:mandate|auto[ -]?pay)/iu);
+  const regular = service ?? text.match(/\bauto[ -]?pay for ([\p{L}\p{M} ]+?) (?:of|for|rs|inr)\b/iu);
+  if (regular) return clean(regular[1]);
   for (const part of text.split(label).slice(1)) {
     const name = part.replace(/^[\s:.-]+(?:VPA[\s:.-]+)?/i, '')
-      .split(/[,;()|<>₹]|\.(?![a-z])|\b(?:via|using|on|from|has|have|is|was|to your|in your|UPI|ref(?:erence|no)?|txn|transaction|utr|rrn|avl|bal|if|not|call|for|successful\w*|bank ref|credited|as per|with|through|INR|rs)\b/i)[0];
+      .split(CUT)[0];
     if (name.includes('@')) break;
     const found = clean(name.trim());
     if (found) return found;
@@ -119,16 +141,19 @@ function merchant(text, flow) {
   }
   const credited = text.match(/[;,]\s*([\p{L}\p{M} &]+?) credited\b/iu);
   if (credited && flow === 'expense') return clean(credited[1]);
-  const service = text.match(/\bfor ([\p{L}\p{M} ]+?) as per mandate/iu);
-  return clean(service?.[1]);
+  const shop = text.match(/\bspent\b.*\bon (?!.{0,30}\bcard\b)([a-z][^,;.]*)/i); // "spent using card XX12 on 24-Dec-26 on Myntra"
+  return clean(shop?.[1]);
 }
 
-export function readPayment(message) {
-  if (typeof message !== 'string' || !message || message.length > 4096) return null;
-  const text = message.normalize('NFKC').replace(/[\u0966-\u0d6f]/gu, c => {
+/** The same in one line, with every script's digits as 0-9. */
+const tidy = message => message.normalize('NFKC').replace(/[\u0966-\u0d6f]/gu, c => {
     const n = (c.charCodeAt(0) - 0x966) % 128;
     return n < 10 ? String(n) : c;
   }).replace(/\s+/g, ' ').trim();
+
+export function readPayment(message) {
+  if (typeof message !== 'string' || !message || message.length > 4096) return null;
+  const text = withoutAdvice(tidy(message));
   const flow = direction(text);
   if (!flow) return null;
   const amount = price(text);

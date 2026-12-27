@@ -1,7 +1,13 @@
 """Invented notifications. Only the cleaned draft leaves the message reader."""
 import json
+from datetime import timedelta
 
+from app.rules import today_india
+from tests.pay_messages import ANY, GENUINE, NEVER
+from tests.test_page import STATIC
 from tests.test_page_parts import run
+
+AROUND = {"payadvice.js": (STATIC / "payadvice.js").read_text()}
 
 SPENT = [
     ("HDFC Bank: Rs.250.00 debited from A/c XX0234 to Chaayos on 24-12-26. UPI Ref No 611112223333. Avl Bal Rs.8,145", 25000, "Chaayos"),
@@ -49,7 +55,7 @@ SPENT = [
 
 IGNORE = [
     "OTP 123123 for ₹10 paid to Tea", "Your one time password for INR 500 debited is 123456",
-    "One-time passcode to pay Rs 100", "Enter PIN to get ₹25 debited", "Never share OTP. Paid ₹50 to Nita",
+    "One-time passcode to pay Rs 100", "Enter PIN to get ₹25 debited", "Never share OTP 123123. Paid ₹50 to Nita",
     "Collect request from Arun to pay ₹100", "Request to pay Rs.8 sent to Asha",
     "Payment request sent for ₹30", "Raja requested ₹900. Accept to pay",
     "UPI: ₹60 debited, but transaction failed", "Failed to pay ₹70", "₹40 paid to Maya. Status: Declined",
@@ -78,7 +84,7 @@ IGNORE = [
 
 
 def read(folder, texts):
-    return run(folder, "paymessage.js", {}, f"report({json.dumps(texts)}.map(s => part.readPayment(s)));")
+    return run(folder, "paymessage.js", AROUND, f"report({json.dumps(texts)}.map(s => part.readPayment(s)));")
 
 
 def test_payments(tmp_path):
@@ -195,5 +201,25 @@ def test_dates_are_not_guessed_from_amounts_or_times(tmp_path):
 
 def test_several_messages_at_once(tmp_path):
     text = "\n---\n".join([SPENT[0][0], IGNORE[0], CAME[0][0], "\n", SPENT[4][0]])
-    found = run(tmp_path, "paymessage.js", {}, f"report(part.readPayments({json.dumps(text)}));")
+    found = run(tmp_path, "paymessage.js", AROUND, f"report(part.readPayments({json.dumps(text)}));")
     assert [d["item"] for d in found] == ["Chaayos", "Acme Ltd", "Chai House"]
+
+
+def test_genuine_messages_with_the_advice_that_banks_add(tmp_path):
+    for (text, *wanted), draft in zip(GENUINE, read(tmp_path, [row[0] for row in GENUINE])):
+        assert draft, text
+        for value, key in zip(wanted, ("flow", "amount", "item", "date")):
+            assert value is ANY or draft[key] == value, (key, draft[key], text)
+
+
+def test_codes_requests_failures_dues_and_offers_never_ask(tmp_path):
+    for text, draft in zip(NEVER, read(tmp_path, NEVER)):
+        assert draft is None, text
+
+
+def test_a_day_without_its_year_is_the_last_one_that_has_come(tmp_path):
+    yesterday, tomorrow = (today_india() + timedelta(days=n) for n in (-1, 1))
+    texts = [f"Rs 90 paid to Mini Mart on {day}" for day in (yesterday.strftime("%d-%m"), yesterday.strftime("%d %b"), tomorrow.strftime("%d/%m"))]
+    numeric, named, later = [draft["date"] for draft in read(tmp_path, texts)]
+    assert numeric == named == yesterday.isoformat()
+    assert later < yesterday.isoformat() and later[5:] == tomorrow.isoformat()[5:]
