@@ -61,6 +61,9 @@ CREATE TABLE IF NOT EXISTS pot_moves (
   batch_id {int} PRIMARY KEY, pot_id {int} NOT NULL REFERENCES pots(id) ON DELETE CASCADE,
   day {day} NOT NULL, amount {int} NOT NULL);
 CREATE INDEX IF NOT EXISTS moves_by_pot ON pot_moves(pot_id, day);
+CREATE TABLE IF NOT EXISTS habit_prompts (
+  list_id {int} PRIMARY KEY REFERENCES lists(id) ON DELETE CASCADE,
+  dismissed {day} NOT NULL, kept_id {int} NOT NULL);
 CREATE TABLE IF NOT EXISTS habit_nudges (
   list_id {int} PRIMARY KEY REFERENCES lists(id) ON DELETE CASCADE, enabled {int} NOT NULL DEFAULT 1,
   last_day {day}, last_id TEXT);

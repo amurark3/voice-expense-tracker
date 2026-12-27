@@ -124,9 +124,9 @@ def test_contract_week_undo_and_example(build, make):
     batch = seed(c)
     add(c, monthly=3000)
     page = data(c.get(URL))
-    assert set(page) == set("ready missing expenses could_free goal findings try done nudge nudges where grid grid_from weekday path".split())
+    assert set(page) == set("ready missing expenses could_free goal findings try done nudge nudges where grid grid_from weekday path ask_goal emergency".split())
     assert page == data(c.get("/api/week"))["habits"]
     assert page["goal"]["sooner"] is None and page["goal"]["percent"] == 21
-    assert set(page["findings"][0]) == set("id kind name count total saves weeks rising weekday usual title text path_gain".split())
+    assert set(page["findings"][0]) == set("id kind name count total saves weeks rising weekday usual title text path_gain yearly".split())
     data(c.post(f"/api/batches/{batch}/undo"))
     assert not data(c.get(URL))["ready"]

@@ -29,7 +29,9 @@ def finding(f, words, pot, today):
     day, other = f.usual or (0, 0)
     text = words["habits_" + ("third" if f.kind == "small" else f.kind)].format(
         fewer=count//2, amount=money(f.drop or f.saves), day=money(day), other=money(other))
-    return dict(id=f.id, kind=f.kind, name=name, count=count, total=amount/100, saves=f.saves/100,
+    if not pot and f.saves:
+        text += " " + words["habits_year"].format(year=money(f.saves*12))
+    return dict(yearly=f.saves*12/100, id=f.id, kind=f.kind, name=name, count=count, total=amount/100, saves=f.saves/100,
                 weeks=[n/100 for n in f.weeks] if f.weeks else None, rising=f.rising, weekday=f.weekday,
                 path_gain=projection and projection['gain'], usual=dict(day=day/100, other=other/100) if f.usual else None, title=title, text=text)
 
@@ -52,10 +54,18 @@ def page(entries, pots, today, language, tries=(), prefs=None):
     words = strings(language)
     freed = sum(f.saves for f in found)//1000*1000
     pot = first(pots)
-    status = summary(tries, entries, today, words, first(pots))
-    nudge = opening(prefs, entries, today, words, first(pots), status["try"], missing is None)
+    status = summary(tries, entries, today, words, pot)
+    attempt = status["try"]
+    kept = attempt and attempt["state"] == "kept"
+    ask = not pot and bool(kept or pots or freed)
+    if prefs and prefs["dismissed"]:
+        ask = bool(ask and kept and attempt["id"] > prefs["kept_id"]
+                   and prefs["dismissed"] <= str(today-timedelta(7)))
+    spent = total(e for e in entries if 0 <= (today-e.day).days < 28)
+    emergency = ((spent+99999)//100000)*1000 if spent and not pot else None
+    nudge = opening(prefs, entries, today, words, pot, attempt, missing is None)
     return {"ready": missing is None, "missing": missing, "expenses": count, "could_free": freed//100,
-            "goal": goal(first(pots), today, freed), "findings": [finding(f, words, pot, today) for f in found],
+            "ask_goal": ask, "emergency": emergency, "goal": goal(pot, today, freed), "findings": [finding(f, words, pot, today) for f in found],
             **charts(entries, today, found, pot), **status, "nudge": nudge, "nudges": prefs["enabled"] if prefs else True}
 
 

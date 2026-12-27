@@ -55,7 +55,7 @@ def test_try_week_put_and_both_undos(build, monkeypatch):
     data(undo(c, bought["batch_id"]))
     page = read(c)
     assert page["try"]["saved"] == 300.5 and page["try"]["state"] == "kept"
-    assert page["done"] == dict(kept=1, ended=1, put=0)
+    assert page["done"] == dict(kept=1, ended=1, put=0, kept_amount=300.5)
     assert "Goa trip" in page["try"]["text"]
     put = data(c.post(path+"/put", json={"request_id": "p"}))
     assert put == data(c.post(path+"/put", json={"request_id": "p"}))

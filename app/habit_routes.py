@@ -9,10 +9,10 @@ from app.caller import Visitor
 from app.habit_nudges import seen
 from app.habits import example, page
 from app.entries import week_data
-from app.habit_tries import by_date, current, put, show, start, update
+from app.habit_tries import by_date, evaluate, current, put, show, start, update
 from app.i18n import strings
 from app.pot_sums import first
-from app.routes import Id, RequestId, _offered
+from app.routes import Amount, Id, Name, RequestId, _offered
 from app.rules import InvalidAction
 from app.views import changes_view, ok
 
@@ -76,17 +76,43 @@ def stop(caller: Visitor, id: Id):
     return _change(caller, id, answer="stopped")
 
 
+class NewPot(Request):
+    name: Name
+    target: Amount
+    icon: str
+
+
 @router.post("/tries/{id}/put")
-def deposit(caller: Visitor, id: Id, body: Request):
-    return ok(changes_view(*put(caller, id, body.request_id)))
+def deposit(caller: Visitor, id: Id, body: Request | NewPot):
+    fields = body.model_dump(exclude={"request_id"})
+    return ok(changes_view(*put(caller, id, body.request_id, fields)))
 
 
 class Preferences(BaseModel, extra="forbid"):
     nudges: StrictBool
 
 
+class Dismiss(BaseModel, extra="forbid"):
+    ask_goal: StrictBool
+
+
+def _dismiss(caller):
+    owner, today = caller.list_id, caller.today
+    with caller.store._change(owner) as db:
+        _, entries, tries, _ = week_data(db, owner, today-timedelta(99), today)
+        days = by_date(entries)
+        last = next((t["id"] for t in tries if evaluate(t, days, today)[0] == "kept"), 0)
+        db.execute("INSERT INTO habit_prompts(list_id,dismissed,kept_id) VALUES(?,?,?) ON CONFLICT(list_id)"
+                   " DO UPDATE SET dismissed=excluded.dismissed, kept_id=excluded.kept_id", (owner, str(today), last))
+
+
 @router.patch("")
-def preferences(caller: Visitor, body: Preferences):
+def preferences(caller: Visitor, body: Preferences | Dismiss):
+    if isinstance(body, Dismiss):
+        if body.ask_goal:
+            raise InvalidAction("dismiss")
+        _dismiss(caller)
+        return ok(body.model_dump())
     with caller.store._change(caller.list_id) as db:
         db.execute("INSERT INTO habit_nudges(list_id,enabled) VALUES(?,?)"
                    " ON CONFLICT(list_id) DO UPDATE SET enabled=excluded.enabled", (caller.list_id, int(body.nudges)))

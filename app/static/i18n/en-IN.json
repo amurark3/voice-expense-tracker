@@ -509,5 +509,8 @@
   "habits_none": "There’s no try running right now.",
   "habits_missing": "I need a little more to spot a pattern. Days still needed · {days}. Expenses still needed · {expenses}.",
   "habits_no_pattern": "I don’t see a clear way to cut back yet.",
-  "habits_sample": "Goa trip/Milk/Coffee/Swiggy/Uber/Vegetables"
+  "habits_sample": "Goa trip/Milk/Coffee/Swiggy/Uber/Vegetables",
+  "habits_year": "That’s about ₹{year} a year.",
+  "habits_question": "What would you like it for?",
+  "habits_next": "You reached your goal! What’s next?"
 }

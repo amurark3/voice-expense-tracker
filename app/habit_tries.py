@@ -7,7 +7,7 @@ from app.database import Gone
 from app.entries import week_data
 from app.habit_sums import analyse, group, label, median, total
 from app.pot_sums import first
-from app.pots import PotChange
+from app.pots import PotChange, checked
 from app.rules import InvalidAction
 from app.wording import grouped_money as money, untagged
 
@@ -93,8 +93,10 @@ def show(t, days, today, words, pot):
 
 def summary(tries, entries, today, words, pot):
     days = by_date(entries)
-    states = [evaluate(t, days, today)[0] for t in tries]
-    done = dict(kept=states.count("kept"), ended=sum(s in ("kept", "missed", "unsure") for s in states),
+    outcomes = [evaluate(t, days, today)[:3] for t in tries]
+    states = [s for s, _, _ in outcomes]
+    kept = sum(saved for state, _, saved in outcomes if state == "kept")
+    done = dict(kept_amount=kept/100, kept=states.count("kept"), ended=sum(s in ("kept", "missed", "unsure") for s in states),
                 put=sum(t["moved"] or 0 for t in tries)/100)
     return {"try": show(tries[0], days, today, words, pot) if tries else None, "done": done}
 
@@ -136,7 +138,7 @@ def update(db, owner, today, t, days, *, limit=None, answer=None):
     return t
 
 
-def put(caller, number, request):
+def put(caller, number, request, fields):
     store, owner, today = caller.store, caller.list_id, caller.today
     with store._change(owner) as db:
         pots, entries, tries, _ = week_data(db, owner, today-timedelta(99), today)
@@ -150,9 +152,15 @@ def put(caller, number, request):
             raise Gone(request)
         pot = first(pots)
         state, _, saved, _ = evaluate(current(tries, number), by_date(entries), today)
-        if prior or t["batch"] or state != "kept" or not saved or not pot:
+        if prior or t["batch"] or state != "kept" or not saved or bool(pot) == bool(fields):
             raise InvalidAction("put")
-        done = store._apply(db, owner, [], request, PotChange(today, "put", pot.id, {"amount": saved}))
+        if any(other["put_request"] == request for other in tries):
+            raise Gone(request)
+        if pot:
+            change = PotChange(today, "put", pot.id, {"amount": saved})
+        else:
+            change = PotChange(today, "create", None, dict(checked(fields, today), saved=saved))
+        done = store._apply(db, owner, [], request, change)
         db.execute("UPDATE habit_tries SET put_batch=?, put_request=? WHERE list_id=? AND id=?",
                    (done[0], request, owner, number))
         return done
