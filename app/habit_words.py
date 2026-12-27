@@ -1,9 +1,10 @@
-"""Whole utterances only for changes. A fragment, a question or a mixed request never grants permission."""
+"""Whole utterances only. A fragment, a question or a mixed request never grants permission, and an expense is not ours."""
 import re
 
-from app.goal_signs import never_mind
+from app.goal_signs import _signs, never_mind
 from app.i18n import LANGUAGES, strings
-from app.speech import YES, tokens
+from app.income_words import HOW_MUCH, NUMBER_WORD
+from app.speech import MONEY_WORDS, YES, tokens
 from app.wording import plain
 
 _LOOK = """
@@ -56,8 +57,14 @@ def _clean(text):
 _PHRASES = {_clean(phrase): kind for kind, phrases in (
     ("look", _LOOK), ("start", _BEGIN), ("status", _STATUS), ("stop", _STOP))
     for phrase in re.split(r"[|\n]", phrases) if phrase}
-_UNCLEAR = re.compile(r"\b(?:habits?|(?:the|my) try|try it|koshish)\b|कोशिश|प्रयत्न|চেষ্টা|முயற்சி|ప్రయత్న|"
+_UNCLEAR = re.compile(r"\b(?:(?:the|my) try|try it|koshish)\b|कोशिश|प्रयत्न|চেষ্টা|முயற்சி|ప్రయత్న|"
                       r"પ્રયત્ન|ಪ್ರಯತ್ನ|ശ്രമം|ਕੋਸ਼ਿਸ਼|ଚେଷ୍ଟା")
+# Beside a yes, any of these takes it back.
+_REFUSED = _signs("""no not don't dont never cancel stop remove delete drop nahi nahin mat na hata* mita* band_kar*
+नहीं नही मत ना न हटा* मिटा* बंद रोक* रद्द না নয় মুছ* বাদ বন্ধ থামা* இல்ல இல்லை வேண்டாம் வேணாம் நீக்க* அழி* நிறுத்* కాదు లేదు వద్దు తొలగి* తీసేయ* తీసెయ్య* ఆపు ఆపండి
+नाही नको काढ* हटव* थांब* ના નહીં નહિ નથી કાઢ* હટાવ* બંધ ಬೇಡ ಇಲ್ಲ ಅಲ್ಲ ಅಳಿಸ* ತೆಗೆ* ನಿಲ್ಲಿಸ* വേണ്ട ഇല്ല അല്ല നീക്ക* ഒഴിവാക്ക* നിർത്ത*
+ਨਹੀਂ ਨਾ ਹਟਾ* ਮਿਟਾ* ਬੰਦ ਰੋਕ* ନାହିଁ ନା ନୁହେଁ ହଟା* ବାଦ ଲିଭା* ବନ୍ଦ""")
+_MONEY = MONEY_WORDS
 
 
 _LATER = {plain(s) for s in (
@@ -67,26 +74,39 @@ _LATER = {plain(s) for s in (
 _LATER.update(_clean(strings(code)["habits_keep_now"]) for code in LANGUAGES)
 
 
-def intent(text, last, talk):
+def _asks_or_tells(said):
+    """An amount or a "how much" makes it an expense or a question about them."""
+    return bool(re.search(r"\d", said) or tokens([said]) & _MONEY or NUMBER_WORD.search(said) or HOW_MUCH.search(said))
+
+
+def _reply(text, said, offer):
+    """What it says to our open question, or None when it is about something else."""
+    goal = offer.get("goal_question")
+    if goal and purpose(text):
+        return "purpose"
+    if said in YES | {"yes please", "हाँ जी", "हां जी", "haan ji"} and "?" not in text:
+        return "expired" if goal else "start"
+    if never_mind(text) or said in _LATER:
+        return "decline"
+    agrees = bool(tokens([said]) & YES)
+    if agrees and _REFUSED.search(said) or goal and "?" in text and purpose(text.rstrip("? ")):
+        return "unclear"
+    if _asks_or_tells(said):
+        return None
+    unclear = agrees or said.startswith(("no ", "not ")) or goal and names_goal(said) or _UNCLEAR.search(said)
+    return "unclear" if unclear else None
+
+
+def intent(text, talk):
+    """talk: the conversation while its question is open. Whatever is not certainly about habits is for the model."""
     said = _clean(text)
     kind = _PHRASES.get(said)
-    offer = talk and talk.get("habit")
     if kind in ("start", "stop") and "?" in text:
         return "unclear"
     if kind:
         return kind
-    if last and last.get("habit"):
-        if last["habit"].get("goal_question") and about_goal(said):
-            return "purpose" if offer and purpose(text) else "unclear"
-        if said in YES | {"yes please", "हाँ जी", "हां जी", "haan ji"} and "?" not in text:
-            return "start" if offer and not offer.get("goal_question") else "expired"
-        if never_mind(text) or said in _LATER:
-            return "decline"
-        if tokens([said]) & YES or said.startswith(("no ", "not ")):
-            return "unclear"
-    if _UNCLEAR.search(said):
-        return "unclear"
-    return None
+    offer = talk and talk.get("habit")
+    return _reply(text, said, offer) if offer else None
 
 
 # Names alone and amounts alone are never permission. Require a complete answer to the purpose question.
@@ -116,5 +136,6 @@ def purpose(text):
         return dict(name=name, target=amount, icon=icon)
 
 
-def about_goal(text):
-    return any(plain(text).startswith(prefix+name) for name in _PURPOSE for prefix in ("", "a ", "an ", "for "))
+def names_goal(said):
+    """A purpose without its amount."""
+    return re.sub(r"^(?:a |an |for )", "", said) in _PURPOSE
