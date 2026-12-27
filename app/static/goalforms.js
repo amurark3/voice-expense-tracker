@@ -49,31 +49,24 @@ function amounts(left, count) {
   return fill('goals_pace', { month: portion(Math.min(30, count)), day: portion(1) });
 }
 
-function habitFields(goal, save) {
-  const { deposit, monthly, target, icon } = goal;
+function firstDeposit({ deposit, target, name, icon }, save) {
   const submit = button => {
-    const name = value('name').trim();
-    if (!name) return incorrect('name');
+    if (!value('name').trim()) return incorrect('name');
     if (!money('target')) return incorrect('target');
-    const body = { name, icon, target: money('target') };
-    if (deposit) body.expected_saved = deposit.amount;
-    else if (value('monthly').trim()) {
-      if (!money('monthly')) return incorrect('monthly');
-      body.monthly = money('monthly');
-    }
-    save(button, deposit?.url ?? '/goals', 'POST', body);
+    save(button, deposit.url, 'POST', {
+      name: value('name').trim(), icon, target: money('target'), expected_saved: deposit.amount,
+    });
   };
-  const node = form('save', submit, input('name', 'goals_question', goal.name, { type: 'text' }),
+  const node = form('save', submit, input('name', 'goals_question', name, { type: 'text' }),
     input('target', 'goals_target', target),
     target ? el('p', { class: 'pot-note' }, t('habits_suggest')) : null,
-    deposit ? el('p', { class: 'pot-tip' }, fill('habits_open_pot', { amount: rupees(deposit.amount) })) :
-      input('monthly', 'habits_month_plan', monthly));
+    el('p', { class: 'pot-tip' }, fill('habits_open_pot', { amount: rupees(deposit.amount) })));
   show(t('goals_new'), node);
-  field(goal.name ? 'target' : 'name').focus();
+  field(name ? 'target' : 'name').focus();
 }
 
 function fields(goal, today, save) {
-  if (goal.habit) return habitFields(goal, save);
+  if (goal.deposit) return firstDeposit(goal, save);
   const editing = goal.id != null;
   const saved = () => editing ? goal.saved : money('saved') ?? 0;
   const preview = el('p', { class: 'goal-preview', role: 'status' });
@@ -83,6 +76,11 @@ function fields(goal, today, save) {
     if (field('by').validity?.badInput || (value('by') && value('by') !== goal.by && value('by') < today)) return incorrect('by');
     if (!editing && value('saved').trim() && !saved() && !/^0+(\.00?)?$/.test(value('saved').trim())) return incorrect('saved');
     const body = { name: value('name'), target: money('target') };
+    if (goal.habit) {
+      body.icon = goal.icon;
+      if (value('monthly').trim() && !money('monthly')) return incorrect('monthly');
+      if (money('monthly')) body.monthly = money('monthly');
+    }
     if (editing || value('by')) body.by = value('by') || null;
     if (!editing && saved()) body.saved = saved();
     if (editing) {
@@ -92,7 +90,10 @@ function fields(goal, today, save) {
     save(button, editing ? path(goal) : '/goals', editing ? 'PATCH' : 'POST', body);
   };
   const node = form('save', change, input('name', 'goals_question', goal.name, { type: 'text' }),
-    input('target', 'goals_target', goal.target), input('by', 'goals_when', goal.by, { type: 'date' }),
+    input('target', 'goals_target', goal.target),
+    goal.habit && goal.target ? el('p', { class: 'pot-note' }, t('habits_suggest')) : null,
+    goal.habit ? input('monthly', 'habits_month_plan', goal.monthly) : null,
+    input('by', 'goals_when', goal.by, { type: 'date' }),
     editing ? null : input('saved', 'goals_already'), preview);
   function update(event) {
     event?.target.removeAttribute('aria-invalid');
@@ -102,6 +103,7 @@ function fields(goal, today, save) {
     preview.textContent = count >= 0 && left > 0 ? amounts(left, Math.max(1, count)) : '';
   }
   show(t(editing ? 'savings_change' : 'goals_new'), node);
+  if (goal.habit) field(goal.name ? 'target' : 'name').focus();
   node.addEventListener('input', update);
   update();
 }

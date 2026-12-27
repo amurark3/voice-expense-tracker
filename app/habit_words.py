@@ -7,6 +7,8 @@ from app.speech import YES, tokens
 from app.wording import plain
 
 _LOOK = """
+मैं कहाँ बचा सकता हूँ|मैं कहाँ बचा सकती हूँ|কী করে টাকা বাঁচাব|पैसे कुठे वाचतील|డబ్బు ఎలా మిగులుతుంది
+எப்படி மிச்சம் பிடிக்கலாம்|હું ક્યાં બચાવી શકું|ಹಣ ಹೇಗೆ ಉಳಿಸೋದು|എങ്ങനെ പണം ലാഭിക്കാം|ਪੈਸੇ ਕਿਵੇਂ ਬਚਾਵਾਂ|କେମିତି ଟଙ୍କା ବଞ୍ଚାଇବି
 where can i save|how do i save more|what are my habits|what are my spending habits|how can i save more
 how can i save money|how can i save more money|where can i cut back|where can i save money|show my habits
 how do i save more money|how do i save money|how to save more|show me my spending habits|my spending habits

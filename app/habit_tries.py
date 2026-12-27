@@ -83,12 +83,17 @@ def title(t, words):
     return untagged(t["name"]) or words["habits_small"]
 
 
-def show(t, days, today, words, pot):
+def may_ask(prefs, today, kept_id):
+    return (not prefs or not prefs["dismissed"] or
+            (kept_id > prefs["kept_id"] and prefs["dismissed"] <= str(today-timedelta(7))))
+
+
+def show(t, days, today, words, pot, prefs=None):
     state, count, saved, calendar = evaluate(t, days, today)
     divisor = 100 if t["weekday"] else 1
     name = title(t, words)
     text = words["habits_"+state]
-    if state == "kept" and saved and not t["batch"]:
+    if state == "kept" and saved and not t["batch"] and (pot or may_ask(prefs, today, t["id"])):
         text = words["habits_put" if pot else "habits_towards"].format(
             amount=cash(words, saved), goal=untagged(pot.name) if pot else "")
     numbers = dict(count=cash(words, count) if t["weekday"] else figure(words, count),
@@ -100,14 +105,14 @@ def show(t, days, today, words, pot):
             "title": heading, "text": text, "put": bool(t["batch"])}
 
 
-def summary(tries, entries, today, words, pot):
+def summary(tries, entries, today, words, pot, prefs=None):
     days = by_date(entries)
     outcomes = [evaluate(t, days, today)[:3] for t in tries]
     states = [s for s, _, _ in outcomes]
     kept = sum(saved for state, _, saved in outcomes if state == "kept")
     done = dict(kept_amount=kept/100, kept=states.count("kept"), ended=sum(s in ("kept", "missed", "unsure") for s in states),
                 put=sum(t["moved"] or 0 for t in tries)/100)
-    return {"try": show(tries[0], days, today, words, pot) if tries else None, "done": done}
+    return {"try": show(tries[0], days, today, words, pot, prefs) if tries else None, "done": done}
 
 
 def start(db, owner, today, entries, tries, finding, request, limit=None):

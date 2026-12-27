@@ -68,7 +68,7 @@ function overview(data, jobs) {
   return [summary, page(
     lead ? findingCard(data, lead, 0, jobs, true) : note(words('none')),
     choices(data, jobs),
-    ...rows, others.length ? tap('all', jobs.all, fill('show_all', { count: data.findings.length }), 'pot-link') : null,
+    ...rows, others.length ? tap('all', jobs.all, fill('show_all', { count: digits(data.findings.length) }), 'pot-link') : null,
     goalRow(data, jobs), data.goal && !data.example ? tap('buy', jobs.buy, t('buy_open'), 'pot-link') : null),
     page(data.where.length ? card(heading(words('where')), categories(data.where)) : null,
       data.grid.length ? calendar(data) : null)];
@@ -80,11 +80,17 @@ function limit(usual, initial) {
   return el('label', { class: 'habit-limit' }, words('limit'), input);
 }
 
+function plan(f, usual) {
+  if (f.kind === 'often') return limit(usual, usual - 1);
+  if (f.kind === 'day') return note(fill('habits_offer_day', { name: f.name, limit: rupees(f.usual.other).slice(1) }));
+  return note(fill('habits_offer', { name: f.name, limit: digits(Math.floor(usual * 2 / 3)) }));
+}
+
 function detail(data, f, jobs) {
   const usual = Math.ceil(f.count / 4);
   return [cover(f.title, period(data), jobs.back()), page(projection(data, f),
     card(f.rising ? tag(words('up')) : null, habitChart(f), note(f.text)),
-    allowed(data, f) ? box('habit-start', f.kind === 'often' ? limit(usual, usual - 1) : null,
+    allowed(data, f) ? box('habit-start', plan(f, usual),
       tap('start', data.example ? jobs.demo : b => jobs.start(b, f, usual), words('try'))) : null)];
 }
 
@@ -126,7 +132,9 @@ function result(data, trial, jobs) {
 
 function trialScreen(data, jobs) {
   const trial = data.try;
-  const head = cover(trial.title, ['kept', 'unsure'].includes(trial.state) ? '' : trial.text, note(words('running') + ' · ' + dateName(trial.from) + ' – ' + dateName(trial.to)));
+  const dates = dateName(trial.from) + ' – ' + dateName(trial.to);
+  const caption = trial.state === 'running' ? words('running') + ' · ' + dates : dates;
+  const head = cover(trial.title, ['kept', 'unsure'].includes(trial.state) ? '' : trial.text, note(caption));
   if (trial.state === 'unsure') return [head, page(tryChart(trial), card(heading(words('ask')),
     tap('kept', jobs.kept, words('yes')), tap('missed', jobs.missed, words('no'), 'button wide')))];
   if (trial.state === 'running') return [head, running(data, trial, jobs),

@@ -33,13 +33,13 @@ def _create(store, db, owner, request, result, today, f, words):
     return dict(result, kind="saved", answer=answer), None, batch
 
 
-def _status(db, owner, today, intent, result, current, days, words, pot):
-    view = current and show(current, days, today, words, pot)
+def _status(db, owner, today, intent, result, current, days, words, pot, prefs):
+    view = current and show(current, days, today, words, pot, prefs)
     if not view or intent == "stop" and view["state"] != "running":
         return _reply(result, words["habits_none"])
     if intent == "stop":
         update(db, owner, today, current, days, answer="stopped")
-        view = show(current, days, today, words, pot)
+        view = show(current, days, today, words, pot, prefs)
     return _reply(dict(result, attempt=view), view["title"] + ". " + view["text"])
 
 
@@ -50,11 +50,11 @@ def finish(store, db, owner, request, result, today, context):
         return _reply(result, words["goal_never_mind"])
     if intent in ("unclear", "expired"):
         return _reply(result, words["habits_unchanged"])
-    pots, entries, tries, _ = week_data(db, owner, today-timedelta(99), today)
+    pots, entries, tries, prefs = week_data(db, owner, today-timedelta(99), today)
     days, pot = by_date(entries), first(pots)
     current = tries[0] if tries else None
     if intent in ("stop", "status"):
-        return _status(db, owner, today, intent, result, current, days, words, pot)
+        return _status(db, owner, today, intent, result, current, days, words, pot, prefs)
     count, missing, findings = analyse(entries, today)
     if missing:
         return _reply(result, missing_text(words, missing, count))

@@ -32,7 +32,7 @@ def _allowed(prefs, entries, today):
 
 def _nudge(owner, today, kind, text, attempt, pot, words):
     if pot:
-        text += " " + words["habits_for"].format(goal=untagged(pot.name))
+        text += " " + words["habits_goal_reason" if kind in ("day", "end") else "habits_for"].format(goal=untagged(pot.name))
     return {"id": _id(owner, today, kind), "kind": kind, "text": text, "try": bool(attempt)}
 
 

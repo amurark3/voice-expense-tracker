@@ -4,9 +4,8 @@ import pytest
 
 from app.habits import example
 from app.i18n import LANGUAGES, placeholders, strings
-from tests.test_habits import report, cover, expense
+from tests.test_habits import cover, expense, report, seed
 from tests.test_goal_check import build  # noqa: F401
-from tests.test_habits import seed
 from tests.test_pots import data
 from tests.calls import write
 
@@ -46,3 +45,20 @@ def test_tell_me_what_is_missing_without_zeroes(build):
     assert "two weeks" in data(write(c, "Where can I save?"))["answer"]
     seed(c, 0)
     assert not data(write(c, "What are my habits?", "again"))["question"]
+
+
+def test_welcome_promises_are_recognised():
+    from app.habit_words import intent
+    for question in ("मैं कहाँ बचा सकता हूँ?", "কী করে টাকা বাঁচাব?", "पैसे कुठे वाचतील?", "డబ్బు ఎలా మిగులుతుంది?",
+                     "எப்படி மிச்சம் பிடிக்கலாம்?", "હું ક્યાં બચાવી શકું?", "ಹಣ ಹೇಗೆ ಉಳಿಸೋದು?",
+                     "എങ്ങനെ പണം ലാഭിക്കാം?", "ਪੈਸੇ ਕਿਵੇਂ ਬਚਾਵਾਂ?", "କେମିତି ଟଙ୍କା ବଞ୍ଚାଇବି?"):
+        assert intent(question, None, None) == "look"
+
+
+def test_singular_and_plural_missing_lines():
+    from app.habit_text import missing_text
+    for code in LANGUAGES:
+        words = strings(code)
+        assert missing_text(words, dict(days=1, expenses=0), 12) == words["habits_one_day"]
+        assert missing_text(words, dict(days=0, expenses=1), 9) == words["habits_one_expense"]
+    assert missing_text(strings("en-IN"), dict(days=3, expenses=0), 10) == "3 more days and I can tell you something."

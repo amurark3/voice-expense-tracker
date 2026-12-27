@@ -7,7 +7,7 @@ from app.entries import Entry
 from app.habit_charts import charts, path
 from app.habit_nudges import opening
 from app.habit_sums import analyse, estimates, label, total
-from app.habit_tries import summary
+from app.habit_tries import may_ask, summary
 from app.habit_text import cash, figure, headline
 from app.i18n import strings
 from app.pot_sums import Pot, first, progress
@@ -62,13 +62,11 @@ def page(entries, pots, today, language, tries=(), prefs=None):
     estimates(found)
     freed = sum(f.saves for f in found)
     pot = first(pots)
-    status = summary(tries, entries, today, words, pot)
+    status = summary(tries, entries, today, words, pot, prefs)
     attempt = status["try"]
     kept = attempt and attempt["state"] == "kept" and attempt["saved"] and not attempt["put"]
     ask = not pot and bool(kept or pots or freed)
-    if prefs and prefs["dismissed"]:
-        ask = bool(ask and kept and attempt["id"] > prefs["kept_id"]
-                   and prefs["dismissed"] <= str(today-timedelta(7)))
+    ask = ask and may_ask(prefs, today, attempt["id"] if kept else 0)
     spent = total(e for e in entries if 0 <= (today-e.day).days < 28)
     emergency = ((spent+99999)//100000)*1000 if spent and not pot else None
     nudge = opening(prefs, entries, today, words, pot, attempt, missing is None)

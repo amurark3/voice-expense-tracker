@@ -48,9 +48,9 @@ const goals=createGoals({refresh, saved:r=>saved.push(r)});
 const habits=createHabits({refresh, saved:r=>saved.push(r),goals,showPicker(){},buy:()=>opened='buy'});
 const page=get('habits'), has=id=>page.contains(get(id)), tick=()=>new Promise(setImmediate);
 const click=async id=>{assert(has('habit-'+id),id);get('habit-'+id).click();await tick()};
-function draw(next) {
+function draw(next, reached=[]) {
   data=next;
-  const week={habits:data,entries:[],categories:[],today:'2026-12-26',goals:{first:1,goals:[],reached:[]}};
+  const week={habits:data,entries:[],categories:[],today:'2026-12-26',goals:{first:1,goals:[],reached}};
   goals.draw(week);habits.draw(week);
 }
 async function refresh(){if(refreshed)draw(data);return refreshed}
@@ -87,7 +87,7 @@ for(const word of ['₹420','₹980','₹1,880','Saturday','Goa trip','20%','₹
 assert.equal(page.text.split('₹1,320').length,2);
 await click('all');assert.match(page.text,/Fewer rides/);
 await click('finding-3');assert(!has('habit-start'));goHome();
-await click('finding-1');assert.match(page.text,/₹47,900/);assert(!has('habit-limit'));goHome();
+await click('finding-1');assert.match(page.text,/₹47,900/);assert.match(page.text,/Try keeping Saturday/);assert(!has('habit-limit'));goHome();
 await click('try');assert.match(page.text,/₹50,000/);assert.match(page.text,/₹46,200/);
 assert.equal(String(get('habit-limit').value),'1');
 get('habit-limit').value='2';await click('start');assert.equal(calls.length,1);
@@ -123,6 +123,8 @@ assert.equal(slip.nudge,nudge);assert.equal(questionSlip('?',null,[],null,slip).
 const chat=get('chat');
 drawTurns(chat,[{id:1,day:'2026-12-26',changes:[],habit:finding,try:attempt}], '2026-12-26');
 assert.match(chat.text,/₹610/);assert.match(chat.text,/One Swiggy/);
+drawTurns(chat,[{id:1,day:'2026-12-26',changes:[],answer:finding.title+'. '+finding.text,habit:finding}], '2026-12-26');
+assert.equal(chat.text.split(finding.title).length,2);
 for(const lang of ['en-IN','hi-IN','bn-IN','mr-IN','gu-IN','kn-IN','te-IN','pa-IN','ta-IN','ml-IN','od-IN']){
   locale(lang);draw(book);await click('finding-0');assert(!page.text.includes('hpage_'));goHome();
 }
@@ -153,9 +155,10 @@ showNudge({...nudge,id:'after'},'after');
 assert.equal(calls.length,count);
 goHome();
 const own={...book,goal:null,path:null,ask_goal:true,emergency:6000};
+draw(own,[{id:99}]);assert.match(page.text,/You reached your goal! What’s next/);
 draw(own);assert.match(page.text,/What would you like it for/);
 await click('emergency');assert.equal(get('named-target').value,'6000');
-assert.equal(get('named-monthly').value,'1320');assert.match(get('named-content').text,/rounded up/);
+assert(get('named-content').contains(get('named-by')));assert.equal(get('named-monthly').value,'1320');assert.match(get('named-content').text,/rounded up/);
 get('named-target').value='7000';
 get('named-form').on.submit({preventDefault(){}});await tick();
 assert.equal(calls.at(-1)[0],'/api/goals');assert.equal(calls.at(-1)[2].monthly,1320);

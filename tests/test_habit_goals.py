@@ -71,3 +71,15 @@ def test_stale_goal_or_amount_cannot_move_under_the_lock(build, monkeypatch):
     assert read(c)["try"]["put"]
     data(undo(c, receipt["batch_id"]))
     assert read(c)["try"]["put"] and read(c)["done"]["put"] == 0
+
+
+def test_just_keep_it_does_not_ask_again_in_the_try_text(build, monkeypatch):
+    c = build(goal=False)
+    seed(c)
+    data(start(c))
+    week(c)
+    later(monkeypatch, 7)
+    assert "Start a pot" in read(c)["try"]["text"]
+    data(c.patch(URL, json={"ask_goal": False}))
+    assert not read(c)["ask_goal"] and "?" not in read(c)["try"]["text"]
+    assert read(c)["done"]["kept_amount"] == 300.5

@@ -50,13 +50,13 @@ class Answer(BaseModel, extra="forbid"):
 def _change(caller, number=None, **fields):
     owner, today = caller.list_id, caller.today
     with caller.store._change(owner) as db:
-        pots, entries, tries, _ = week_data(db, owner, today-timedelta(99), today)
+        pots, entries, tries, prefs = week_data(db, owner, today-timedelta(99), today)
         days = by_date(entries)
         if number is None:
             attempt = start(db, owner, today, entries, tries, **fields)
         else:
             attempt = update(db, owner, today, current(tries, number), days, **fields)
-        return ok(show(attempt, days, today, strings(caller.language), first(pots)))
+        return ok(show(attempt, days, today, strings(caller.language), first(pots), prefs))
 
 
 @router.post("/tries")

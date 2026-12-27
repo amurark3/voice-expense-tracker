@@ -73,8 +73,9 @@ function note(turn, today, undo) {
   if (turn.answer) result.append(el('p', { dir: 'auto' }, turn.answer));
   if (turn.kind === 'gave_up') result.append(el('p', {}, t('gave_up')));
   if (turn.question) result.append(el('p', { class: 'chat-question', dir: 'auto' }, turn.question));
-  if (turn.habit) result.append(slip(el('strong', {}, turn.habit.title), habitChart(turn.habit)));
-  if (turn.try) result.append(slip(el('strong', {}, turn.try.title), tryChart(turn.try)));
+  const caption = item => turn.answer?.startsWith(item.title) ? null : el('strong', {}, item.title);
+  if (turn.habit) result.append(slip(caption(turn.habit), habitChart(turn.habit)));
+  if (turn.try) result.append(slip(caption(turn.try), tryChart(turn.try)));
   if (turn.spent) result.append(spending(turn.spent, today));
   if (turn.purchase) result.append(purchase(turn.purchase));
   for (const one of turn.changes) result.append(change(one, today, entry));

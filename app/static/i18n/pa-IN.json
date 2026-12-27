@@ -492,7 +492,7 @@
   "habits_count": "{name} · ਹੁਣ ਤੱਕ {count} ਵਾਰ, ਵੱਧ ਤੋਂ ਵੱਧ {limit} ਵਾਰ",
   "habits_spent": "{name} · ₹{limit} ਵਿੱਚੋਂ ₹{count}",
   "habits_running": "ਵੇਖੀਏ ਹਫ਼ਤਾ ਕਿਵੇਂ ਲੰਘਦਾ ਹੈ।",
-  "habits_kept": "ਜੋ ਸੋਚਿਆ ਸੀ, ਕਰ ਲਿਆ!",
+  "habits_kept": "ਜਿਵੇਂ ਸੋਚਿਆ ਸੀ, ਉਵੇਂ ਕਰ ਲਿਆ!",
   "habits_missed": "ਅਗਲੇ ਹਫ਼ਤੇ ਫੇਰ ਕੋਸ਼ਿਸ਼ ਕਰੀਏ ਜਾਂ ਕੁਝ ਹੋਰ ਕਰੀਏ?",
   "habits_unsure": "ਜੋ ਸੋਚਿਆ ਸੀ, ਕਰ ਸਕੇ?",
   "habits_stopped": "ਇਹ ਕੋਸ਼ਿਸ਼ ਇੱਥੇ ਰੋਕ ਦਿੱਤੀ।",
@@ -501,7 +501,7 @@
   "habits_for": "ਇਹ ਪੈਸੇ {goal} ਲਈ ਰੱਖ ਸਕਦੇ ਹੋ।",
   "habits_end": "{name} ਵਾਲੀ ਕੋਸ਼ਿਸ਼ ਦਾ ਹਫ਼ਤਾ ਪੂਰਾ ਹੋ ਗਿਆ।",
   "habits_today": "ਸ਼ੌਕ ਦਾ ਸਭ ਤੋਂ ਵੱਧ ਖ਼ਰਚਾ {day} ਨੂੰ ਹੋਇਆ। ਅੱਜ ਇੱਕ ਵਾਰ ਛੱਡ ਕੇ ਵੇਖੀਏ?",
-  "habits_before": "ਇਸ ਵਾਰ {name} ਛੱਡ ਦਿਓ ਤਾਂ ₹{amount} ਬਚ ਸਕਦੇ ਨੇ।",
+  "habits_before": "ਇਸ ਵਾਰ {name} ਛੱਡ ਦਿਓ ਤਾਂ ਕਰੀਬ ₹{amount} ਬਚ ਸਕਦੇ ਨੇ।",
   "habits_after": "ਇਸ ਹਫ਼ਤੇ {name} ਉੱਤੇ {count} ਵਾਰ ਖ਼ਰਚਾ ਹੋਇਆ। ਅਗਲੀ ਵਾਰ ਛੱਡੋ ਤਾਂ ਕਰੀਬ ₹{amount} ਬਚਣਗੇ।",
   "habits_offer": "ਇੱਕ ਹਫ਼ਤਾ ਕੋਸ਼ਿਸ਼ ਕਰੀਏ? {name} · ਵੱਧ ਤੋਂ ਵੱਧ {limit} ਵਾਰ।",
   "habits_offer_day": "ਇਸ ਹਫ਼ਤੇ {name} ਨੂੰ ਸ਼ੌਕ ਦਾ ਖ਼ਰਚਾ ₹{limit} ਤੱਕ ਰੱਖੀਏ?",
@@ -571,7 +571,8 @@
   "habits_suggest": "ਪਿਛਲੇ 28 ਦਿਨਾਂ ਦਾ ਖ਼ਰਚਾ ਅਗਲੇ ਹਜ਼ਾਰ ਤੱਕ ਵਧਾ ਕੇ ਵਿਖਾਇਆ ਹੈ। ਰਕਮ ਬਦਲ ਸਕਦੇ ਹੋ।",
   "habits_kept_sum": "ਹੁਣ ਤੱਕ ਬਚੇ {amount}",
   "habits_open_pot": "{amount} ਨਾਲ ਗੁੱਲਕ ਸ਼ੁਰੂ ਕਰੋ",
-  "habits_one_day": "ਬੱਸ 1 ਦਿਨ ਹੋਰ, ਫੇਰ ਦੱਸ ਸਕਾਂਗਾ ਕਿ ਕਿੱਥੇ ਬੱਚਤ ਹੋ ਸਕਦੀ ਹੈ।",
-  "habits_one_expense": "1 ਖ਼ਰਚੇ ਹੋਰ ਲਿਖੋ।",
-  "habits_zero": "0"
+  "habits_one_day": "ਬੱਸ ਇੱਕ ਦਿਨ ਹੋਰ, ਫੇਰ ਦੱਸ ਸਕਾਂਗਾ ਕਿ ਕਿੱਥੇ ਬੱਚਤ ਹੋ ਸਕਦੀ ਹੈ।",
+  "habits_one_expense": "ਇੱਕ ਖ਼ਰਚਾ ਹੋਰ ਲਿਖੋ।",
+  "habits_zero": "0",
+  "habits_goal_reason": "ਤੁਸੀਂ {goal} ਲਈ ਪੈਸੇ ਜੋੜ ਰਹੇ ਹੋ।"
 }

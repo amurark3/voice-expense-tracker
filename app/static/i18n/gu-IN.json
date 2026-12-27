@@ -500,8 +500,8 @@
   "habits_towards": "₹{amount} બચ્યા. એનાથી બચત શરૂ કરીએ?",
   "habits_for": "એ પૈસા {goal} માટે રાખી શકો.",
   "habits_end": "{name} માટે પ્રયત્ન કરતાં અઠવાડિયું થયું.",
-  "habits_today": "શોખ પાછળ સૌથી વધુ ખર્ચ આ દિવસે થયો · {day}. આજે એક વાર ટાળીએ?",
-  "habits_before": "આ વખતે {name} ટાળો તો ₹{amount} બચી શકે.",
+  "habits_today": "{day}ના રોજ શોખ પાછળ સૌથી વધુ ખર્ચ થાય છે. આજે એક વાર ટાળીએ?",
+  "habits_before": "આ વખતે {name} ટાળો તો આશરે ₹{amount} બચે.",
   "habits_after": "આ અઠવાડિયે {name} પાછળ {count} વાર ખર્ચ થયો. આવતી વાર ટાળો તો આશરે ₹{amount} બચે.",
   "habits_offer": "એક અઠવાડિયું અજમાવીએ? {name} · વધુમાં વધુ {limit} વાર.",
   "habits_offer_day": "આ અઠવાડિયે {name}ના શોખના ખર્ચા ₹{limit} સુધી રાખીએ?",
@@ -571,7 +571,8 @@
   "habits_suggest": "છેલ્લા 28 દિવસનો ખર્ચ આગલા આખા હજાર સુધી ગણ્યો છે. તમે રકમ બદલી શકો છો.",
   "habits_kept_sum": "અત્યાર સુધી બચ્યા {amount}",
   "habits_open_pot": "{amount}થી બચત શરૂ કરો",
-  "habits_one_day": "હજી 1 દિવસ પછી કહી શકીશ કે ક્યાં બચત થઈ શકે.",
-  "habits_one_expense": "હજી 1 ખર્ચ નોંધો.",
-  "habits_zero": "0"
+  "habits_one_day": "હજી એક દિવસ પછી કહી શકીશ કે ક્યાં બચત થઈ શકે.",
+  "habits_one_expense": "હજી એક ખર્ચ નોંધો.",
+  "habits_zero": "0",
+  "habits_goal_reason": "તમે {goal} માટે બચત કરો છો."
 }
