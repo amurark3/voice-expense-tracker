@@ -35,7 +35,7 @@ def not_found():
 def same(*chances, correction=True, other=False, nameless=False, **more):
     """How likely each name said is its entry's, something other than the entry is meant, the sentence only points
     to an entry, and it is a correction."""
-    return {"correction": correction, "other": other, "named": 1 - nameless, "also": 0, "this": 1, "amount": 0.5,
+    return {"correction": correction, "other": other, "named": 1 - nameless, "also": 0, "this": 1, "amount": 0.5, "newest": 0,
             **more,
             **{f"same_{n}": chance for n, chance in enumerate(chances, 1)}}
 

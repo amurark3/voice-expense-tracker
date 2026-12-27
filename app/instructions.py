@@ -200,6 +200,8 @@ SAME = 0.75  # the name said and the name of an entry are for the same thing
 ELSE = 0.5  # something other than the entry itself is meant, so nothing is saved
 CLEARLY_ELSE = 0.7  # the same, so that they may even be told that it is not in the list
 ONLY_POINTS = 0.15  # a thing is named: up to here the message only points at an entry
+NEWEST = 0.8  # the newest entry is meant, and no other
+KEPT = 0.3  # another entry of the same name is the one to change or remove: up to here it is not
 THIS_ONE = 0.5  # this entry is meant, and not the one of the same name that they mention too
 ALSO = 0.5  # something else is to be changed or removed as well
 HEARD = 0.7  # an amount is the one that was said in words
@@ -221,6 +223,8 @@ NAMES_IT = ("Someone said {message}. Do they say which thing it is, such as \"so
             "language, and not only point to it, such as \"the last one\", \"that one\" or \"the 40 rupee one\"?")
 THIS = ("Someone said {message}. Is the expense they want changed or removed the one of {rupees} rupees from {day}, and not "
         "the one they only want to keep?")
+THE_NEWEST = ("Someone said {message} about their list of expenses. Do they mean only the entry they wrote down most recently, and "
+              "not another one, such as the first, the one before the last, those of a week, or several?")
 ANOTHER = ("Someone said {message}. Do they want something else changed or removed as well, besides {names}?")
 AMOUNT = ("Someone said {message}. Is {rupees} exactly the number of rupees they said for something, when the number words are "
           "worked out, such as 250 for \"dhai sau\" or 1500 for \"dedh hazaar\"?")
@@ -255,7 +259,11 @@ def named_question(message: str) -> dict[str, str]:
     return {"named": NAMES_IT.format(message=_quoted(message))}
 
 
-def this_question(number: int, message: str, entry: Entry, today: date) -> dict[str, str]:
+def newest_question(message: str) -> dict[str, str]:
+    return {"newest": THE_NEWEST.format(message=_quoted(message))}
+
+
+def this_question(number: int | str, message: str, entry: Entry, today: date) -> dict[str, str]:
     ago = (today - entry.day).days
     day = {0: "today", 1: "yesterday"}.get(ago, "")
     text = THIS.format(message=_quoted(message), rupees=f"{entry.amount_paise / 100:g}",
