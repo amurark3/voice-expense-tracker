@@ -331,5 +331,10 @@
   "chat_correct": "The auto was ₹100, not ₹120",
   "chat_where": "Where did my money go this month?",
   "chat_save": "I want to save ₹2,000 this month",
-  "chat_buy": "Can I buy shoes for ₹800?"
+  "chat_buy": "Can I buy shoes for ₹800?",
+  "goals_title": "Goals",
+  "goals_spending": "Spending",
+  "goals_add": "Add",
+  "goals_bill": "Bill photo",
+  "goals_statement": "Bank statement"
 }

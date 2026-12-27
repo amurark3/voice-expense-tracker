@@ -1,15 +1,3 @@
-/* A fifth index tab, with room for longer scripts and larger type. */
-@media (min-width: 47.5em) and (min-height: 30em) and (max-width: 68.74em) {
-  .menu { grid-template-columns: minmax(0, 1fr); grid-auto-columns: minmax(0, 1fr); }
-  .menu-entry { padding-inline: var(--s1); }
-  .menu-title .lettering { max-width: 100%; }
-}
-@media (min-width: 68.75em) and (min-height: 40em) {
-  :root { --side: min(33vw, clamp(20rem, 24vw, 23rem)); }
-  .menu-title .lettering { max-width: 100%; }
-  .book:not([data-view="chat"]) .dock { max-height: max(180px, calc(100dvh - var(--menu) - 36px)); overflow-y: auto; }
-}
-
 /* Keep the writing edge in reach. Only the paper scrolls, including when the keyboard is up. */
 #chat-form { display: none; }
 .book[data-view="chat"] {
@@ -20,7 +8,7 @@
   overflow-wrap: anywhere;
 }
 .book[data-view="chat"]::before { display: none; }
-[data-view="chat"] .menu { grid-area: tabs; max-height: 28dvh; overflow: auto; }
+[data-view="chat"] #masthead { grid-area: tabs; }
 [data-view="chat"] .views { display: contents; }
 #chat { grid-area: paper; min-height: 0; display: flex; flex-direction: column; }
 .chat-cover {
@@ -137,9 +125,9 @@
   .chat-note { border-left: 1px solid var(--fold); padding: var(--s4); }
   .chat-said { padding: var(--s4); }
 }
-@media (min-width: 68.75em) and (min-height: 40em) {
+@media (min-width: 900px) {
   .book[data-view="chat"] { grid-template: "tabs paper" minmax(0, 1fr) "tabs writing" auto / var(--side) minmax(0, 1fr); }
-  [data-view="chat"] .menu { align-self: stretch; align-content: start; max-height: none; }
+  [data-view="chat"] .menu { grid-area: tabs; }
 }
 @media (max-height: 29.99em) {
   .chat-cover { padding-block: 0; }

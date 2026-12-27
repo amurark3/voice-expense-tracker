@@ -46,7 +46,7 @@
   --column: 35rem;
   --quick: 140ms;
   --dock: 180px;
-  --menu: 57px;
+  --menu: var(--masthead, 57px);
   --above: var(--menu); /* what lies over the top of the page */
   --keyboard: 0px;
 }

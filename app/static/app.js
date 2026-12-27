@@ -4,6 +4,7 @@ import { connectBills } from './bill.js';
 import { bookForms } from './bookforms.js';
 import { createChat } from './chat.js';
 import { copyLink, insideAnotherApp, openElsewhere } from './device.js';
+import { drawer } from './drawer.js';
 import { byId, measure, placeIcons } from './dom.js';
 import { CATEGORIES, indiaDay } from './format.js';
 import { language, loadWords, t, useWords } from './i18n.js';
@@ -277,7 +278,7 @@ function connect() {
   byId('open-typed').addEventListener('click', () => openSheet('typed-sheet'));
   byId('open-add').addEventListener('click', openAdd);
   connectViews();
-  connectMenu({ onWeek: goHome, onMonth: month.open, onSavings: savings.open, onChat: chat.open, onLanguage: openLanguages });
+  connectMenu(drawer(), { week: goHome, month: month.open, savings: savings.open, chat: chat.open, language: openLanguages });
   const onImport = result => { talk.savedByHand(result); refresh(); };
   connectBills({ openAdd, onDone: onImport });
   connectStatements(onImport);
@@ -289,7 +290,7 @@ function connect() {
   window.addEventListener('pagehide', talk.leave);
   window.addEventListener('online', returned);
   measure('dock');
-  measure('menu');
+  measure('masthead');
 }
 
 start();

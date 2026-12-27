@@ -28,6 +28,8 @@
   <script type="module" src="/static/app.js"></script>
 </head>
 <body>
+  <template id="icon-camera"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg></template>
+  <template id="icon-statement"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/></svg></template>
   <template id="icon-chat"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h6l3 2 3-2h6v15h-6l-3 2-3-2H3zM12 6v14M6 9h3m-3 4h3m6-4h3m-3 4h3"/></svg></template>
   <template id="icon-mic"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22M8.5 22h7"/></svg></template>
   <template id="icon-stop"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect class="solid" x="6" y="6" width="12" height="12" rx="1.5"/></svg></template>
@@ -90,15 +92,23 @@
   </div>
 
   <div id="book" class="book" hidden>
+    <div id="masthead"><button id="menu-toggle" class="icon-button" aria-controls="menu" aria-expanded="false" data-i18n-label="menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><img class="lettering" src="/static/lettering.svg" alt="Bahi Khata"></div>
+    <div id="menu-shade" hidden></div>
+    <div class="spine">
     <nav id="menu" class="menu" data-i18n-label="menu">
       <h1 class="menu-title"><img class="lettering" src="/static/lettering.svg" alt="" width="910" height="333"><span class="unseen" data-i18n="app_title"></span></h1>
+      <button type="button" id="menu-goals" class="menu-entry" data-icon="savings" hidden><span class="menu-words" data-i18n="goals_title"></span></button>
+      <button type="button" id="menu-chat" class="menu-entry" data-icon="chat"><span class="menu-words" data-i18n="chat_menu"></span></button>
+      <p data-i18n="goals_spending"></p>
       <button type="button" id="menu-week" class="menu-entry" data-icon="week"><span class="menu-words" data-i18n="this_week"></span></button>
       <button type="button" id="menu-month" class="menu-entry" data-icon="month"><span class="menu-words" data-i18n="menu_month"></span></button>
       <button type="button" id="menu-savings" class="menu-entry" data-icon="savings"><span class="menu-words" data-i18n="savings_menu"></span></button>
-      <button type="button" id="menu-chat" class="menu-entry" data-icon="chat"><span class="menu-words" data-i18n="chat_menu"></span></button>
+      <p data-i18n="goals_add"></p>
+      <button type="button" id="menu-bill" class="menu-entry" data-icon="camera"><span class="menu-words" data-i18n="goals_bill"></span></button>
+      <button type="button" id="open-statement" class="menu-entry" data-icon="statement" aria-haspopup="dialog"><span class="menu-words" data-i18n="goals_statement"></span></button>
+      <button type="button" id="open-add" class="menu-entry" data-icon="form" aria-haspopup="dialog"><span class="menu-words" data-i18n="add_by_hand"></span></button>
       <button type="button" id="menu-language" class="menu-entry" data-icon="language" aria-haspopup="dialog"><span class="menu-words"><span class="menu-about" data-i18n="change_language"></span> <span id="menu-language-name"></span></span></button>
     </nav>
-
     <div id="dock" class="dock">
       <section id="slip" class="slip">
         <div id="slip-words" aria-live="polite"></div>
@@ -121,18 +131,12 @@
           <svg class="mic-ring" viewBox="0 0 100 100" aria-hidden="true"><circle id="mic-stitches" cx="50" cy="50" r="43" pathLength="280" stroke-dasharray="6 4"/><circle class="mic-thread" cx="50" cy="50" r="43" pathLength="280" stroke-dasharray="6 4 6 4 6 4 6 4 6 4 6 4 6 4 6 4 6 204"/></svg>
           <span id="mic-icon" class="mic-icon"></span>
         </button>
-        <button type="button" id="open-add" class="side-button" data-icon="form"><span data-i18n="add_by_hand"></span></button>
-        <div class="book-imports">
-        <button type="button" id="open-bill" aria-haspopup="dialog">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>
-          <span data-i18n="bill_open"></span>
-        </button>
-        <button type="button" id="open-statement" aria-haspopup="dialog" data-icon="month"><span data-i18n="statement_open"></span></button>
-        </div>
+        <button type="button" id="open-bill" class="side-button" data-icon="camera"><span data-i18n="goals_bill"></span></button>
         <input hidden type="file" id="bill-file" accept="image/jpeg,image/png">
       </div>
     </div>
 
+    </div>
     <main id="views" class="views">
       <section id="chat" aria-labelledby="chat-title" hidden>
         <div class="cover chat-cover">
