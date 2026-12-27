@@ -1,8 +1,7 @@
 """Rolling windows, in whole paise. Reserve a purchase only for a finding worth showing."""
-from bisect import bisect_left
+from itertools import combinations
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from datetime import timedelta
 from hashlib import sha256
 
 from app.pot_treats import treat
@@ -80,6 +79,7 @@ class Finding:
     drop: int = 0
     display: str = ""
     evidence: list | None = None
+    excluded_days: tuple = ()
 
     @property
     def id(self):
@@ -98,29 +98,35 @@ def _often(key, rows, today, covered):
     return Finding("often", key, rows, len(rows)//2 * median(rows)*30//28, weeks, rising)
 
 
-def _chain(rows):
-    """Try each latest price as the reference. Search by day and price, even with intervening purchases."""
-    by_day = defaultdict(list)
-    for e in sorted(rows, key=lambda r: (r.amount_paise, r.id)):
-        by_day[e.day].append(e)
-    for latest in sorted(rows, key=lambda r: (r.day, r.id), reverse=True):
-        price = latest.amount_paise
+# Whole labels only. A recurring charge or even the word "subscription" is
+# insufficient evidence that a payment is optional.
+_OPTIONAL = set(plain("""
+netflix spotify hotstar jiohotstar sonyliv zee5 audible
+नेटफ्लिक्स नेटफ़्लिक्स স্পটিফাই নেটফ্লিক্স நெட்ஃப்ளிக்ஸ் నెట్‌ఫ్లిక్స్ નેટફ્લિક્સ
+ನೆಟ್‌ಫ್ಲಿಕ್ಸ್ നെറ്റ്ഫ്ലിക്സ് ਨੈੱਟਫਲਿਕਸ ନେଟଫ୍ଲିକ୍ସ
+""").split()) | {"amazon prime", "prime video", "youtube premium", "youtube music", "apple music",
+                 "disney+ hotstar", "disney+", "spotify premium", "gym membership", "club membership",
+                 "music subscription", "ott subscription", "movie subscription", "swiggy one", "zomato gold"}
 
-        def previous(day):
-            for gap in range(27, 34):
-                options = by_day.get(day-timedelta(gap), ())
-                i = bisect_left(options, price*95, key=lambda e: e.amount_paise*100)
-                if i < len(options) and options[i].amount_paise*100 <= price*105:
-                    yield options[i]
 
-        chain = []
-        for middle in previous(latest.day):
-            for first in previous(middle.day):
-                chain = [latest, middle, first]
-                if earlier := next(previous(first.day), None):
-                    return [*chain, earlier]  # at most four in a hundred days
-        if chain:
-            return chain
+_OPTIONAL.update({name+suffix for name in _OPTIONAL for suffix in (" subscription", " membership")})
+
+
+def _chain(key, rows):
+    if not 3 <= len(rows) <= 5 or key not in _OPTIONAL:
+        return []
+    if any(e.category not in TREATS | {"other", "subscriptions", "membership"} for e in rows):
+        return []
+    ordered = sorted(rows, key=lambda e: (e.day, e.id), reverse=True)
+    # Four payments at most in 100 days, and at most one stray anywhere.
+    for n in (4, 3):
+        if len(rows) > n+1:
+            continue
+        for chain in combinations(ordered, n):
+            price = chain[0].amount_paise
+            if (all(27 <= (a.day-b.day).days <= 33 for a, b in zip(chain, chain[1:]))
+                    and all(price*95 <= e.amount_paise*100 <= price*105 for e in chain)):
+                return list(chain)
     return []
 
 
@@ -160,7 +166,7 @@ def _find(rows, now, before, today):
     eligible = groups(now)
     used = set()
     for key, items in groups(rows, lambda e: group(e, True)).items():
-        if len(items) >= 3 and (chain := _chain(items)) and chain[0].amount_paise >= 5000:
+        if len(items) >= 3 and (chain := _chain(key, items)) and chain[0].amount_paise >= 5000:
             yield Finding("same", key, chain, chain[0].amount_paise)
             used.update(chain)
     remaining = []
@@ -170,13 +176,15 @@ def _find(rows, now, before, today):
             yield f
         elif len(items) > 1:
             remaining.extend(free)
+    claimed_days = []
     for finding in _weekdays(eligible, remaining):
+        claimed_days.append(finding.weekday)
         used.update(finding.rows)
         yield finding
     small = [e for e in remaining if e.amount_paise <= 10000]
     free = [e for e in small if e not in used]
     if len(free) >= 10 and total(free)//3 >= 5000:
-        yield Finding("small", "small", free, total(free)//3)
+        yield Finding("small", "small", free, total(free)//3, excluded_days=tuple(claimed_days))
     if covered and _covered(before, today):
         current = [e for items in eligible.values() for e in items]
         yield from _well(current, [e for e in before if group(e)])

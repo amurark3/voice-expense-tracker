@@ -1,5 +1,7 @@
 """One view for the week, the habits page and the worked example."""
 from datetime import date, timedelta
+from fractions import Fraction
+from math import ceil
 
 from app.entries import Entry
 from app.habit_charts import charts, path
@@ -47,7 +49,9 @@ def goal(pot, today, freed):
         if pot.fixed:
             percent = round(100*freed/(30*plan.rate))
         elif plan.ready:
-            sooner = min((plan.ready-today).days, freed//plan.rate)
+            elapsed = (today-pot.started).days
+            pace = Fraction(pot.saved, elapsed) if pot.due and elapsed and pot.saved else plan.rate
+            sooner = ceil(pot.left / pace) - ceil(pot.left / (pace + Fraction(freed, 30)))
     return dict(id=pot.id, name=pot.name, fixed=pot.fixed, percent=percent, sooner=sooner)
 
 

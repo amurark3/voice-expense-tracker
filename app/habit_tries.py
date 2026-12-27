@@ -24,9 +24,11 @@ def plan_for(f, limit=None):
         limit = usual*2//3
     elif limit is None:
         limit = usual-1
-    return dict(finding=f.id, kind=f.kind, key=f.key, name=label(f.rows) if f.kind == "often" else "",
-                weekday=f.weekday, usual=usual, limit=limit, price=median(f.evidence or f.rows),
-                cost=total(f.evidence or f.rows)//4)
+    rows = f.evidence or f.rows
+    return dict(purchases=len(rows), members=sorted({group(e) for e in rows}), excluded=list(f.excluded_days),
+                finding=f.id, kind=f.kind, key=f.key, name=label(f.rows) if f.kind == "often" else "",
+                weekday=f.weekday, usual=usual, limit=limit, price=median(rows),
+                cost=total(rows)//4)
 
 
 def matches(t, e):
@@ -35,8 +37,10 @@ def matches(t, e):
         return False
     if t["kind"] == "often":
         return key == t["key"]
+    if "members" in t and key not in t["members"]:
+        return False
     if t["kind"] == "small":
-        return e.amount_paise <= 10000
+        return e.amount_paise <= 10000 and e.day.isoweekday() not in t.get("excluded", [])
     return e.day.isoweekday() == t["weekday"]
 
 
@@ -65,7 +69,10 @@ def evaluate(t, days, today):
             state = "unsure"
         else:
             state = "kept" if count <= t["limit"] else "missed"
-    saved = min(t["cost"], max(0, t["usual"]-count)*(1 if t["weekday"] else t["price"]))
+    # Older plans stored only the ceiling. Use its lower bound, never over-credit.
+    purchases = t.get("purchases", max(4, 4*t["usual"]-3))
+    difference = t["usual"]-count if t["weekday"] else (purchases-4*count)*t["price"]//4
+    saved = min(t["cost"], max(0, difference))
     return state, count, saved, calendar
 
 
@@ -129,7 +136,8 @@ def update(db, owner, today, t, days, *, limit=None, answer=None):
         if state != "running" or t["kind"] != "often" or not 0 <= limit < t["usual"]:
             raise InvalidAction("limit")
         t["limit"] = limit
-        plan = {k: t[k] for k in ("finding", "kind", "key", "name", "weekday", "usual", "limit", "price", "cost")}
+        plan = {k: t[k] for k in ("finding", "kind", "key", "name", "weekday", "usual", "limit", "price", "cost",
+                                     "purchases", "members", "excluded") if k in t}
         db.execute("UPDATE habit_tries SET plan=? WHERE list_id=? AND id=?", (json.dumps(plan), owner, t["id"]))
     else:
         if state != ("running" if answer == "stopped" else "unsure"):

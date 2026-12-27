@@ -59,13 +59,13 @@ def test_no_suggestion(category, name):
 
 def test_recurring_and_well_need_evidence():
     old = [expense(i, 20000, "Uber", "local_travel") for i in (28, 35, 42, 55)]
-    same = [expense(i, p, "Stream", "other") for i, p in [(2, 10000), (29, 10500), (62, 9500)]]
+    same = [expense(i, p, "Netflix", "other") for i, p in [(2, 10000), (29, 10500), (62, 9500)]]
     assert not report(cover() + old[:-1] + same[:2])["findings"]
     a, b, *rest = report(cover() + old + same)["findings"]
     assert (a["kind"], a["saves"], a["count"]) == ("same", 100, 3)
     assert b["kind"] == "well" and b["saves"] == 0
     for age in (55, 63, 100):
-        assert not report(cover() + same[:2] + [expense(age, 10000, "Stream", "other")])["findings"]
+        assert not report(cover() + same[:2] + [expense(age, 10000, "Netflix", "other")])["findings"]
 
 
 def test_disjoint_day_and_small():
@@ -138,8 +138,9 @@ def test_a_costly_weekday_must_stand_out_even_beside_frequent_purchases():
     assert [f["kind"] for f in report(cover()+rows)["findings"]] == ["often"]
 
 
-def test_four_monthly_payments_and_intervening_different_prices():
-    rows = [expense(i, 30001, "Stream", "entertainment") for i in (0, 33, 66, 99)]
-    rows += [expense(32, 40000, "Stream", "entertainment")]
+def test_four_monthly_payments_allow_only_one_stray():
+    rows = [expense(i, 30001, "Netflix", "entertainment") for i in (0, 33, 66, 99)]
+    rows += [expense(32, 40000, "Netflix", "entertainment")]
     f, = report(cover()+rows)["findings"]
     assert f["kind"] == "same" and f["count"] == 4 and f["saves"] == 300.01
+    assert not report(cover()+rows+[expense(68, 40000, "Netflix", "entertainment")])["findings"]
