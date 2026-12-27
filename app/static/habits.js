@@ -15,6 +15,7 @@ class HabitBook {
   root = byId('habits');
   generation = 0;
   busy = false;
+  started = false;
 
   constructor({ refresh, saved, goals, buy, showPicker }) {
     Object.assign(this, { refresh, saved, goals, buy, showPicker });
@@ -47,6 +48,11 @@ class HabitBook {
     byId('dock').hidden = Boolean(this.sample);
     byId('book').dataset.example = String(Boolean(this.sample));
     if (active() && this.data) this.render();
+    if (this.started && view() === 'habits') {
+      this.started = false;
+      // After Back has put the focus on the menu.
+      queueMicrotask(() => byId('habit-heading')?.focus({ preventScroll: true }));
+    }
   };
 
   render() {
@@ -163,7 +169,10 @@ class HabitBook {
       this.pending = null;
       if (check) this.confirm(result, snapshot, balance);
       const here = active() && this.root.contains(button) && !this.sample;
-      if (here && url === tries) goHome();
+      if (here && url === tries) {
+        this.started = true;
+        goHome();
+      }
       if (!await this.refresh()) {
         this.stale = true;
         if (active() && !this.sample) this.render();
@@ -173,7 +182,7 @@ class HabitBook {
       }
     } catch (error) {
       if (error.code === 'no_visitor') return this.showPicker();
-      this.report(error.code === 'offline' ? 'err_offline' : 'savings_failed');
+      this.report(['offline', 'limit'].includes(error.code) ? 'err_' + error.code : 'savings_failed');
     } finally { this.busy = false; end(); }
   }
 
