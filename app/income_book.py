@@ -1,0 +1,77 @@
+"""Resolve receipts under the book lock. Keep prior versions only in the existing Undo log."""
+import json
+from dataclasses import dataclass
+
+
+@dataclass
+class Receipt:
+    before: dict | None
+    row: object | None
+
+    def apply(self, db, owner, batch):
+        from app.money_save import _insert
+        after = None
+        if not self.before:
+            [after] = _insert(db, owner, batch, [self.row], [])
+        elif self.row:
+            after = dict(db.execute("UPDATE income SET amount_paise=?,batch=? WHERE list_id=? AND id=? RETURNING *",
+                                    (self.row.amount, batch, owner, self.before["id"])).fetchone())
+        else:
+            db.execute("DELETE FROM income WHERE list_id=? AND id=?", (owner, self.before["id"]))
+        return {"income": {"before": self.before, "after": after}}
+
+
+def _target(db, owner, request):
+    query = "SELECT * FROM income WHERE list_id=? AND kind=?"
+    args = [owner, request["kind"]]
+    for key, field in (("date", "day"), ("old", "amount_paise")):
+        if request.get(key):
+            query += f" AND {field}=?"
+            args.append(request[key])
+    found = db.execute(query + " LIMIT 2", args).fetchall()
+    return dict(found[0]) if len(found) == 1 else None
+
+
+def prepare(db, owner, today, request):
+    """Use exactly the manual row validation and duplicate check, including for a replacement amount."""
+    from app.money_save import Row, Selection, _rows, validate
+    from app.statement_review import matches
+    before = None
+    if request["op"] != "add":
+        before = _target(db, owner, request)
+        if not before:
+            return None, "which"
+        if request["op"] == "delete":
+            return Receipt(before, None), None
+    row = Row(flow="income", kind=request["kind"], amount=request["amount"],
+              date=before["day"] if before else request["date"],
+              item=before["item"] if before else request["item"], confirmed=request.get("confirmed", False))
+    selection = Selection(request_id="income", rows=[row])
+    validate(selection, today, set(), True)
+    picked, duplicates = _rows(db, owner, selection.rows, matches)
+    if not picked or duplicates:
+        return None, "duplicate"
+    return Receipt(before, row), None
+
+
+def note(changes):
+    return next((item["income"] for item in json.loads(changes) if "income" in item), None)
+
+
+def superseded(db, owner):
+    # Even a manual or statement batch can have a receipt corrected or removed later.
+    rows = db.execute("SELECT changes FROM batches WHERE list_id=? AND undone=0 AND changes LIKE ?",
+                      (owner, '%"income":%')).fetchall()
+    return {item["before"]["batch"] for row in rows if (item := note(row[0])) and item["before"]}
+
+
+def restore(db, owner, change):
+    old = change and change["before"]
+    if not old:
+        return True
+    # A statement may have been reimported while its receipt was missing.
+    row = db.execute("INSERT INTO income(id,list_id,batch,item,amount_paise,day,kind,source)"
+                     " VALUES (?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING RETURNING id",
+                     (old["id"], owner, old["batch"], old["item"], old["amount_paise"], old["day"],
+                      old["kind"], old["source"])).fetchone()
+    return bool(row)

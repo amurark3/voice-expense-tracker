@@ -104,11 +104,13 @@ def _rows(db, owner, rows, matches):
 
 def _insert(db, owner, batch, rows, changes):
     expenses = iter(changes)
-    sources = []
+    sources, receipts = [], []
     for row in rows:
         if row.flow == "income":
-            db.execute("INSERT INTO income(list_id,batch,item,amount_paise,day,kind,source) VALUES (?,?,?,?,?,?,?)",
-                       (owner, batch, row.item.strip(), row.amount, row.date, row.kind, row.source))
+            saved = db.execute("INSERT INTO income(list_id,batch,item,amount_paise,day,kind,source)"
+                               " VALUES (?,?,?,?,?,?,?) RETURNING *",
+                               (owner, batch, row.item.strip(), row.amount, row.date, row.kind, row.source))
+            receipts.append(dict(saved.fetchone()))
         elif row.flow == "payment":
             db.execute("INSERT INTO card_payments(list_id,batch,card,amount,day,source) VALUES (?,?,?,?,?,?)",
                        (owner, batch, row.card, row.amount, row.date, row.source))
@@ -117,6 +119,7 @@ def _insert(db, owner, batch, rows, changes):
     if sources:
         db.execute("INSERT INTO statement_sources(entry_id,list_id,source) VALUES "
                    + ",".join("(?,?,?)" for _ in sources), [v for triple in sources for v in triple])
+    return receipts
 
 
 def _card_state(db, caller, body, rows, choice, allowed):

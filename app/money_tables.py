@@ -1,4 +1,6 @@
 """Added inside the same schema transaction and access controls as the book."""
+from app.income_book import restore, superseded
+
 TABLES = """
 CREATE TABLE IF NOT EXISTS income (
  id {id}, list_id {int} NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
@@ -24,11 +26,13 @@ CREATE INDEX IF NOT EXISTS payment_entries ON card_entries(list_id,payment);
 """
 
 
-def undo_money(db, owner, batch):
+def undo_money(db, owner, batch, income=None):
+    if batch in superseded(db, owner):
+        return False
     # Undo in reverse order on the same card. Later payments may rely on this answer or bill.
     if db.execute("SELECT 1 FROM card_choices a JOIN card_choices b ON a.list_id=b.list_id AND a.card=b.card"
                   " WHERE a.list_id=? AND a.batch=? AND b.batch>a.batch", (owner, batch)).fetchone():
         return False
     for table in ("income", "card_bills", "card_choices", "card_payments", "card_entries"):
         db.execute(f"DELETE FROM {table} WHERE list_id=? AND batch=?", (owner, batch))
-    return True
+    return restore(db, owner, income)
