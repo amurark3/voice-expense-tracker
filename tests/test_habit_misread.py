@@ -5,7 +5,7 @@ import pytest
 
 from app.habit_words import intent
 from tests.calls import join, write
-from tests.fakes import done, looking
+from tests.fakes import done, looking, same
 from tests.test_goal_check import NOW, build  # noqa: F401
 from tests.test_habits import seed
 from tests.test_habit_tries import later, read
@@ -88,3 +88,54 @@ REFUSED = ["yes, delete Swiggy 100", "yes, stop Swiggy 100", "yes, no Swiggy 100
 def test_a_yes_beside_a_refusal_changes_nothing(text):
     for goal in (True, False):
         assert intent(text, {"habit": {"goal_question": goal}}) == "unclear"
+
+
+SMALL = {"en": "phone 299", "hi": "मोबाइल 299", "bn": "ফোন 299", "ta": "மொபைல் 299", "te": "ఫోన్ 299", "mr": "सहल 500",
+         "gu": "ફોન 299", "kn": "ಫೋನ್ 299", "ml": "ഫോൺ 299", "pa": "ਫੋਨ 299", "od": "ଫୋନ 299"}
+
+
+@pytest.mark.parametrize("code", SMALL)
+def test_a_small_amount_is_asked_about_and_saved_as_neither(code, build):
+    from app.i18n import strings
+    said = SMALL[code]
+    name, amount = said.split()
+    c = build(done(dict(type="add", item=name, amount=int(amount), category="recharge_internet")),
+              same(correction=0), goal=False)
+    join(c, code+"-IN")
+    seed(c)
+    expenses = read(c)["expenses"]
+    data(write(c, "where can I save?", "ask"))
+    result = data(write(c, said, "small"))
+    assert result["question"] == strings(code+"-IN")["habits_which"].format(name=name, amount=amount)
+    assert not result["batch_id"] and not read(c)["goal"] and read(c)["expenses"] == expenses
+    # The question stays open for the model, with what was said before.
+    saved = data(write(c, strings(code+"-IN")["goals_spending"], "expense"))
+    assert saved["changes"][0]["after"]["amount"] == int(amount) and not read(c)["goal"]
+
+
+GOAL = {"en": "a goal", "hi": "लक्ष्य है", "bn": "জমানোর লক্ষ্য", "ta": "இலக்கு", "te": "లక్ష్యం", "mr": "बचतीचं ध्येय",
+        "gu": "લક્ષ્ય", "kn": "ಗುರಿ", "ml": "ലക്ഷ്യം", "pa": "ਟੀਚਾ ਹੈ", "od": "ଲକ୍ଷ୍ୟ"}
+
+
+@pytest.mark.parametrize("code", GOAL)
+def test_the_small_amount_can_still_become_a_goal(code, build):
+    c = build(goal=False)
+    join(c, code+"-IN")
+    seed(c)
+    data(write(c, "where can I save?", "ask"))
+    data(write(c, SMALL[code], "small"))
+    saved = data(write(c, GOAL[code], "goal"))
+    assert saved["batch_id"] and saved == data(write(c, GOAL[code], "goal"))
+    goal, = data(c.get("/api/goals"))["goals"]
+    assert [goal["name"], str(int(goal["target"]))] == SMALL[code].split()
+
+
+def test_goal_alone_means_nothing_without_the_question():
+    assert intent("a goal", None) is None and intent("a goal", {"habit": {"goal_question": True}}) is None
+
+
+def test_a_thousand_is_a_goal(build):
+    c = build(goal=False)
+    seed(c)
+    data(write(c, "where can I save?", "ask"))
+    assert data(write(c, "phone 1,000", "phone"))["batch_id"]

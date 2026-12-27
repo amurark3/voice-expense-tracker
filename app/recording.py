@@ -271,7 +271,7 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
             return before
     understood, talk, recent, today = _heard(store, sarvam, list_id, text, language, now)
     if isinstance(understood, str):
-        habit = (understood, talk and talk.get("habit"), language, now)
+        habit = (understood, talk and (talk.get("habit") or talk.get("meant")), language, now)
         result = dict(kind="answered", transcript=text)
         return _read(request_id, *store.end_turn(list_id, request_id, version, result, None, [], habit=habit, day=today))
     if understood.income:

@@ -511,6 +511,7 @@
   "habits_sample": "Goa trip/Milk/Coffee/Swiggy/Uber/Vegetables",
   "habits_year": "That’s about ₹{year} a year.",
   "habits_question": "What would you like it for?",
+  "habits_which": "{amount} rupees for {name}: is that a goal, or something you spent?",
   "habits_next": "You reached your goal! What’s next?",
   "hpage_title": "Your habits",
   "hpage_intro": "Where could you save?",

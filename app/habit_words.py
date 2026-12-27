@@ -74,6 +74,16 @@ _LATER = {plain(s) for s in (
 _LATER.update(_clean(strings(code)["habits_keep_now"]) for code in LANGUAGES)
 
 
+SMALLEST_GOAL = 1000_00  # paise. "Mobile 299" is more likely a recharge than something to save for
+
+
+# Whole answers to "a goal, or something you spent?". The other answer needs a category, so the model reads it.
+_A_GOAL = {_clean(phrase) for phrase in """goal|a goal|it's a goal|it is a goal|a goal to save for|to save for|saving
+लक्ष्य|लक्ष्य है|बचत का लक्ष्य|बचत का लक्ष्य है|यह लक्ष्य है|बचत|লক্ষ্য|জমানোর লক্ষ্য|এটা লক্ষ্য|இலக்கு|சேமிக்க வேண்டிய இலக்கு|இது இலக்கு
+లక్ష్యం|దాచుకోవాల్సిన లక్ష్యం|ఇది లక్ష్యం|ध्येय|ध्येय आहे|बचतीचं ध्येय|बचतीचं ध्येय आहे|લક્ષ્ય|લક્ષ્ય છે|બચતનું લક્ષ્ય|ಗುರಿ|ಉಳಿತಾಯದ ಗುರಿ|ಇದು ಗುರಿ
+ലക്ഷ്യം|ലക്ഷ്യമാണ്|പണം മാറ്റിവയ്ക്കാനുള്ള ലക്ഷ്യം|ਟੀਚਾ|ਟੀਚਾ ਹੈ|ਬੱਚਤ ਦਾ ਟੀਚਾ|ଲକ୍ଷ୍ୟ|ସଞ୍ଚୟର ଲକ୍ଷ୍ୟ""".replace("\n", "|").split("|")}
+
+
 def _asks_or_tells(said):
     """An amount or a "how much" makes it an expense or a question about them."""
     return bool(re.search(r"\d", said) or tokens([said]) & _MONEY or NUMBER_WORD.search(said) or HOW_MUCH.search(said))
@@ -82,8 +92,9 @@ def _asks_or_tells(said):
 def _reply(text, said, offer):
     """What it says to our open question, or None when it is about something else."""
     goal = offer.get("goal_question")
-    if goal and purpose(text):
-        return "purpose"
+    fields = goal and purpose(text)
+    if fields:
+        return "purpose" if fields["target"] >= SMALLEST_GOAL else "which"
     if said in YES | {"yes please", "हाँ जी", "हां जी", "haan ji"} and "?" not in text:
         return "expired" if goal else "start"
     if never_mind(text) or said in _LATER:
@@ -105,6 +116,8 @@ def intent(text, talk):
         return "unclear"
     if kind:
         return kind
+    if talk and talk.get("meant") and said in _A_GOAL and "?" not in text:
+        return "goal"
     offer = talk and talk.get("habit")
     return _reply(text, said, offer) if offer else None
 
