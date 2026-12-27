@@ -14,6 +14,14 @@ function control(row, key, type = 'text') {
   return el('label', {}, t(`field_${key}`), input);
 }
 
+function editedPaise(value) {
+  // A decimal comma or a mistyped separator must never turn a small expense into a large one.
+  const normalized = value.trim().replace(/^₹\s*/, '');
+  if (!/^(?:\p{Nd}+|\p{Nd}{1,2}(?:,\p{Nd}{2})*,\p{Nd}{3}|\p{Nd}{1,3}(?:,\p{Nd}{3})+)(?:\.\p{Nd}{1,2})?$/u.test(normalized)) return null;
+  const amount = readAmount(normalized);
+  return amount && Math.round(amount * 100);
+}
+
 function editor(row, customs, update) {
   const choices = new Set([...customs, ...CATEGORIES, row.category]);
   const select = el('select', { id: 'statement-category-' + row.index },
@@ -28,7 +36,7 @@ function editor(row, customs, update) {
     const { item, date, amount, category } = row.fields;
     row.item = item.value.trim();
     row.date = date.value;
-    row.amount = Math.round(readAmount(amount.value) * 100);
+    row.amount = editedPaise(amount.value);
     row.category = category.value;
     row.confirmed = false;
     paint(row);

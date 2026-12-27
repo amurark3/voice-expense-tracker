@@ -23,12 +23,18 @@ async function record(view, fields, onDone) {
   view.error.textContent = '';
   try {
     const result = await saveDocument(base, fields);
+    view.retry = null;
     if (result.duplicates) {
       view.list.inert = false;
       recheck(view, result.duplicates);
     } else if (!result.changes.length) {
+      view.list.inert = false;
+      for (const row of view.picked()) {
+        row.pick.checked = false;
+        row.pick.disabled = true;
+      }
+      view.update();
       view.error.textContent = t('statement_saved');
-      view.save.disabled = true;
     } else {
       if (at('save') === view.save) closeSheet('statement-sheet');
       const { item, count, amount } = result.tip;

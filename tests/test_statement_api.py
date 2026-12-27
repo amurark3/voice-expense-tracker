@@ -195,3 +195,14 @@ def test_never_suggest_skipping_medicine(make):
     rows = draft(client, b"Date,Details,Debit\n1/4/25,Apollo Pharmacy,750\n")
     tip = save(client, rows).json()["data"]["tip"]
     assert tip == {"plan": True, "amount": 75000}
+
+
+def test_three_hundred_rows_are_one_batch(make):
+    client = make()
+    join(client)
+    rows = draft(client, b"Date,Details,Debit,Balance\n" + b"".join(
+        f"1/1/25,Tea,1,{300-i}\n".encode() for i in range(300)))
+    result = save(client, rows).json()["data"]
+    assert len(result["changes"]) == 300 and result["tip"]["amount"] == 30000
+    assert client.post(f"/api/batches/{result['batch_id']}/undo").is_success
+    assert not save(client, rows).is_success
