@@ -123,9 +123,9 @@ await click('remind');assert.deepEqual(calls.at(-1)[2],{nudges:true});
 const slip=changeSlip({changes:[],nudge},{byHand:true});
 assert.equal(slip.nudge,nudge);assert.equal(questionSlip('?',null,[],null,slip).nudge,nudge);
 const chat=get('chat');
-drawTurns(chat,[{id:1,day:'2026-12-26',changes:[],habit:finding,try:attempt}], '2026-12-26');
+drawTurns(chat,[{id:1,day:'2026-12-26',changes:[],habit:finding,try:attempt}], '2026-12-26', {});
 assert.match(chat.text,/₹610/);assert.match(chat.text,/One Swiggy/);
-drawTurns(chat,[{id:1,day:'2026-12-26',changes:[],answer:finding.title+'. '+finding.text,habit:finding}], '2026-12-26');
+drawTurns(chat,[{id:1,day:'2026-12-26',changes:[],answer:finding.title+'. '+finding.text,habit:finding}], '2026-12-26', {});
 assert.equal(chat.text.split(finding.title).length,2);
 for(const lang of ['en-IN','hi-IN','bn-IN','mr-IN','gu-IN','kn-IN','te-IN','pa-IN','ta-IN','ml-IN','od-IN']){
   locale(lang);draw(book);await click('finding-0');assert(!page.text.includes('hpage_'));goHome();

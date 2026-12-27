@@ -17,6 +17,12 @@ function fillBox(text) {
   input.focus();
 }
 
+/** A suggestion says all that is needed, so one tap sends it. What they were writing stays. */
+function ask(text) {
+  if (busy() || writing) return;
+  talk.sendTyped(text, () => { if (active()) paper.scrollTop = paper.scrollHeight; });
+}
+
 function fail(reason) {
   if (reason.code === 'no_visitor') return showPicker();
   error.textContent = t(`err_${reason.code ?? 'unavailable'}`);
@@ -38,7 +44,7 @@ function draw(page, older) {
   next = page.next;
   earlier.hidden = !next;
   clear.hidden = !turns.length && !page.question;
-  drawTurns(body, turns, today(), undo, fillBox);
+  drawTurns(body, turns, today(), { undo, undoTry, ask, fillBox });
   if (focused) (byId(focused)?.querySelector(focusKey ? '[data-key="' + focusKey + '"]' : 'button') ?? byId(focused) ?? input).focus({ preventScroll: true });
 
   if (usedButton && page.added) byId('chat-turn-' + page.added)?.focus();
@@ -102,9 +108,11 @@ async function change(job) {
   }
 }
 
-function undo(id) {
+const undoTry = id => undo(id, () => send('/chat/' + id + '/undo-try', { method: 'POST' }));
+
+function undo(id, job = () => undoBatch(id)) {
   return change(async () => {
-    await undoBatch(id);
+    await job();
     if (active()) byId('chat-news').textContent = t('undone');
     talk.resetHistory();
   });

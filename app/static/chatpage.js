@@ -69,7 +69,7 @@ function purchase({ price, item, now, after }) {
   return card;
 }
 
-function note(turn, today, undo, fillBox) {
+function note(turn, today, { undo, undoTry, ask }) {
   const result = el('div', { class: 'chat-note' }, label('chat_title'));
   if (turn.answer) result.append(el('p', { dir: 'auto', lang: turn.language }, turn.answer));
   if (turn.kind === 'gave_up') result.append(el('p', {}, t('gave_up')));
@@ -88,10 +88,12 @@ function note(turn, today, undo, fillBox) {
     tools.append(voiceButton(turn.id));
   }
   for (const text of turn.suggestions ?? []) {
-    tools.append(button({ label: text, onClick: () => fillBox(text) }));
+    tools.append(button({ label: text, onClick: () => ask(text) }));
   }
   result.append(tools);
-  if (turn.status === 'undo') {
+  if (turn.try_undo) {
+    result.append(button({ key: 'undo', picture: 'undo', label: t('undo'), onClick: () => undoTry(turn.id) }));
+  } else if (turn.status === 'undo') {
     result.append(button({ key: 'undo', picture: 'undo', label: t('undo'), onClick: () => undo(turn.batch_id) }));
   } else if (turn.status) {
     result.append(el('strong', { class: 'chat-status' }, t(turn.status === 'undone' ? 'undone' : 'chat_' + turn.status)));
@@ -107,8 +109,9 @@ function examples(fillBox) {
     }));
 }
 
-export function drawTurns(place, turns, today, undo, fillBox) {
-  if (!turns.length) return place.replaceChildren(examples(fillBox));
+/** acts: undo(batch), undoTry(turn), ask(text) sends a suggestion, fillBox(text) only writes it. */
+export function drawTurns(place, turns, today, acts) {
+  if (!turns.length) return place.replaceChildren(examples(acts.fillBox));
   const pages = [];
   let day;
   for (const turn of [...turns].reverse()) {
@@ -118,7 +121,7 @@ export function drawTurns(place, turns, today, undo, fillBox) {
     }
     pages.at(-1).append(el('article', { id: 'chat-turn-' + turn.id, tabindex: '-1' },
       el('p', { class: 'chat-said' }, label('you_said'), el('bdi', {}, turn.transcript)),
-      note(turn, today, undo, fillBox)));
+      note(turn, today, acts)));
   }
   place.replaceChildren(...pages);
 }

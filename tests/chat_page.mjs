@@ -66,8 +66,8 @@ assert(body.text.includes('<img onerror=bad>') && body.text.includes('₹101') &
 assert(body.text.includes('₹900') && body.text.includes('2027-03-31') && body.text.includes('chat_fixed'));
 assert(!body.all.some(n=>n.tag==='script' || n.tag==='img'));
 body.all.find(n=>n.tag==='button' && n.text.includes('Where next?')).click();
-assert.equal(input.value, 'Where next?');
-assert.equal(sent.length, 1);
+assert.equal(input.value, '');
+assert.deepEqual(sent, ['chat_add', 'Where next?']);
 await get('chat-older').click();
 await settles();
 assert(paths.some(([p])=>p==='/chat?before=2'));
