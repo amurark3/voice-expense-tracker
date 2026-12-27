@@ -6,6 +6,7 @@ from datetime import timedelta
 from app.database import Gone
 from app.entries import week_data
 from app.habit_sums import analyse, group, label, median, total
+from app.limits import count_with
 from app.pot_sums import first
 from app.pots import PotChange, checked
 from app.rules import InvalidAction, paise_of
@@ -187,6 +188,7 @@ def put(caller, number, request, fields, expected_goal=None, expected_saved=None
             change = PotChange(today, "put", pot.id, {"amount": saved})
         else:
             change = PotChange(today, "create", None, dict(checked(fields, today), saved=saved))
+        count_with(db, caller, "edit", caller.settings.edits_per_day)
         done = store._apply(db, owner, [], request, change)
         db.execute("UPDATE habit_tries SET put_batch=?, put_request=? WHERE list_id=? AND id=?",
                    (done[0], request, owner, number))

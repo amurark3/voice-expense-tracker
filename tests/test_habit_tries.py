@@ -186,3 +186,53 @@ def test_plans_stored_before_still_count_everything():
     old = dict(finding="often-x", kind="often", key="swiggy", name="Swiggy", weekday=None, usual=2, limit=1,
                price=10000, cost=20000, start=expense(0).day, answer=None)
     assert evaluate(old, by_date([expense(0)]), expense(0).day)[:2] == ("running", 1)
+
+
+def test_changes_count_towards_the_day_and_a_repeat_does_not(make, monkeypatch):
+    from tests.calls import code, usage
+    monkeypatch.setattr("app.guard.arrival", lambda: NOW)
+    c = make(edits_per_day=5)
+    join(c, "en-IN")
+    seed(c)
+    t = data(start(c))
+    path = TRIES+f'/{t["id"]}'
+    assert data(start(c)) == t
+    data(c.patch(path, json=dict(limit=0)))
+    data(c.patch(URL, json=dict(nudges=False)))
+    data(c.patch(URL, json=dict(ask_goal=False)))
+    assert usage(c, "edit") == 4
+    data(c.delete(path))
+    assert code(start(c, "again"), 429) == "limit"
+    assert data(start(c))["state"] == "stopped"
+    assert read(c)["try"]["state"] == "stopped" and usage(c, "edit") == 5
+
+
+def test_a_deposit_counts_once(make, monkeypatch):
+    from tests.calls import usage
+    c = make(edits_per_day=4)
+    later(monkeypatch, 0)
+    join(c, "en-IN")
+    seed(c)
+    add(c)
+    t = data(start(c))
+    week(c)
+    later(monkeypatch, 7)
+    path = TRIES+f'/{t["id"]}/put'
+    put = data(c.post(path, json={"request_id": "p"}))
+    assert put == data(c.post(path, json={"request_id": "p"}))
+    assert usage(c, "edit") == 3 and read(c)["done"]["put"] == 300.5
+
+
+def test_no_deposit_beyond_the_daily_limit(make, monkeypatch):
+    from tests.calls import code
+    c = make(edits_per_day=1)
+    later(monkeypatch, 0)
+    join(c, "en-IN")
+    seed(c)
+    t = data(start(c))
+    week(c)
+    later(monkeypatch, 7)
+    data(c.patch(URL, json=dict(nudges=True)))
+    body = dict(name="Phone", icon="phone", target=20000, request_id="p")
+    assert code(c.post(TRIES+f'/{t["id"]}/put', json=body), 429) == "limit"
+    assert not data(c.get("/api/goals"))["goals"] and not read(c)["try"]["put"]

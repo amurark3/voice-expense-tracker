@@ -5,6 +5,7 @@ import ipaddress
 from contextlib import contextmanager
 
 from app.errors import ApiError
+from app.usage import _count
 
 
 def _ip(text: str):
@@ -66,6 +67,12 @@ def allow_retry(caller, request_id: str) -> None:
 def count_by_hand(caller, kind: str, per_day: int) -> None:
     """Costs no credits, so only the visitor's own number matters."""
     _use(caller, [(kind, str(caller.list_id), per_day)])
+
+
+def count_with(db, caller, kind: str, per_day: int) -> None:
+    """The same inside the change itself: a change that fails or is refused is not counted."""
+    if _count(db, caller.today, (kind, str(caller.list_id)))[0] > per_day:
+        raise ApiError("limit")
 
 
 def count_new_visitor(caller) -> None:
