@@ -9,7 +9,7 @@ import { recheck, review, selection } from './statement_review.js';
 const base = '/api/statements';
 const at = name => byId('statement-' + name);
 
-const fileWords = key => fill(key, { pdf: 'PDF', csv: 'CSV', reader: 'Sarvam', size: '5 MB' });
+const fileWords = key => fill(key, { pdf: 'PDF', csv: 'CSV', reader: 'Sarvam', size: '4 MB' });
 
 function problem(code) {
   if (['limit', 'invalid', 'no_visitor', 'undo_conflict'].includes(code)) return 'err_' + code;
@@ -83,7 +83,7 @@ async function read(file, controller, onDone) {
   at('type').hidden = at('choose').hidden = true;
   at('status').textContent = t('statement_wait');
   try {
-    if (file.size > 5 * 1024 * 1024) throw { code: 'too_large' };
+    if (file.size > 4 * 1024 * 1024) throw { code: 'too_large' };
     const draft = await readDocument(base, file, controller, false, at('card').checked);
     if (!controller.signal.aborted && at('sheet').open) show(draft, onDone);
   } catch (error) {

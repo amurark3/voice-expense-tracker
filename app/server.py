@@ -14,5 +14,5 @@ logging.getLogger("uvicorn.access").disabled = True
 
 check_environment(os.environ)
 settings = load_settings()
-store, sarvam = Store(settings.db_path, settings.database_url), connect()
+store, sarvam = Store(settings.db_path, settings.database_url, many_copies=settings.many_copies), connect()
 app = create_app(settings, store, sarvam, connect_performer(settings, store, sarvam.client))

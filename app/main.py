@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app.bill_routes import router as bills
@@ -26,7 +26,10 @@ STATIC = Path(__file__).parent / "static"
 NO_TELEMETRY = {"tracing": False, "metrics": False, "logs": False, "operation_spans": False, "auto_configure": False}
 
 
-def page(request: Request) -> FileResponse:
+def page(request: Request) -> Response:
+    moved_to = request.app.state.settings.moved_to
+    if moved_to:  # not for ever, so that no browser remembers it if we come back
+        return RedirectResponse(moved_to, 307)
     response = FileResponse(STATIC / "index.html")
     renew_token(request, response)
     return response

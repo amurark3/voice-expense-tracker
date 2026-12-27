@@ -8,6 +8,7 @@ from app.errors import ApiError, failure, log_failure
 from app.rules import INDIA
 
 MAX_BODY = 2 * 1024 * 1024
+MAX_STATEMENT = 4 * 1024 * 1024  # Vercel takes no more than 4.5 MB
 READS = {"GET", "HEAD", "OPTIONS"}
 SECURITY_HEADERS = {
     "Content-Security-Policy": (
@@ -78,7 +79,7 @@ class Guard:
                 await failure("forbidden")(scope, receive, guarded)
                 return
             statement = scope["method"] == "POST" and scope["path"] == "/api/statements"
-            await self.app(scope, _limited(receive, 5 * 1024 * 1024 if statement else MAX_BODY), guarded)
+            await self.app(scope, _limited(receive, MAX_STATEMENT if statement else MAX_BODY), guarded)
         except Exception as error:
             # Handled here because the framework would log the message as well.
             log_failure(scope, error)

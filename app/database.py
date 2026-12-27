@@ -6,6 +6,7 @@ import logging
 import os
 import sqlite3
 from contextlib import contextmanager
+from functools import partial
 
 import psycopg
 from psycopg.conninfo import conninfo_to_dict
@@ -27,6 +28,10 @@ TRANSACTION_POOLER = 6543
 WAIT_SECONDS = 3
 SETTINGS = ("SET search_path TO expenses; SET statement_timeout TO '10s';"
             " SET idle_in_transaction_session_timeout TO '10s'")
+# Where several copies of the app run and are frozen between requests, as on Vercel. All of them share the
+# 15 connections of Supabase's session pooler, and a frozen copy cannot give its own back, so the server does.
+FEW_CONNECTIONS = 3
+GIVE_BACK = "; SET idle_session_timeout TO '20s'"
 
 
 class Gone(KeyError):
@@ -92,8 +97,8 @@ def _rows(cursor):
     return lambda values: Row(names, values)
 
 
-def _configure(connection) -> None:
-    connection.execute(SETTINGS)
+def _configure(connection, settings: str = SETTINGS) -> None:
+    connection.execute(settings)
     # Days arrive as text, as they do from SQLite.
     connection.adapters.register_loader("date", TextLoader)
 
@@ -158,11 +163,13 @@ class _Session:
 class Postgres:
     row_lock = " FOR UPDATE"
 
-    def __init__(self, url: str):
+    def __init__(self, url: str, many_copies: bool = False):
         # No prepared statements: behind a pooler, another client may already have used their names.
         options = {**connection_options(url), "autocommit": True, "prepare_threshold": None, "row_factory": _rows}
-        self._pool = ConnectionPool(kwargs=options, min_size=2, max_size=CONNECTIONS, configure=_configure,
-                                    max_idle=300, reconnect_timeout=CONNECT_SECONDS, open=True)
+        sizes = dict(min_size=0, max_size=FEW_CONNECTIONS) if many_copies else dict(min_size=2, max_size=CONNECTIONS)
+        settings = SETTINGS + GIVE_BACK if many_copies else SETTINGS
+        self._pool = ConnectionPool(kwargs=options, **sizes, configure=partial(_configure, settings=settings),
+                                    max_idle=15 if many_copies else 300, reconnect_timeout=CONNECT_SECONDS, open=True)
         self._prepared = False
         try:
             self._prepare()
@@ -197,8 +204,8 @@ class Postgres:
 
 
 class Database:
-    def __init__(self, path: str, url: str | None = None):
-        self._engine = Postgres(url) if url else Sqlite(path)
+    def __init__(self, path: str, url: str | None = None, *, many_copies: bool = False):
+        self._engine = Postgres(url, many_copies) if url else Sqlite(path)
 
     def close(self) -> None:
         self._engine.close()

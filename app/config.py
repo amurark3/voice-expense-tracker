@@ -1,5 +1,6 @@
 """Settings, read from the environment."""
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
@@ -40,6 +41,10 @@ class Settings:
     wrong_passwords_per_email_a_day: int = 200
     secure_cookie: bool = True
     trust_proxy: bool = False
+    # Vercel sets this itself. It may run several copies of the app and freezes them between requests.
+    many_copies: bool = False
+    # The address the app has moved to. Its page then only leads there.
+    moved_to: str | None = None
 
 
 def setting(env: Mapping[str, str], name: str) -> str | None:
@@ -56,6 +61,12 @@ def _switch(name: str, default: bool) -> bool:
     if value is None:
         raise ValueError(f"{name} must be 1, true, 0 or false")
     return value
+
+
+def _address(text: str | None) -> str | None:
+    if text and not re.fullmatch(r"https://[A-Za-z0-9.-]+/?", text):
+        raise ValueError("MOVED_TO must be an address such as https://example.com")
+    return text
 
 
 def load_settings() -> Settings:
@@ -85,4 +96,6 @@ def load_settings() -> Settings:
             env.get("WRONG_PASSWORDS_PER_EMAIL_A_DAY", default.wrong_passwords_per_email_a_day)),
         secure_cookie=_switch("SECURE_COOKIE", default.secure_cookie),
         trust_proxy=_switch("TRUST_PROXY", default.trust_proxy),
+        many_copies=_switch("VERCEL", default.many_copies),
+        moved_to=_address(setting(env, "MOVED_TO")),
     )

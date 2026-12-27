@@ -58,7 +58,7 @@ def check(path, args, budget, truth):
     start = time.monotonic()
     meter = Meter(None, budget)
     try:
-        if path.is_symlink() or path.stat().st_size > 5 * 1024 * 1024:
+        if path.is_symlink() or path.stat().st_size > 4 * 1024 * 1024:
             raise Problem("limit")
         data = path.read_bytes()
         if path.suffix == ".csv":
