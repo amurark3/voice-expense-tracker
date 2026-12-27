@@ -630,6 +630,7 @@
   "pay_step_unlock": "That is all. After the next payment, unlock your phone and the question is there.",
   "pay_browser": "It opens in the browser your phone always uses. Keep your book there too, not in an icon on the Home Screen, which has a book of its own.",
   "pay_email": "Does your bank send mail instead? Choose {email} in place of {message}.",
+  "pay_others": "Do your messages say {others} in place of {word}? Do the same once more with that word.",
   "pay_step_closed": "In {app}, tap {automation}, then +, then {trigger}. Choose Google Pay, PhonePe or Paytm, then {closed}.",
   "pay_step_link": "Add {open} with this link. When you leave that app, Bahi Khata asks if you paid.",
   "pay_step_macro": "Install the app {macro}. It is made by others and can read the messages you allow it to, so choose it only if that is fine with you.",

@@ -45,7 +45,7 @@
 .pay-row .pay-why:empty { display: none; }
 .pay-row .pay-why { color: var(--accent-text); }
 .pay-steps > section > h3 { margin-top: var(--s4); }
-.pay-scan { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); margin: 0 0 var(--s4); }
+.pay-scan { display: none; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); margin: 0 0 var(--s4); }
 .pay-scan figcaption { flex: 1 1 10rem; max-width: 24rem; }
 .pay-scan img { flex: none; border-radius: var(--radius); }
 #pay :is(#pay-get, #pay-install) { display: flex; width: fit-content; margin-top: var(--s2); text-decoration: none; }
@@ -54,4 +54,8 @@
 }
 @media (min-width: 900px) {
   #pay { grid-area: 1 / 2 / -1 / -1; padding-bottom: var(--s5); }
+}
+/* A phone has no use for a picture to point a phone at. */
+@media (min-width: 760px) and (pointer: fine) {
+  .pay-scan { display: flex; }
 }

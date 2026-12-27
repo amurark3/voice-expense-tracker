@@ -10,7 +10,7 @@ import { addView, onView, takeStep, turnTo } from './views.js';
 const SHORTCUT = '/static/bahi-khata-payments.shortcut';
 const PICTURE = '/static/after-you-pay.svg'; // Made by tools/qr.swift
 const WORD = 'Rs';
-const NAMES = { word: WORD, app: 'Shortcuts', automation: 'Automation', message: 'Message', contains: 'Message Contains',
+const NAMES = { word: WORD, others: 'INR / ₹', app: 'Shortcuts', automation: 'Automation', message: 'Message', contains: 'Message Contains',
   run: 'Run Immediately', next: 'Next', shortcut: 'Bahi Khata Payments', add: 'Add Shortcut', email: 'Email', trigger: 'App',
   closed: 'Is Closed', open: 'Open URLs', macro: 'MacroDroid', notification: 'Notification Received', web: 'Open Website' };
 const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
@@ -35,19 +35,20 @@ function copy(key, value) {
 
 const step = (key, more) => el('li', {}, fill('pay_' + key, NAMES), more);
 const part = (key, ...inside) => el('section', {}, el('h3', {}, t(`pay_${key}`)), ...inside);
+const other = () => el('p', { class: 'pay-note' }, fill('pay_others', NAMES)); // Many banks never write Rs.
 const steps = (...list) => el('ol', {}, ...list);
 const page = path => location.origin + path;
 
 function iphone() {
   const get = el('a', { id: 'pay-get', class: 'button primary', href: SHORTCUT, download: 'Bahi Khata Payments.shortcut' }, t('pay_get'));
   return [part('when_message', steps(step('step_get', get), step('step_automation'), step('step_word', copy('word', WORD)),
-    step('step_run'), step('step_unlock')), el('p', { class: 'pay-note' }, t('pay_browser')), el('p', { class: 'pay-note' }, fill('pay_email', NAMES))),
+    step('step_run'), step('step_unlock')), other(), el('p', { class: 'pay-note' }, t('pay_browser')), el('p', { class: 'pay-note' }, fill('pay_email', NAMES))),
   part('when_none', steps(step('step_closed'), step('step_link', copy('close', page('/#paid')))))];
 }
 
 function android() {
   const button = canInstall() ? press('install', t('pay_install'), () => install(draw), 'button primary') : null;
-  return [part('when_message', steps(step('step_macro'), step('step_notice', copy('word', WORD)), step('step_web', copy('link', page('/#pay='))))),
+  return [part('when_message', steps(step('step_macro'), step('step_notice', copy('word', WORD)), step('step_web', copy('link', page('/#pay=')))), other()),
     part('when_picture', steps(step('step_install', button), step('step_share')))];
 }
 
@@ -79,7 +80,7 @@ function draw() {
   byId('pay').replaceChildren(el('header', { class: 'cover' }, pot({ saved: 0, target: 1 }),
     el('h2', { id: 'pay-heading', tabindex: -1 }, t('pay_title')), el('p', {}, t('pay_intro')),
     press('try', t('pay_try'), () => sample(), 'button on-cover')),
-  ...[el('div', { class: 'pay-paper' }, scan, el('p', { class: 'pay-note' }, t('pay_private')), chooser(instructions), instructions,
+  ...[el('div', { class: 'pay-paper' }, scan, chooser(instructions), instructions, el('p', { class: 'pay-note' }, t('pay_private')),
     el('p', { class: 'pay-note' }, t('pay_differ')), muted(), el('p', { class: 'unseen', role: 'status', id: 'pay-copy-status' }))]);
 }
 

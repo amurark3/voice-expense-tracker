@@ -270,6 +270,33 @@ const checks = {
     await wait(page);
     assert.ok(!await page.locator('#pay-sheet').isVisible());
   },
+  async 'a phone sees the steps first, a desk the picture to scan'() {
+    for (const [width, touch, shown] of [[390, false, false], [820, true, false], [1280, true, false], [1280, false, true]]) {
+      const { page } = await visitor('en-IN', { width, height: 800 }, { hasTouch: touch, isMobile: touch });
+      await page.goto('about:blank');
+      await page.goto(base + '/#after-you-pay');
+      await page.waitForSelector('#pay-get');
+      assert.equal(await page.locator('.pay-scan').isVisible(), shown, `${width} ${touch}`);
+      const [get, about] = await page.evaluate(() => ['#pay-get', '.pay-paper > .pay-note'].map(at => document.querySelector(at).getBoundingClientRect().top));
+      assert.ok(get < about);
+    }
+  },
+  async 'every entry of the menu can be read on a laptop'() {
+    for (const language of ['en-IN', 'hi-IN', 'ta-IN', 'ml-IN', 'kn-IN', 'od-IN']) {
+      const { page } = await visitor(language, { width: 1280, height: 800 });
+      for (const hash of ['', '#after-you-pay']) {
+        await page.goto('about:blank');
+        await page.goto(base + '/' + hash);
+        await page.waitForSelector('#book:not([hidden])');
+        await wait(page);
+        const covered = await page.evaluate(() => [...document.querySelectorAll('#menu .menu-entry')].filter(node => node.offsetParent).filter(node => {
+          const { left, top, bottom } = node.getBoundingClientRect();
+          return ![top + 3, bottom - 3].every(y => node.contains(document.elementFromPoint(left + 30, y)));
+        }).map(node => node.id));
+        assert.deepEqual(covered, [], language + hash);
+      }
+    }
+  },
   async 'the page and its files'() {
     for (const [language, name] of [['en-IN', 'en'], ['hi-IN', 'hi']]) {
       for (const width of [390, 1280]) {
