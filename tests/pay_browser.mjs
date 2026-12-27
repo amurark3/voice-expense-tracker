@@ -215,6 +215,54 @@ const checks = {
     await closed(page);
     assert.equal((await entries(page))[0].amount, 3550);
   },
+  async 'cash asks what it bought and is no spending by itself'() {
+    const { page } = await visitor('en-IN');
+    const cash = `Rs 2,000 withdrawn from A/c XX11 at ATM on ${short}`;
+    await again(page, cash);
+    await open(page);
+    assert.equal(await title(page), '₹2,000 cash taken out. What was it for?');
+    await picture(page, 'cash-en-390');
+    await page.locator('#pay-add').click();
+    assert.ok(await page.locator('#pay-sheet').isVisible(), 'not without saying what it bought');
+    await page.locator('#pay-no').click();
+    await closed(page);
+    assert.deepEqual(await entries(page), []);
+    await again(page, cash);
+    await open(page);
+    await page.locator('#pay-item').fill('Vegetables');
+    await page.locator('#pay-amount').fill('300');
+    await page.locator('#pay-add').click();
+    await closed(page);
+    assert.deepEqual((await entries(page)).map(row => [row.item, row.amount]), [['Vegetables', 30000]]);
+  },
+  async 'a card bill or a purchase'() {
+    const { page } = await visitor('en-IN');
+    const cred = `Rs 780 debited from HDFC Bank A/c XX1 towards CRED on ${short}`;
+    await again(page, cred);
+    await open(page);
+    assert.equal(await title(page), '₹780 to Cred. Was it a card bill or a purchase?');
+    await picture(page, 'doubt-en-390');
+    await page.locator('#pay-card').click();
+    await page.waitForSelector('#money-sheet[open]');
+    assert.equal(await page.locator('#money-card').inputValue(), '', 'the bank that paid is not the card');
+    assert.equal(await page.locator('#money-amount').inputValue(), '780');
+    await page.keyboard.press('Escape');
+    assert.deepEqual(await entries(page), []);
+    await again(page, cred);
+    await open(page);
+    await page.locator('#pay-purchase').click();
+    await page.waitForSelector('#pay-add');
+    assert.equal(await title(page), '₹780 to Cred. Add it?');
+    await page.locator('#pay-add').click();
+    await closed(page);
+    assert.equal((await entries(page))[0].amount, 78000);
+  },
+  async 'more than a list holds'() {
+    const { page } = await visitor('en-IN');
+    await again(page, ...Array.from({ length: 43 }, (_, i) => `Rs ${i + 5} debited to Tea ${i} on ${short}`));
+    await open(page);
+    assert.match(await page.locator('.pay-remark').innerText(), /^3 more payments did not fit/);
+  },
   async 'what other apps share stays on the phone'() {
     const { page } = await visitor('en-IN');
     await page.evaluate(async () => { await navigator.serviceWorker.register('/sw.js'); await navigator.serviceWorker.ready; });
@@ -332,7 +380,7 @@ const checks = {
           const { page } = await visitor(language, { width, height: 800 });
           if (double) await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
           for (const messages of [[FIRST], [FIRST, 'Rs 40 debited to Metro', 'Rs 90 received from Asha'], ['Rs 70 received from Ramesh Kumar Sharma'],
-            ['Credit card bill payment of Rs 70 successful']]) {
+            ['Credit card bill payment of Rs 70 successful'], ['Rs 2,000 withdrawn from A/c XX11 at ATM'], ['Rs 780 debited towards CRED']]) {
             await again(page, ...messages);
             await open(page);
             const bad = await page.evaluate(() => {

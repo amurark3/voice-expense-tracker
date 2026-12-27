@@ -118,7 +118,7 @@ def test_the_phone_learns_without_keeping_the_name(tmp_path):
 
 def test_the_link_leaves_the_address_at_once(tmp_path):
     links = ["#pay=" + s for s in ("Rs%2020%20paid%20to%20Tea", "Rs 20 paid to 100% Tea", "%zz", "hello", "x" * 50000)]
-    found = run(tmp_path, "paymessage.js", {name: (STATIC / name).read_text() for name in ("paylink.js", "payadvice.js")}, f"""
+    found = run(tmp_path, "paymessage.js", {name: (STATIC / name).read_text() for name in ("paylink.js", "payadvice.js", "paypromo.js")}, f"""
       const log = [], events = {{}};
       globalThis.location = {{ hash: '#paid', pathname: '/', search: '' }};
       globalThis.history = {{ state: 7, replaceState(state, _, url) {{ log.push(state + url); location.hash = ''; }} }};
@@ -135,7 +135,7 @@ def test_the_link_leaves_the_address_at_once(tmp_path):
       }}
       report([offered, new Set(log).size, log.length]);""")
     offered, kinds, count = found
-    assert [list(o) for o in offered] == [["manual"], ["drafts"], ["drafts"], ["guide"]]
+    assert [list(o) for o in offered] == [["manual"], ["drafts", "left"], ["drafts", "left"], ["guide"]]
     assert [o["drafts"][0]["amount"] for o in offered[1:3]] == [2000, 2000] and (kinds, count) == (1, 7)
 
 

@@ -45,7 +45,7 @@ async function sorted(drafts, book) {
   return found;
 }
 
-export async function askMany(drafts, { book, today, done }) {
+export async function askMany(drafts, { book, today, done, left }) {
   const add = press('add', '', button => save(button), 'button primary');
   const ticked = () => rows.filter(({ tick }) => tick.checked);
   const count = () => {
@@ -77,6 +77,6 @@ export async function askMany(drafts, { book, today, done }) {
     count();
   }
   count();
-  show(fill('pay_many', { count: rows.length }), list.some(draft => draft.moved) ? note('pay_swap') : null,
+  show(fill('pay_many', { count: rows.length }), list.some(draft => draft.moved) ? note('pay_swap') : null, left ? note('pay_left', { count: left }) : null,
     el('div', { class: 'pay-list' }, ...rows.map(({ node }) => node)), actions(press('no', t('buy_later'), close), add), problem());
 }

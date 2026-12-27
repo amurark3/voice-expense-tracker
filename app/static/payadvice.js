@@ -7,7 +7,7 @@ const NO_CODE = '(?!(?:(?!\\b(?:call|dial|sms|report)\\b)[^.!?\\d]){0,30}\\b\\d{
 const NOT = '(?:na|naa|nahin?|mat|न|ना|मत|नहीं|नका|नये|না|নয়|ન|નહીં|નહિ|ਨਾ|ਨਹੀਂ|வேண்டாம்|கூடாது|பகிராதீர்கள்|వద్దు|చేయవద్దు|ಬೇಡಿ|ಬಾರದು|അരുത്|ପାରିବେ ନାହିଁ|ନାହିଁ|ନ)';
 const SENTENCE = '(?:[^.!?]|\\.(?=\\S))'; // A dot inside a number, a link or "a/c.no" does not end it.
 const DAY = '(?:on |by |date[d:]? ?)?\\d{1,2}[ ./-]?(?:\\d{1,2}|[a-z]{3,9})[ ./-]?(?:\\d{4}|\\d{2})\\b';
-const SUM = '(?:rs\\.?|inr|₹) ?[\\d,.]*\\d';
+const SUM = '(?:rs[.:]?|inr|₹) ?[\\d,.]*\\d';
 const all = (...parts) => new RegExp(parts.join(''), 'giu');
 
 const ADVICE = [
@@ -24,8 +24,8 @@ const ADVICE = [
   all('\\b(?:you(?:[\'’]ve| have)? )?(?:earned|won|got) \\d+ (?:reward |bonus |super)?(?:points?|coins?)\\b'),
 ];
 const CARD_DUE = all('\\b(?:total|tot|min(?:imum)?|current|curr)\\.? (?:(?:amt|amount|card|payment)\\.? )?(?:due|dues|outstanding|o/s)\\b[ :.-]*(?:is )?', SUM,
-  '(?:,? ?(?:payable|due) ', DAY, ')?');
-const SPENT = /\b(?:spent|debited|used)\b/i;
+  '(?:,? ?(?:payable|due) ', DAY, ')?|\\bbill due ', DAY);
+const SPENT = /\b(?:spent|debited|used|charged)\b/i;
 // "EMI due on 5 Dec has been debited", and "debited towards the EMI due on 5 Dec". That is not the day it was paid.
 const DUE_PAID = [
   [all('\\bdue\\b(?: ', DAY, ')?(?=(?: (?:for|of|from) ', SENTENCE, '{1,60}?)? (?:has been|was|is) (?:successfully )?(?:debited|paid)\\b)'), ''],

@@ -23,18 +23,27 @@ async function complete(draft, book, today) {
   return { ...whole, known: Boolean(category), category: category ?? (whole.item ? guess(whole.item, book) : 'other') };
 }
 
-function askCard(draft, { book }) {
-  const known = book.cards.filter(({ card }) => draft.item && card.toUpperCase().includes(draft.item));
-  const card = known.length === 1 ? known[0].card : draft.item;
-  show(fill('pay_card', { amount: cash(draft.amount) }), actions(press('no', t('pay_not'), close),
-    press('card', t('pay_card_open'), async () => {
-      const source = await mark(draft);
-      close();
-      openPayment({ ...draft, card, cards: book.cards, source });
-    }, 'button primary')));
+async function toCard(draft, name, { cards }) {
+  const known = cards.filter(({ card }) => name && card.toUpperCase().includes(name));
+  const source = await mark({ ...draft, flow: 'card' });
+  close();
+  openPayment({ ...draft, card: known.length === 1 ? known[0].card : name, cards, source });
 }
 
-const FLOWS = { expense: askExpense, income: (draft, tools) => (draft.sure ? askIncome : askPerson)(draft, tools),
+/** Sent to CRED or to a card: a bill is no spending, and a purchase is. */
+function askDoubt(draft, { book, again }) {
+  show(fill('pay_doubt', { amount: cash(draft.amount), name: draft.item || draft.card || '…' }), actions(
+    press('purchase', t('pay_purchase'), () => again({ ...draft, flow: 'expense' })),
+    press('card', t('statement_card'), () => toCard(draft, draft.card, book))),
+  press('no', t('pay_not'), close, 'pot-link'));
+}
+
+function askCard(draft, { book }) {
+  show(fill('pay_card', { amount: cash(draft.amount) }), actions(press('no', t('pay_not'), close),
+    press('card', t('pay_card_open'), () => toCard(draft, draft.item, book), 'button primary')));
+}
+
+const FLOWS = { expense: askExpense, cash: askExpense, doubt: askDoubt, income: (draft, tools) => (draft.sure ? askIncome : askPerson)(draft, tools),
   refund: askRefund, card: askCard,
   self: draft => show(fill('pay_self', { amount: cash(draft.amount) }), actions(press('no', t('close'), close, 'button primary'))) };
 
@@ -47,9 +56,10 @@ export function connectPay({ week, done, photo, choose }) {
   let stop, busy = false;
 
   /** Returns what ends the microphone of the sheet, if it has one. */
-  async function ask({ drafts, single, sample, manual }) {
+  async function ask({ drafts, left, single, sample, manual }) {
     const { today, customs } = week();
-    const tools = { book: await readBook(), today, customs, week, done, choose };
+    const tools = { book: await readBook(), today, customs, week, done, choose, left,
+      again: draft => { queue.unshift({ single: draft }); close(); } };
     if (sample || manual) return askExpense({ ...(sample ? SAMPLE : MANUAL), date: today }, tools);
     if (single) return FLOWS[single.flow](single, tools);
     const all = await Promise.all(drafts.map(draft => complete(draft, tools.book, today)));

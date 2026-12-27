@@ -54,7 +54,7 @@ def _read(db, owner, today):
     income = [dict(row) for row in db.execute(
         "SELECT item,amount_paise AS amount,kind,day AS date,source FROM income WHERE list_id=? AND day>=?"
         " ORDER BY day DESC,id DESC LIMIT ?", (owner, str(today - timedelta(INCOME_DAYS)), MANY)).fetchall()]
-    refunds = db.execute("SELECT source,item,amount,day FROM pay_refunds WHERE list_id=? ORDER BY batch DESC LIMIT ?",
+    refunds = db.execute("SELECT source,item,amount,day FROM pay_returns WHERE list_id=? ORDER BY batch DESC LIMIT ?",
                          (owner, MANY)).fetchall()
     alive = {row[0] for row in db.execute(
         "SELECT e.id FROM entries e JOIN statement_sources s ON s.entry_id=e.id AND s.list_id=e.list_id"
@@ -95,7 +95,7 @@ def refund(caller: Visitor, body: Refund):
     owner, store = caller.list_id, caller.store
     with store._change(owner) as db:
         done = store._batch(db, owner, body.request_id)
-        if done is None and db.execute("SELECT 1 FROM pay_refunds WHERE list_id=? AND source=?",
+        if done is None and db.execute("SELECT 1 FROM pay_returns WHERE list_id=? AND source=?",
                                        (owner, body.source)).fetchone():
             done = None, []
         if done is None:
@@ -109,6 +109,6 @@ def refund(caller: Visitor, body: Refund):
             action = Action("change" if left else "delete", body.entry, None, left or None, None, None)
             done = store._apply(db, owner, [action], body.request_id)
             # What it cost before, so that a bank statement or a second message does not bring it back.
-            db.execute("INSERT INTO pay_refunds(list_id,source,batch,item,amount,day) VALUES (?,?,?,?,?,?)",
+            db.execute("INSERT INTO pay_returns(list_id,source,batch,item,amount,day) VALUES (?,?,?,?,?,?)",
                        (owner, body.source, done[0], entry.item, entry.amount_paise, entry.day.isoformat()))
     return ok(with_nudge(caller, changes_view(*done)))

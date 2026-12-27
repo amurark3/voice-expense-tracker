@@ -7,7 +7,7 @@ from tests.pay_messages import ANY, GENUINE, NEVER
 from tests.test_page import STATIC
 from tests.test_page_parts import run
 
-AROUND = {"payadvice.js": (STATIC / "payadvice.js").read_text()}
+AROUND = {name: (STATIC / name).read_text() for name in ("payadvice.js", "paypromo.js")}
 
 SPENT = [
     ("HDFC Bank: Rs.250.00 debited from A/c XX0234 to Chaayos on 24-12-26. UPI Ref No 611112223333. Avl Bal Rs.8,145", 25000, "Chaayos"),
@@ -187,7 +187,7 @@ def test_refunds_cards_and_own_accounts(tmp_path):
 def test_other_messages_with_rs_in_them(tmp_path):
     texts = ["Rs 199 recharge offer ends today", "Your order of Rs 500 is out for delivery", "rs 20 off on your next ride",
              "Your bill of Rs 1,240 is generated. Pay by 5 Jan", "Refund of Rs 300 will be credited in 5 days",
-             "Refund of Rs 300 initiated", "Rs 2,000 withdrawn from A/c XX11 at ATM on 27-12-26", "INR 500 debited at ATM XX11",
+             "Refund of Rs 300 initiated", 
              "Dear customer, we have received your payment of Rs 299 for Airtel", "Received from you Rs 500. Thank you",
              "Your EMI of Rs 2,000 is due on 5 Jan", "Loan of Rs 5,00,000 approved!", "Hi, lunch was Rs 200 each",
              "Share market: XYZ up Rs 20", "", "---", "\u0000", "Rs", "debited"]
@@ -202,7 +202,13 @@ def test_dates_are_not_guessed_from_amounts_or_times(tmp_path):
 def test_several_messages_at_once(tmp_path):
     text = "\n---\n".join([SPENT[0][0], IGNORE[0], CAME[0][0], "\n", SPENT[4][0]])
     found = run(tmp_path, "paymessage.js", AROUND, f"report(part.readPayments({json.dumps(text)}));")
-    assert [d["item"] for d in found] == ["Chaayos", "Acme Ltd", "Chai House"]
+    assert [d["item"] for d in found["drafts"]] == ["Chaayos", "Acme Ltd", "Chai House"] and found["left"] == 0
+
+
+def test_payments_that_do_not_fit_are_counted(tmp_path):
+    text = "\n---\n".join([IGNORE[0]] * 5 + [f"Rs {n} paid to Tea" for n in range(1, 44)])
+    found = run(tmp_path, "paymessage.js", AROUND, f"report(part.readPayments({json.dumps(text)}));")
+    assert (len(found["drafts"]), found["drafts"][-1]["amount"], found["left"]) == (40, 4000, 3)
 
 
 def test_genuine_messages_with_the_advice_that_banks_add(tmp_path):

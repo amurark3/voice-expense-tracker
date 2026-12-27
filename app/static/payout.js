@@ -13,9 +13,9 @@ const REMARKS = { saved: 'pay_there', gone: 'pay_gone', near: 'money_duplicate' 
 
 export const remark = (state, draft, book) => state ? note(REMARKS[state]) : moved(draft, book) ? note('pay_swap') : null;
 
-function titleOf({ item, amount }, manual) {
+function titleOf({ item, amount }, { manual, flow }) {
   if (item && amount) return fill('pay_ask', { amount: cash(amount), name: item });
-  if (amount) return fill('pay_amount', { amount: cash(amount) });
+  if (amount) return fill(flow === 'cash' ? 'pay_cash' : 'pay_amount', { amount: cash(amount) });
   return t(manual ? 'pay_paid' : 'pay_check');
 }
 
@@ -52,18 +52,19 @@ export async function askExpense(draft, tools) {
   const { book, today, customs } = tools;
   const state = draft.manual || draft.sample || !draft.amount ? null : await standing({ ...draft, item: draft.payee ?? '', named: draft.item }, book);
   const onName = name => (name.trim() ? guess(name, book) : 'other');
-  const fields = payFields(draft, { today, customs, onName, onInput: values => { at('title').textContent = titleOf(values, draft.manual); } });
+  const fields = payFields(draft, { today, customs, onName, onInput: values => { at('title').textContent = titleOf(values, draft); } });
   const save = saver(draft, fields, { ...tools, state });
   // The same message with the bank's own number cannot be a second payment.
   const over = state === 'saved' && draft.reference;
   const add = press('add', t(state ? 'bill_anyway' : 'pay_add'), save, 'button primary');
-  const no = press('no', t(over ? 'close' : draft.manual ? 'pay_no' : 'pay_not'), async () => {
-    if (!over && !draft.manual && !draft.sample && await refuse(draft.payee)) return muteQuestion(draft);
+  const taken = draft.flow === 'cash';
+  const no = press('no', t(over ? 'close' : draft.manual ? 'pay_no' : taken ? 'buy_later' : 'pay_not'), async () => {
+    if (!over && !draft.manual && !draft.sample && !taken && await refuse(draft.payee)) return muteQuestion(draft);
     close();
   }, over ? 'button primary' : 'button');
   const mic = press('mic', '', () => {});
   const error = problem();
-  show(titleOf(draft, draft.manual), draft.sample ? note('pay_sample') : remark(state, draft, book),
+  show(titleOf(draft, draft), draft.sample ? note('pay_sample') : remark(state, draft, book), taken && !over ? note('pay_cash_note') : null,
     over ? null : fields.line, actions(no, over ? null : add), error, over || draft.usual ? null : mic, over ? null : fields.more);
   if (over) return null;
   return dictation(mic, fields.item, add, error, fields.named);

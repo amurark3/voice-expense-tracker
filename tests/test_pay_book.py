@@ -1,8 +1,16 @@
 """The book the phone reads, several payments at once, refunds and money that came in."""
+import sqlite3
 from hashlib import sha256
 
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.main import create_app
 from app.rules import today_india
+from app.store import Store
 from tests.calls import code, join
+from tests.fakes import FakeSarvam
 
 DAY = today_india().isoformat()
 
@@ -152,3 +160,15 @@ def test_two_friends_who_send_the_same_are_two(make):
     assert several(client, row("b", "income", item="Suresh", kind="gift"), row("c", item="Metro"), request="2").json()["data"]["batch_id"]
     assert several(client, row("d", item="Dosa Hut"), request="3").json()["data"]["batch_id"]
     assert several(client, row("e", item="Dosa Hut"), request="4").json()["data"] == {"duplicates": [0]}
+
+
+@pytest.mark.parametrize("more", ["", ", item TEXT NOT NULL, amount INTEGER NOT NULL, day TEXT NOT NULL"])
+def test_a_database_with_an_earlier_table_of_refunds_still_works(tmp_path, more):
+    path = str(tmp_path / "old.db")
+    with sqlite3.connect(path) as db:
+        db.execute(f"CREATE TABLE pay_refunds (list_id INTEGER, source TEXT, batch INTEGER{more})")
+    with TestClient(create_app(Settings(secure_cookie=False), Store(path), FakeSarvam())) as client:
+        join(client)
+        entry = payment(client, item="Chaayos").json()["data"]["changes"][0]["after"]["id"]
+        assert take_off(client, entry, 10000).is_success
+        assert book(client)["refunds"] == [source("refund")]
