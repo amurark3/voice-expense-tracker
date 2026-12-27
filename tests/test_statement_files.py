@@ -125,7 +125,7 @@ def sheet(body):
     xlsx([HEAD], extra={"xl/styles.xml": MAIN.format("styleSheet", f'<numFmts><numFmt numFmtId="1" formatCode="{"[" * 100000}"/></numFmts>')})],
     ids=["one long text everywhere", "rows in rows", "text in pieces", "only commas", "a long format"])
 def test_small_files_that_ask_for_much_work(data):
-    begun = time.monotonic()
+    begun = time.process_time()  # our own work, not how busy the computer is
     with pytest.raises(Problem):
         file_rows(data)
-    assert time.monotonic() - begun < 2
+    assert time.process_time() - begun < 2
