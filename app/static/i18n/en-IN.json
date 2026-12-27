@@ -488,5 +488,14 @@
   "habits_day": "About ₹{day} on average, against ₹{other} on other days. Cutting back could free up ₹{amount}.",
   "habits_third": "A third less could save about ₹{amount}.",
   "habits_same": "Still using it? Cancelling could save about ₹{amount} a month.",
-  "habits_well": "₹{amount} less than the four weeks before. Nicely done!"
+  "habits_well": "₹{amount} less than the four weeks before. Nicely done!",
+  "habits_count": "{name} · So far {count}, limit {limit}",
+  "habits_spent": "{name} · ₹{count} of ₹{limit}",
+  "habits_running": "Let’s see how the week goes.",
+  "habits_kept": "You kept to it!",
+  "habits_missed": "Shall we try again next week or pick something else?",
+  "habits_unsure": "Did you keep to it?",
+  "habits_stopped": "We’ve stopped this try.",
+  "habits_put": "You kept to it! Put about ₹{amount} towards {goal}?",
+  "habits_towards": "You kept to it! What would you like to put ₹{amount} towards?"
 }

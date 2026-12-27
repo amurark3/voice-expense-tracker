@@ -3,6 +3,7 @@ from datetime import date, timedelta
 
 from app.entries import Entry
 from app.habit_sums import analyse, label, total
+from app.habit_tries import summary
 from app.i18n import strings
 from app.pot_sums import Pot, first, progress
 from app.wording import grouped_money as money, untagged
@@ -43,13 +44,13 @@ def goal(pot, today, freed):
     return dict(id=pot.id, name=pot.name, fixed=pot.fixed, percent=percent, sooner=sooner)
 
 
-def page(entries, pots, today, language):
+def page(entries, pots, today, language, tries=()):
     count, missing, found = analyse(entries, today)
     words = strings(language)
     freed = sum(f.saves for f in found)//1000*1000
     return {"ready": missing is None, "missing": missing, "expenses": count, "could_free": freed//100,
             "goal": goal(first(pots), today, freed), "findings": [finding(f, words) for f in found],
-            "try": None, "done": dict(kept=0, ended=0, put=0), "nudge": None, "nudges": True}
+            **summary(tries, entries, today, words, first(pots)), "nudge": None, "nudges": True}
 
 
 def example(language):

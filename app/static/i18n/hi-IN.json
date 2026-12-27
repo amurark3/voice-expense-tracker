@@ -488,5 +488,14 @@
   "habits_day": "औसतन ₹{day}, बाकी दिनों में ₹{other}। थोड़ा कम करें तो ₹{amount} बच सकते हैं।",
   "habits_third": "एक तिहाई कम करें तो करीब ₹{amount} बच सकते हैं।",
   "habits_same": "अब भी इस्तेमाल करते हैं? बंद करें तो महीने में करीब ₹{amount} बच सकते हैं।",
-  "habits_well": "पिछले चार हफ़्तों से ₹{amount} कम। बहुत बढ़िया!"
+  "habits_well": "पिछले चार हफ़्तों से ₹{amount} कम। बहुत बढ़िया!",
+  "habits_count": "{name} · अब तक {count} बार, हद {limit} बार",
+  "habits_spent": "{name} · ₹{limit} में से ₹{count}",
+  "habits_running": "देखते हैं हफ़्ता कैसा जाता है।",
+  "habits_kept": "जैसा सोचा था, वैसा कर लिया!",
+  "habits_missed": "अगले हफ़्ते फिर कोशिश करें या कुछ और आज़माएँ?",
+  "habits_unsure": "जो सोचा था, कर पाए?",
+  "habits_stopped": "ये कोशिश यहीं रोक दी।",
+  "habits_put": "कर दिखाया! ₹{amount} रख दें {goal} के लिए?",
+  "habits_towards": "कर दिखाया! ₹{amount} किसके लिए रखें?"
 }

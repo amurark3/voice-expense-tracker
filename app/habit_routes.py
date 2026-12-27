@@ -1,24 +1,80 @@
 """Habits belong to the guest's own book. The example never opens a book."""
 from datetime import timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter
-from pydantic import AfterValidator
+from pydantic import AfterValidator, BaseModel, StrictInt
 
 from app.caller import Visitor
 from app.habits import example, page
-from app.routes import _offered
-from app.views import ok
+from app.entries import week_data
+from app.habit_tries import by_date, current, put, show, start, update
+from app.i18n import strings
+from app.pot_sums import first
+from app.routes import Id, RequestId, _offered
+from app.rules import InvalidAction
+from app.views import changes_view, ok
 
 router = APIRouter(prefix="/api/habits")
 
 
 @router.get("")
 def habits(caller: Visitor):
-    pots, entries = caller.store.week_data(caller.list_id, caller.today-timedelta(99), caller.today)
-    return ok(page(entries, pots, caller.today, caller.language))
+    pots, entries, tries = caller.store.week_data(caller.list_id, caller.today-timedelta(99), caller.today)
+    return ok(page(entries, pots, caller.today, caller.language, tries))
 
 
 @router.get("/example")
 def sample(language: Annotated[str, AfterValidator(_offered)] = "en-IN"):
     return ok(example(language))
+
+
+class Request(BaseModel, extra="forbid"):
+    request_id: RequestId
+
+
+class Try(Request):
+    finding: RequestId
+    limit: StrictInt | None = None
+
+
+class Limit(BaseModel, extra="forbid"):
+    limit: StrictInt
+
+
+class Answer(BaseModel, extra="forbid"):
+    answer: Literal["kept", "missed"]
+
+
+def _change(caller, number=None, **fields):
+    owner, today = caller.list_id, caller.today
+    with caller.store._change(owner) as db:
+        pots, entries, tries = week_data(db, owner, today-timedelta(99), today)
+        days = by_date(entries)
+        if number is None:
+            attempt = start(db, owner, today, entries, tries, **fields)
+        else:
+            attempt = update(db, owner, today, current(tries, number), days, **fields)
+        return ok(show(attempt, days, today, strings(caller.language), first(pots)))
+
+
+@router.post("/tries")
+def begin(caller: Visitor, body: Try):
+    if body.limit is None and "limit" in body.model_fields_set:
+        raise InvalidAction("limit")
+    return _change(caller, finding=body.finding, request=body.request_id, limit=body.limit)
+
+
+@router.patch("/tries/{id}")
+def patch(caller: Visitor, id: Id, body: Limit | Answer):
+    return _change(caller, id, **body.model_dump())
+
+
+@router.delete("/tries/{id}")
+def stop(caller: Visitor, id: Id):
+    return _change(caller, id, answer="stopped")
+
+
+@router.post("/tries/{id}/put")
+def deposit(caller: Visitor, id: Id, body: Request):
+    return ok(changes_view(*put(caller, id, body.request_id)))

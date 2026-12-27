@@ -488,5 +488,14 @@
   "habits_day": "ହାରାହାରି ₹{day}, ଅନ୍ୟ ଦିନରେ ₹{other}। ଟିକେ କମାଇଲେ ₹{amount} ବଞ୍ଚିପାରେ।",
   "habits_third": "ତିନି ଭାଗରୁ ଭାଗେ କମାଇଲେ ପ୍ରାୟ ₹{amount} ବଞ୍ଚିପାରେ।",
   "habits_same": "ଏବେ ବି ବ୍ୟବହାର କରୁଛନ୍ତି କି? ବନ୍ଦ କଲେ ମାସକୁ ପ୍ରାୟ ₹{amount} ବଞ୍ଚିପାରେ।",
-  "habits_well": "ଆଗର ଚାରି ସପ୍ତାହଠାରୁ ₹{amount} କମ୍। ବଢ଼ିଆ!"
+  "habits_well": "ଆଗର ଚାରି ସପ୍ତାହଠାରୁ ₹{amount} କମ୍। ବଢ଼ିଆ!",
+  "habits_count": "{name} · ଏଯାଏଁ {count} ଥର, ଅତି ବେଶିରେ {limit} ଥର",
+  "habits_spent": "{name} · ₹{limit} ରୁ ₹{count}",
+  "habits_running": "ଦେଖିବା ସପ୍ତାହଟା କେମିତି ଯାଉଛି।",
+  "habits_kept": "ଭାବିଥିବା କାମ କରିପାରିଲେ!",
+  "habits_missed": "ଆସନ୍ତା ସପ୍ତାହରେ ପୁଣି ଚେଷ୍ଟା କରିବା ନା ଆଉ କିଛି କରିବା?",
+  "habits_unsure": "ଯାହା ଭାବିଥିଲେ କରିପାରିଲେ କି?",
+  "habits_stopped": "ଏ ଚେଷ୍ଟା ଏଇଠି ରଖିଲୁ।",
+  "habits_put": "କରିପାରିଲେ! {goal} ପାଇଁ ₹{amount} ରଖିବା କି?",
+  "habits_towards": "କରିପାରିଲେ! ₹{amount} କାହା ପାଇଁ ରଖିବା?"
 }
