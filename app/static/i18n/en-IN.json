@@ -574,5 +574,7 @@
   "convo_why": "Why?",
   "convo_more": "What else?",
   "convo_save": "Where can I save?",
-  "convo_progress": "How is it going?"
+  "convo_progress": "How is it going?",
+  "convo_hands": "Hands-free",
+  "convo_hands_hint": "Tap the mic to start. I’ll listen again after each reply. Tap to stop or stay quiet for 6 seconds."
 }

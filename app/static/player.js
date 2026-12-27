@@ -1,7 +1,7 @@
 // One audio element for everything spoken. iPhones only let it play later if a tap has used it before.
 const SILENCE = 'data:audio/wav;base64,UklGRjQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YRAAAACAgICAgICAgICAgICAgICA';
 
-export function createPlayer(onChange) {
+export function createPlayer(onChange, onEnded) {
   const audio = new Audio();
   let url = null;
   let unlocked = false;
@@ -16,6 +16,8 @@ export function createPlayer(onChange) {
   for (const name of ['pause', 'ended', 'error']) {
     audio.addEventListener(name, () => { if (audio.paused || audio.ended || audio.error) setSpeaking(false); });
   }
+
+  audio.addEventListener('ended', () => { if (audio.ended) onEnded?.(); });
 
   function stop() {
     audio.pause();

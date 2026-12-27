@@ -162,3 +162,14 @@
 .chat-tools .button span { min-width: 0; overflow-wrap: anywhere; }
 .chat-tools [data-key="read"] { border-color: transparent; padding-inline-start: 0; }
 .chat-tools [aria-pressed="true"] { text-decoration: underline; }
+
+.chat-hands {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: var(--s2);
+  cursor: pointer;
+  font-size: var(--text-s);
+}
+.chat-hands input { width: 1.35em; height: 1.35em; flex: none; accent-color: var(--accent-text); }
+.chat-hands:focus-within { outline: 2px solid currentColor; }

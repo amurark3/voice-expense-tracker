@@ -6,7 +6,7 @@ import { createListening } from './listening.js';
 import { afterForm, isTooOld, maySendItself, newTurn } from './lost.js';
 import { micState, setMic } from './mic.js';
 import { clearSentence, openHelp, openSheet } from './sheets.js';
-import { allowSound, hush, offer, quiet, say } from './sound.js';
+import { allowSound, hush, offer, quiet, say, spokenReply } from './sound.js';
 import { currentSlip, setSlip } from './slip.js';
 import { createActs } from './acts.js';
 import { answerSlip, changeSlip, formAction, noteSlip, questionSlip, retryAction, typeAction } from './slips.js';
@@ -29,6 +29,7 @@ export function createTalk({ refresh, askPrice, openAdd, openEntry, onNoVisitor,
   let sending = 0; // counts what was sent, so that a cancelled one is recognised when it answers
 
   const listening = createListening({ onClip: send, onRest: rest, onFailed: failed, onRefused: openHelp });
+  const hands = listening.hands;
   const summary = createSummary({ onSummary: showSummary, onFailed: summaryFailed });
   const idle = () => !['listening', 'working'].includes(micState());
   const acts = createActs({
@@ -38,8 +39,6 @@ export function createTalk({ refresh, askPrice, openAdd, openEntry, onNoVisitor,
     },
     onOver: () => { if (idle()) rest(); refresh(); },
   });
-
-  /** The state between two turns. A lost reply comes first: speaking again could save it twice. */
   function rest(hint) {
     if (lost) setMic('failed', 'retry');
     else setMic(question ? 'answer' : 'ready', hint);
@@ -109,11 +108,12 @@ export function createTalk({ refresh, askPrice, openAdd, openEntry, onNoVisitor,
       else setSlip(answerSlip({ said: result.transcript, text: result.answer }, dismiss));
       (fixed ? rest : done)();
     }
-    if (result.question || result.answer) say(getSpeech);
+    spokenReply(result.question || result.answer ? getSpeech : null, hands);
   }
 
   const openTyped = () => openSheet('typed-sheet');
   function resetHistory() {
+    hands.cancel();
     lost = null;
     forgetChange();
     hush();
@@ -121,14 +121,11 @@ export function createTalk({ refresh, askPrice, openAdd, openEntry, onNoVisitor,
     setSlip(null);
     if (idle()) rest();
   }
-
   function startOver() {
     resetHistory();
     rest();
     onNoVisitor();
   }
-
-  /** The question stays on the slip: a reply that got lost does not end the conversation. */
   function explain(code, more) {
     const buttons = [...more, ...(BY_HAND.includes(code) ? [formAction(openAdd)] : []),
       ...(['bad_audio', 'not_understood'].includes(code) ? [typeAction(openTyped)] : [])];
@@ -138,6 +135,7 @@ export function createTalk({ refresh, askPrice, openAdd, openEntry, onNoVisitor,
 
   /** A recording or sentence that did not work. */
   function failed(code, turn = null) {
+    hands.cancel();
     if (code === 'no_visitor') {
       startOver();
       return;
@@ -170,7 +168,6 @@ export function createTalk({ refresh, askPrice, openAdd, openEntry, onNoVisitor,
     }
     refresh();
   }
-
   function resend() {
     if (lost && isTooOld(lost)) giveUpLost();
     else if (lost) run(lost);
@@ -182,7 +179,6 @@ export function createTalk({ refresh, askPrice, openAdd, openEntry, onNoVisitor,
     if (maySendItself(lost)) run({ ...lost, tried: true });
     else if (isTooOld(lost)) giveUpLost();
   }
-
   function giveUpLost() {
     if (lost.answering) setQuestion(null);
     lost = null;
@@ -191,14 +187,13 @@ export function createTalk({ refresh, askPrice, openAdd, openEntry, onNoVisitor,
     rest();
     refresh();
   }
-
   function send(audio) {
     const id = newId();
     rest();
     run(newTurn(() => sendRecording(audio, id), Boolean(question)));
   }
-
   function sendTyped(text, clear = clearSentence) {
+    hands.cancel();
     allowSound();
     const id = newId();
     run(newTurn(async () => {
@@ -212,7 +207,8 @@ export function createTalk({ refresh, askPrice, openAdd, openEntry, onNoVisitor,
     quiet();
     allowSound();
     summary.drop();
-    if (micState() === 'listening') listening.finish();
+    if (hands.active()) hands.cancel();
+    else if (micState() === 'listening') listening.finish();
     else if (lost && idle()) resend();
     else if (idle()) listening.begin();
   }
@@ -271,6 +267,7 @@ export function createTalk({ refresh, askPrice, openAdd, openEntry, onNoVisitor,
   }
 
   function leave() {
+    hands.cancel();
     quiet();
     if (micState() !== 'listening') return;
     listening.discard();
@@ -286,6 +283,7 @@ export function createTalk({ refresh, askPrice, openAdd, openEntry, onNoVisitor,
 
   /** An answer stays in the language it was written in, so it goes when the language changes. */
   function forgetAnswer() {
+    hands.cancel();
     summary.drop();
     const slip = currentSlip();
     if (!slip?.text || slip.isQuestion) return;
@@ -294,5 +292,5 @@ export function createTalk({ refresh, askPrice, openAdd, openEntry, onNoVisitor,
     setSlip(slip.changes ? undoable : null);
   }
 
-  return { resetHistory, tapMic, drop, sendTyped, hearWeek: summary.hear, syncQuestion, backOnline, leave, savedByHand, showNote, forgetAnswer };
+  return { hands, resetHistory, tapMic, drop, sendTyped, hearWeek: summary.hear, syncQuestion, backOnline, leave, savedByHand, showNote, forgetAnswer };
 }

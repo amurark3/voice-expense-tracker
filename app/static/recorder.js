@@ -41,7 +41,7 @@ function watchLevel(context, stream, onLevel) {
 }
 
 export function createRecorder({ onLevel, onSecond, onFull, onLost }) {
-  let active = null;
+  let active = null, held = null;
 
   function release(recording) {
     clearInterval(recording.clock);
@@ -53,7 +53,24 @@ export function createRecorder({ onLevel, onSecond, onFull, onLost }) {
     if (active === recording) active = null;
   }
 
-  async function start() {
+  function resume() {
+    if (!held) throw new NoMicrophone();
+    const next = held;
+    held = null;
+    next.stopLevel?.();
+    const recording = { stream: next.stream, context: next.context, chunks: [], startedAt: 0, finished: null };
+    try {
+      if (document.hidden || next.stream.active === false) throw new Error('closed');
+      begin(recording);
+      chime(next.context);
+    } catch (error) {
+      release(recording);
+      throw error;
+    }
+  }
+
+  async function start(again = false) {
+    if (again) return resume(); // never ask for access without a tap
     // Made before the wait for permission: iPhones only allow it inside the tap.
     const context = window.AudioContext ? new AudioContext() : null;
     let stream;
@@ -83,7 +100,12 @@ export function createRecorder({ onLevel, onSecond, onFull, onLost }) {
       if (recording.over) return;
       const wanted = recording.finished;
       recording.over = true;
-      release(recording);
+      if (wanted && recording.keep && !document.hidden) {
+        clearInterval(recording.clock);
+        clearTimeout(recording.deadline);
+        held = recording;
+        active = null;
+      } else release(recording);
       // The server and Sarvam want the plain type, without "codecs".
       const type = (media.mimeType || mimeType || 'audio/mp4').split(';')[0];
       if (wanted) wanted(new Blob(chunks, { type }));
@@ -117,9 +139,10 @@ export function createRecorder({ onLevel, onSecond, onFull, onLost }) {
   }
 
   /** Resolves to { audio, seconds }, or null when there is no recording or the browser never hands it over. */
-  function stop() {
+  function stop(keep = false) {
     const recording = active;
     if (!recording || recording.finished) return Promise.resolve(null);
+    recording.keep = keep;
     const seconds = (performance.now() - recording.startedAt) / 1000;
     return new Promise((resolve) => {
       const patience = setTimeout(() => {
@@ -140,6 +163,10 @@ export function createRecorder({ onLevel, onSecond, onFull, onLost }) {
   }
 
   function drop() {
+    if (held) {
+      release(held);
+      held = null;
+    }
     const recording = active;
     if (!recording) return;
     recording.over = true;
@@ -149,4 +176,17 @@ export function createRecorder({ onLevel, onSecond, onFull, onLost }) {
   }
 
   return { start, stop, drop };
+}
+
+// A brief, low-volume cue through the context unlocked on the original tap.
+function chime(context) {
+  if (!context?.createOscillator) return;
+  const tone = context.createOscillator();
+  const gain = context.createGain();
+  tone.frequency.value = 740;
+  gain.gain.setValueAtTime(0.055, context.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.09);
+  tone.connect(gain).connect(context.destination);
+  tone.start();
+  tone.stop(context.currentTime + 0.1);
 }

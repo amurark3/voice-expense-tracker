@@ -110,7 +110,14 @@ function undo(id) {
   });
 }
 
+function chooseHands(on) {
+  byId('chat-hands').checked = on;
+  byId('chat-hands-hint').hidden = !on;
+  talk.hands?.choose(on);
+}
+
 function cleared() {
+  chooseHands(false);
   stopReading();
   generation++;
   reading = false;
@@ -144,6 +151,7 @@ function open() {
 function leave(name) {
   byId('chat').hidden = name !== 'chat';
   if (name === 'chat') return;
+  chooseHands(false);
   stopReading();
   generation++;
   turns = [];
@@ -171,6 +179,8 @@ export function createChat(options) {
   earlier = byId('chat-older');
   clear = byId('chat-clear');
   error = byId('chat-error');
+  chooseHands(false);
+  byId('chat-hands').addEventListener('change', event => chooseHands(event.target.checked));
   addView('chat', { isState: state => state?.view === 'chat', show });
   onView(leave);
   window.addEventListener('conversationcleared', cleared);

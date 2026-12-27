@@ -6,6 +6,7 @@ import { drawActions } from './slip.js';
 let inSheet = null;
 const drawSound = () => (inSheet ?? drawActions)();
 
+let afterReply = null;
 let reader = null;
 function finishReader() {
   const old = reader;
@@ -28,6 +29,10 @@ const player = createPlayer((speaking) => {
   if (speaking) reader?.('playing');
   else finishReader();
   drawSound();
+}, () => {
+  const done = afterReply;
+  afterReply = null;
+  done?.ended();
 });
 
 /** Every tap that may lead to speech goes through here, so that phones allow it. */
@@ -53,6 +58,8 @@ function waitOver() {
 
 export function hush() {
   announce([]);
+  afterReply?.cancel();
+  afterReply = null;
   finishReader();
   turn += 1;
   sound = null;
@@ -122,6 +129,8 @@ function toggle() {
 
 /** Stops speech, also what is still on its way. Play stays. */
 export function quiet() {
+  afterReply?.cancel();
+  afterReply = null;
   finishReader();
   turn += 1;
   waiting = false;
@@ -145,4 +154,26 @@ export function readTurn(fetch, paint) {
   reader = paint;
   reader('loading');
   return speak();
+}
+
+export function spokenReply(fetch, hands) {
+  if (!fetch) {
+    if (hands.active()) {
+      hands.answer();
+      hands.ended();
+    }
+    return;
+  }
+  if (!hands.active()) return say(fetch);
+  const playing = say(fetch);
+  const mine = turn;
+  afterReply = hands;
+  playing.then(() => {
+    if (mine !== turn || !afterReply) return;
+    if (isSpeaking) hands.answer();
+    else {
+      afterReply = null;
+      hands.cancel();
+    }
+  });
 }
