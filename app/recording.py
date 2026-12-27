@@ -7,7 +7,7 @@ from app.chat_context import leans, refine, with_memory
 from app.chat_follow import _pot, ask, deposit, explain, follow_up, pointed
 from app.chat_memory import latest
 from app.chat_numbers import purchase
-from app.chat_purpose import undated
+from app.chat_purpose import answered_goal, undated
 from app.chat_reads import HABITS, about_habits
 from app.chat_words import respond as converse, social, unsafe_input
 from app.goal_request import GoalRequest, answered, is_called_off, joined, retold
@@ -19,7 +19,7 @@ from app.income_book import SharedName
 from app.income_talk import resume
 from app.interpret import Understood, interpret
 from app.pot_sums import first, suggested
-from app.pot_talk import _finish, agreed, follow
+from app.pot_talk import PotStep, _finish, agreed, follow
 from app.rules import INDIA
 from app.speech import NOT_WORDS, tokens
 from app.store import Change, Gone
@@ -237,7 +237,9 @@ def _step(store, list_id: int, goal: GoalRequest | None, language: str, today: d
 
 def _bare_yes(talk, turns, language, hints):
     """A yes that no question can take. One that the bookkeeper asked himself goes on to the model, with the talk."""
-    if talk and "pot" in talk and (talk["pot"] or {}).get("ask") not in ("date", "confirm"):
+    if talk and "pot" in talk and not talk["pot"]:  # we asked for a name and a change, so yes says nothing
+        return Understood([], None, None, pot=PotStep(answer=strings(language)["habits_unchanged"]))
+    if talk and "pot" in talk and talk["pot"]["ask"] not in ("date", "confirm"):
         return ask(strings(language))
     if talk:
         return None
@@ -266,6 +268,11 @@ def _heard(store, sarvam, list_id, text, language, now, hints):
     habit = agreed(head) and intent(rest, last, talk) or intent(text, last, talk)
     if habit in (None, "unclear"):
         habit = about_habits(sarvam, text, talk, turns) or habit
+    offer = talk and talk.get("habit") or {}
+    if habit in (None, "unclear") and offer.get("goal_question"):
+        goal = answered_goal(sarvam, text, offer, store.pots(list_id, today), today, language)
+        if goal:
+            return goal, None, turns, today
     if habit:
         return habit, talk, turns, today
     if agreed(text) and (bare := _bare_yes(talk, turns, language, hints)):
