@@ -78,3 +78,18 @@ def test_known_food_descriptions_group_without_accepting_free_text(names, build)
     add(c, "Phone", monthly=300)
     expenses(c.app.state.store, names)
     assert book(c)["tip"]["adds"] == 150
+
+
+def test_tip_shows_the_same_saving_as_the_habits_page(build):
+    """Two pages must not name two figures for one habit."""
+    c = build(goal=False)
+    add(c, "Goa trip", target=50000, monthly=11000)
+    today = NOW.date()
+    c.app.state.store.apply(1, [
+        *[Action("add", None, "Swiggy", 28000 + 3700 * i, "eating_out", today - timedelta(days=2 + 3 * i)) for i in range(9)],
+        *[Action("add", None, "milk", 3400, "milk_dairy", today - timedelta(days=i)) for i in range(27)]], "month")
+    lead = data(c.get("/api/habits"))["findings"][0]
+    tip = book(c)["tip"]
+    assert lead["name"] == "Swiggy" and lead["saves"] >= 1000
+    assert tip["adds"] == tip["saves"] == lead["saves"]
+    assert f"{lead['saves']:,.0f}" in tip["text"]
