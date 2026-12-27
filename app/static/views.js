@@ -63,7 +63,7 @@ export function leaveViews() {
 /** After a reload, the view that was open opens again. */
 export function restoreView() {
   const { state } = window.history;
-  if (HOME === 'week' && now === HOME && nameOf(state)) views.get(nameOf(state)).show(state);
+  if (now === HOME && nameOf(state)) views.get(nameOf(state)).show(state);
 }
 
 export function connectViews() {
@@ -80,7 +80,8 @@ export function landing(named, habits) {
   if (next === HOME) return;
   HOME = next;
   homeScroll = 0;
-  window.history.replaceState(null, '');
+  // A page that was open before a reload keeps its step, and restoreView() opens it.
+  if (!nameOf(window.history.state)) window.history.replaceState(null, '');
   turnTo(HOME);
   window.scrollTo(0, 0);
 }
