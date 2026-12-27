@@ -90,8 +90,8 @@ def test_a_clear_no_about_a_name_said_is_not_excused_by_pointing_at_it():
 
 
 def test_all_entries_are_checked_in_one_call_whether_named_or_not():
-    reply = delete(1, 9, said=("chai", "पेट्रोल"))
-    sarvam, result = said("chai aur पेट्रोल hata do", reply, same(0.5, 0.8), entries=(CHAI, PETROL))
+    reply = delete(1, 9, said=("chai", "tel"))
+    sarvam, result = said("chai aur tel hata do", reply, same(0.5, 0.8), entries=(CHAI, PETROL))
     assert len(result.actions) == 2 and len(sarvam.decided) == 1
     assert sarvam.decided[0][1].keys() == {"other_1", "same_2", "other_2", "also"}
 
@@ -102,10 +102,10 @@ def test_new_expenses_are_never_checked():
 
 
 def test_the_check_sees_the_names_and_then_the_sentence_but_never_the_reply():
-    sarvam, _ = said("चाय 50 की थी", cost(1, 50, "चाय"), same(True))
+    sarvam, _ = said("टी 50 की थी", cost(1, 50, "टी"), same(True))
     [(names, compared), (state, questions)] = sarvam.decided
-    assert "message" not in names and '"chai"' in compared["same_1"] and '"चाय"' in compared["same_1"]
-    assert state == {"message": "चाय 50 की थी"} and questions.keys() == {"correction"} and len(sarvam.asked) == 1
+    assert "message" not in names and '"chai"' in compared["same_1"] and '"टी"' in compared["same_1"]
+    assert state == {"message": "टी 50 की थी"} and questions.keys() == {"correction"} and len(sarvam.asked) == 1
 
 
 @pytest.mark.parametrize("chance,saved", [(0.75, True), (0.74, False), (0.5, False), (0.21, False)])
@@ -169,7 +169,7 @@ def test_agreeing_to_a_question_that_names_the_entry_is_enough():
 
 def test_several_entries_are_checked_in_one_question():
     entries = (CHAI, PETROL)
-    sarvam, result = said("चाय और पेट्रोल हटा दो", delete(1, 9, said=("चाय", "पेट्रोल")), same(True, True), entries=entries)
+    sarvam, result = said("टी और तेल हटा दो", delete(1, 9, said=("टी", "तेल")), same(True, True), entries=entries)
     assert len(result.actions) == 2
     questions = sarvam.decided[0][1]
     assert '"chai"' in questions["same_1"] and '"petrol"' in questions["same_2"]
@@ -269,7 +269,7 @@ def test_agreeing_to_a_question_about_the_amount_is_enough():
     assert result.actions[0].entry_id == 1
 
 
-@pytest.mark.parametrize("text", ["chai 50 ki thi", "chai chalis nahi, 50 thi"])
+@pytest.mark.parametrize("text", ["chai 50 ki thi", "chai chaliz nahi, 50 thi"])
 def test_a_new_amount_without_the_old_one_must_be_a_correction(text):
     sarvam, result = said(text, cost(1, 50, "chai"), same(True))
     assert result.actions[0].amount_paise == 5000

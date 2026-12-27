@@ -4,14 +4,14 @@ import time
 from dataclasses import replace
 from datetime import date
 
-from app.checks import UNSAID_PRICE, doubts, not_found_doubt, refusal, unsaid
+from app.checks import UNSAID_PRICE, doubts, not_found_doubt, otherwise_read, refusal, unsaid
 from app.goal_parts import goal_date, separate
 from app.goal_request import GoalRequest, beside, goal_doubt, only_said
 from app.goal_signs import names_a_goal
 from app.goal_words import NOT_CLEAR, ONLY_PLANNED
 from app.instructions import (  # noqa: F401
     ABOUT_EXPENSE, ASKS, CLEARLY_CORRECTION, CLEARLY_ELSE, CORRECTION, LANGUAGE_NAMES, MAYBE_CORRECTION, NAMES_ONLY,
-    NOT_ASKING, NOT_CORRECTION, NOT_HEARD, ONLY_POINTS, QUESTION_SCHEMA, SCHEMA, SURELY_NOT, amount_questions,
+    HEARD, NOT_ASKING, NOT_CORRECTION, NOT_HEARD, ONLY_POINTS, QUESTION_SCHEMA, SCHEMA, SURELY_NOT, amount_questions,
     entry_questions, instructions, named_question)
 from app.metered import CallsUsedUp
 from app.names import find_name, only_corrects
@@ -240,7 +240,9 @@ def _checked(model: _Model, result: Understood, speech: Speech, off_topic: bool 
         return replace(result, correcting=model.answered)
     asked = {**_message(speech), "question": result.question}
     chances = model.decide(asked, {**ABOUT_EXPENSE, **CORRECTION})
-    if chances.get("about_expense", 0 if off_topic else 1) <= SURELY_NOT:
+    # A clear wish to change or remove an entry deserves its question, whatever the check thinks of our words.
+    altering = not off_topic and chances.get("correction", 0) >= CLEARLY_CORRECTION
+    if not altering and chances.get("about_expense", 0 if off_topic else 1) <= SURELY_NOT:
         return OFF_TOPIC
     return replace(result, correcting=chances.get("correction", 0) > NOT_CORRECTION)
 
@@ -277,8 +279,13 @@ def _understood(model: _Model, speech: Speech, customs: list[str], learned: dict
         return result
     doubt = _review(model, result, beside(speech, result.goal))
     if doubt.look:
-        off_topic, altering = result.off_topic, bool(result.actions)
+        first, off_topic, altering = result, result.off_topic, bool(result.actions)
         result, messages = _valid_reply(model, [*messages, {"role": "user", "content": doubt.look}], parse)
+        if result.chat:
+            # It had seen something to do or to refuse, and a second look does not make small talk of that.
+            if altering:
+                return _ask_which(model, messages, doubt.ask, speech)
+            return NOT_FOUND if off_topic and doubt.known else first
         result = NOT_FOUND if result.off_topic and doubt.known else result
         result = _checked(model, result, speech, off_topic=True) if off_topic else result
         if altering and result.question:
@@ -324,7 +331,9 @@ def _misheard(model: _Model, first: Understood, second: Understood, heard: float
     beside_goal = beside(speech, second.goal)
     prices = unsaid(second.actions, beside_goal)
     again = heard if prices == unsaid(first.actions, beside(speech, first.goal)) else _heard(model, second.actions, beside_goal)
-    return prices if again is not None and again < NOT_HEARD else set()
+    # A number that code reads otherwise needs a clear yes.
+    least = HEARD if otherwise_read(second.actions, beside_goal) else NOT_HEARD
+    return prices if again is not None and again < least else set()
 
 
 def _unsafe(model: _Model, first: Understood, second: Understood, speech: Speech, unplanned: str) -> str:
@@ -367,7 +376,7 @@ def _saved_or_asked(model: _Model, messages: list[dict], parse, first: Understoo
         return first
     check = {"role": "user", "content": f"Check before this is saved. {doubt}"}
     second, messages = _valid_reply(model, [*messages, check], parse)
-    if second.not_found and first.lookup and not first.actions:
+    if (second.not_found or second.chat) and first.lookup and not first.actions:
         return first
     unsure = _review(model, second, beside(speech, second.goal), looked=True).ask if unplanned else ""
     if unsure:

@@ -5,6 +5,7 @@ A word that is missing here costs one check or one question. A word that does no
 for: "kar" is a tax, "kadha" a drink, "nai" a barber and "vali" an earring."""
 import re
 
+from app.number_words import number_words
 from app.speech import NOT_WORDS, in_order, is_day, is_money
 
 _LATIN = """
@@ -50,8 +51,8 @@ def _says_nothing(word: str) -> bool:
 
 def only_points(text: str) -> bool:
     """Whether no word of the text could be the name of a thing."""
-    words = in_order(text)
-    return bool(words) and all(map(_says_nothing, words))
+    words, numbers = in_order(text), number_words(text)
+    return bool(words) and all(word in numbers or _says_nothing(word) for word in words)
 
 
 def clauses(text: str) -> list[str]:

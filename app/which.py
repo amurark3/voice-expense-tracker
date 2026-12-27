@@ -3,12 +3,16 @@ import json
 from dataclasses import dataclass
 from datetime import date
 
+from app.called import is_called
 from app.checks import unused
 from app.goal_parts import ambiguous_day, expenses, parts
 from app.instructions import (
-    ALSO, ELSE, ONLY_POINTS, SAME, THIS_ONE, also_question, entry_questions, named_question, this_question)
+    ALSO, ELSE, KEPT, NEWEST, ONLY_POINTS, SAME, THIS_ONE, also_question, entry_questions, named_question, newest_question,
+    this_question)
 from app.names import closeness, find_name, is_named, only_corrects, same_words, says_more, without
+from app.number_words import said_in_words
 from app.plain_words import only_points, says_and
+from app.pointing import says_last
 from app.rules import Action
 from app.speech import Speech, days_said, entry_line, exact, spoken_numbers
 from app.store import Entry
@@ -63,16 +67,34 @@ def questions(found: list[Target], speech: Speech) -> dict[str, str]:
     asked = {}
     for number, target in enumerate(found, 1):
         if target.name:
-            same = any(same_words(target.name, name) for name in speech.names(target.entry))
             if _kept(target, speech):
                 asked |= this_question(number, speech.whole, target.entry, speech.today)
-            asked |= entry_questions(number, speech.whole, target.called, None if same else target.name,
+            elif _untold(target, speech):
+                for place, entry in enumerate([target.entry, *_namesakes(target, speech)]):
+                    asked |= this_question(f"{number}_{place}" if place else number, speech.whole, entry, speech.today)
+            asked |= entry_questions(number, speech.whole, target.called, None if _is_its_name(target, speech) else target.name,
                                      says_more(target.called, speech.whole) and not _corrects_plainly(target, speech))
     if any(not target.heard and (target.action.said or not only_points(speech.text)) for target in found):
         asked |= named_question(speech.whole)
+        if not speech.talk and not only_points(speech.text) and says_last(speech.text):
+            asked |= newest_question(speech.text)
     if found and all(target.name for target in found) and says_and(speech.text):
         asked |= also_question(speech.whole, [target.called for target in found])
     return asked
+
+
+def _is_its_name(target: Target, speech: Speech) -> bool:
+    """Whether what they called it is the name of this entry and of no other thing in the list."""
+    if any(same_words(target.name, name) for name in speech.names(target.entry)):
+        return True
+    fitting = [entry for entry in speech.entries if any(is_called(name, target.name, entry.category) for name in speech.names(entry))]
+    return target.entry in fitting and all(plain(entry.item) == plain(target.entry.item) for entry in fitting)
+
+
+def _untold(target: Target, speech: Speech) -> bool:
+    """Whether others have that name, and code cannot tell which one is meant although they say more than the name."""
+    return bool(not speech.talk and _namesakes(target, speech) and says_more(target.called, speech.text)
+                and _picked(target.action, target.entry, _namesakes(target, speech), speech.texts, speech) is None)
 
 
 def _kept(target: Target, speech: Speech) -> bool:
@@ -129,12 +151,29 @@ def _target_doubt(number: int, target: Target, asked: dict[str, str], chances: d
     if other or not points and not target.name:
         return _something_else(target, "They seem to mean something other than the entry")
     if points:
-        return Doubt() if _pointed_at(target.action, target.entry, speech) else Doubt(
-            ask="It is not clear which entry they mean. Ask which one.")
-    if not _which_of_a_name(target, speech) or chances.get(f"this_{number}", 1) < THIS_ONE:
+        newest = chances.get("newest", 0) >= NEWEST
+        return Doubt() if _pointed_at(target.action, target.entry, speech, newest) else _another_pointed_at(target, speech, newest)
+    told = _told_apart(number, asked, chances) or _which_of_a_name(target, speech)
+    if not told or chances.get(f"this_{number}", 1) < THIS_ONE:
         listed = "\n".join(entry_line(entry, speech.shown) for entry in [target.entry, *_namesakes(target, speech)])
         return Doubt(ask=f"It is not clear that they mean one of these:\n{listed}\nAsk which one, by its day or amount.")
     return Doubt()
+
+
+def _told_apart(number: int, asked: dict[str, str], chances: dict[str, float]) -> bool:
+    """Whether the check is sure of this entry, and as sure that it is none of the others of that name."""
+    others = [chances.get(key, 1) for key in asked if key.startswith(f"this_{number}_")]
+    return bool(others) and chances.get(f"this_{number}", 0) >= SAME and max(others) <= KEPT
+
+
+def _another_pointed_at(target: Target, speech: Speech, newest: bool) -> Doubt:
+    """The entry that the day, the amount or "the last one" does pick, for one more look at the list."""
+    ask = "It is not clear which entry they mean. Ask which one."
+    fitting = [entry for entry in speech.entries if entry.id != target.entry.id and _pointed_at(target.action, entry, speech, newest)]
+    if len(fitting) != 1 or speech.talk:
+        return Doubt(ask=ask)
+    return Doubt("Check before this is saved. They name no thing, and what they say fits only this entry:\n"
+                 f"{entry_line(fitting[0], speech.shown)}\nIf they mean it, act on it. If not, the status is \"ask\".", ask)
 
 
 def entry_doubt(found: list[Target], asked: dict[str, str], chances: dict[str, float], speech: Speech) -> Doubt:
@@ -191,7 +230,7 @@ def _days(texts: list[str], entry: Entry, speech: Speech) -> set[date]:
 def _amounts(texts: list[str], speech: Speech) -> set[int]:
     """The amounts that were said, apart from those of a savings goal."""
     if speech.expense_texts is None:
-        return exact(spoken_numbers(texts))
+        return exact(spoken_numbers(texts)) | said_in_words(texts)
     # If the wording is unfamiliar, a single occurrence claimed by the goal cannot identify an entry.
     goals = [part for text in texts for part in parts(text)[1]]
     uncertain = speech.elsewhere - exact(spoken_numbers(goals))
@@ -225,8 +264,10 @@ def _which_of_a_name(target: Target, speech: Speech) -> bool:
             or old.day in _days([speech.question], old, speech))
 
 
-def _pointed_at(action: Action, old: Entry, speech: Speech) -> bool:
-    """For a sentence that names nothing: whether what it does say, or our question, leads to this entry."""
+def _pointed_at(action: Action, old: Entry, speech: Speech, newest: bool) -> bool:
+    """For a sentence that names nothing: whether what it does say, or our question, leads to this entry.
+
+    newest: the check is sure that they mean the entry that was written down last."""
     rivals = [e for e in speech.entries if e.id != old.id]
     picked = _picked(action, old, rivals, [speech.text], speech)
     if picked is not None:
@@ -234,7 +275,7 @@ def _pointed_at(action: Action, old: Entry, speech: Speech) -> bool:
     if speech.talk:
         return bool(_picked(action, old, rivals, [speech.question], speech))
     # A word that code does not know could say which one, such as "the first".
-    latest = old.id == max(e.id for e in speech.entries) and only_points(speech.text)
+    latest = old.id == max(e.id for e in speech.entries) and (newest or only_points(speech.text))
     return latest and not days_said([speech.text], speech.today) and not unused([action], speech)
 
 
