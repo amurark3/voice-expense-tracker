@@ -5,6 +5,7 @@ import pytest
 
 from app.entries import Entry
 from app.i18n import LANGUAGES
+from app.habit_sums import analyse, label, total
 from app.rules import Action
 from tests.test_goal_check import NOW, build  # noqa: F401
 from tests.test_pots import data, add
@@ -42,7 +43,8 @@ def test_paise_aliases_order_and_rise():
     result = report(rows + cover() + [expense(28), expense(30)])
     f, = result["findings"]
     assert f["weeks"] == [100, 100.01, 100.04, 300] and f["rising"]
-    assert f["name"] == "Swiggy" and f["total"] == 600.05 and f["saves"] == 214.32
+    assert f["name"] == "Swiggy" and f["total"] == 600.05 and f["saves"] == 210
+    assert analyse(rows+cover(), TODAY)[2][0].saves == 21432
     assert result["could_free"] == 210
     assert f["id"] == report([expense(i) for i in range(4)] + cover())["findings"][0]["id"]
     sparse = [expense(i) for i in [0, 1, 2, 3, 4, 5, 6, 21, 22, 23]] + [expense(0, 90000)]
@@ -97,11 +99,10 @@ def test_many_books_against_slow_groups():
         assert result["expenses"] == len(now)+14
         findings = result["findings"]
         assert len(findings) <= 6
-        for f in findings:
-            if f["kind"] == "often":
-                assert (round(f["saves"]*100), f["name"], round(f["total"]*100)) in expected
-        assert [round(f["saves"]*100) for f in findings if f["kind"] == "often"] == [
-            x[0] for x in sorted(expected, reverse=True)[:sum(f["kind"] == "often" for f in findings)]]
+        raw = [f for f in analyse(rows + cover(), TODAY)[2] if f.kind == "often"]
+        assert all((f.saves, label(f.rows), total(f.rows)) in expected for f in raw)
+        assert [f.saves for f in raw] == [x[0] for x in sorted(expected, reverse=True)[:len(raw)]]
+        assert all(f["saves"] % 10 == 0 for f in findings)
         assert result["could_free"] == sum(round(f["saves"]*100) for f in findings)//1000*10
 
 
@@ -142,5 +143,5 @@ def test_four_monthly_payments_allow_only_one_stray():
     rows = [expense(i, 30001, "Netflix", "entertainment") for i in (0, 33, 66, 99)]
     rows += [expense(32, 40000, "Netflix", "entertainment")]
     f, = report(cover()+rows)["findings"]
-    assert f["kind"] == "same" and f["count"] == 4 and f["saves"] == 300.01
+    assert f["kind"] == "same" and f["count"] == 4 and f["saves"] == 300 and f["total"] == 1200.04
     assert not report(cover()+rows+[expense(68, 40000, "Netflix", "entertainment")])["findings"]

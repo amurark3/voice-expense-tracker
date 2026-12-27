@@ -9,7 +9,8 @@ from app.habit_sums import analyse, group, label, median, total
 from app.pot_sums import first
 from app.pots import PotChange, checked
 from app.rules import InvalidAction, paise_of
-from app.wording import grouped_money as money, untagged
+from app.wording import untagged
+from app.habit_text import cash, figure
 
 
 def plan_for(f, limit=None):
@@ -89,9 +90,9 @@ def show(t, days, today, words, pot):
     text = words["habits_"+state]
     if state == "kept" and saved and not t["batch"]:
         text = words["habits_put" if pot else "habits_towards"].format(
-            amount=money(saved), goal=untagged(pot.name) if pot else "")
-    numbers = dict(count=money(count) if t["weekday"] else count,
-                   limit=money(t["limit"]) if t["weekday"] else t["limit"])
+            amount=cash(words, saved), goal=untagged(pot.name) if pot else "")
+    numbers = dict(count=cash(words, count) if t["weekday"] else figure(words, count),
+                   limit=cash(words, t["limit"]) if t["weekday"] else figure(words, t["limit"]))
     heading = words["habits_spent" if t["weekday"] else "habits_count"].format(name=name, **numbers)
     return {"id": t["id"], "finding": t["finding"], "from": str(t["start"]), "to": calendar[-1]["date"],
             "name": name, "usual": t["usual"]/divisor, "limit": t["limit"]/divisor, "count": count/divisor,

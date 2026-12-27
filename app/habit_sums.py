@@ -201,3 +201,12 @@ def analyse(entries, today):
     before = [e for e in rows if 28 <= (today-e.day).days < 56]
     findings = sorted(_find(rows, now, before, today), key=lambda f: (-f.saves, -f.drop, f.id))
     return len(now), None, findings[:6]
+
+
+def estimates(findings):
+    """Apportion the rounded-down total in tens, breaking equal remainders in display order."""
+    extra = sum(f.saves % 1000 for f in findings)//1000
+    order = sorted(range(len(findings)), key=lambda i: -(findings[i].saves % 1000))
+    for i, f in enumerate(findings):
+        f.saves = (f.saves//1000 + (i in order[:extra]))*1000
+    return findings

@@ -49,7 +49,31 @@ function amounts(left, count) {
   return fill('goals_pace', { month: portion(Math.min(30, count)), day: portion(1) });
 }
 
+function habitFields(goal, save) {
+  const { deposit, monthly, target, icon } = goal;
+  const submit = button => {
+    const name = value('name').trim();
+    if (!name) return incorrect('name');
+    if (!money('target')) return incorrect('target');
+    const body = { name, icon, target: money('target') };
+    if (deposit) body.expected_saved = deposit.amount;
+    else if (value('monthly').trim()) {
+      if (!money('monthly')) return incorrect('monthly');
+      body.monthly = money('monthly');
+    }
+    save(button, deposit?.url ?? '/goals', 'POST', body);
+  };
+  const node = form('save', submit, input('name', 'goals_question', goal.name, { type: 'text' }),
+    input('target', 'goals_target', target),
+    target ? el('p', { class: 'pot-note' }, t('habits_suggest')) : null,
+    deposit ? el('p', { class: 'pot-tip' }, fill('habits_open_pot', { amount: rupees(deposit.amount) })) :
+      input('monthly', 'habits_month_plan', monthly));
+  show(t('goals_new'), node);
+  field(goal.name ? 'target' : 'name').focus();
+}
+
 function fields(goal, today, save) {
+  if (goal.habit) return habitFields(goal, save);
   const editing = goal.id != null;
   const saved = () => editing ? goal.saved : money('saved') ?? 0;
   const preview = el('p', { class: 'goal-preview', role: 'status' });

@@ -12,7 +12,8 @@ from app.pot_sums import first
 from app.rules import week_start, paise_of
 from app.story import was_hard
 from app.summary import EVERYDAY, week_facts
-from app.wording import grouped_money as money, untagged
+from app.wording import untagged
+from app.habit_text import cash, figure
 
 
 def _id(owner, today, kind):
@@ -96,8 +97,11 @@ def _offer(caller, entries, tries, found, view, order):
             price, active = match
             words = strings(caller.language)
             count = sum(r.day >= week_start(today) and group(r) == group(e) for r in entries)
+            estimate = ((paise_of(order["amount"]) if order else price)+500)//1000*1000
+            if not estimate:
+                continue
             text = words["habits_before" if order else "habits_after"].format(
-                name=untagged(e.item), count=count, amount=money(paise_of(order["amount"]) if order else price))
+                name=untagged(e.item), count=figure(words, count), amount=cash(words, estimate))
             return text, active
 
 

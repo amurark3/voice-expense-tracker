@@ -10,7 +10,7 @@ def test_no_goal_yearly_kept_and_one_undo(build, monkeypatch):
     page = read(c)
     assert page["ask_goal"] and page["emergency"] == 2000
     f = page["findings"][0]
-    assert f["yearly"] == 7727.04 and "7,727.04" in f["text"]
+    assert f["yearly"] == 7680 and "7,680" in f["text"]
     assert page["goal"] is page["path"] is None
     data(c.patch(URL, json={"ask_goal": False}))
     assert not read(c)["ask_goal"]

@@ -2,7 +2,8 @@
 from datetime import timedelta
 
 from app.entries import week_data
-from app.habit_sums import analyse
+from app.habit_sums import analyse, estimates
+from app.habit_text import cash, figure, missing_text
 from app.habit_tries import by_date, plan_for, show, start, title, update
 from app.habit_words import purpose
 from app.habits import finding
@@ -14,8 +15,8 @@ from app.wording import grouped_money
 
 def _offer(f, words, plan):
     if f.kind == "day":
-        return words["habits_offer_day"].format(name=title(plan, words), limit=grouped_money(plan["limit"]))
-    return words["habits_offer"].format(name=title(plan, words), limit=plan["limit"])
+        return words["habits_offer_day"].format(name=title(plan, words), limit=cash(words, plan["limit"]))
+    return words["habits_offer"].format(name=title(plan, words), limit=figure(words, plan["limit"]))
 
 
 def _reply(result, answer):
@@ -54,12 +55,12 @@ def finish(store, db, owner, request, result, today, context):
     current = tries[0] if tries else None
     if intent in ("stop", "status"):
         return _status(db, owner, today, intent, result, current, days, words, pot)
-    _, missing, findings = analyse(entries, today)
+    count, missing, findings = analyse(entries, today)
     if missing:
-        return _reply(result, words["habits_missing"].format(**missing))
+        return _reply(result, missing_text(words, missing, count))
     if not findings:
         return _reply(result, words["habits_no_pattern"])
-    f = findings[0]
+    f = estimates(findings)[0]
     shown = finding(f, words, pot, today)
     answer = shown["title"] + ". " + shown["text"]
     running = current and not current["answer"] and (today-current["start"]).days < 7
