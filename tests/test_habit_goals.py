@@ -54,3 +54,20 @@ def test_a_new_goal_between_offer_and_put_does_not_redirect_it(build, monkeypatc
     path = f'{TRIES}/{t["id"]}/put'
     assert c.post(path, json=dict(name="Phone", icon="phone", target=20000, request_id="p")).status_code == 422
     assert data(c.get("/api/goals"))["goals"][0]["saved"] == 0
+
+
+def test_stale_goal_or_amount_cannot_move_under_the_lock(build, monkeypatch):
+    c = build(goal=False)
+    seed(c)
+    add(c)
+    t = data(start(c))
+    week(c)
+    later(monkeypatch, 7)
+    path = f'{TRIES}/{t["id"]}/put'
+    body = dict(request_id="p", expected_goal=read(c)["goal"]["id"], expected_saved=300.5)
+    for field in ("expected_goal", "expected_saved"):
+        assert c.post(path, json={**body, field: 99}).status_code == 422
+    receipt = data(c.post(path, json=body))
+    assert read(c)["try"]["put"]
+    data(undo(c, receipt["batch_id"]))
+    assert read(c)["try"]["put"] and read(c)["done"]["put"] == 0

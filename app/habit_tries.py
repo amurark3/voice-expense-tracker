@@ -8,7 +8,7 @@ from app.entries import week_data
 from app.habit_sums import analyse, group, label, median, total
 from app.pot_sums import first
 from app.pots import PotChange, checked
-from app.rules import InvalidAction
+from app.rules import InvalidAction, paise_of
 from app.wording import grouped_money as money, untagged
 
 
@@ -96,7 +96,7 @@ def show(t, days, today, words, pot):
     return {"id": t["id"], "finding": t["finding"], "from": str(t["start"]), "to": calendar[-1]["date"],
             "name": name, "usual": t["usual"]/divisor, "limit": t["limit"]/divisor, "count": count/divisor,
             "days": calendar, "state": state, "saved": saved/100 if state in ("kept", "missed") else 0,
-            "title": heading, "text": text}
+            "title": heading, "text": text, "put": bool(t["batch"])}
 
 
 def summary(tries, entries, today, words, pot):
@@ -147,7 +147,7 @@ def update(db, owner, today, t, days, *, limit=None, answer=None):
     return t
 
 
-def put(caller, number, request, fields):
+def put(caller, number, request, fields, expected_goal=None, expected_saved=None):
     store, owner, today = caller.store, caller.list_id, caller.today
     with store._change(owner) as db:
         pots, entries, tries, _ = week_data(db, owner, today-timedelta(99), today)
@@ -161,6 +161,10 @@ def put(caller, number, request, fields):
             raise Gone(request)
         pot = first(pots)
         state, _, saved, _ = evaluate(current(tries, number), by_date(entries), today)
+        if expected_goal is not None and (not pot or pot.id != expected_goal):
+            raise InvalidAction("goal")
+        if expected_saved is not None and saved != paise_of(expected_saved):
+            raise InvalidAction("saved")
         if prior or t["batch"] or state != "kept" or not saved or bool(pot) == bool(fields):
             raise InvalidAction("put")
         if any(other["put_request"] == request for other in tries):

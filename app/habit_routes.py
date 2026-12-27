@@ -76,16 +76,21 @@ def stop(caller: Visitor, id: Id):
     return _change(caller, id, answer="stopped")
 
 
-class NewPot(Request):
+class Deposit(Request):
+    expected_goal: StrictInt | None = None
+    expected_saved: Amount | None = None
+
+
+class NewPot(Deposit):
     name: Name
     target: Amount
     icon: str
 
 
 @router.post("/tries/{id}/put")
-def deposit(caller: Visitor, id: Id, body: Request | NewPot):
-    fields = body.model_dump(exclude={"request_id"})
-    return ok(changes_view(*put(caller, id, body.request_id, fields)))
+def deposit(caller: Visitor, id: Id, body: Deposit | NewPot):
+    fields = body.model_dump(exclude={"request_id", "expected_goal", "expected_saved"})
+    return ok(changes_view(*put(caller, id, body.request_id, fields, body.expected_goal, body.expected_saved)))
 
 
 class Preferences(BaseModel, extra="forbid"):
