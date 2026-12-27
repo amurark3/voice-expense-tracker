@@ -28,10 +28,10 @@ const KINDS = Object.entries({
   gift: /\b(?:gift|shagun)\b|शगुन/iu,
   business: /\b(?:invoice|settlement|freelance)\b/i,
 });
-const OUT = /\b(?:debited|spent|paid|sent|charged|transferred|payment (?:was )?(?:successful|complete[dt]?|done)|payment .{1,85} (?:successful|completed)|(?:debit |credit )?card .{0,35}used (?:at|for)|purchased|processed successfully|successfully processed)\b|\bdr\.? from\b|^(?:[a-z]+ bank: )?debit (?:inr|rs\.?|₹) ?\d/i;
+const OUT = /\b(?:debited|deducted|spent|paid|sent|charged|transferred|payment (?:was )?(?:successful|complete[dt]?|done)|payment .{1,85} (?:successful|completed)|(?:debit |credit )?card .{0,35}used (?:at|for)|purchased|processed successfully|successfully processed)\b|\bdr\.? from\b|^(?:[a-z]+ bank: )?debit (?:inr|rs\.?|₹) ?\d/i;
 const IN = /\b(?:received|(?:sent|paid|transferred) (?:to )?you\b|credited to your|(?:your |a\/c |account |acct )(?:(?!debited).){0,24}credited\b)/i;
 const BALANCE = /\b(?:(?:avl|avlbl|avbl|avail|aval|total|new)?(?:bal(?:ance)?|limit|lmt)|(?:avl|avlbl|avbl|avail|aval)\.? amt|available|avl|avlbl|avail|avbl|aval|lien|outstanding)\b[ .:-]*(?:(?:is|of|in|a\/c|amt|as on|now|xx\d+)[\s.:-]*)*$/i;
-const MONEY = /(?:\bdebited by (?=\d)|₹|\b(?:inr|rs\.?))\s*([\d,.]+)(?!\w)/gi;
+const MONEY = /(?:\bdebited by (?=\d)|₹|\b(?:inr|rs[.:]?))\s*([\d,.]+)(?!\w)/gi;
 
 function direction(text) {
   if (/\b(?:mandate|auto[ -]?pay)\b/i.test(text) && /\b(?:created|activated|scheduled|registered|set up)\b/i.test(text)) return null;

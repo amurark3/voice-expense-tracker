@@ -16,8 +16,8 @@ export const hideNames = text => text.replace(NAMED, (all, before, word) => {
 export const showNames = text => text.replaceAll(JOIN, '');
 
 const PROMO = /\b(?:get|offers?|wins?|won|cash ?back|discounts?|sav(?:e|ed|ings?)|vouchers?|coupons?|rewards?|earn(?:ed)?|scratch|off|pre-?approved|eligible|apply now|convert|enjoy|flat|up ?to|t&c|refer|shop now)\b|\d ?%/i;
-const PAID = /\b(?:debited|spent|paid|sent|charged|transferred|used|debit|credited|received)\b/i;
-const SUM = /(?:₹|\b(?:inr|rs\.?)) ?\d/i;
+const PAID = /\b(?:debited|deducted|spent|paid|sent|charged|transferred|used|debit|credited|received)\b/i;
+const SUM = /(?:₹|\b(?:inr|rs[.:]?)) ?\d/i;
 const PLACE = /\b(?:a\/c|acct|account|card|upi|ref|to|at|towards|from|for)\b/i;
 const SERIOUS = /\b(?:fail\w*|revers\w*|declin\w*|pending|refund\w*|unsuccessful|not|cancel\w*|otp|password|code \d+|request\w*)\b/i;
 const complete = text => PAID.test(text) && SUM.test(text) && PLACE.test(text) && !PROMO.test(text);
