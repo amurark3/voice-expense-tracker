@@ -73,3 +73,15 @@ def test_preview_in_every_language_and_save_only_the_last_on_confirmation(tmp_pa
     assert labels["en-IN"] == "Continue in English"
     assert labels["hi-IN"] == "हिन्दी में आगे बढ़ें"
     assert result["saved"] == [["od-IN", "or-IN"]]
+
+
+def test_welcome_shows_a_spending_choice_before_confirmation(tmp_path):
+    examples = run(tmp_path, "welcome.js", AROUND, START + """
+      report(LANGUAGES.map(({code}) => {
+        const screen = show([htmlLang(code)]);
+        return [screen[2], screen[3], ...['ask','usual','less','keep'].map(k=>page['welcome-'+k]?.textContent)];
+      }));
+    """)
+    for column in zip(*examples):
+        assert all(column) and len(set(column)) == len(LANGUAGES)
+    assert "spend" in examples[1][1] and "keep" in examples[1][1]
