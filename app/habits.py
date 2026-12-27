@@ -2,6 +2,7 @@
 from datetime import date, timedelta
 
 from app.entries import Entry
+from app.habit_charts import charts, path
 from app.habit_nudges import opening
 from app.habit_sums import analyse, label, total
 from app.habit_tries import summary
@@ -20,7 +21,8 @@ def name_of(f, words):
     return label(f.rows)
 
 
-def finding(f, words):
+def finding(f, words, pot, today):
+    projection = path(pot, today, f.saves)
     name = untagged(name_of(f, words))
     count, amount = len(f.rows), total(f.rows)
     title = words["habits_cost"].format(name=name, count=count, total=money(amount)) if count >= 2 else name
@@ -29,7 +31,7 @@ def finding(f, words):
         fewer=count//2, amount=money(f.drop or f.saves), day=money(day), other=money(other))
     return dict(id=f.id, kind=f.kind, name=name, count=count, total=amount/100, saves=f.saves/100,
                 weeks=[n/100 for n in f.weeks] if f.weeks else None, rising=f.rising, weekday=f.weekday,
-                usual=dict(day=day/100, other=other/100) if f.usual else None, title=title, text=text)
+                path_gain=projection and projection['gain'], usual=dict(day=day/100, other=other/100) if f.usual else None, title=title, text=text)
 
 
 def goal(pot, today, freed):
@@ -49,16 +51,18 @@ def page(entries, pots, today, language, tries=(), prefs=None):
     count, missing, found = analyse(entries, today)
     words = strings(language)
     freed = sum(f.saves for f in found)//1000*1000
+    pot = first(pots)
     status = summary(tries, entries, today, words, first(pots))
     nudge = opening(prefs, entries, today, words, first(pots), status["try"], missing is None)
     return {"ready": missing is None, "missing": missing, "expenses": count, "could_free": freed//100,
-            "goal": goal(first(pots), today, freed), "findings": [finding(f, words) for f in found],
-            **status, "nudge": nudge, "nudges": prefs["enabled"] if prefs else True}
+            "goal": goal(first(pots), today, freed), "findings": [finding(f, words, pot, today) for f in found],
+            **charts(entries, today, found, pot), **status, "nudge": nudge, "nudges": prefs["enabled"] if prefs else True}
 
 
 def example(language):
     today = date(2026, 12, 26)
-    pot = Pot(1, "Goa trip", "trip", 5000000, date(2027, 3, 31), None, today-timedelta(60),
+    trip, milk, coffee, swiggy, uber, vegetables = strings(language)["habits_sample"].split("/")
+    pot = Pot(1, trip, "trip", 5000000, date(2027, 3, 31), None, today-timedelta(60),
               1, 1, 1850000, 0, today-timedelta(60), True)
     rows = []
 
@@ -66,13 +70,13 @@ def example(language):
         rows.append(Entry(len(rows)+1, 1, item, price, category, today-timedelta(age), False, 1))
 
     for i in range(28):
-        add(i, "Milk", 3400, "milk_dairy")
+        add(i, milk, 3400, "milk_dairy")
         if i % 2 == 0:
-            add(i, "Coffee", 6500, "chai_snacks")
+            add(i, coffee, 6500, "chai_snacks")
         if i % 3 == 0:
-            add(i, "Swiggy", 31000, "eating_out")
+            add(i, swiggy, 31000, "eating_out")
         if i % 4 == 1:
-            add(i, "Uber", 18500, "local_travel")
+            add(i, uber, 18500, "local_travel")
         if i % 7 == 0:
-            add(i, "Vegetables", 17500, "vegetables_fruit")
+            add(i, vegetables, 17500, "vegetables_fruit")
     return {**page(rows, [pot], today, language), "example": True}

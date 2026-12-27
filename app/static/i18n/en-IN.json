@@ -508,5 +508,6 @@
   "habits_unchanged": "I didn’t change anything. Would you like to check your habits?",
   "habits_none": "There’s no try running right now.",
   "habits_missing": "I need a little more to spot a pattern. Days still needed · {days}. Expenses still needed · {expenses}.",
-  "habits_no_pattern": "I don’t see a clear way to cut back yet."
+  "habits_no_pattern": "I don’t see a clear way to cut back yet.",
+  "habits_sample": "Goa trip/Milk/Coffee/Swiggy/Uber/Vegetables"
 }

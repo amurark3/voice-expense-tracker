@@ -43,7 +43,7 @@ def finish(db, owner, request, result, today, context):
     if not findings:
         return _reply(result, words["habits_no_pattern"])
     f = findings[0]
-    shown = finding(f, words)
+    shown = finding(f, words, pot, today)
     answer = shown["title"] + ". " + shown["text"]
     if running or f.kind in ("same", "well"):
         return _reply(result, answer)
