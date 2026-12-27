@@ -95,7 +95,7 @@ export function createTalk({ refresh, askPrice, openAdd, openEntry, onNoVisitor,
     // After a fixed sentence an open question still waits, and still ends when it would have.
     if (!fixed || result.question !== question) setQuestion(result.question);
     if (!fixed) learnFrom(result);
-    if (result.purchase && askPrice(result.purchase)) { setSlip(null); return done(); }
+    if (result.purchase && askPrice({ ...result.purchase, nudge: result.nudge ?? result.purchase.nudge })) { setSlip(null); return done(); }
     if (question) {
       // An expense in the same sentence is saved, whatever becomes of the question.
       if (result.changes.length) keepChanges(result, false);

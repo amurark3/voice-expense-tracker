@@ -3,6 +3,7 @@ import { send } from './api.js';
 import { readOut, stopVoice, unlock } from './buyvoice.js';
 import { byId } from './dom.js';
 import { dateName, readAmount, rupees } from './format.js';
+import { nudge } from './habit_nudge.js';
 import { fill, t } from './i18n.js';
 import { waitAt } from './loader.js';
 import { closeSheet, openSheet } from './sheets.js';
@@ -112,6 +113,7 @@ function submit(state, event) {
   const price = readAmount(part('price').value);
   if (!price) return retry(state, 'goal_ask_price');
   const thing = part('thing').value.trim();
+  if (state.spoken) state.spoken.nudge = null;
   unlock();
   inputs();
   const order = thing ? { amount: price, thing } : { amount: price };
@@ -133,6 +135,9 @@ function present(state, order, answer, buying) {
   }
   state.shown = { order, id: answer.id, impact };
   compare(answer, order.thing);
+  document.querySelector('#buy-result .habit-nudge')?.remove();
+  const hint = nudge(answer.nudge ?? state.spoken?.nudge, 'habit-buy-mute');
+  if (hint) part('answer').closest('.buy-spoken').after(hint);
   readOut(order, answer, () => update(state, order));
 }
 
@@ -199,7 +204,8 @@ export function createBuySheet({ refresh, onBought }) {
     state.spoken = order;
     part('price').value = String(order.amount);
     part('thing').value = order.thing ?? '';
-    check(state, order);
+    const { nudge: hint, ...purchase } = order;
+    check(state, purchase);
     return true;
   }
   return { ask, open: () => open(state), redraw: (week) => redraw(state, week) };

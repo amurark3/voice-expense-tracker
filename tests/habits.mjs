@@ -1,0 +1,149 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { book, empty, attempt, finding } from './habit_book.mjs';
+import { createHabits } from '../app/static/habits.js';
+import { createGoals } from '../app/static/goals.js';
+import { useWords } from '../app/static/i18n.js';
+import { connectViews, view, openWeek, goHome } from '../app/static/views.js';
+import { drawTurns } from '../app/static/chatpage.js';
+
+
+const nodes = {};
+class Element {
+  constructor(tag) {
+    Object.assign(this, {tag, children:[], on:{}, dataset:{}, style:{setProperty(k,v){this[k]=v}},
+      content:{firstElementChild:{cloneNode:()=>new Element('svg')}}, classList:{toggle(){}}});
+  }
+  setAttribute(k,v){this[k]=v;if(k==='id')nodes[v]=this}
+  removeAttribute(k){delete this[k]}
+  append(...items){this.children.push(...items)}
+  replaceChildren(...items){this.children=items}
+  remove(){}
+  focus(){document.activeElement=this}
+  scrollIntoView(){}
+  addEventListener(k,f){this.on[k]=f}
+  closest(){return null}
+  click(){this.on.click?.({currentTarget:this})}
+  close(){}
+  get all(){return [this,...this.children.flatMap(n=>n instanceof Element?n.all:[])]}
+  get text(){return this.children.map(n=>n instanceof Element?n.text:n).join('')+(this.textContent||'')}
+  contains(n){return this.all.includes(n)}
+  querySelector(k){return this.all.find(n=>n.tag===k)??new Element(k)}
+  querySelectorAll(k){return this.all.filter(n=>n.tag===k)}
+}
+const get=id=>nodes[id]??=new Element(id);
+globalThis.document={getElementById:get,createElement:k=>new Element(k),documentElement:{},
+  querySelectorAll:()=>[],querySelector:()=>null};
+globalThis.history={state:null,replaceState(s){this.state=s},pushState(s){this.state=s},back(){window.popstate({state:this.state=null})}};
+globalThis.window={history,addEventListener(k,f){this[k]=f},scrollTo(){},scrollY:0};
+const locale=code=>useWords(code,JSON.parse(readFileSync(new URL('../app/static/i18n/'+code+'.json',import.meta.url))));
+locale('en-IN');
+window.matchMedia=()=>({matches:false});
+globalThis.Audio=class {addEventListener(){}};
+const {changeSlip,questionSlip}=await import('../app/static/slips.js');
+const calls=[], saved=[];
+let data=empty, fail=false, actual, opened, refreshed=true;
+const goals=createGoals({refresh, saved:r=>saved.push(r)});
+const habits=createHabits({refresh, saved:r=>saved.push(r),goals,showPicker(){},buy:()=>opened='buy'});
+const page=get('habits'), has=id=>page.contains(get(id)), tick=()=>new Promise(setImmediate);
+const click=async id=>{assert(has('habit-'+id),id);get('habit-'+id).click();await tick()};
+function draw(next) {
+  data=next;
+  const week={habits:data,entries:[],categories:[],today:'2026-12-26',goals:{first:1,goals:[],reached:[]}};
+  goals.draw(week);habits.draw(week);
+}
+async function refresh(){if(refreshed)draw(data);return refreshed}
+globalThis.fetch=async(path,{method,body})=>{
+  const json=body&&JSON.parse(body);
+  calls.push([path,method,json]);
+  if(fail)throw Error();
+  let result={};
+  if(method==='GET')result=path.includes('example')?{...book,example:true}:actual??data;
+  if(method==='POST'&&path.endsWith('/tries'))data={...data,try:attempt};
+  if(method==='PATCH'&&path.includes('tries'))data={...data,try:{...attempt,...json,state:json.answer??'running'}};
+  if(method==='DELETE')data={...data,try:{...attempt,state:'stopped'}};
+  if(method==='PATCH'&&path.endsWith('habits'))data={...data,...json,nudge:null};
+  if(path.endsWith('/put'))result={batch_id:90,changes:[]};
+  return {ok:true,headers:{get(){}},json:async()=>({success:true,data:result})};
+};
+connectViews();draw(empty);
+assert.equal(view(),'habits');assert.match(page.text,/5/);assert.match(page.text,/8/);
+get('open-statement').on.click=()=>opened='statement';
+await click('statement');assert.equal(opened,'statement');
+await click('example');assert.match(page.text,/Example/);assert.match(page.text,/₹2,150/);
+await click('finding-0');assert.match(page.text,/Example/);assert(!has('habit-start'));
+assert(get('dock').hidden);assert.equal(calls.length,1);
+assert.equal(calls[0][0],'/api/habits/example?language=en-IN');
+const sampleStep=history.state;
+await click('exit');assert(!get('dock').hidden);assert(has('habit-statement'));
+await click('goal');assert.equal(view(),'goals');openWeek();assert.equal(view(),'week');goHome();
+draw(book);
+for(const word of ['₹420','₹980','₹1,888','Saturday','Goa trip','20%','₹800'])assert(page.text.includes(word),word);
+await click('all');assert.match(page.text,/Fewer rides/);
+await click('finding-3');assert(!has('habit-start'));goHome();
+await click('finding-1');assert.match(page.text,/₹47,900/);assert(!has('habit-limit'));goHome();
+await click('try');assert.match(page.text,/₹50,000/);assert.match(page.text,/₹46,200/);
+assert.equal(String(get('habit-limit').value),'1');
+get('habit-limit').value='2';await click('start');assert.equal(calls.length,1);
+get('habit-limit').value='0';fail=true;await click('start');fail=false;
+const first=calls.at(-1);assert(first[2].request_id);
+await Promise.all([click('start'),click('start')]);assert.deepEqual(calls.at(-1),first);
+assert.equal(calls.length,3);assert.equal(first[0],'/api/habits/tries');
+assert.deepEqual(first[2],{finding:finding.id,limit:0,request_id:first[2].request_id});
+assert.match(page.text,/One Swiggy/);assert(!has('habit-put'));
+get('habit-limit').value='0';await click('change');
+assert.deepEqual(calls.at(-1),['/api/habits/tries/12','PATCH',{limit:0}]);
+await click('stop');assert.deepEqual(calls.at(-1),['/api/habits/tries/12','DELETE',undefined]);
+draw({...book,try:{...attempt,state:'unsure'}});
+assert(!has('habit-put'));await click('missed');assert.deepEqual(calls.at(-1)[2],{answer:'missed'});
+assert(!has('habit-put'));
+draw({...book,try:{...attempt,state:'unsure'}});await click('kept');
+assert.deepEqual(calls.at(-1)[2],{answer:'kept'});assert.match(page.text,/Put ₹310 in Goa trip/);
+actual={...data,goal:{...book.goal,id:9}};
+await click('put');assert.equal(saved.length,0);actual=null;
+refreshed=false;await click('put');assert.equal(saved[0].batch_id,90);refreshed=true;
+assert.equal(calls.at(-1)[0],'/api/habits/tries/12/put');assert(calls.at(-1)[2].request_id);
+assert(!has('habit-put'));
+draw({...data,goal:null,try:{...data.try,id:17}});assert(has('habit-goal'));assert(!has('habit-put'));
+draw({...book,findings:[],could_free:0});assert(!has('habit-try'));
+draw({...book,goal:{...book.goal,fixed:false,sooner:3}});assert.match(page.text,/3 days sooner/);
+const nudge={id:'n/1',kind:'day',try:false,text:'Saturday <img>'};
+draw({...book,nudge});assert.match(page.text,/Saturday <img>/);assert(!page.querySelectorAll('img').length);
+assert.equal(calls.at(-1)[0],'/api/habits/nudges/n%2F1/seen');
+await click('mute');assert.deepEqual(calls.at(-1),['/api/habits','PATCH',{nudges:false}]);
+await click('remind');assert.deepEqual(calls.at(-1)[2],{nudges:true});
+const slip=changeSlip({changes:[],nudge},{byHand:true});
+assert.equal(slip.nudge,nudge);assert.equal(questionSlip('?',null,[],null,slip).nudge,nudge);
+const chat=get('chat');
+drawTurns(chat,[{id:1,day:'2026-12-26',changes:[],habit:finding,try:attempt}], '2026-12-26');
+assert.match(chat.text,/₹610/);assert.match(chat.text,/One Swiggy/);
+for(const lang of ['ta-IN','ml-IN','od-IN']){
+  locale(lang);draw(book);await click('finding-0');assert(!page.text.includes('hpage_'));goHome();
+}
+
+locale('en-IN');
+draw(empty);
+window.popstate({state:sampleStep});await tick();
+assert.match(page.text,/Example/);assert(!has('habit-start'));goHome();
+await click('example');await click('all');assert(!has('habit-try'));
+await click('back');assert(has('habit-exit'));goHome();
+draw({...book,try:{...attempt,state:'kept',saved:0}});
+assert(!has('habit-put'));await click('later');
+await click('buy');assert.equal(opened,'buy');goHome();
+draw({...book,try:attempt});
+await click('overview');assert(!has('habit-try'));await click('back');
+assert(has('habit-stop'));
+draw(book);await click('finding-2');await click('start');
+assert.equal(calls.at(-1)[2].finding,'small');assert(!('limit' in calls.at(-1)[2]));
+draw({...book,nudge});fail=true;await click('mute');assert.match(page.text,/Try again/);
+fail=false;await click('mute');
+const {nudge:showNudge}=await import('../app/static/habit_nudge.js');
+assert.equal(showNudge(nudge,'hidden'),null);
+await click('remind');
+const after=showNudge({...nudge,id:'after'},'after');
+assert.match(after.text,/Don’t remind me/);
+const count=calls.length;
+showNudge({...nudge,id:'after'},'after');
+assert.equal(calls.length,count);
+habits.draw({});
+assert.equal(page.text,'');
