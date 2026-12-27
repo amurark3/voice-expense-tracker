@@ -11,7 +11,8 @@ function choices(rows, today, chosen) {
   return el('fieldset', { class: 'pay-choices' }, el('legend', {}, t('pay_off_which')), ...rows.map(row => {
     const pick = el('input', { type: 'radio', name: 'pay-entry', value: row.id });
     pick.checked = row === chosen;
-    return el('label', {}, pick, nameNode('span', row.item), el('small', {}, dayName(row.date, today)), el('strong', {}, cash(row.amount)));
+    const name = nameNode('span', row.item);
+    return el('label', {}, pick, name, el('small', {}, dayName(row.date, today)), el('strong', {}, cash(row.amount)));
   }));
 }
 
