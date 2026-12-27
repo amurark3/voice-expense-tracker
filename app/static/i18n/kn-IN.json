@@ -560,7 +560,7 @@
   "hpage_week": "ವಾರ {n}",
   "hpage_other": "ಬೇರೆ ದಿನಗಳು",
   "convo_date": "{name} ಗಾಗಿ {date} ನಿಗದಿ ಮಾಡಲೇ?",
-  "convo_average": "ಹಿಂದಿನ ನಾಲ್ಕು ಬಾರಿಯ ಸರಾಸರಿ ಖರ್ಚು ₹{amount}.",
+  "convo_average": "ಸಾಮಾನ್ಯವಾಗಿ ಸುಮಾರು ₹{amount} ಆಗುತ್ತದೆ.",
   "convo_choice": "{names}. ನೀವು ಹೇಳಿದ್ದು {first} ಬಗ್ಗೆಯೇ?",
   "convo_clarify": "ಯಾವುದು? ಹೆಸರು ಮತ್ತು ಏನು ಬದಲಿಸಬೇಕು ಹೇಳಿ.",
   "convo_skip": "ಎರಡು ಬಾರಿ ಬಿಟ್ಟರೆ ಸುಮಾರು ₹{amount} ಉಳಿಯಬಹುದು.",

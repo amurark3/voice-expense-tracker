@@ -560,7 +560,7 @@
   "hpage_week": "ആഴ്ച {n}",
   "hpage_other": "മറ്റു ദിവസങ്ങൾ",
   "convo_date": "{name} ലക്ഷ്യത്തിന് {date} നിശ്ചയിക്കട്ടേ?",
-  "convo_average": "കഴിഞ്ഞ നാലു തവണ ശരാശരി ചെലവ് ₹{amount} ആയിരുന്നു.",
+  "convo_average": "സാധാരണ ഏകദേശം ₹{amount} ആകും.",
   "convo_choice": "{names}. {first} ആണോ ഉദ്ദേശിച്ചത്?",
   "convo_clarify": "ഏതാണ്? പേരും എന്തു മാറ്റണമെന്നും പറയൂ.",
   "convo_skip": "രണ്ടു തവണ ഒഴിവാക്കിയാൽ ഏകദേശം ₹{amount} മിച്ചമാകാം.",

@@ -560,7 +560,7 @@
   "hpage_week": "ਹਫ਼ਤਾ {n}",
   "hpage_other": "ਹੋਰ ਦਿਨ",
   "convo_date": "{name} ਲਈ {date} ਤੈਅ ਕਰ ਦਿਆਂ?",
-  "convo_average": "ਪਿਛਲੀਆਂ ਚਾਰ ਵਾਰੀਆਂ ਦਾ ਔਸਤ ਖ਼ਰਚਾ ₹{amount} ਸੀ।",
+  "convo_average": "ਆਮ ਤੌਰ ’ਤੇ ਕਰੀਬ ₹{amount} ਹੁੰਦਾ ਹੈ।",
   "convo_choice": "{names}। ਕੀ ਤੁਸੀਂ {first} ਦੀ ਗੱਲ ਕਰ ਰਹੇ ਹੋ?",
   "convo_clarify": "ਕਿਹੜਾ? ਨਾਂ ਤੇ ਕੀ ਬਦਲਣਾ ਹੈ ਦੱਸੋ।",
   "convo_skip": "ਦੋ ਵਾਰ ਘੱਟ ਲਓ ਤਾਂ ਲਗਭਗ ₹{amount} ਬਚ ਸਕਦੇ ਨੇ।",

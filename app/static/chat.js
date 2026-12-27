@@ -11,6 +11,7 @@ const active = () => view() === 'chat';
 const busy = () => ['listening', 'working'].includes(micState());
 let talk, refresh, today, showPicker, paper, body, input, earlier, clear, error;
 let turns = [], next = null, reading = false, writing = false, generation = 0, loaded = false;
+let atEnd = true; // whether they were reading the newest turn, whatever has grown or shrunk around it since
 
 function fillBox(text) {
   input.value = text;
@@ -20,7 +21,7 @@ function fillBox(text) {
 /** A suggestion says all that is needed, so one tap sends it. What they were writing stays. */
 function ask(text) {
   if (busy() || writing) return;
-  talk.sendTyped(text, () => { if (active()) paper.scrollTop = paper.scrollHeight; });
+  talk.sendTyped(text, () => { if (active()) showNewest(); });
 }
 
 function fail(reason) {
@@ -29,8 +30,24 @@ function fail(reason) {
   byId('chat-retry').hidden = false;
 }
 
+const newestTop = () => (body.lastElementChild?.lastElementChild?.getBoundingClientRect().top ?? 0)
+  - paper.getBoundingClientRect().top;
+
+/** The newest turn in full, or from its first line when it is taller than the page. */
+function showNewest() {
+  paper.scrollTop = paper.scrollHeight;
+  const top = newestTop();
+  if (top < 0) paper.scrollTop += top;
+  atEnd = true;
+}
+
+function scrolled() {
+  atEnd = newestTop() <= 1 || paper.scrollHeight - paper.scrollTop - paper.clientHeight < 32;
+  if (paper.scrollTop < 60) read(true);
+}
+
 function draw(page, older) {
-  const bottom = paper.scrollHeight - paper.scrollTop - paper.clientHeight < 32;
+  const bottom = atEnd;
   const last = turns[0]?.id;
   const usedButton = older && document.activeElement === earlier;
   const wasLoaded = loaded;
@@ -50,7 +67,7 @@ function draw(page, older) {
   if (usedButton && page.added) byId('chat-turn-' + page.added)?.focus();
   else if (anchor && byId(anchor.id) && (older || !bottom)) {
     paper.scrollTop += byId(anchor.id).getBoundingClientRect().top - top;
-  } else if (turns.length) paper.scrollTop = paper.scrollHeight;
+  } else if (turns.length) showNewest();
   else paper.scrollTop = 0;
   if (!older && wasLoaded && last !== turns[0]?.id) {
     byId('chat-news').textContent = turns.length ? byId('chat-turn-' + turns[0].id).textContent : '';
@@ -175,7 +192,7 @@ function submit(event) {
   if (!text || busy() || writing) return;
   talk.sendTyped(text, () => {
     if (input.value.trim() === text) input.value = '';
-    if (active()) paper.scrollTop = paper.scrollHeight;
+    if (active()) showNewest();
   });
 }
 
@@ -194,7 +211,9 @@ export function createChat(options) {
   window.addEventListener('conversationcleared', cleared);
   byId('chat-form').addEventListener('submit', submit);
   earlier.addEventListener('click', () => read(true));
-  paper.addEventListener('scroll', () => { if (paper.scrollTop < 60) read(true); });
+  paper.addEventListener('scroll', scrolled);
+  // The slip and the hands-free hint take room from the turns. Whoever reads the newest one keeps seeing it.
+  if (window.ResizeObserver) new ResizeObserver(() => { if (atEnd && turns.length) showNewest(); }).observe(paper);
   clear.addEventListener('click', erase);
   byId('chat-retry').addEventListener('click', () => read());
   return { open, refresh: () => read() };

@@ -560,7 +560,7 @@
   "hpage_week": "வாரம் {n}",
   "hpage_other": "மற்ற நாட்கள்",
   "convo_date": "{name} வாங்க {date} என்று குறிக்கவா?",
-  "convo_average": "முந்தைய நான்கு முறைகளில் சராசரி செலவு ₹{amount}.",
+  "convo_average": "வழக்கமாக சுமார் ₹{amount} ஆகும்.",
   "convo_choice": "{names}. {first} தானா?",
   "convo_clarify": "எது? பெயரையும் என்ன மாற்ற வேண்டும் என்பதையும் சொல்லுங்கள்.",
   "convo_skip": "இரண்டு முறை தவிர்த்தால் சுமார் ₹{amount} மிச்சமாகலாம்.",
