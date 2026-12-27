@@ -30,7 +30,7 @@ globalThis.document = {
 };
 import { connectStatements } from './statement.js';
 byId("icon-edit").content = { firstElementChild: { cloneNode: () => new Node("edit") } };
-useWords('en-IN', { money_privacy: '{reader} reads {pdf}', statement_save: 'Add {count} expenses, {amount}', statement_one: 'Add {count} expense, {amount}',
+useWords('en-IN', { statement_left: '{count}/{total} {list}', money_privacy: '{reader} reads {pdf}', statement_save: 'Add {count} expenses, {amount}', statement_one: 'Add {count} expense, {amount}',
   statement_tip: '{item} {count} {amount}', statement_single: '{item} {amount}' });
 const at = name => byId('statement-' + name);
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -66,8 +66,17 @@ const pick = async () => {
 failure = 'statement_locked';
 await pick();
 assert.equal(at('status').textContent, failure);
+const steps = () => at('help').hidden ? [] : at('help').children.map(step => step.children[0]);
+assert.deepEqual(steps(), ['statement_unlock_print', 'statement_unlock_bank']);
+failure = 'statement_limit';
+await pick();
+assert.deepEqual(steps(), ['statement_shorter']);
+failure = 'statement_format';
+await pick();
+assert.deepEqual(steps(), []);
 failure = null;
 await pick();
+assert.equal(at('status').textContent, 'statement_warning 2/3 statement_incoming (1), statement_saved (1)');
 assert.equal(at('save').textContent, 'Add 1 expense, ₹34.50');
 assert.ok(!at('pick-1').checked && at('pick-2').disabled);
 at('edit-0').click();

@@ -5,6 +5,9 @@
   background: var(--haldi);
   color: var(--on-haldi);
 }
+#statement-help { margin-top: var(--s2); padding-inline-start: var(--s4); color: var(--ink); font-size: var(--text-s); }
+#statement-help li + li { margin-top: var(--s1); }
+#statement-help:not([hidden]) + #statement-choose { margin-top: var(--s3); }
 .statement-list h3 { color: var(--accent-text); font-size: var(--text-l); margin-top: var(--s4); }
 .statement-list h4 { padding-block: var(--s3) var(--s1); font-size: var(--text-s); color: var(--ink-soft); }
 .statement-list li {
