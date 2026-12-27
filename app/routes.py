@@ -98,10 +98,10 @@ def week(caller: Anyone):
     question = None
     if caller.list_id is not None:
         question = open_question(caller.store, caller.list_id, caller.now)
-    shown = week_view(caller.store, caller.list_id, caller.language, question, caller.today)
+    pots, recent, shown = week_view(caller.store, caller.list_id, caller.language, question, caller.today)
     # The cover shows how full the gullak is, or the invitation to start one.
     savings = goal_view(caller.store.goal(caller.list_id), caller.language, caller.today) if caller.language else None
-    goals = pots_page(caller, savings) if caller.language else None
+    goals = pots_page(caller, savings, pots, recent) if caller.language else None
     return ok({**shown, "goals": goals, "savings": savings, "sign_in": caller.supabase is not None, "signed_in": caller.signed_in})
 
 

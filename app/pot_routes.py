@@ -2,7 +2,7 @@
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, StrictBool
 
 from app.caller import Visitor
 from app.goal_page import goal_view
@@ -26,6 +26,7 @@ class Edit(Request):
     by: str | None = None
     monthly: Amount | None = None
     icon: str | None = None
+    fixed: StrictBool | None = None
 
 
 class New(Edit):

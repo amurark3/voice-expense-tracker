@@ -1,28 +1,27 @@
 """A pot belongs to one book. Its creation batch is its id. A move has its own batch."""
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from datetime import date
-from math import ceil
 
 from app.database import Database, Gone
-from app.pot_sums import Pot, later, progress
+from app.pot_sums import Pot
 from app.rules import InvalidAction, MAX_ITEM, paise_of
 from app.wording import has_words, untagged
 
 MAX_POTS = 12
 ICONS = {
-    "trip": "trip travel holiday vacation goa yatra यात्रा गोवा घूमना सफर ভ্রমণ சுற்றுலா ప్రయాణం सहल પ્રવાસ ಪ್ರವಾಸ യാത്ര ਸਫ਼ਰ ଯାତ୍ରା",
+    "trip": "trip travel holiday vacation goa yatra यात्रा गोवा घूमना सफर सैर সফর গোয়া பயணம் విహారయాత్ర प्रवास સહેલ પ્રવાસન ಪ್ರವಾಸವು യാത്രാച്ചെലവ് ਯਾਤਰਾ ଭ୍ରମଣ ভ্রমণ சுற்றுலா ప్రయాణం सहल પ્રવાસ ಪ್ರವಾಸ യാത്ര ਸਫ਼ਰ ଯାତ୍ରା",
     "phone": "phone mobile iphone फोन फ़ोन मोबाइल ফোন போன் ఫోన్ મોબાઇલ ಫೋನ್ ഫോൺ ਫੋਨ ଫୋନ",
-    "gift": "birthday gift shaadi wedding शादी जन्मदिन तोहफा উপহার பிறந்தநாள் బహుమతి भेट ભેટ ಉಡುಗೊರೆ സമ്മാനം ਤੋਹਫ਼ਾ ଉପହାର",
-    "festival": "diwali eid holi christmas festival दिवाली दीपावली ईद त्योहार पूजा",
+    "gift": "birthday anniversary gift shaadi shadi wedding marriage शादी जन्मदिन सालगिरह तोहफा জন্মদিন বিয়ে திருமணம் పెళ్లి పుట్టినరోజు लग्न वाढदिवस લગ્ન જન્મદિવસ ಮದುವೆ ಹುಟ್ಟುಹಬ್ಬ കല്യാണം വിവാഹം ജന്മദിനം ਵਿਆਹ ਜਨਮਦਿਨ ବାହାଘର ଜନ୍ମଦିନ উপহার பிறந்தநாள் బహుమతి भेट ભેટ ಉಡುಗೊರೆ സമ്മാനം ਤੋਹਫ਼ਾ ଉପହାର",
+    "festival": "diwali eid holi christmas festival दिवाली दीपावली ईद त्योहार पूजा दुर्गापूजा পুজো দুর্গাপুজো ঈদ பொங்கல் தீபாவளி దీపావళి సంక్రాంతి दिवाळी ગણેશોત્સવ દિવાળી ದೀಪಾವಳಿ ഓണം വിഷു ਦੀਵਾਲੀ ଦୀପାବଳି",
     "home": "home house flat ghar घर मकान বাড়ি வீடு ఇల్లు ઘર ಮನೆ വീട് ਘਰ ଘର",
     "vehicle": "car bike scooter vehicle gaadi गाड़ी कार बाइक গাড়ি கார் కారు ગાડી ಕಾರು കാർ ਕਾਰ କାର",
-    "school": "school tuition college education fees पढ़ाई फीस स्कूल शिक्षा",
+    "school": "school tuition college education fees पढ़ाई फीस फ़ीस स्कूल शिक्षा স্কুল পড়াশোনা பள்ளி படிப்பு ఫీజు స్కూల్ शाळा फी શાળા ફી ಶಾಲೆ ಶುಲ್ಕ സ്കൂൾ ഫീസ് ਸਕੂਲ ਫੀਸ ସ୍କୁଲ ପାଠପଢ଼ା",
     "health": "hospital health medical surgery इलाज अस्पताल सेहत",
     "clothes": "clothes dress shoes kapde कपड़े जूते",
     "emergency": "emergency emergencies आपातकाल इमरजेंसी",
 }
-_FIELDS = "id, list_id, name, icon, target, due, monthly, started, pinned, batch"
-_READ = f"""SELECT p.*, CAST(COALESCE(SUM(m.amount),0) AS BIGINT) AS saved, MIN(m.day) AS since,
+_FIELDS = "id, list_id, name, icon, target, due, monthly, fixed, started, pinned, batch"
+POT_QUERY = """SELECT p.*, CAST(COALESCE(SUM(m.amount),0) AS BIGINT) AS saved, MIN(m.day) AS since,
  CAST(SUM(CASE WHEN m.day BETWEEN ? AND ? THEN m.amount ELSE 0 END) AS BIGINT) AS put
  FROM pots p LEFT JOIN pot_moves m ON p.id=m.pot_id WHERE p.list_id=? GROUP BY p.id ORDER BY p.id"""
 
@@ -48,6 +47,8 @@ def checked(fields: dict, today: date) -> dict:
         if not name or len(name) > MAX_ITEM or "\0" in name or not untagged(name):
             raise InvalidAction("name")
         values["name"] = name.strip()
+    if "fixed" in values and not isinstance(values["fixed"], bool):
+        raise InvalidAction("fixed")
     if "icon" in values and values["icon"] not in (*ICONS, "other"):
         raise InvalidAction("icon")
     if "by" in values:
@@ -68,15 +69,21 @@ def checked(fields: dict, today: date) -> dict:
     return values
 
 
+def pot_args(book, today):
+    return today.replace(day=1).isoformat(), today.isoformat(), book
+
+
+def read_pot(row):
+    values = {field.name: row[field.name] for field in fields(Pot)}
+    values["fixed"] = bool(values["fixed"])
+    for key in ("started", "due", "since"):
+        if values[key]:
+            values[key] = date.fromisoformat(values[key])
+    return Pot(**values)
+
+
 def _read(db, book, today):
-    rows = db.execute(_READ, (today.replace(day=1).isoformat(), today.isoformat(), book)).fetchall()
-    for row in rows:
-        fields = dict(row)
-        del fields["list_id"]
-        for key in ("started", "due", "since"):
-            if fields[key]:
-                fields[key] = date.fromisoformat(fields[key])
-        yield Pot(**fields)
+    return map(read_pot, db.execute(POT_QUERY, pot_args(book, today)).fetchall())
 
 
 def _moves(db, book, number):
@@ -86,13 +93,20 @@ def _moves(db, book, number):
 
 
 def _rows(db, book):
-    return {r["id"]: dict(r) for r in db.execute(f"SELECT {_FIELDS} FROM pots WHERE list_id=?", (book,)).fetchall()}
+    query = """SELECT p.*, CAST(COALESCE(SUM(m.amount), 0) AS BIGINT) AS saved
+               FROM pots p LEFT JOIN pot_moves m ON p.id=m.pot_id WHERE p.list_id=? GROUP BY p.id"""
+    return {r["id"]: dict(r) for r in db.execute(query, (book,)).fetchall()}
+
+
+def pot_versions(db, book):
+    return {r["id"]: dict(r) for r in db.execute(
+        "SELECT id, batch, pinned FROM pots WHERE list_id=?", (book,)).fetchall()}
 
 
 def _write(db, row):
-    db.execute(f"INSERT INTO pots ({_FIELDS}) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT (id) DO UPDATE SET"
+    db.execute(f"INSERT INTO pots ({_FIELDS}) VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (id) DO UPDATE SET"
                " name=excluded.name, icon=excluded.icon, target=excluded.target, due=excluded.due,"
-               " monthly=excluded.monthly, pinned=excluded.pinned, batch=excluded.batch",
+               " monthly=excluded.monthly, fixed=excluded.fixed, pinned=excluded.pinned, batch=excluded.batch",
                tuple(row[key] for key in _FIELDS.split(", ")))
 
 
@@ -100,19 +114,23 @@ def _move(db, number, batch_id, day, amount):
     db.execute("INSERT INTO pot_moves (pot_id,batch_id,day,amount) VALUES (?,?,?,?)", (number, batch_id, day, amount))
 
 
-def _updated(db, book, rows, change, batch):
+def _updated(book, rows, change, batch):
     kind, number, today = change.kind, change.id, change.today
     fields = dict(change.values)
     if kind == "create":
         if len(rows) >= MAX_POTS:
             raise InvalidAction("full")
         saved = fields.pop("saved", 0)
+        icon = fields.setdefault("icon", icon_for(fields["name"]))
+        fields["fixed"] = int(fields.get("fixed", icon in {"trip", "gift", "school", "festival"}))
         return dict(id=batch, list_id=book, started=today.isoformat(), batch=batch, pinned=0,
-                    **{"due": None, "monthly": None, "icon": icon_for(fields["name"]), **fields}), saved
+                    **{"due": None, "monthly": None, **fields}), saved
     if number not in rows or change.expected is not None and rows[number]["batch"] != change.expected:
         raise Gone(number)
     row = {**rows[number], "batch": batch}
     if kind == "edit":
+        if "fixed" in fields:
+            fields["fixed"] = int(fields["fixed"])
         return {**row, **fields}, 0
     if kind == "first":
         return {**row, "pinned": 1}, 0
@@ -120,21 +138,15 @@ def _updated(db, book, rows, change, batch):
         return None, 0
     amount = fields["amount"]
     if kind == "take":
-        pot = next(p for p in _read(db, book, today) if p.id == number)
-        if amount > pot.saved:
+        if amount > row["saved"]:
             raise InvalidAction("balance")
-        rate = progress(pot, today).rate
-        if pot.due and rate:
-            due = later(max(today, pot.due), ceil(amount / rate))
-            if due:
-                row["due"] = due.isoformat()
         amount = -amount
     return row, amount
 
 
 def change_pot(db, book, change, batch):
     rows = _rows(db, book)
-    row, amount = _updated(db, book, rows, change, batch)
+    row, amount = _updated(book, rows, change, batch)
     number = row["id"] if row else change.id
     affected, removed = [number], []
     if change.kind == "first":
@@ -149,13 +161,15 @@ def change_pot(db, book, change, batch):
     else:
         removed = _moves(db, book, number)
         db.execute("DELETE FROM pots WHERE list_id=? AND id=?", (book, number))
-    note = {"before": [rows.get(i) for i in affected], "ids": affected, "batch": batch,
+    if row:
+        row["saved"] = row.get("saved", 0) + amount
+    note = {"after": row, "kind": change.kind, "before": [rows.get(i) for i in affected], "ids": affected, "batch": batch,
             "removed": removed, "deleted": not row, "move": bool(amount)}
     return {"before": None, "after": None, "pot": note}
 
 
-def undo_pot(db, book, note):
-    rows, batch = _rows(db, book), note["batch"]
+def can_undo_pot(rows, note):
+    batch = note["batch"]
     number = note["ids"][0]
     if note["deleted"]:
         if number in rows or len(rows) >= MAX_POTS:
@@ -165,6 +179,13 @@ def undo_pot(db, book, note):
     if any(r and r["pinned"] for r in note["before"]):
         if any(r["pinned"] and i not in note["ids"] for i, r in rows.items()):
             return False
+    return True
+
+
+def undo_pot(db, book, note):
+    if not can_undo_pot(pot_versions(db, book), note):
+        return False
+    number, batch = note["ids"][0], note["batch"]
     if note["move"]:
         db.execute("DELETE FROM pot_moves WHERE pot_id=? AND batch_id=?", (number, batch))
     for row in note["before"]:
