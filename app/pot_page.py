@@ -2,6 +2,7 @@
 from collections import defaultdict
 from datetime import timedelta
 
+from app.habit_sums import analyse, estimates, label
 from app.i18n import strings
 from app.pot_sums import impact, ordered, progress, uncovered
 from app.pot_treats import treat
@@ -65,34 +66,43 @@ def comparison(p, price, now, today, words, item):
     return effect, text
 
 
+def _habit(entries, today):
+    """The costliest habit, with the very figure of the habits page."""
+    found = analyse(entries, today)[2]
+    estimates(found)
+    return next(((f.saves, len(f.rows) // 2, label(f.rows)) for f in found if f.kind == "often"), None)
+
+
+def _treat(entries):
+    """Before there are enough days for a habit."""
+    groups = defaultdict(list)
+    for e in entries:
+        if key := treat(e):
+            groups[key].append(e)
+    choices = [(sum(e.amount_paise for e in g) * (len(g) // 2) // len(g), len(g) // 2, g[0].item)
+               for g in groups.values() if len(g) >= 4]
+    return max(choices, default=None)
+
+
 def _tip(caller, p, entries):
     today = caller.today
     plan = progress(p, today)
     horizon = p.due if p.fixed and p.due else plan.ready
     if not plan.rate or not horizon:
         return None
-    groups = defaultdict(list)
     if entries is None:
-        entries = caller.store.entries_between(caller.list_id, today - timedelta(29), today)
-    for e in entries:
-        if key := treat(e):
-            groups[key].append(e)
-    choices = []
-    for group in groups.values():
-        if len(group) >= 4:
-            fewer = len(group) // 2
-            saves = sum(e.amount_paise for e in group) * fewer // len(group)
-            choices.append((saves, fewer, group[0].item))
-    if not choices:
+        entries = caller.store.entries_between(caller.list_id, today - timedelta(99), today)
+    found = _habit(entries, today) or _treat([e for e in entries if e.day > today - timedelta(30)])
+    if not found:
         return None
-    saves, fewer, item = max(choices)
+    saves, fewer, item = found
     sooner = min((horizon - today).days, saves // plan.rate)
     if sooner < 2:
         return None
     words = strings(caller.language)
     share = round(saves * 100 / (30 * plan.rate))
     text = words["pots_fixed_tip" if p.fixed else "pots_tip"].format(
-        item=item, fewer=fewer, saves=money(saves), sooner=sooner, name=untagged(p.name), share=share)
+        item=item, fewer=fewer, saves=grouped_money(saves), sooner=sooner, name=untagged(p.name), share=share)
     return dict(item=item, fewer=fewer, saves=saves / 100, adds=saves / 100,
                 sooner=None if p.fixed else sooner, text=text)
 
