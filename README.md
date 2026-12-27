@@ -1,29 +1,31 @@
 # Bahi Khata
 
-Bahi Khata is an account book you talk to, in 11 languages. It writes down what you spend, helps you keep some of it, and tells you before you buy something what that would do to your savings. No account needed.
+Bahi Khata is an account book you talk to, in 11 languages. Tell it what you are saving for, and it shows what each expense does to that goal. No account needed.
 
-**[Try Bahi Khata](https://bahi-khata-fjir.onrender.com/)** · [Watch the 60-second demo on YouTube](https://www.youtube.com/watch?v=uYnQXx8Ur-Y) · [Read the launch post on X](https://x.com/adimurarka14/status/2136713949852905730)
-
-In the demo, one sentence in Hindi logs ₹40 for chai and ₹120 for an auto ride. A second voice command corrects the fare to ₹100, bringing the total to ₹140.
+**[Try Bahi Khata](https://bahi-khata-voice.vercel.app/)** · [Watch the first demo on YouTube](https://www.youtube.com/watch?v=uYnQXx8Ur-Y) · [Read the launch post on X](https://x.com/adimurarka14/status/2136713949852905730)
 
 Built for the **Save More Money** track of the Sarvam Year-End Hackathon.
 
 ## How it helps you save
 
-- **A savings goal.** Say "I have 6,000 till the end of the month and want to keep 3,000". The Savings page then shows what is left for today, and a clay pot fills as the days pass.
-- **Can I buy this?** Ask "can I spend 1,500 on shoes?" or type a price. You see today, each day from tomorrow, and your goal, now and after buying. Asking never writes anything down.
-- **Bill photos.** Photograph a bill or a UPI payment, check what was read, and add all of it, an equal split or only your share. Pending and failed payments are not added. The photo is not kept.
-- **Your week, told aloud.** Hear where the money went, and what one treat less would leave you.
+- **Goals with names.** Say "50,000 for a Goa trip by March". Goa gets its own pot, and "Goa mein 500 daal do" puts money in it. A trip keeps its date, so the app tells you how much a month gets you there. A phone can simply come sooner.
+- **Can I buy this?** Ask "can I buy headphones for 4,000?" and hear what that does to your first goal. Asking never writes anything down.
+- **What came in and what stayed.** Say "salary aa gayi 42,000". Each month shows what came in, what you spent and what stayed.
+- **Card bills in parts.** Pay a bill in two or three goes and see what is left. The app asks once whether that card's purchases are already in your book, so nothing counts twice.
+- **Bank and card statements.** Add a PDF or CSV and pick what goes in.
+- **Bill photos.** Photograph a bill or a UPI payment and add all of it, an equal split or only your share.
+- **Your week, told aloud**, with where the money went and what one treat less would leave you.
+
+Pots are notes in your book. The app does not hold or move money. Every change made by voice can be undone.
 
 ## How it works
 
 1. You tap the mic and talk. **Saaras** writes down what you said.
-2. **Gemma 4 on Sarvam** works out whether it is a new expense, a correction or a question, and replies in a fixed JSON format.
-3. **Sarvam Prism** checks close calls, such as whether two names mean the same purchase. If anything is unclear, the app asks you.
+2. **Gemma 4 on Sarvam** works out what you meant, such as a new expense, a correction, a goal or a question, and replies in a fixed JSON format.
+3. **Sarvam Prism** checks the close calls. "Maid ki salary 3,000 di" is an expense, although it has the word salary in it. If the app still cannot tell, it asks you.
 4. The app's own code does every sum. The AI never adds up your money.
 5. **Bulbul** speaks questions, answers and the weekly summary. **Sarvam 105B** steps in when the first model is slow or fails.
-
-6. **Document AI** reads bill photos. Nothing is saved until you have checked it.
+6. **Document AI** reads bill photos and PDF statements. Nothing is saved until you have checked it. The files are not kept.
 
 Languages: Hindi, English, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi and Odia.
 
@@ -46,12 +48,25 @@ Open http://localhost:8000 and allow the microphone. To try it from a phone, put
 
 Expenses are kept in a SQLite file. To use Postgres instead, set `DATABASE_URL`.
 
+### Put it online
+
+The live app runs on Vercel, next to a Supabase database in Tokyo. Import the repository, set `SARVAM_API_KEY`, `DATABASE_URL` and `TRUST_PROXY=1`, and deploy. `vercel.json` holds the rest. `render.yaml` does the same for Render.
+
 ## Tests
 
 ```sh
 .venv/bin/python -m pytest -q
 ```
 
-The latest check with the real models had 388 phrases in 11 languages. One changed the wrong entry, and the limit that let it through has been tightened since.
+Checks with the real models, on made-up sentences in 11 languages (26 December 2026):
+
+| Check | Right | Saved something wrong |
+| --- | --- | --- |
+| Expenses, corrections and questions | 305 of 388 | 1 |
+| Named goals | 73 of 81 | 0 |
+| Everyday expenses that sound like income | 41 of 43 | 0 |
+| Money that came in | 43 of 66 | 0 |
+
+Nearly all the rest got a question back. Some of those were needed, others were not. The goal and income sentences were also used to improve the app, so expect real speech to do a little worse.
 
 The tests use a stand-in for Sarvam, so they need no key and use no credits.
