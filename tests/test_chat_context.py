@@ -1,4 +1,5 @@
 """A finished lookup can refine a read, never authorize a write or seed an open question."""
+import json
 from datetime import timedelta
 
 import pytest
@@ -21,8 +22,9 @@ def test_last_month_and_auto_are_read_only_and_short_lived(say):
     say(fake, "where did my money go today?", "one")
     assert say(fake, "and last month?", "two").kind == "answered"
     assert "auto" in say(fake, "what about auto?", "three").answer
-    assert [m["content"] for m in fake.asked[-1][1::2]] == [
-        "where did my money go today?", "and last month?", "what about auto?"]
+    assert json.loads(fake.asked[-1][1]["content"]) == [TODAY, month]
+    assert "where did my money go" not in str(fake.asked[-1])
+    assert fake.asked[-1][-1]["content"] == "what about auto?"
     assert say(fake, "chai 40", "four", NOW + timedelta(minutes=5)).kind == "saved"
     assert len(fake.asked[-1]) == 2
 

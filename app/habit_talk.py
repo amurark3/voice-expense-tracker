@@ -1,15 +1,17 @@
 """Finish a habits turn under the same list and conversation locks as every other turn."""
 from datetime import timedelta
 
+from app.chat_memory import latest
+from app.chat_follow import TEA
 from app.entries import week_data
-from app.habit_sums import analyse
+from app.habit_sums import analyse, median
 from app.habit_tries import by_date, plan_for, show, start, title, update
 from app.habit_words import purpose
 from app.habits import finding
 from app.i18n import strings
 from app.pot_sums import first
 from app.pots import PotChange
-from app.wording import grouped_money
+from app.wording import grouped_money, plain
 
 
 def _offer(f, words, plan):
@@ -43,7 +45,7 @@ def _status(db, owner, today, intent, result, current, days, words, pot):
 
 
 def finish(store, db, owner, request, result, today, context):
-    intent, offer, language, now = context
+    intent, offer, language, now, turns, limit = context
     words = strings(language)
     if intent == "decline":
         return _reply(result, words["goal_never_mind"])
@@ -52,6 +54,18 @@ def finish(store, db, owner, request, result, today, context):
     pots, entries, tries, _ = week_data(db, owner, today-timedelta(99), today)
     days, pot = by_date(entries), first(pots)
     current = tries[0] if tries else None
+    if intent == "duration":
+        end = (current["start"] if current and not current["answer"] else today) + timedelta(6)
+        return _reply(result, words["hpage_running"] + " · " + words["date_short"].format(
+            day=end.day, month=words[f"month_{end.month}"]))
+    if intent == "limit":
+        prior = latest(turns, "try")
+        if not (current and prior and prior["id"] == current["id"] and prior["limit"] == current["limit"]
+                and current["kind"] == "often" and current["usual"] > limit and not current["answer"]
+                and (today-current["start"]).days < 7):
+            return _reply(result, words["habits_unchanged"])
+        update(db, owner, today, current, days, limit=limit)
+        intent = "status"
     if intent in ("stop", "status"):
         return _status(db, owner, today, intent, result, current, days, words, pot)
     _, missing, findings = analyse(entries, today)
@@ -59,9 +73,29 @@ def finish(store, db, owner, request, result, today, context):
         return _reply(result, words["habits_missing"].format(**missing))
     if not findings:
         return _reply(result, words["habits_no_pattern"])
-    f = findings[0]
+    previous = latest(turns, "finding")
+    f = next((f for f in findings if f.id == previous), findings[0])
+    if intent == "tea":
+        f = next((f for f in findings if plain(f.key) in TEA), None)
+        if not f:
+            return _reply(result, words["habits_no_pattern"])
+    elif intent == "more":
+        if len(findings) < 2:
+            return _reply(result, words["habits_no_pattern"])
+        f = findings[(findings.index(f)+1) % len(findings)]
+    elif intent == "look":
+        f = findings[0]
+    return _finding(store, db, owner, request, result, today, context, f, words, pot, pots, current, entries, tries, days)
+
+
+def _finding(store, db, owner, request, result, today, context, f, words, pot, pots, current, entries, tries, days):
+    intent, offer, language, now, turns, limit = context
     shown = finding(f, words, pot, today)
     answer = shown["title"] + ". " + shown["text"]
+    if intent == "skip" and f.kind == "often":
+        answer = shown["title"] + ". " + words["convo_skip"].format(amount=grouped_money(2*median(f.rows)))
+    if intent == "why" and f.weeks:
+        answer = shown["title"] + ". " + " · ".join("₹"+grouped_money(n) for n in f.weeks) + ". " + shown["text"]
     running = current and not current["answer"] and (today-current["start"]).days < 7
     plan = plan_for(f) if not running and f.kind not in ("same", "well") else None
     proposed = dict(plan=plan, day=str(today), previous=current and current["id"], finding=shown,

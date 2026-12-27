@@ -47,6 +47,7 @@ Amount = Annotated[float, Field(strict=True)]
 
 class Language(BaseModel):
     language: Annotated[str, AfterValidator(_offered)]
+    clear_talk: bool = False
 
 
 class Sentence(BaseModel):
@@ -131,7 +132,7 @@ def settings(body: Language, caller: Anyone, response: Response):
         else:
             token, _ = caller.store.create_visitor(body.language)
     else:
-        caller.store.set_language(caller.list_id, body.language)
+        caller.store.set_language(caller.list_id, body.language, body.clear_talk)
     keep_token(response, caller, token)
     return ok({"language": body.language})
 

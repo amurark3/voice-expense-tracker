@@ -559,5 +559,10 @@
   "hpage_remind": "Remind me",
   "hpage_changed": "Your book has changed. Check the amount and goal again.",
   "hpage_week": "Week {n}",
-  "hpage_other": "Other days"
+  "hpage_other": "Other days",
+  "convo_date": "Shall I set {name} for {date}?",
+  "convo_average": "The previous four periods averaged ₹{amount}.",
+  "convo_choice": "{names}. Do you mean {first}?",
+  "convo_clarify": "Which one do you mean? Please say the name and the change.",
+  "convo_skip": "Skipping two could save about ₹{amount}."
 }

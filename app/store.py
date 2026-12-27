@@ -6,16 +6,19 @@ from app.goals import Goals
 from app.pots import Pots
 from app.rules import today_india
 from app.shown_names import ShownNames
-from app.talks import Talks
+from app.talks import Talks, _put_talk
 from app.usage import Usage
 
 __all__ = ["Change", "Entry", "Gone", "Store", "Unavailable", "UndoConflict"]
 
 
 class Store(Accounts, Talks, Usage, ShownNames, Goals, Pots):
-    def set_language(self, list_id: int, language: str) -> None:
+    def set_language(self, list_id: int, language: str, clear_talk=False) -> None:
         with self._change(list_id) as db:
-            db.execute("UPDATE lists SET language=? WHERE id=?", (language, list_id))
+            changed = db.execute("UPDATE lists SET language=? WHERE id=? AND language<>?",
+                                 (language, list_id, language))
+            if clear_talk and changed.rowcount:
+                _put_talk(db, list_id, None)
 
     # The last audio of each kind, so that hearing it again is free
 

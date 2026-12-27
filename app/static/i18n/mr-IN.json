@@ -559,5 +559,10 @@
   "hpage_remind": "आठवण करा",
   "hpage_changed": "वहीत बदल झालाय. रक्कम आणि ध्येय पुन्हा तपासा.",
   "hpage_week": "आठवडा {n}",
-  "hpage_other": "इतर दिवस"
+  "hpage_other": "इतर दिवस",
+  "convo_date": "{name} साठी {date} ही तारीख ठरवू का?",
+  "convo_average": "मागच्या चार वेळचा सरासरी खर्च ₹{amount} होता.",
+  "convo_choice": "{names}. तुम्ही {first} बद्दल बोलताय का?",
+  "convo_clarify": "कोणतं? नाव आणि काय बदलायचं ते सांगा.",
+  "convo_skip": "दोनदा टाळलं तर सुमारे ₹{amount} वाचतील."
 }

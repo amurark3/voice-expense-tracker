@@ -202,7 +202,7 @@ def follow(pending, text, pots, today, language):
     if never_mind(text):
         return PotStep(answer=words["goal_never_mind"])
     ask = pending["ask"]
-    if ask == "confirm":
+    if ask in ("confirm", "date"):
         if not agreed(text):
             return PotStep(answer=words["goal_never_mind"])
         return _finish(pending, pots, today, language, confirmed=True)

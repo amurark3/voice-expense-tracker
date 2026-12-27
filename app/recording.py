@@ -3,7 +3,8 @@ from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime, timedelta
 
 from app.answers import answer
-from app.chat_context import context, refine
+from app.chat_context import refine
+from app.chat_follow import ask, follow_up
 from app.chat_numbers import purchase
 from app.chat_purpose import undated
 from app.goal_request import GoalRequest, answered, is_called_off, joined, retold
@@ -231,31 +232,42 @@ def _step(store, list_id: int, goal: GoalRequest | None, language: str, today: d
     return respond(goal, state, entries, language, today, first(pots), pots)
 
 
-def _heard(store, sarvam, list_id, text, language, now):
-    last = store.get_talk(list_id)
+def _heard(store, sarvam, list_id, text, language, now, hints):
+    last, turns = store.conversation(list_id, now)
     talk = last if _is_open(last, now) else None
-    recent = last if _is_recent(last, now) and last.get("lookups") else None
     checked = last["checked"] if _is_recent(last, now) and last.get("checked") else []
     today = now.astimezone(INDIA).date()
 
-    if habit := intent(text, last, talk):
-        return habit, talk, None, today
+    followup = follow_up(store, list_id, sarvam, text, language, today, turns, talk, hints)
+    if followup:
+        return followup, talk if isinstance(followup, str) else None, turns, today
+    if habit := intent(text.removeprefix("ok, "), last, talk):
+        return habit, talk, turns, today
+    if agreed(text) and not (talk and (talk.get("offer") or talk.get("doubted")
+            or (talk.get("income") or {}).get("ask") == "duplicate"
+            or (talk.get("pot") or {}).get("ask") in ("date", "confirm"))):
+        return CALLED_OFF, None, turns, today
+    if talk and talk.get("pot") and talk["pot"]["ask"] in ("date", "entry") and not agreed(text):
+        talk = None
     if talk and talk.get("habit"):
         talk = None
 
     def read(messages):
         return _understand(store, sarvam, list_id, text, language, talk, today, messages)
 
-    return refine(read(checked), recent, text, read), talk, recent, today
+    first = read(checked)
+    if not talk and any(a.type != "add" and not a.said for a in first.actions):
+        return ask(strings(language)), None, turns, today
+    return refine(first, turns if not talk else [], text, read), talk, turns, today
 
 
-def _fixed(store, list_id, request_id, version, understood, language, text, talk, today):
+def _fixed(store, list_id, request_id, version, understood, language, text, talk, today, trace):
     fixed = "off_topic" if understood.off_topic else "not_found"
     # Nothing is saved, and most questions that are open stay so.
     talk = _after_not_found(talk) if understood.not_found else talk
     result = {"kind": fixed, "transcript": text, "answer": strings(language)[fixed],
               "question": talk and talk["question"]}
-    return _read(request_id, *store.end_turn(list_id, request_id, version, result, talk, [], store.edits(list_id), day=today))
+    return _read(request_id, *store.end_turn(list_id, request_id, version, result, talk, [], store.edits(list_id), day=today, trace=trace))
 
 
 def _which_income(store, owner, request, version, text, language, now, today):
@@ -273,24 +285,34 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
         before = repeated(store, list_id, request_id)
         if before:
             return before
-    understood, talk, recent, today = _heard(store, sarvam, list_id, text, language, now)
+    hints = {"revision": store.edits(list_id)}
+    trace = now, language, hints
+    understood, talk, recent, today = _heard(store, sarvam, list_id, text, language, now, hints)
     if isinstance(understood, str):
-        habit = (understood, talk and talk.get("habit"), language, now)
+        hints["intent"] = understood
+        habit = (understood, talk and talk.get("habit"), language, now, recent, hints.get("limit", 2))
         result = dict(kind="answered", transcript=text)
-        return _read(request_id, *store.end_turn(list_id, request_id, version, result, None, [], habit=habit, day=today))
+        return _read(request_id, *store.end_turn(list_id, request_id, version, result, None, [], habit=habit, day=today, trace=trace))
     if understood.income:
         context_income = (understood.income, language, now, talk["asked"] if talk and "income" in talk else 0)
         result = dict(kind="answered", transcript=text)
         return _read(request_id, *store.end_turn(list_id, request_id, version, result, None, [],
-                                                 income=context_income, day=today))
-    return _regular(store, sarvam, list_id, text, language, request_id, now, version, understood, talk, recent, today)
+                                                 income=context_income, day=today, trace=trace))
+    return _regular(store, sarvam, list_id, text, language, request_id, now, version, understood, talk, trace, today)
 
 
-def _regular(store, sarvam, list_id, text, language, request_id, now, version, understood, talk, recent, today):
+def _regular(store, sarvam, list_id, text, language, request_id, now, version, understood, talk, trace, today):
     if understood.off_topic or understood.not_found:
-        return _fixed(store, list_id, request_id, version, understood, language, text, talk, today)
+        return _fixed(store, list_id, request_id, version, understood, language, text, talk, today, trace)
     step = understood.pot or _step(store, list_id, understood.goal, language, today)
     result, still_open = _ended(understood, step, text, talk, now)
+    if understood.goal and understood.goal.kind == "afford":
+        trace[2].update(id=request_id, category=understood.goal.category)
+    if understood.lookup:
+        trace[2]["lookup"] = dict(start=str(understood.lookup.start), end=str(understood.lookup.end),
+                                  category=understood.lookup.category, item=understood.lookup.item)
+    if step.waiting and understood.pot and step.waiting.get("id"):
+        trace[2]["pot"] = [step.waiting["id"], step.waiting.get("batch")]
     details = {}
     answers = bool(understood.lookup or step.answer)
 
@@ -309,11 +331,9 @@ def _regular(store, sarvam, list_id, text, language, request_id, now, version, u
     if answers and not understood.actions:
         text_said, edits = said()
         result = {**result, "answer": text_said}
-        if understood.lookup and not understood.goal and not understood.pot and not still_open:
-            still_open = context(recent, now, text, text_said)
     try:
         ended = store.end_turn(list_id, request_id, version, result, still_open, understood.actions, edits, step.change,
-                               details=details, day=today)
+                               details=details, day=today, trace=trace)
     except SharedName:
         return _which_income(store, list_id, request_id, version, text, language, now, today)
     done = _read(request_id, *ended)

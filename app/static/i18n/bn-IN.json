@@ -559,5 +559,10 @@
   "hpage_remind": "মনে করাবেন",
   "hpage_changed": "খাতায় বদল হয়েছে। টাকার অঙ্ক আর লক্ষ্য আবার দেখুন।",
   "hpage_week": "সপ্তাহ {n}",
-  "hpage_other": "অন্য দিন"
+  "hpage_other": "অন্য দিন",
+  "convo_date": "{name} এর জন্য {date} ঠিক করে দিই?",
+  "convo_average": "আগের চার বারে গড়ে ₹{amount} খরচ হয়েছিল।",
+  "convo_choice": "{names}। আপনি কি {first} বোঝাচ্ছেন?",
+  "convo_clarify": "কোনটা? নাম আর কী বদলাব বলুন।",
+  "convo_skip": "দুবার কম নিলে প্রায় ₹{amount} বাঁচতে পারে।"
 }

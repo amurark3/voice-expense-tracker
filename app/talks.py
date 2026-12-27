@@ -1,6 +1,7 @@
 """The open conversation of each list, and what every request led to."""
 import json
 
+from app.chat_memory import extend, recent
 from app.database import Gone
 from app.entries import Change, Entries, saved_batch
 from app.goals import GoalChange
@@ -39,9 +40,15 @@ def _result(db, list_id: int, request_id: str) -> dict | None:
 
 class Talks(Entries):
     def get_talk(self, list_id: int) -> dict | None:
+        return self.conversation(list_id, None)[0]
+
+    def conversation(self, list_id, now):
         with self._db() as db:
             row = db.execute("SELECT data FROM talks WHERE list_id=?", (list_id,)).fetchone()
-        return json.loads(row[0]) if row and row[0] else None
+        data = json.loads(row[0]) if row and row[0] else {}
+        turns = recent(data, now) if now else []
+        data.pop("_focus", None)
+        return (None if data.get("_closed") else data or None), turns
 
     def talk_version(self, list_id: int) -> int:
         with self._db() as db:
@@ -93,14 +100,15 @@ class Talks(Entries):
 
     def end_turn(self, list_id: int, request_id: str, version: int, result: dict,
                  talk: dict | None, actions: list[Action], edits: int | None = None,
-                 goal: GoalChange | PotChange | None = None, *, details=None, day=None, income=None, habit=None) -> Outcome:
+                 goal: GoalChange | PotChange | None = None, *, details=None, day=None, income=None, habit=None,
+                 trace=None) -> Outcome:
         """Saves the changes, the result and the conversation together and returns them, or a cancelled result
         when the conversation moved on since the given version. A finished request stays as it is.
         An answer can be spoken later only if the entries are still at the given number of edits.
         """
         with self._change(list_id) as db:
             # Read after the lock, not with it: on Postgres a waiting statement still sees what was there before.
-            row = db.execute("SELECT r.data, t.version FROM (SELECT 1 AS one) o"
+            row = db.execute("SELECT r.data, t.version, t.data AS prior FROM (SELECT 1 AS one) o"
                              " LEFT JOIN results r ON r.list_id=? AND r.request_id=?"
                              " LEFT JOIN talks t ON t.list_id=?", (list_id, request_id, list_id)).fetchone()
             if row["data"]:
@@ -109,6 +117,8 @@ class Talks(Entries):
             # Compared first, because an answer that only confirms the change to the goal stays true after it.
             up_to_date = edits is not None and _edits(db, list_id) == edits
             batch = None
+            if current and trace and (actions or goal) and trace[2]["revision"] != _edits(db, list_id):
+                raise Gone(request_id)
             if current and (actions or goal):
                 check_names(db, list_id, actions)
                 # _put_talk below already replaces the last answer in this transaction.
@@ -124,6 +134,10 @@ class Talks(Entries):
                 up_to_date = True
             kept = result if current else CANCELLED
             if current:
+                if trace:
+                    details = {**(details or {}), "language": trace[1]}
+                    prior = json.loads(row["prior"]) if row["prior"] else {}
+                    talk = extend(prior, trace, result, batch, details, goal, talk)
                 remember(db, list_id, request_id, result, batch, details or {}, day)
                 _put_talk(db, list_id, talk, result.get("answer") if up_to_date else None)
             db.execute("INSERT INTO results (list_id, request_id, day, data) VALUES (?,?,?,?)",

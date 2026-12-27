@@ -559,5 +559,10 @@
   "hpage_remind": "ମନେ ପକାନ୍ତୁ",
   "hpage_changed": "ଖାତାରେ ବଦଳ ହୋଇଛି। ରାଶି ଓ ଲକ୍ଷ୍ୟ ପୁଣି ଦେଖନ୍ତୁ।",
   "hpage_week": "ସପ୍ତାହ {n}",
-  "hpage_other": "ଅନ୍ୟ ଦିନ"
+  "hpage_other": "ଅନ୍ୟ ଦିନ",
+  "convo_date": "{name} ପାଇଁ {date} ଠିକ୍ କରିଦେବି କି?",
+  "convo_average": "ଗତ ଚାରି ଥରର ହାରାହାରି ଖର୍ଚ୍ଚ ₹{amount} ଥିଲା।",
+  "convo_choice": "{names}। ଆପଣ {first} କଥା କହୁଛନ୍ତି କି?",
+  "convo_clarify": "କେଉଁଟା? ନାଁ ଆଉ କଣ ବଦଳାଇବି କୁହନ୍ତୁ।",
+  "convo_skip": "ଦୁଇ ଥର କମ୍ ନେଲେ ପ୍ରାୟ ₹{amount} ବଞ୍ଚିପାରେ।"
 }

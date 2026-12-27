@@ -559,5 +559,10 @@
   "hpage_remind": "યાદ કરાવો",
   "hpage_changed": "ચોપડીમાં ફેરફાર થયો છે. રકમ અને લક્ષ્ય ફરી તપાસો.",
   "hpage_week": "અઠવાડિયું {n}",
-  "hpage_other": "બીજા દિવસો"
+  "hpage_other": "બીજા દિવસો",
+  "convo_date": "{name} માટે {date} નક્કી કરું?",
+  "convo_average": "અગાઉ ચાર વખત સરેરાશ ₹{amount} ખર્ચાયા હતા.",
+  "convo_choice": "{names}. તમે {first}ની વાત કરો છો?",
+  "convo_clarify": "કયું? નામ અને શું બદલવું છે એ કહો.",
+  "convo_skip": "બે વાર ઓછું લો તો આશરે ₹{amount} બચી શકે."
 }
