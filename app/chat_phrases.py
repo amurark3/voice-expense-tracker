@@ -21,6 +21,9 @@ REMOVE = _set("remove it|delete it|remove this one|इसे हटा दो|�
               "એ કાઢી નાખો|ಅದನ್ನು ತೆಗೆ|അത് നീക്കൂ|ਇਹ ਹਟਾਓ|ଏହା ହଟାଅ")
 IT = _set("it|that|this one|the same|इसे|उसे|इसको|उसको|এটা|ওটা|அதை|இதை|దాన్ని|దీన్ని|ते|हे|त्याला|એને|આને|"
           "ಅದನ್ನು|ಇದನ್ನು|അത്|ഇത്|ਇਹਨੂੰ|ਉਹਨੂੰ|ਇਸ ਨੂੰ|ਉਸ ਨੂੰ|ଏହାକୁ|ତାକୁ|ଏହା")
+# Beside words that name nothing, this says that the newest entry is meant.
+LAST = re.compile(plain(r"\b(?:last|latest|pich+l|aa?kh?i?ri)|पिछल|आख़?िर|अंतिम|शेवट|শেষ|கடைசி|చివరి|ఆఖరి|ಕೊನೆ|അവസാന|છેલ્લ|ਆਖ਼?ਰੀ|"
+                        r"ਪਿਛਲ|ଶେଷ"))
 TEA = plain("chai tea चाय चहा চা டீ தேநீர் టీ ચા ಚಹಾ ചായ ਚਾਹ ଚା").split()
 # All that may stand beside the name in "and chai?", so that "chai today?" stays a question about spending.
 BESIDE = set(plain("and what about how for on the और का की पर में क्या আর এর ఇంకా మరి आणि अन चा वर અને નું પર ಮತ್ತೆ "

@@ -287,7 +287,7 @@ def _heard(store, sarvam, list_id, text, language, now, hints):
         return total, None, turns, today
     first = read(checked)
     if not talk and any(a.type != "add" and not a.said for a in first.actions):
-        return pointed(store, list_id, text, today, strings(language), first, turns), None, turns, today
+        return pointed(store, list_id, text, today, strings(language), first, turns, language), None, turns, today
     if not talk and first.pot:
         step = deposit(store, list_id, today, language, first.pot, turns)
         first = replace(first, pot=step, question=step.question)
