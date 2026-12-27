@@ -46,7 +46,7 @@ const chat = createChat({ talk, refresh, today, showPicker });
 const month = createMonth({ drawMoney, openForm, openEntry, onNoVisitor: showPicker, today, serverDay: () => serverDay });
 const { sheet, buy } = bookForms({ today, week: () => week, refresh, saved: talk.savedByHand, showPicker });
 
-const goals = createGoals({ refresh, saved: talk.savedByHand, buy: buy.open, showPicker });
+const goals = createGoals({ refresh, saved: talk.savedByHand, buy: buy.open, habit: () => habits.open(0), showPicker });
 const habits = createHabits({ refresh, saved: talk.savedByHand, goals, buy: buy.open, month: month.openAt, showPicker });
 const onImport = result => { talk.savedByHand(result); refresh(); };
 const pay = connectPay({ week: () => week, done: onImport, photo: file => bills.read(file),

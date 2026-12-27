@@ -26,6 +26,7 @@ class Edit(Request):
     monthly: Amount | None = None
     icon: str | None = None
     fixed: StrictBool | None = None
+    saved: Amount | None = None  # what is in it now, when they correct it
 
 
 class New(Edit):

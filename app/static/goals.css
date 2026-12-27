@@ -1,4 +1,4 @@
-/* The front of the book and the paper inside. */
+/* The front of the book and the paper inside. The cards of the first page are in goalcards.css. */
 #goals, #named-sheet { overflow-wrap: anywhere; }
 #goals { padding-bottom: var(--dock); min-width: 0; }
 #goals:focus { outline: none; }
@@ -9,17 +9,17 @@
 .pot-pair { gap: 16px; }
 .pot-pair > *, .pot-row > *, .pot-ledger > * { min-width: 0; }
 .pot-pair > :last-child { flex: 1; }
-.pot-pair small, .pot-row small, .pot-spending small { display: block; color: var(--ink-soft); font-size: var(--text-s); }
+.pot-pair small, .pot-row small { display: block; color: var(--ink-soft); font-size: var(--text-s); }
 .pot-pair small { font-size: .95rem; }
 .pot-pair strong { display: block; margin-top: 8px; }
-.lead-pot, .pot-row, .pot-link {
+.pot-row, .pot-link {
   padding: 0;
   border: 0;
   min-height: 44px;
   background: transparent;
   text-align: left;
 }
-.lead-pot, .pot-row { width: 100%; }
+.pot-row { width: 100%; }
 .pot-name { white-space: pre-wrap; }
 .pot-pair .pot-name, #goals h2 {
   display: block;
@@ -37,11 +37,8 @@
   font-weight: 750;
   letter-spacing: -.025em;
 }
-.cover .pot-pair small, #goals-back { color: var(--thread-soft); }
-.pot-plan { margin-top: 12px; color: var(--thread-soft); text-wrap: pretty; }
-.pot-plan strong { color: var(--thread); }
+#goals-back { color: var(--thread-soft); }
 .jar { display: block; flex: none; width: min(38%,132px); color: var(--ink); --clay: var(--page-raised); overflow: visible; }
-.cover .jar { color: #5d0f16; --clay: var(--thread); }
 .jar .level { transform: translateY(var(--fill)); }
 .jar circle { opacity: 0; }
 .jar .level g { stroke: var(--on-haldi); }
@@ -55,10 +52,6 @@
 .pot-tip { background: var(--haldi-tint); border-radius: var(--radius); padding: 12px 14px; margin: 12px 0 4px; }
 .pot-link { color: var(--accent-text); font-weight: 650; }
 .pot-paper > .pot-link { display: block; }
-.pot-spending { padding: 0 var(--edge) 20px; }
-.pot-spending > :not(button) { display: none; }
-.pot-spending button { max-width: 100%; font-size: var(--text-s); color: var(--ink-soft); font-weight: 500; }
-.pot-spending h3 { margin-top: 24px; }
 .pot-paper h3 { margin-top: 16px; font-size: var(--text-m); }
 .pot-actions, .pot-tools { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .pot-actions .button { flex: 1 1 7rem; min-width: 0; }
@@ -76,7 +69,7 @@
 #named-sheet .form-error:not(:empty) { padding: 8px; background: var(--haldi-tint); color: var(--ink); }
 @media (hover:hover) {
   .pot-row:hover:hover { background: var(--press); }
-  .pot-link:hover, .lead-pot:hover .pot-name { text-decoration: underline; }
+  .pot-link:hover { text-decoration: underline; }
 }
 @media (prefers-reduced-motion:no-preference) {
   .jar[data-drop] circle { animation: fall-in .52s cubic-bezier(.46,0,.88,.56) both; }
@@ -105,14 +98,9 @@
   #goals { grid-area: 2 / 1 / -1 / -1; }
 }
 @media (min-width: 900px) {
-  #goals { grid-area: 1 / 2 / -1 / -1; padding-bottom: 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(260px,35%); }
-  #goals:has(.pot-progress) { grid-template-columns: minmax(0,1fr); }
+  #goals { grid-area: 1 / 2 / -1 / -1; padding-bottom: 0; align-self: start; }
   #goals .pot-paper { padding-bottom: 24px; }
   #goals .pot-progress { max-width: 38rem; }
-  .pot-spending { padding: 16px var(--edge); background: var(--page-raised); border-left: 1px solid var(--fold); }
-  .pot-spending button { color: var(--ink); font-size: var(--text-l); font-weight: 700; }
-  .pot-spending h3 { display: block; }
-  .pot-spending .pot-ledger { display: flex; }
 }
 .pot-link { min-width: 44px; }
 #pot-error, #pot-retry { grid-column: 1 / -1; margin: 16px var(--edge); align-self: start; }

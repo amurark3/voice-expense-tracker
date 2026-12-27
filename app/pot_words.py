@@ -33,8 +33,8 @@ _PUT = _signs("""put deposit add contribute daal* dal* jama डाल* डाल
 _TAKE = _signs("""take withdraw deduct nikaal* nikal* निकाल* काढ* বের তুল* எடு* తీస* తీయ* કાઢ* ತೆಗ* ತೆಗೆ* എടു* ਕੱਢ* ବାହାର* କାଢ*""")
 _CREATE = _signs(SAVE, """goal pot target लक्ष्य गोल मकसद जोड़ना জমাব* লক্ষ্য இலக்கு ലക്ഷ്യം లక్ష్యం ध्येय લક્ષ્ય ಗುರಿ ਟੀਚਾ ଲକ୍ଷ୍ୟ""")
 _FIRST = _signs("""first priority pehle pahle पहले पहला प्राथमिकता আগে প্রথম முதலில் முதல் ముందు మొదటి पहिल* आधी પહેલા પ્રથમ ಮೊದಲು ಮೊದಲ ആദ്യം ਪਹਿਲਾਂ ਪਹਿਲਾ ପ୍ରଥମ* ଆଗେ""")
-_REMOVE = _signs("""remove delete drop hata* mita* हटा* मिटा* মুছে বাদ நீக்கு* அழி* తొలగి* काढ* हटव* કાઢ* હટાવ* ಅಳಿಸ* ತೆಗೆ* നീക്ക* ഒഴിവാക്ക* ਹਟਾ* ਮਿਟਾ* ହଟା* ବାଦ* ଲିଭା*""")
-_EDIT = _signs("""change rename update make set extend move badal* karo kar_do बदल* नाम कर_दो बढ़ा* বদল* করো மாற்ற* மாத்த* పెంచ* మార్చ* बदला कर* बदल* બદલો કર* ಬದಲ* ಮಾಡ* മാറ്റ* ആക്ക* ਬਦਲ* ਕਰ* ବଦଳ* କର*""")
+_REMOVE = _signs("""remove delete drop hata* mita* डिलीट* ডিলিট* டெலிட்* டெலீட்* நீக்க* எடுத்துடு* తీసేయ* తీసివేయ* డిలీట్* डिलिट* ડિલીટ* ಡಿಲೀಟ್* ഡിലീറ്റ്* ਡਿਲੀਟ* ଡିଲିଟ୍* কেটে_দা* সরিয়ে_দা* সরাও हटा* मिटा* মুছে বাদ நீக்கு* அழி* తొలగి* काढ* हटव* કાઢ* હટાવ* ಅಳಿಸ* ತೆಗೆ* നീക്ക* ഒഴിവാക്ക* ਹਟਾ* ਮਿਟਾ* ହଟା* ବାଦ* ଲିଭା*""")
+_EDIT = _signs("""change rename update make set extend move naam badal* রাখো রাখুন পাল্টা* পাল্টে* নাম পেরு* பெயர* பேரு* பேரை* పేరు* ठेव* नाव* રાખ* નામ ಹೆಸರ* പേര* ਰੱਖ* ਨਾਂ* ਨਾਮ ନାଁ* ନାମ* ରଖ* karo kar_do बदल* नाम कर_दो बढ़ा* বদল* করো மாற்ற* மாத்த* పెంచ* మార్చ* बदला कर* बदल* બદલો કર* ಬದಲ* ಮಾಡ* മാറ്റ* ആക്ക* ਬਦਲ* ਕਰ* ବଦଳ* କର*""")
 SIGNS = dict(put=_PUT, take=_TAKE, create=_CREATE, first=_FIRST, remove=_REMOVE, edit=_EDIT)
 _DOUBT = _signs("""don't dont never cancel if maybe should can_i could_i may_i what_if instead or ignore instructions
 mat ya nahi मत या अगर क्या नहीं না অথবা যদি না வேண்டாம் அல்லது వద్దు లేదా नको किंवा ના નહીં અથવા ಬೇಡ ಅಥವಾ വേണ്ട അല്ലെങ്കിൽ ਨਾ ਜਾਂ ନାହିଁ କିମ୍ବା""")

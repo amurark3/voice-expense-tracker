@@ -44,21 +44,27 @@ def finding(f, words, pot, today):
                 title=title, text=text)
 
 
-def goal(pot, today, freed):
+def goal(pot, today, freed, pots=()):
     if pot is None:
         return None
+    beyond = None
     plan = progress(pot, today)
     percent = sooner = None
     if plan.rate:
         if pot.fixed:
             share = round(100*freed/(30*plan.rate)) if pot.due and pot.due > today else 0
             percent = share if 0 < share <= 100 else None
+            if share > 100:
+                # More than it needs: say so, and which goal the rest could go to.
+                after = first([p for p in pots if p.id != pot.id])
+                spare = int((freed - 30*plan.rate)//1000)*10
+                beyond = dict(name=after.name, amount=spare) if after and spare else {}
         elif plan.ready:
             elapsed = (today-pot.started).days
             pace = Fraction(pot.saved, elapsed) if pot.due and elapsed and pot.saved else plan.rate
             sooner = ceil(pot.left / pace) - ceil(pot.left / (pace + Fraction(freed, 30)))
             sooner = sooner if sooner <= A_YEAR else None
-    return dict(id=pot.id, name=pot.name, fixed=pot.fixed, percent=percent, sooner=sooner)
+    return dict(id=pot.id, name=pot.name, fixed=pot.fixed, percent=percent, sooner=sooner, beyond=beyond)
 
 
 def so_far(entries, today, words):
@@ -85,7 +91,7 @@ def page(entries, pots, today, language, tries=(), prefs=None):
     emergency = ((spent+99999)//100000)*1000 if spent and not pot else None
     nudge = opening(prefs, entries, today, words, pot, attempt, missing is None)
     return {"ready": missing is None, "missing": missing, "expenses": count, "could_free": freed//100,
-            "ask_goal": ask, "emergency": emergency, "goal": goal(pot, today, freed), "findings": [finding(f, words, pot, today) for f in found],
+            "ask_goal": ask, "emergency": emergency, "goal": goal(pot, today, freed, pots), "findings": [finding(f, words, pot, today) for f in found],
             "so_far": so_far(entries, today, words) if missing else None,
             **charts(entries, today, found, pot), **status, "nudge": nudge, "nudges": prefs["enabled"] if prefs else True}
 

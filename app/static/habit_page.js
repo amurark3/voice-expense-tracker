@@ -34,7 +34,11 @@ function reason(goal) {
   if (!goal) return '';
   if (!goal.fixed && goal.sooner > 0) return goal.name + ' · ' +
     fill(goal.sooner === 1 ? 'goals_one_sooner' : 'goals_sooner', { count: digits(goal.sooner) });
-  return goal.percent != null ? words('percent', { ...goal, percent: digits(goal.percent) }) : goal.name;
+  if (goal.beyond) {
+    const { name, amount } = goal.beyond;
+    return words('covers', goal) + (name ? ' · ' + words('spare', { name, amount: rupees(amount) }) : '');
+  }
+  return goal.percent != null ? words('percent', { ...goal, percent: digits(goal.percent) }) : fill('habits_goal_reason', { goal: goal.name });
 }
 
 function goalRow(data, jobs) {

@@ -2,8 +2,9 @@
 import { send, undoBatch } from './api.js';
 import { byId, el, newId } from './dom.js';
 import { goalForms } from './goalforms.js';
-import { action, detail, overview } from './goalpage.js';
-import { t } from './i18n.js';
+import { overview } from './goalcards.js';
+import { action, detail } from './goalpage.js';
+import { fill, t } from './i18n.js';
 import { waitAt } from './loader.js';
 import { addView, goHome, landing, onView, openWeek, takeStep, turnTo, view } from './views.js';
 
@@ -24,10 +25,10 @@ class GoalBook {
     this.page.focus({ preventScroll: true });
   };
 
-  constructor({ refresh, saved, buy, showPicker }) {
+  constructor({ refresh, saved, buy, habit, showPicker }) {
     Object.assign(this, { refresh, saved, showPicker });
     const forms = goalForms({ showPicker, write: this.write, read: this.getDetail, report: this.report, today: () => this.week.today });
-    this.jobs = { ...forms, buy, week: openWeek, select: this.select, open: this.open, first: this.first, undo: this.undo };
+    this.jobs = { ...forms, buy, habit, week: openWeek, select: this.select, open: this.open, first: this.first, undo: this.undo };
     addView('goals', { isState: s => this.week?.goals && s?.view === 'goals', show: () => turnTo('goals') });
     addView('pot', { isState: state => this.week?.goals && state?.pot != null, show: this.show });
     onView(this.drawPage);
@@ -98,7 +99,8 @@ class GoalBook {
     const remove = method === 'DELETE';
     const options = remove ? { method } : { method, json: { ...body, request_id } };
     const result = await send(remove ? url + '?request_id=' + encodeURIComponent(request_id) : url, options);
-    if (result.batch_id && !before) this.saved({ changes: [], ...result, answer: result.answer || t('mic_done') });
+    if (result.batch_id && !before) this.saved({ changes: [], ...result, answer: result.answer ||
+      (remove ? fill('pots_remove', { name: old.find(goal => path(goal) === url)?.name ?? '' }) : t('mic_done')) });
     if (remove || url.endsWith('/first')) this.open();
     if (!await this.refresh()) return this.report('err_start');
     if (before || remove) return;

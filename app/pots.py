@@ -131,7 +131,9 @@ def _updated(book, rows, change, batch):
     if kind == "edit":
         if "fixed" in fields:
             fields["fixed"] = int(fields["fixed"])
-        return {**row, **fields}, 0
+        # Another amount in it is a move like any other, so that the record adds up.
+        saved = fields.pop("saved", row["saved"])
+        return {**row, **fields}, saved - row["saved"]
     if kind == "first":
         return {**row, "pinned": 1}, 0
     if kind == "remove":

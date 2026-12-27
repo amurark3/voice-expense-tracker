@@ -56,7 +56,8 @@ def charts(entries, today, found, pot):
                 grid[(e.day-start).days] += e.amount_paise
                 weekdays[e.day.isoweekday()] += e.amount_paise
     keep = _allocate(found, start)
+    # What can be kept is the point of it, so those come before the rent.
     where = [dict(category=k, amount=categories[k]/100, keep=keep[k]/100)
-             for k in sorted(categories, key=lambda k: (-categories[k], k))[:5]]
+             for k in sorted(categories, key=lambda k: (not keep[k], -categories[k], k))[:5]]
     return dict(where=where, grid_from=str(start), grid=[p/100 for p in grid],
                 weekday=_costliest([e for e in entries if start <= e.day <= today], weekdays), path=path(pot, today, found[0].saves if found else 0))

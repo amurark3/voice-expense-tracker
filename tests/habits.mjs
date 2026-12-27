@@ -222,3 +222,10 @@ globalThis.fetch=answers;
 // Praise says what went well. Money that was put away is shown where it went.
 draw({...book,findings:[finding,book.findings[4]]});assert.match(page.text,/Fewer rides · ₹300 less/);
 draw({...book,try:{...waiting,to:'2026-12-25',put:true}});assert.match(page.text,/Goa trip₹18,500 of ₹50,000/);
+// Never a bare name under the total.
+draw({...book,goal:{...book.goal,percent:null,beyond:{name:'Vietnam',amount:1160}}});
+assert.match(page.text,/Covers all that Goa trip needs each month · about ₹1,160 left for Vietnam/);
+draw({...book,goal:{...book.goal,percent:null,beyond:{}}});assert.match(page.text,/Covers all that Goa trip needs each month/);
+draw({...book,goal:{...book.goal,percent:null}});assert.match(page.text,/You’re saving for Goa trip/);
+// The rent has no bar beside what can be kept.
+assert.equal(page.all.filter(n=>n.class==='habit-whole').length,1);assert.match(page.text,/Auto, bus and cab₹1,900/);

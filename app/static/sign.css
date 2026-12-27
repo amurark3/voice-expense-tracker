@@ -17,6 +17,8 @@
 .sign:active { background: var(--cloth-pressed); }
 .sign-words { display: grid; max-width: 7.5rem; font-size: 0.8125rem; line-height: 1.3; }
 .sign-amount { font-size: var(--text-l); font-weight: 700; font-variant-numeric: tabular-nums; }
+.sign[data-kind="words"] .sign-amount { font-size: var(--text-m); line-height: 1.25; }
+.sign[data-kind="words"] .sign-words { max-width: 9.5rem; }
 .sign-amount:empty { display: none; }
 .sign-pot { flex: none; color: var(--ink); }
 .sign-pot .jar { display: block; width: 44px; height: 44px; }

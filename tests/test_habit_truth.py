@@ -7,7 +7,7 @@ from app.i18n import LANGUAGES, strings
 from tests.test_goal_check import NOW, build  # noqa: F401
 from tests.test_habit_tries import later, read, start
 from tests.test_habits import URL, cover, expense, report, seed
-from tests.test_pots import data
+from tests.test_pots import add, data
 
 
 def buy(c, request, item="Swiggy"):
@@ -99,3 +99,14 @@ def test_an_old_book_says_when_it_was_last_used(build, monkeypatch):
     assert data(c.get("/api/week")).get("last_expense") is None
     later(monkeypatch, 150)
     assert data(c.get("/api/week"))["last_expense"] == str(NOW.date())
+
+
+def test_a_saving_beyond_what_the_first_goal_needs_says_where_the_rest_could_go(build):
+    c = build(goal=False)
+    seed(c)
+    add(c, name="Birthday", target=300, by=str(NOW.date()+timedelta(60)), saved=0)
+    goal = read(c)["goal"]
+    assert goal["percent"] is None and goal["beyond"] == {}
+    data(c.post("/api/goals", json=dict(name="Vietnam", target=90000, by=str(NOW.date()+timedelta(200)), request_id="v")))
+    beyond = read(c)["goal"]["beyond"]
+    assert beyond["name"] == "Vietnam" and 0 < beyond["amount"] <= read(c)["could_free"] - 140

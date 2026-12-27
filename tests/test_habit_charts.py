@@ -15,8 +15,9 @@ def test_choices_grid_is_chronological_and_where_includes_needs():
     assert page["grid"][0] == 90.01 and page["grid"][-1] == 100
     assert len(page["grid"]) == 28 and sum(page["grid"]) == 390.01
     assert page["weekday"] == 6
-    assert page["where"] == [dict(category="health", amount=1000, keep=0),
-                             dict(category="eating_out", amount=390.01, keep=210),
+    # What can be kept comes first, however large the rest is.
+    assert page["where"] == [dict(category="eating_out", amount=390.01, keep=210),
+                             dict(category="health", amount=1000, keep=0),
                              dict(category="groceries", amount=.14, keep=0)]
     assert page["findings"][0]["path_gain"] is None
     assert report(cover())["weekday"] is None

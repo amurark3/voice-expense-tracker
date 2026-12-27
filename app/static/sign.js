@@ -23,6 +23,7 @@ export function createSign(open) {
     if (!week.goals) return;
     shown = inShort(week);
     byId('sign-amount').textContent = shown.amount;
+    sign.dataset.kind = shown.goal ? 'goal' : 'words';
     byId('sign-label').replaceChildren(...shown.label.flatMap((text, i) => [i ? ' · ' : null, el('bdi', {}, text)]).filter(Boolean));
     byId('sign-pot').replaceChildren(pot(shown.goal ?? { target: 1, saved: 0 }));
   };
