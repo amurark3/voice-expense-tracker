@@ -1,4 +1,12 @@
 {
+  "pots_progress": "You’ve saved {saved} rupees for {name}. {left} rupees to go.",
+  "pots_reached": "You’ve reached {name} with {saved} rupees saved!",
+  "pots_ready": "At this rate, you’ll get there by {date}.",
+  "pots_purchase": "This purchase",
+  "pots_fits": "{item} fits today’s limit. Your plan for {name} stays the same.",
+  "pots_days": "{item} would cost {days} days of saving for {name}.",
+  "pots_share": "{item} would cost {share}% of your target for {name}.",
+  "pots_tip": "If you buy {item} {fewer} fewer times a month, you could save {saves} rupees and reach {name} about {sooner} days sooner.",
   "app_title": "Bahi Khata",
   "mic_ready": "Tap and speak",
   "mic_listening": "Listening. Tap when you're done.",

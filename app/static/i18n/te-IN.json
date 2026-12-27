@@ -1,4 +1,12 @@
 {
+  "pots_progress": "{name} కోసం {saved} రూపాయలు దాచారు. ఇంకా {left} రూపాయలు కావాలి.",
+  "pots_reached": "{name} కోసం {saved} రూపాయలు దాచి లక్ష్యాన్ని చేరారు!",
+  "pots_ready": "ఈ వేగంతో {date} నాటికి చేరవచ్చు.",
+  "pots_purchase": "ఈ కొనుగోలు",
+  "pots_fits": "{item} ఈ రోజు పరిమితిలోనే ఉంది. {name} ప్రణాళిక మారదు.",
+  "pots_days": "{item} ధర {name} కోసం {days} రోజుల పొదుపుతో సమానం.",
+  "pots_share": "{item} ధర {name} లక్ష్యంలో {share}%.",
+  "pots_tip": "నెలకు {fewer} సార్లు తక్కువగా {item} కొంటే {saves} రూపాయలు మిగలవచ్చు. {name} లక్ష్యాన్ని సుమారు {sooner} రోజులు ముందే చేరవచ్చు.",
   "app_title": "Bahi Khata",
   "mic_ready": "నొక్కి మాట్లాడండి",
   "mic_listening": "వింటున్నాను. చెప్పడం అయ్యాక నొక్కండి.",

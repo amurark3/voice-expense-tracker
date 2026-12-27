@@ -16,9 +16,11 @@ class Goal:
     after_entry: int = 0  # entries up to this number were in the book already, so that money was gone before
     batch: int = 0  # the change that made it what it is
 
+    reserved: int = 0  # net deposits this month, never expenses
+
     @property
     def to_spend(self) -> int:
-        return self.money - self.saving
+        return self.money - max(self.saving, self.reserved)
 
 
 @dataclass(frozen=True)

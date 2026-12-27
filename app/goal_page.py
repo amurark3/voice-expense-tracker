@@ -6,6 +6,9 @@ from app.goal_request import GoalRequest
 from app.goal_talk import State, advice, how_it_goes, note, respond, running, usual_since
 from app.goals import GoalChange
 from app.gullak import Goal, Standing, buying, day_by_day, is_possible, month_end, new_goal, standing, with_saving
+from app.i18n import strings
+from app.pot_page import comparison
+from app.pot_sums import first
 from app.rules import CATEGORIES, InvalidAction, own_category, paise_of
 from app.wording import plain
 
@@ -78,12 +81,16 @@ def purchase_check(store, list_id: int, language: str, today: date, amount: floa
     entries = store.entries_between(list_id, usual_since(today), today)
     request = GoalRequest("afford", price=price, item=thing, category=_category(store, list_id, thing, category, entries))
     now, text = running(state, today), respond(request, state, entries, language, today).answer
+    pot = first(store.pots(list_id, today))
+    effect = None
+    if pot:
+        effect, text = comparison(pot, price, now, today, strings(language), thing)
     if now is None:
-        return {"price": _rupees(price), "kind": "no_goal", "advice": None, "text": text, "now": None, "after": None,
+        return {"goal": effect, "price": _rupees(price), "kind": "no_goal", "advice": None, "text": text, "now": None, "after": None,
                 "takes": 0, "too_much_by": 0}
     goal, days = state
     after = standing(goal, {**days, today: days.get(today, 0) + price}, today)
     result = buying(now, price)
-    return {"price": _rupees(price), "kind": result.kind, "advice": advice(request, now), "text": text,
+    return {"goal": effect, "price": _rupees(price), "kind": result.kind, "advice": advice(request, now), "text": text,
             "now": _left(now), "after": _left(after), "takes": _rupees(now.safe - after.safe),
             "too_much_by": _rupees(result.amount if result.kind == "beyond" else 0)}

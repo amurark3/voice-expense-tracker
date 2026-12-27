@@ -1,4 +1,12 @@
 {
+  "pots_progress": "{name} ਲਈ {saved} ਰੁਪਏ ਜੁੜ ਗਏ ਹਨ। ਅਜੇ {left} ਰੁਪਏ ਹੋਰ ਚਾਹੀਦੇ ਹਨ।",
+  "pots_reached": "{name} ਲਈ {saved} ਰੁਪਏ ਜੁੜ ਗਏ। ਟੀਚਾ ਪੂਰਾ ਹੋ ਗਿਆ!",
+  "pots_ready": "ਇਸ ਰਫ਼ਤਾਰ ਨਾਲ {date} ਤੱਕ ਪੈਸੇ ਜੁੜ ਜਾਣਗੇ।",
+  "pots_purchase": "ਇਹ ਖਰੀਦ",
+  "pots_fits": "{item} ਅੱਜ ਦੀ ਹੱਦ ਵਿੱਚ ਹੈ। {name} ਦੀ ਯੋਜਨਾ ਉਹੀ ਰਹੇਗੀ।",
+  "pots_days": "{item} ਦੀ ਕੀਮਤ {name} ਲਈ {days} ਦਿਨਾਂ ਦੀ ਬੱਚਤ ਦੇ ਬਰਾਬਰ ਹੈ।",
+  "pots_share": "{item} ਦੀ ਕੀਮਤ {name} ਦੇ ਟੀਚੇ ਦਾ {share}% ਹੈ।",
+  "pots_tip": "ਮਹੀਨੇ ਵਿੱਚ {fewer} ਵਾਰ ਘੱਟ {item} ਲਓ ਤਾਂ {saves} ਰੁਪਏ ਬਚ ਸਕਦੇ ਹਨ ਤੇ {name} ਦਾ ਟੀਚਾ ਲਗਭਗ {sooner} ਦਿਨ ਪਹਿਲਾਂ ਪੂਰਾ ਹੋ ਸਕਦਾ ਹੈ।",
   "app_title": "ਬਹੀ-ਖਾਤਾ",
   "mic_ready": "ਟੈਪ ਕਰਕੇ ਬੋਲੋ",
   "mic_listening": "ਬੋਲੋ ਜੀ, ਸੁਣ ਰਹੇ ਹਾਂ। ਬੋਲ ਲਓ ਤਾਂ ਟੈਪ ਕਰੋ।",

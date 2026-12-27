@@ -17,6 +17,7 @@ from app.goals import GoalChange
 from app.i18n import LANGUAGES
 from app.limits import count, count_by_hand, count_new_visitor
 from app.month import month_view
+from app.pot_page import page as pots_page
 from app.recording import open_question
 from app.rules import CATEGORIES, MAX_ITEM, OTHER, Action, validate
 from app.sarvam import AUDIO_TYPES
@@ -100,7 +101,8 @@ def week(caller: Anyone):
     shown = week_view(caller.store, caller.list_id, caller.language, question, caller.today)
     # The cover shows how full the gullak is, or the invitation to start one.
     savings = goal_view(caller.store.goal(caller.list_id), caller.language, caller.today) if caller.language else None
-    return ok({**shown, "savings": savings, "sign_in": caller.supabase is not None, "signed_in": caller.signed_in})
+    goals = pots_page(caller, savings) if caller.language else None
+    return ok({**shown, "goals": goals, "savings": savings, "sign_in": caller.supabase is not None, "signed_in": caller.signed_in})
 
 
 @router.get("/month")

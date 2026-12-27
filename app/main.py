@@ -12,6 +12,7 @@ from app.errors import add_error_handlers
 from app.guard import Guard
 from app.metered import Metered
 from app.routes import router
+from app.pot_routes import router as pots
 from app.signing_in import router as signing_in
 from app.speaking import router as speaking
 from app.supabase import connect
@@ -38,6 +39,7 @@ def create_app(settings: Settings, store, sarvam, performer=None) -> FastAPI:
     add_error_handlers(app)
     app.add_middleware(Guard, https=settings.secure_cookie)
     app.include_router(router)
+    app.include_router(pots)
     app.include_router(bills)
     app.include_router(speaking)
     app.include_router(signing_in)
