@@ -13,7 +13,7 @@ export async function readBook() {
   const late = new Promise(resolve => { timer = setTimeout(resolve, PATIENCE); });
   const book = await Promise.race([send('/pay/book').catch(() => null), late]);
   clearTimeout(timer);
-  return { ...EMPTY, ...book };
+  return { ...EMPTY, ...(book ?? { missing: true }) };
 }
 
 export const plain = name => (name ?? '').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');

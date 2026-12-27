@@ -29,7 +29,8 @@
     const known = { '#paid': { manual: true }, '#after-you-pay': { guide: true } }[hash];
     if (!known && hash !== '#shared' && !hash.startsWith('#pay=')) return;
     history.replaceState(history.state, '', location.pathname + location.search);
-    if (known) return offer(known);
+    // After the page itself has dealt with the same step of the history.
+    if (known) return setTimeout(offer, 0, known);
     if (hash === '#shared') return shared();
     if (hash.length > 40000) return;
     try {

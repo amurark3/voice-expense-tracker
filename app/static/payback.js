@@ -20,6 +20,7 @@ export async function askRefund(draft, { book, today, done }) {
   const title = draft.item ? fill('pay_refund', { amount: cash(draft.amount), name: draft.item })
     : fill('pay_refund_plain', { amount: cash(draft.amount) });
   const leave = text => press('no', t(text), close, text === 'close' ? 'button primary' : 'button');
+  if (book.missing) return show(title, note('err_start'), actions(leave('close')));
   if (await standing(whole, book) === 'saved') return show(title, note('pay_there'), actions(leave('close')));
   const { fit, others } = refundable(draft, book);
   if (!others.length) return show(title, note('pay_off_nothing'), actions(leave('close')));

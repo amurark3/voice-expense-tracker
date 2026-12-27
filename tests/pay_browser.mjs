@@ -281,6 +281,9 @@ const checks = {
         const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
         assert.ok(wide <= 0, `${language} ${width}: ${wide}`);
         if (pictures) await page.screenshot({ path: `${pictures}/page-${name}-${width}.png`, fullPage: true });
+        await page.goto(base + '/');
+        await page.evaluate(() => { location.hash = '#after-you-pay'; });
+        await page.waitForSelector('#pay-heading');
         await page.locator('#pay-android').click();
         if (pictures && width === 390) await page.screenshot({ path: `${pictures}/android-${name}-${width}.png`, fullPage: true });
         await page.locator('#pay-iphone').click();
