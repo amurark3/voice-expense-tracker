@@ -2,6 +2,7 @@
 
 Queries are written once, with ? for values. Everything that differs between the two is here and in schema.py.
 """
+import hashlib
 import logging
 import os
 import sqlite3
@@ -28,10 +29,12 @@ TRANSACTION_POOLER = 6543
 WAIT_SECONDS = 3
 SETTINGS = ("SET search_path TO expenses; SET statement_timeout TO '10s';"
             " SET idle_in_transaction_session_timeout TO '10s'")
-# Where several copies of the app run and are frozen between requests, as on Vercel. All of them share the
-# 15 connections of Supabase's session pooler, and a frozen copy cannot give its own back, so the server does.
-FEW_CONNECTIONS = 3
-GIVE_BACK = "; SET idle_session_timeout TO '20s'"
+# Where several copies of the app run and are frozen between requests, as on Vercel, they would use up the 15
+# connections of Supabase's session pooler. The transaction pooler lends one only for as long as a transaction
+# lasts, and forgets the settings, so each transaction brings its own.
+FEW_CONNECTIONS = 5
+SUPABASE_POOLER = ".pooler.supabase.com"
+BEGIN_WITH_SETTINGS = "BEGIN; " + SETTINGS.replace("SET ", "SET LOCAL ")
 
 
 class Gone(KeyError):
@@ -97,24 +100,27 @@ def _rows(cursor):
     return lambda values: Row(names, values)
 
 
-def _configure(connection, settings: str = SETTINGS) -> None:
-    connection.execute(settings)
+def _configure(connection, settings: str | None = SETTINGS) -> None:
+    if settings:
+        connection.execute(settings)
     # Days arrive as text, as they do from SQLite.
     connection.adapters.register_loader("date", TextLoader)
 
 
-def connection_options(url: str) -> dict:
+def connection_options(url: str, many_copies: bool = False) -> dict:
     try:
         options = conninfo_to_dict(url)
         ports = [int(port) for port in str(options.get("port") or 5432).split(",")]
     except (psycopg.Error, ValueError):
         raise ValueError("DATABASE_URL is not a valid Postgres address") from None
-    if TRANSACTION_POOLER in ports:
+    if TRANSACTION_POOLER in ports and not many_copies:
         raise ValueError("DATABASE_URL must use Supabase's session pooler, port 5432."
                          " The transaction pooler on port 6543 forgets the connection's settings")
     host = str(options.get("host") or "")
     if not all(name.strip() for name in host.split(",")):
         raise ValueError("DATABASE_URL must name a host. Without one, any Postgres on this computer would be used")
+    if many_copies and host.endswith(SUPABASE_POOLER):
+        options = {**options, "port": str(TRANSACTION_POOLER)}
     encrypted = options.get("sslmode") in ("require", "verify-ca", "verify-full")
     if not (encrypted or host in LOCAL or host.startswith("/")):
         options = {**options, "sslmode": "require"}
@@ -143,8 +149,8 @@ class _Session:
         self._connection = self._pool.getconn(WAIT_SECONDS)
         return self._connection.execute(sql, values)
 
-    def begin(self) -> None:
-        self._alone("BEGIN")
+    def begin(self, how: str = "BEGIN") -> None:
+        self._alone(how)
         self._in_transaction = True
 
     def commit(self) -> None:
@@ -160,14 +166,24 @@ class _Session:
             self._pool.putconn(self._connection)
 
 
+def _prepare_once(connection) -> None:
+    """New copies start all the time. Only the first one of a release goes through the tables and the rights."""
+    release = schema.POSTGRES + os.environ.get("VERCEL_DEPLOYMENT_ID", "")
+    mark = hashlib.sha256(release.encode()).hexdigest()[:16]
+    seen = connection.execute("SELECT obj_description(to_regnamespace('expenses'), 'pg_namespace')").fetchone()[0]
+    if seen != mark:
+        connection.execute(f"SET LOCAL search_path TO expenses; {schema.POSTGRES} COMMENT ON SCHEMA expenses IS '{mark}';")
+
+
 class Postgres:
     row_lock = " FOR UPDATE"
 
     def __init__(self, url: str, many_copies: bool = False):
         # No prepared statements: behind a pooler, another client may already have used their names.
-        options = {**connection_options(url), "autocommit": True, "prepare_threshold": None, "row_factory": _rows}
+        options = {**connection_options(url, many_copies), "autocommit": True, "prepare_threshold": None, "row_factory": _rows}
         sizes = dict(min_size=0, max_size=FEW_CONNECTIONS) if many_copies else dict(min_size=2, max_size=CONNECTIONS)
-        settings = SETTINGS + GIVE_BACK if many_copies else SETTINGS
+        settings = None if many_copies else SETTINGS
+        self._many_copies = many_copies
         self._pool = ConnectionPool(kwargs=options, **sizes, configure=partial(_configure, settings=settings),
                                     max_idle=15 if many_copies else 300, reconnect_timeout=CONNECT_SECONDS, open=True)
         self._prepared = False
@@ -180,7 +196,10 @@ class Postgres:
     def _prepare(self) -> None:
         if not self._prepared:
             with self._pool.connection(WAIT_SECONDS) as connection:
-                connection.execute(schema.POSTGRES)
+                if self._many_copies:
+                    _prepare_once(connection)
+                else:
+                    connection.execute(schema.POSTGRES)
             self._prepared = True
 
     @contextmanager
@@ -189,10 +208,12 @@ class Postgres:
             self._prepare()
             session = _Session(self._pool)
             try:
-                if write:
+                if self._many_copies:
+                    session.begin(BEGIN_WITH_SETTINGS)
+                elif write:
                     session.begin()
                 yield session
-                if write:
+                if write or self._many_copies:
                     session.commit()
             finally:
                 session.close()
