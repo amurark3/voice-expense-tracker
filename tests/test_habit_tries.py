@@ -149,3 +149,15 @@ def test_other_limits_and_cost_cap(build, monkeypatch, kind):
     week(c)
     later(monkeypatch, 7)
     assert read(c)["try"]["saved"] == (240 if kind == "small" else 60)
+
+
+def test_a_believed_answer_credits_only_what_the_limit_left_over(build, monkeypatch):
+    c = build(goal=False)
+    seed(c)
+    add(c)
+    path = TRIES+f'/{data(start(c))["id"]}'
+    later(monkeypatch, 7)
+    t = data(c.patch(path, json=dict(answer="kept")))
+    assert t["saved"] == 150.25 and "150.25" in t["text"]
+    data(c.post(path+"/put", json={"request_id": "p", "expected_saved": 150.25}))
+    assert read(c)["done"]["put"] == read(c)["done"]["kept_amount"] == 150.25

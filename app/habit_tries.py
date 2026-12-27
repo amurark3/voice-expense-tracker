@@ -72,7 +72,9 @@ def evaluate(t, days, today):
             state = "kept" if count <= t["limit"] else "missed"
     # Older plans stored only the ceiling. Use its lower bound, never over-credit.
     purchases = t.get("purchases", max(4, 4*t["usual"]-3))
-    difference = t["usual"]-count if t["weekday"] else (purchases-4*count)*t["price"]//4
+    # Believed without entries, they may still have bought up to the limit.
+    spent = max(count, t["limit"]) if t["answer"] == "kept" else count
+    difference = t["usual"]-spent if t["weekday"] else (purchases-4*spent)*t["price"]//4
     saved = min(t["cost"], max(0, difference))
     return state, count, saved, calendar
 
