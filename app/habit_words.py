@@ -3,7 +3,8 @@ import re
 
 from app.goal_signs import _signs, never_mind
 from app.i18n import LANGUAGES, strings
-from app.income_words import HOW_MUCH, NUMBER_WORD
+from app.income_words import HOW_MUCH, KINDS, NUMBER_WORD, OUT
+from app.rules import MAX_ITEM
 from app.speech import MONEY_WORDS, YES, tokens
 from app.wording import plain
 
@@ -74,6 +75,7 @@ _LATER = {plain(s) for s in (
 _LATER.update(_clean(strings(code)["habits_keep_now"]) for code in LANGUAGES)
 
 
+LARGE = 5000_00  # paise. From here on, an answer to "what would you like it for?" is asked about, whatever its name
 SMALLEST_GOAL = 1000_00  # paise. "Mobile 299" is more likely a recharge than something to save for
 
 
@@ -95,6 +97,8 @@ def _reply(text, said, offer):
     fields = goal and purpose(text)
     if fields:
         return "purpose" if fields["target"] >= SMALLEST_GOAL else "which"
+    if goal and large(text):
+        return "which"
     if said in YES | {"yes please", "हाँ जी", "हां जी", "haan ji"} and "?" not in text:
         return "expired" if goal else "start"
     if never_mind(text) or said in _LATER:
@@ -149,6 +153,23 @@ def purpose(text):
     amount = int(m[2].replace(",", ""))*100+int((m[3] or "0").ljust(2, "0"))
     if 0 < amount <= 100000000:
         return dict(name=name, target=amount, icon=icon)
+
+
+_INCOME = [KINDS[kind] for kind in ("salary", "interest", "other")]
+_FOR = re.compile(r"^(?:for|to save for)\s+|\s+(?:के लिए|के लिये|এর জন্য|জন্য|కోసం|માટે|ਲਈ|ਵਾਸਤੇ|ପାଇଁ|साठी)$", re.I)
+_RUPEES = re.compile(r"\s*(?:rupees?|rs\.?|inr|रुपये|रुपए|रुपया|रूपये|টাকা|ரூபாய்|రూపాయలు|రూపాయల|રૂપિયા|ರೂಪಾಯಿ|രൂപ|ਰੁਪਏ|ଟଙ୍କା)$", re.I)
+
+
+def large(text):
+    """A name we do not know with an amount too large to save without asking: "My sister's wedding, 40,000"."""
+    answer = _RUPEES.sub("", text.strip().rstrip("।!.").strip())
+    m = _TARGET.fullmatch(answer)
+    name = m and _FOR.sub("", m[1].strip(" ,"))
+    said = plain(name or "")
+    if not name or re.search(r"[\d?;।]", said) or OUT.search(said) or any(k.search(said) for k in _INCOME):
+        return None
+    amount = int(m[2].replace(",", ""))*100+int((m[3] or "0").ljust(2, "0"))
+    return dict(name=name[:MAX_ITEM], target=amount) if LARGE <= amount <= 100000000 else None
 
 
 def names_goal(said):

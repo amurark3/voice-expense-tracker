@@ -139,3 +139,40 @@ def test_a_thousand_is_a_goal(build):
     seed(c)
     data(write(c, "where can I save?", "ask"))
     assert data(write(c, "phone 1,000", "phone"))["batch_id"]
+
+
+LARGE = {"en": "My sister's wedding, 40,000", "hi": "बहन की शादी के लिए 40,000", "bn": "বোনের বিয়ের জন্য 40,000 টাকা",
+         "ta": "தங்கச்சி கல்யாணத்துக்கு 40,000 ரூபாய்", "te": "చెల్లి పెళ్లి కోసం 40,000", "mr": "बहिणीच्या लग्नासाठी 40,000 रुपये",
+         "gu": "બહેનના લગ્ન માટે 40,000", "kn": "ತಂಗಿ ಮದುವೆಗೆ 40,000", "ml": "അനിയത്തിയുടെ കല്യാണത്തിന് 40,000 രൂപ",
+         "pa": "ਭੈਣ ਦੇ ਵਿਆਹ ਲਈ 40,000 ਰੁਪਏ", "od": "ଭଉଣୀର ବାହାଘର ପାଇଁ 40,000 ଟଙ୍କା"}
+
+
+@pytest.mark.parametrize("code", LARGE)
+def test_a_large_answer_with_an_unknown_name_is_never_saved_as_an_expense(code, build):
+    """Heard live: "My sister's wedding, 40,000" became an expense right after "what would you like it for?"."""
+    c = build(goal=False)
+    join(c, code+"-IN")
+    seed(c)
+    expenses = read(c)["expenses"]
+    data(write(c, "where can I save?", "ask"))
+    asked = data(write(c, LARGE[code], "large"))
+    assert "40,000" in asked["question"] and not asked["batch_id"] and read(c)["expenses"] == expenses
+    assert data(write(c, GOAL[code], "goal"))["batch_id"]
+    goal, = data(c.get("/api/goals"))["goals"]
+    assert goal["target"] == 40000 and goal["name"] in LARGE[code]
+    assert not any(ch.isdigit() for ch in goal["name"])
+
+
+@pytest.mark.parametrize("text", ["For a new phone, 20,000 rupees", "नए फोन के लिए 20,000 रुपये", "নতুন ফোনের জন্য 20,000 টাকা",
+                                  "ಹೊಸ ಫೋನ್‌ಗೆ 20,000 ರೂಪಾಯಿ", "ନୂଆ ଫୋନ ପାଇଁ 20,000 ଟଙ୍କା"])
+def test_a_purpose_with_for_and_rupees_is_an_answer(text):
+    assert intent(text, {"habit": {"goal_question": True}}) in ("purpose", "which")
+
+
+@pytest.mark.parametrize("text", ["chai 40, rent 9,000", "salary 42,000", "फीस 400", "how much was rent, 9,000?", "rent 4,999"])
+def test_other_words_after_the_goal_question_go_to_the_model(text):
+    assert intent(text, {"habit": {"goal_question": True}}) is None
+
+
+def test_a_large_amount_without_the_goal_question_goes_to_the_model():
+    assert intent(LARGE["en"], {"habit": {"goal_question": False}}) is None and intent(LARGE["en"], None) is None

@@ -5,7 +5,7 @@ from app.entries import week_data
 from app.habit_sums import analyse, estimates
 from app.habit_text import cash, figure, missing_text
 from app.habit_tries import by_date, plan_for, show, start, title, update
-from app.habit_words import purpose
+from app.habit_words import large, purpose
 from app.habits import finding
 from app.i18n import strings
 from app.pot_sums import first
@@ -25,7 +25,7 @@ def _reply(result, answer):
 
 def _which(result, words, now):
     """A small amount may be a goal or an expense. The next words are read with this question before them."""
-    fields = purpose(result["transcript"])
+    fields = purpose(result["transcript"]) or large(result["transcript"])
     question = words["habits_which"].format(name=fields["name"], amount=grouped_money(fields["target"]))
     messages = [dict(role="user", content=result["transcript"]), dict(role="assistant", content=question)]
     return (dict(result, kind="ask", question=question),
