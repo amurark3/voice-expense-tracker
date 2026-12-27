@@ -490,6 +490,7 @@
   "habits_same": "Still using it? Cancelling could save about ₹{amount} a month.",
   "habits_well": "₹{amount} less than the four weeks before. Nicely done!",
   "habits_count": "{name} · {count} so far, up to {limit} this week",
+  "habits_ended": "{name} · planned up to {limit}, bought {count}",
   "habits_spent": "{name} · ₹{count} of ₹{limit}",
   "habits_running": "Let’s see how the week goes.",
   "habits_kept": "You kept to it!",

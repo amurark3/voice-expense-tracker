@@ -490,6 +490,7 @@
   "habits_same": "હજી વાપરો છો? બંધ કરો તો મહિને આશરે ₹{amount} બચી શકે.",
   "habits_well": "અગાઉનાં ચાર અઠવાડિયાં કરતાં ₹{amount} ઓછા. સરસ!",
   "habits_count": "{name} · અત્યાર સુધી {count} વાર, વધુમાં વધુ {limit} વાર",
+  "habits_ended": "{name} · નક્કી હતું વધુમાં વધુ {limit} વાર, થયું {count} વાર",
   "habits_spent": "{name} · ₹{limit} માંથી ₹{count}",
   "habits_running": "જોઈએ આ અઠવાડિયું કેવું જાય છે.",
   "habits_kept": "ધાર્યું હતું એવું કરી બતાવ્યું!",
