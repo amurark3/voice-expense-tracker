@@ -31,6 +31,18 @@ def test_a_locked_file_gets_two_ways_out_and_no_password_is_asked_for():
         assert "{csv}" in labels["statement_unlock_bank"] and "{excel}" in labels["statement_unlock_bank"]
 
 
+def test_the_page_says_where_a_statement_is_found():
+    for language in LANGUAGES:
+        assert "{word}" in words(language)["statement_where"]
+    script = (STATIC / "statement.js").read_text()
+    assert "help('open')" in script and "statement_format: ['statement_where'" in script
+
+
+def test_the_note_after_an_import_says_saved_once():
+    """With money in or a card bill the answer already is that sentence."""
+    assert "result.answer === t('money_saved')" in (STATIC / "habits.js").read_text()
+
+
 @pytest.mark.skipif(not shutil.which("node"), reason="Node is not installed")
 def test_statement_page_with_fake_browser(tmp_path):
     for name in ("statement.js", "statement_review.js", "money_fields.js", "bill_api.js", "dom.js", "format.js", "i18n.js",

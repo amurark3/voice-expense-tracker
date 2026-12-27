@@ -9,7 +9,7 @@ import { leftOut, recheck, review, selection } from './statement_review.js';
 const base = '/api/statements';
 const at = name => byId('statement-' + name);
 
-const fileWords = key => fill(key, { pdf: 'PDF', csv: 'CSV', excel: 'Excel', reader: 'Sarvam', size: '4 MB' });
+const fileWords = key => fill(key, { pdf: 'PDF', csv: 'CSV', excel: 'Excel', reader: 'Sarvam', size: '4 MB', word: 'Statement' });
 
 function problem(code) {
   if (['limit', 'invalid', 'no_visitor', 'undo_conflict'].includes(code)) return 'err_' + code;
@@ -18,7 +18,10 @@ function problem(code) {
 }
 
 // What to do next. The password itself is never asked for.
-const HELP = { statement_locked: ['statement_unlock_print', 'statement_unlock_bank'], statement_limit: ['statement_shorter'] };
+const HELP = {
+  open: ['statement_where'], statement_format: ['statement_where'],
+  statement_locked: ['statement_unlock_print', 'statement_unlock_bank'], statement_limit: ['statement_shorter'],
+};
 
 function help(key) {
   const steps = HELP[key] ?? [];
@@ -115,7 +118,7 @@ export function connectStatements(onDone) {
     for (const part of ['privacy', 'choose', 'limit']) {
       at(part === 'limit' ? 'status' : part).textContent = fileWords(part === 'privacy' ? 'money_privacy' : 'statement_' + part);
     }
-    help();
+    help('open');
     openSheet('statement-sheet');
   });
   at('choose').addEventListener('click', () => file.click());

@@ -318,6 +318,7 @@
   "statement_unlock_print": "Open the file with its password on your phone or computer. Then choose Print, and save it as a {pdf}.",
   "statement_unlock_bank": "Or download the {excel} or {csv} file from your bank’s website.",
   "statement_shorter": "Try a statement for a shorter time, such as one month.",
+  "statement_where": "In your bank’s app or website, look for “{word}” and download the last month.",
   "statement_left": "{count} of {total} not ticked: {list}",
   "chat_menu": "Talk",
   "chat_title": "Talk with your bookkeeper",
