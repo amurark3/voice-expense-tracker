@@ -106,7 +106,9 @@ Made-up sentences in 11 languages, sent as text on 26 December 2026 to the versi
 - The goal and income sentences were also used to improve the app. Expect new ones to do worse.
 - One made-up PDF statement with 20 rows: all 20 right.
 - Eleven bill and payment pictures, tested on an earlier version the same day: nine totals right, a failed and a pending payment refused as they should be, one wrong date marked for checking.
-- Not measured yet: habit questions in real speech, and accuracy with background noise. Amounts said in words are the known weak spot, for example 350 understood as 303.
+- Amounts spoken in words, 27 December: 66 short recordings in 11 languages, read by Bulbul and written down by Saaras. All 66 amounts came back right, as digits.
+- Typed in words, amounts are the weak spot, for example 350 understood as 303.
+- Not measured yet: real voices, background noise, and habit questions in speech.
 
 ## Run it yourself
 

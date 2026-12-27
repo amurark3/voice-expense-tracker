@@ -18,10 +18,12 @@ from app.habit_nudges import with_nudge
 from app.i18n import LANGUAGES
 from app.limits import count, count_by_hand, count_new_visitor
 from app.month import month_view
+from app.pay import apply_payment, is_payment
 from app.pot_page import page as pots_page
 from app.recording import open_question
 from app.rules import CATEGORIES, MAX_ITEM, OTHER, Action, validate
 from app.sarvam import AUDIO_TYPES
+from app.shop_words import category
 from app.store import Entry
 from app.turns import Work, take_turn
 from app.views import changes_view, names_view, noted, ok, result_view, week_view
@@ -180,8 +182,11 @@ def add(caller: Visitor, body: NewEntry):
     """Works without Sarvam."""
     [action] = _validated(caller, {**_fields(body), "type": "add"})
     if body.category is None:
-        remembered = caller.store.learned(caller.list_id).get(action.item.casefold(), OTHER)
-        action = replace(action, category=remembered)
+        learned = caller.store.learned(caller.list_id)
+        known = category(action.item, learned) if is_payment(body.request_id) else learned.get(action.item.casefold())
+        action = replace(action, category=known or OTHER)
+    if is_payment(body.request_id):
+        return ok(_with_note(caller, changes_view(*apply_payment(caller, action, body.request_id))))
     done = caller.store.batch(caller.list_id, body.request_id)
     if done is None:
         count_by_hand(caller, "by_hand", caller.settings.by_hand_per_day)

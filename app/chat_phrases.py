@@ -21,6 +21,9 @@ REMOVE = _set("remove it|delete it|remove this one|इसे हटा दो|�
               "એ કાઢી નાખો|ಅದನ್ನು ತೆಗೆ|അത് നീക്കൂ|ਇਹ ਹਟਾਓ|ଏହା ହଟାଅ")
 IT = _set("it|that|this one|the same|इसे|उसे|इसको|उसको|এটা|ওটা|அதை|இதை|దాన్ని|దీన్ని|ते|हे|त्याला|એને|આને|"
           "ಅದನ್ನು|ಇದನ್ನು|അത്|ഇത്|ਇਹਨੂੰ|ਉਹਨੂੰ|ਇਸ ਨੂੰ|ਉਸ ਨੂੰ|ଏହାକୁ|ତାକୁ|ଏହା")
+# Beside words that name nothing, this says that the newest entry is meant.
+LAST = re.compile(plain(r"\b(?:last|latest|pich+l|aa?kh?i?ri)|पिछल|आख़?िर|अंतिम|शेवट|শেষ|கடைசி|చివరి|ఆఖరి|ಕೊನೆ|അവസാന|છેલ્લ|ਆਖ਼?ਰੀ|"
+                        r"ਪਿਛਲ|ଶେଷ"))
 TEA = plain("chai tea चाय चहा চা டீ தேநீர் టీ ચા ಚಹಾ ചായ ਚਾਹ ଚା").split()
 # All that may stand beside the name in "and chai?", so that "chai today?" stays a question about spending.
 BESIDE = set(plain("and what about how for on the और का की पर में क्या আর এর ఇంకా మరి आणि अन चा वर અને નું પર ಮತ್ತೆ "
@@ -32,6 +35,7 @@ PUT = (r"(?:(?:put|add) #(?: more)? (?:in|into|to) (?:it|that|this one|the same)
        r"ସେଥିରେ # ରଖ)")
 ALTERNATIVE = (r"(?:and (?:for )?#|what about #|और # में|আর # হলে|# என்றால்|# అయితే|आणि # ला|અને # માં|# ಆದರೆ|"
                r"# ആണെങ്കിൽ|ਤੇ # ਵਿੱਚ|ଆଉ # ହେଲେ)")
+BY = re.compile(r"\b(?:by|before|until|till)\s|तक|পর্যন্ত|মধ্যে|க்குள்|నాటికి|లోపు|లోగా|पर्यंत|સુધી|ಒಳಗೆ|വരെ|ആകുമ്പോ|മുമ്പ്|ਤੱਕ|ਤਕ|ସୁଦ୍ଧା")
 MONTHLY = re.compile(r"month|महीन|মাস|மாத|నెల|महिन|મહિન|ತಿಂಗಳ|മാസ|ਮਹੀਨ|ମାସ")
 EDIT = (r"(?:actually )?make (?:the )?(.+?) (?:to )?#", r"(.+?) (?:का |को )?# कर दो",
         r"(.+?)র খরচ # করো", r"(.+?) செலவை # ஆக மாற்று", r"(.+?) ఖర్చు # చెయ్యి",

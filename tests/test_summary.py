@@ -104,7 +104,7 @@ change_language typed_open typed_send close sign_in_google sign_out retry""".spl
 SCRIPTS = {"hi-IN": "DEVANAGARI", "mr-IN": "DEVANAGARI", "bn-IN": "BENGALI", "ta-IN": "TAMIL", "te-IN": "TELUGU",
            "gu-IN": "GUJARATI", "kn-IN": "KANNADA", "ml-IN": "MALAYALAM", "pa-IN": "GURMUKHI", "od-IN": "ORIYA",
            "en-IN": "LATIN"}
-FAMILIAR = {"Bahi", "Khata", "Google", "UPI", "EMI", "OTT", "Wi", "Fi", "aA"}
+FAMILIAR = {"Bahi", "Khata", "Google", "UPI", "EMI", "OTT", "Wi", "Fi", "aA", "Pay", "PhonePe", "Paytm", "Chrome"}
 
 
 def test_screen_has_every_message():

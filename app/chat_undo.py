@@ -1,4 +1,4 @@
-"""Takes back a week's try, or its last change of number, from the turn that made it."""
+"""Takes back a week's try, its last change of number or its end, from the turn that made it."""
 import json
 
 from app.database import Gone
@@ -15,7 +15,8 @@ def newest(db, owner):
 def _still(data, attempt):
     """Whether the try is as this turn left it."""
     shown = data.get("try") or {}
-    return bool(attempt and attempt["id"] == shown.get("id") and not attempt["answer"] and not attempt["put_batch"]
+    answer = "stopped" if data["try_was"].get("ended") else None
+    return bool(attempt and attempt["id"] == shown.get("id") and attempt["answer"] == answer and not attempt["put_batch"]
                 and attempt["plan"]["limit"] == shown.get("limit"))
 
 
@@ -37,7 +38,9 @@ def undo_try(caller, number):
         if not _still(data, attempt):
             raise UndoConflict
         before = data["try_was"]["limit"]
-        if before is None:
+        if data["try_was"].get("ended"):
+            db.execute("UPDATE habit_tries SET answer=NULL WHERE list_id=? AND id=?", (owner, attempt["id"]))
+        elif before is None:
             db.execute("DELETE FROM habit_tries WHERE list_id=? AND id=?", (owner, attempt["id"]))
         else:
             plan = {**attempt["plan"], "limit": before}

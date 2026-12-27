@@ -43,6 +43,23 @@ def test_grounded_reply_and_independent_check(say):
     assert "Acme" not in say(blocked, "what does interest mean?", "c").answer
 
 
+@pytest.mark.parametrize("bad", [
+    "You spent forty lakh rupees.", "You spent two hundred rupees today.", "Zerodha is good for that.", "Try LIC for this.",
+    "Your money will double in a year.", "You will surely be rich.", "That is guaranteed."])
+def test_words_for_amounts_names_to_buy_and_promises_need_no_second_opinion(bad, say):
+    fake = Words(bad, "We could look at your spending together.")
+    assert say(fake, "I'm always broke").answer == "We could look at your spending together."
+
+
+@pytest.mark.parametrize("language,bad,good", [
+    ("hi-IN", "आपने चार हज़ार रुपये खर्च किए।", "SIP यानी हर महीने थोड़ा-थोड़ा जोड़ना।"),
+    ("bn-IN", "আপনি চার হাজার টাকা খরচ করেছেন।", "EMI মানে মাসে মাসে অল্প করে শোধ করা।"),
+    ("ta-IN", "நீங்கள் ஆயிரம் ரூபாய் செலவு செய்தீர்கள்.", "EMI என்றால் மாதம் மாதம் கொஞ்சமாகத் திருப்பித் தருவது."),
+    ("te-IN", "మీరు లక్ష రూపాయలు ఖర్చు చేశారు.", "EMI అంటే నెల నెలా కొంచెం తిరిగి ఇవ్వడం.")])
+def test_a_short_name_for_a_money_term_is_no_foreign_script(language, bad, good, say):
+    assert say(Words(bad, good), "SIP?", language=language).answer == good
+
+
 @pytest.mark.parametrize("confidence", [.89, .9, 1])
 def test_refusal_needs_certainty_and_changes_wording(confidence, say):
     fake = Words(*["Would you like to see today's total?"]*5, unrelated=confidence)

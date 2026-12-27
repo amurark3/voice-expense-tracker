@@ -1,5 +1,6 @@
 """Only deterministic rules for cash flow. Leave ambiguous credits for review."""
 import re
+from datetime import date
 from hashlib import sha256
 
 from app.statement_rows import _day, _money, merchant
@@ -91,12 +92,17 @@ def decorate(rows, known):
         row["selected"] = not row["check"] and (not row["reason"] or flow == "payment" and row["reason"] == "card")
 
 
+def _next(day, days):
+    number = date.fromisoformat(day).toordinal() + days
+    return date.fromordinal(min(max(number, 1), date.max.toordinal())).isoformat()
+
+
 def known_money(db, owner, rows):
     sources = [r["source"] for r in rows if r.get("flow") in ("income", "payment")]
     if not sources:
         return set(), set()
     days = [r["date"] for r in rows if r["date"]]
-    start, end = (min(days), max(days)) if days else ("0001-01-01", "0001-01-01")
+    start, end = (_next(min(days), -1), _next(max(days), 1)) if days else ("0001-01-01", "0001-01-01")
     existing, near = set(), set()
     for table, name, amount in (("income", "item", "amount_paise"), ("card_payments", "card", "amount")):
         records = db.execute(f"SELECT source,day,{name},{amount} FROM {table} WHERE list_id=? AND"
@@ -105,4 +111,7 @@ def known_money(db, owner, rows):
         for source, day, item, value in records:
             existing.add(source)
             near.add((table, day, item.casefold(), value))
+            if source and source.startswith("pay:"):
+                # A message names a payer or card in another way than a statement, and can come a day apart.
+                near.update((table, _next(day, days), None, value) for days in (-1, 0, 1))
     return existing - {None}, near

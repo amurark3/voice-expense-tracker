@@ -157,10 +157,10 @@ def _ambiguous_box(result, entries, shown, text, talk):
 
 
 def _understand(store, sarvam, list_id: int, text: str, language: str, talk: dict | None, today: date,
-                checked: list[dict]) -> Understood:
-    """checked: the purchase they asked about just before, when no question is open."""
+                checked: list[dict], for_what=False) -> Understood:
+    """checked: the purchase they asked about just before, when no question is open. for_what: they answer that."""
     pots = store.pots(list_id, today)
-    if fields := undated(text):
+    if fields := undated(text, for_what):
         step = _finish(dict(kind="create", fields=fields), pots, today, language)
         return Understood([], step.question, None, pot=step)
     if talk and "income" in talk:
@@ -260,12 +260,14 @@ def _heard(store, sarvam, list_id, text, language, now, hints):
         return Understood([], None, None, off_topic=True), None, turns, today
     if greeting := social(text):
         hints["greeting"] = greeting
-        return Understood([], None, None, off_topic=True), None, turns, today
+        # Our offer is over, so that a later yes cannot take it. What an expense still lacks may be told after it.
+        still = talk if talk and not talk.keys() & {"pot", "habit", "meant"} else None
+        return Understood([], None, None, off_topic=True), still, turns, today
     followup = follow_up(store, list_id, sarvam, text, language, today, turns, talk, hints)
     if followup:
         return followup, talk if isinstance(followup, str) else None, turns, today
-    if talk and (talk.get("habit") or {}).get("goal_question") and undated(text):
-        return _understand(store, sarvam, list_id, text, language, None, today, []), None, turns, today
+    if talk and (talk.get("habit") or {}).get("goal_question") and undated(text, True):
+        return _understand(store, sarvam, list_id, text, language, None, today, [], True), None, turns, today
     head, _, rest = text.partition(",")
     habit = agreed(head) and intent(rest, talk) or intent(text, talk)
     if habit in (None, "unclear"):
@@ -287,7 +289,7 @@ def _heard(store, sarvam, list_id, text, language, now, hints):
         return total, None, turns, today
     first = read(checked)
     if not talk and any(a.type != "add" and not a.said for a in first.actions):
-        return pointed(store, list_id, text, today, strings(language), first, turns), None, turns, today
+        return pointed(store, list_id, text, today, strings(language), first, turns, language), None, turns, today
     if not talk and first.pot:
         step = deposit(store, list_id, today, language, first.pot, turns)
         first = replace(first, pot=step, question=step.question)
@@ -298,7 +300,7 @@ def _fixed(store, sarvam, list_id, request_id, version, understood, language, te
     fixed, answer = "not_found", strings(language)["not_found"]
     if understood.off_topic or understood.chat:
         fixed, answer = converse(store, list_id, sarvam, language, today, text,
-                                trace[2].get("greeting"), turns)
+                                trace[2].get("greeting"), turns, understood.off_topic)
     if fixed == "read":
         if answer in HABITS:
             return _habit(store, list_id, request_id, version, answer, talk, text, today, trace, turns)

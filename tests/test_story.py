@@ -299,4 +299,4 @@ def test_the_english_says_everything_in_english():
     """Only the app's own name stays as it is."""
     hindi = r"\b(?:munim|namaste|shabash|wah|chai|bahi|khata|hisaab)\b"
     texts = [*lines("en-IN").values(), *(text for key, text in strings("en-IN").items() if key != "app_title")]
-    assert not [text for text in texts if re.search(hindi, str(text), re.I)]
+    assert not [text for text in texts if re.search(hindi, str(text).replace("Bahi Khata", ""), re.I)]
