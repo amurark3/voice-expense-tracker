@@ -17,6 +17,7 @@ from app.goals import GoalChange
 from app.i18n import LANGUAGES
 from app.limits import count, count_by_hand, count_new_visitor
 from app.month import month_view
+from app.pay import apply_payment, is_payment
 from app.pot_page import page as pots_page
 from app.recording import open_question
 from app.rules import CATEGORIES, MAX_ITEM, OTHER, Action, validate
@@ -179,6 +180,8 @@ def add(caller: Visitor, body: NewEntry):
     if body.category is None:
         remembered = caller.store.learned(caller.list_id).get(action.item.casefold(), OTHER)
         action = replace(action, category=remembered)
+    if is_payment(body.request_id):
+        return ok(_with_note(caller, changes_view(*apply_payment(caller, action, body.request_id))))
     done = caller.store.batch(caller.list_id, body.request_id)
     if done is None:
         count_by_hand(caller, "by_hand", caller.settings.by_hand_per_day)
