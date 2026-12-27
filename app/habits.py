@@ -14,6 +14,9 @@ from app.pot_sums import Pot, first, progress
 from app.wording import untagged
 
 
+A_YEAR = 365  # more days sooner than this only says that the pace so far is next to nothing
+
+
 def name_of(f, words):
     if f.kind == "day":
         return words["habits_weekdays"].split()[f.weekday-1]
@@ -48,11 +51,13 @@ def goal(pot, today, freed):
     percent = sooner = None
     if plan.rate:
         if pot.fixed:
-            percent = round(100*freed/(30*plan.rate))
+            share = round(100*freed/(30*plan.rate)) if pot.due and pot.due > today else 0
+            percent = share if 0 < share <= 100 else None
         elif plan.ready:
             elapsed = (today-pot.started).days
             pace = Fraction(pot.saved, elapsed) if pot.due and elapsed and pot.saved else plan.rate
             sooner = ceil(pot.left / pace) - ceil(pot.left / (pace + Fraction(freed, 30)))
+            sooner = sooner if sooner <= A_YEAR else None
     return dict(id=pot.id, name=pot.name, fixed=pot.fixed, percent=percent, sooner=sooner)
 
 

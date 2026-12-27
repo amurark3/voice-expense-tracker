@@ -149,3 +149,90 @@ def test_other_limits_and_cost_cap(build, monkeypatch, kind):
     week(c)
     later(monkeypatch, 7)
     assert read(c)["try"]["saved"] == (240 if kind == "small" else 60)
+
+
+def test_a_believed_answer_credits_only_what_the_limit_left_over(build, monkeypatch):
+    c = build(goal=False)
+    seed(c)
+    add(c)
+    path = TRIES+f'/{data(start(c))["id"]}'
+    later(monkeypatch, 7)
+    t = data(c.patch(path, json=dict(answer="kept")))
+    assert t["saved"] == 150.25 and "150.25" in t["text"]
+    data(c.post(path+"/put", json={"request_id": "p", "expected_saved": 150.25}))
+    assert read(c)["done"]["put"] == read(c)["done"]["kept_amount"] == 150.25
+
+
+def test_purchases_before_the_tap_do_not_count(build, monkeypatch):
+    c = build(goal=False)
+    seed(c, 0)
+    rows = [Action("add", None, "Swiggy", 30000, "eating_out", NOW.date()-timedelta(i)) for i in (0, 7, 14, 21)]
+    c.app.state.store.apply(1, rows, "weekly")
+    t = data(start(c))
+    assert (t["limit"], t["count"], t["days"][0]["state"]) == (0, 0, "clear") and " 0 " in t["title"]
+    path = TRIES+f'/{t["id"]}'
+    assert data(c.patch(path, json=dict(limit=0)))["count"] == 0
+    bought = data(c.post("/api/entries", json=dict(item="Swiggy", category="eating_out", amount=80, request_id="now")))
+    assert read(c)["try"]["count"] == 1 and read(c)["try"]["days"][0]["state"] == "bought"
+    data(undo(c, bought["batch_id"]))
+    week(c)
+    later(monkeypatch, 7)
+    assert read(c)["try"]["state"] == "kept" and read(c)["try"]["saved"] == 300
+
+
+def test_plans_stored_before_still_count_everything():
+    from app.habit_tries import by_date, evaluate
+    from tests.test_habits import expense
+    old = dict(finding="often-x", kind="often", key="swiggy", name="Swiggy", weekday=None, usual=2, limit=1,
+               price=10000, cost=20000, start=expense(0).day, answer=None)
+    assert evaluate(old, by_date([expense(0)]), expense(0).day)[:2] == ("running", 1)
+
+
+def test_changes_count_towards_the_day_and_a_repeat_does_not(make, monkeypatch):
+    from tests.calls import code, usage
+    monkeypatch.setattr("app.guard.arrival", lambda: NOW)
+    c = make(edits_per_day=5)
+    join(c, "en-IN")
+    seed(c)
+    t = data(start(c))
+    path = TRIES+f'/{t["id"]}'
+    assert data(start(c)) == t
+    data(c.patch(path, json=dict(limit=0)))
+    data(c.patch(URL, json=dict(nudges=False)))
+    data(c.patch(URL, json=dict(ask_goal=False)))
+    assert usage(c, "edit") == 4
+    data(c.delete(path))
+    assert code(start(c, "again"), 429) == "limit"
+    assert data(start(c))["state"] == "stopped"
+    assert read(c)["try"]["state"] == "stopped" and usage(c, "edit") == 5
+
+
+def test_a_deposit_counts_once(make, monkeypatch):
+    from tests.calls import usage
+    c = make(edits_per_day=4)
+    later(monkeypatch, 0)
+    join(c, "en-IN")
+    seed(c)
+    add(c)
+    t = data(start(c))
+    week(c)
+    later(monkeypatch, 7)
+    path = TRIES+f'/{t["id"]}/put'
+    put = data(c.post(path, json={"request_id": "p"}))
+    assert put == data(c.post(path, json={"request_id": "p"}))
+    assert usage(c, "edit") == 3 and read(c)["done"]["put"] == 300.5
+
+
+def test_no_deposit_beyond_the_daily_limit(make, monkeypatch):
+    from tests.calls import code
+    c = make(edits_per_day=1)
+    later(monkeypatch, 0)
+    join(c, "en-IN")
+    seed(c)
+    t = data(start(c))
+    week(c)
+    later(monkeypatch, 7)
+    data(c.patch(URL, json=dict(nudges=True)))
+    body = dict(name="Phone", icon="phone", target=20000, request_id="p")
+    assert code(c.post(TRIES+f'/{t["id"]}/put', json=body), 429) == "limit"
+    assert not data(c.get("/api/goals"))["goals"] and not read(c)["try"]["put"]

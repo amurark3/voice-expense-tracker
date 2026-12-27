@@ -4,7 +4,7 @@ import pytest
 
 from app.recording import handle, speakable
 from tests.calls import join, record, write
-from tests.fakes import FakeSarvam, done, wish
+from tests.fakes import FakeSarvam, ask, done, wish
 from tests.test_goal_check import NOW, build  # noqa: F401
 from tests.test_habits import seed
 from tests.test_habit_tries import read
@@ -78,7 +78,7 @@ def test_expired_cancelled_and_changed_offer(build):
     c = build(goal=False)
     batch = seed(c)
     store = c.app.state.store
-    fake = FakeSarvam()
+    fake = FakeSarvam(replies=[ask("What did you buy?")])
     data(write(c, "where can I save?"))
     handle(store, fake, 1, "yes", "en-IN", "expired", NOW+timedelta(minutes=5))
     assert not read(c)["try"]
@@ -126,13 +126,23 @@ def test_goal_answer_is_one_undoable_change(lang, name, build):
     assert read(c)["goal"] is None
 
 
-@pytest.mark.parametrize("reply", ["no", "nothing yet", "yes", "a phone, 20,000?", "a phone, -200", "a phone 20 or 300"])
+@pytest.mark.parametrize("reply", ["no", "nothing yet", "yes", "a phone", "a phone, 20,000?"])
 def test_goal_question_is_not_permission_to_start_or_spend(build, reply):
     c = build(goal=False)
     seed(c)
     data(write(c, "where can I save?"))
     result = data(write(c, reply, "reply"))
     assert not result["question"] and not result["batch_id"]
+    page = read(c)
+    assert not page["try"] and not page["goal"] and page["expenses"] == 22
+
+
+@pytest.mark.parametrize("reply", ["a phone, -200", "a phone 20 or 300"])
+def test_an_unclear_amount_is_asked_about_as_ever(build, reply):
+    c = build(ask("How much was it?"), goal=False)
+    seed(c)
+    data(write(c, "where can I save?"))
+    assert data(write(c, reply, "reply"))["question"] == "How much was it?"
     page = read(c)
     assert not page["try"] and not page["goal"] and page["expenses"] == 22
 

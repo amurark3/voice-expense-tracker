@@ -78,3 +78,26 @@ def test_fractional_week_survives_limit_change_and_move(build, monkeypatch):
 def test_sooner_uses_the_entire_remaining_time():
     pot = Pot(1, "Trip", "trip", 1500000, None, 300000, TODAY, 0, 1, 300000, 0, None, False)
     assert goal(pot, TODAY, 100000)["sooner"] == 30  # 120 days vs 90
+
+
+@pytest.mark.parametrize("fields,shown", [
+    (dict(target=5000000, due=TODAY+timedelta(100)), dict(percent=7, sooner=None)),
+    (dict(target=10000, due=TODAY+timedelta(100)), dict(percent=None, sooner=None)),
+    (dict(target=5000000, due=TODAY-timedelta(1), saved=10), dict(percent=None, sooner=None)),
+    (dict(target=5000000, due=TODAY, saved=10), dict(percent=None, sooner=None)),
+    (dict(target=5000000, monthly=10000), dict(percent=None, sooner=None)),
+    (dict(target=1500000, monthly=300000, saved=300000, fixed=False), dict(percent=None, sooner=30)),
+    (dict(target=5000000, saved=100, since=TODAY-timedelta(14), fixed=False), dict(percent=None, sooner=None))])
+def test_no_figure_that_nobody_can_picture(fields, shown):
+    usual = dict(id=1, name="Goa", icon="trip", target=0, due=None, monthly=None, started=TODAY-timedelta(20), pinned=0,
+                 batch=1, saved=0, put=0, since=None, fixed=True)
+    result = goal(Pot(**{**usual, **fields}), TODAY, 100000)
+    assert {k: result[k] for k in shown} == shown
+
+
+def test_no_praise_for_a_book_that_was_hardly_filled_in():
+    old = [expense(i, 30000) for i in range(28, 56)]
+    few = [expense(i, 3400, "Milk", "milk_dairy") for i in (0, 1, 2, 8, 9, 15, 16, 22, 23, 24)]
+    assert not report(old+few)["findings"]
+    more = few + [expense(i, 3400, "Milk", "milk_dairy") for i in (3, 10, 17, 25)]
+    assert [f["kind"] for f in report(old+more)["findings"]] == ["well"]

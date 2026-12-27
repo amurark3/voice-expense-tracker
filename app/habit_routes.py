@@ -11,6 +11,7 @@ from app.habits import example, page
 from app.entries import week_data
 from app.habit_tries import by_date, evaluate, current, put, show, start, update
 from app.i18n import strings
+from app.limits import count_with
 from app.pot_sums import first
 from app.routes import Amount, Id, Name, RequestId, _offered
 from app.rules import InvalidAction
@@ -52,6 +53,8 @@ def _change(caller, number=None, **fields):
     with caller.store._change(owner) as db:
         pots, entries, tries, prefs = week_data(db, owner, today-timedelta(99), today)
         days = by_date(entries)
+        if not any(t["request"] == fields.get("request") for t in tries):
+            count_with(db, caller, "edit", caller.settings.edits_per_day)
         if number is None:
             attempt = start(db, owner, today, entries, tries, **fields)
         else:
@@ -104,6 +107,7 @@ class Dismiss(BaseModel, extra="forbid"):
 def _dismiss(caller):
     owner, today = caller.list_id, caller.today
     with caller.store._change(owner) as db:
+        count_with(db, caller, "edit", caller.settings.edits_per_day)
         _, entries, tries, _ = week_data(db, owner, today-timedelta(99), today)
         days = by_date(entries)
         last = next((t["id"] for t in tries if evaluate(t, days, today)[0] == "kept"), 0)
@@ -119,6 +123,7 @@ def preferences(caller: Visitor, body: Preferences | Dismiss):
         _dismiss(caller)
         return ok(body.model_dump())
     with caller.store._change(caller.list_id) as db:
+        count_with(db, caller, "edit", caller.settings.edits_per_day)
         db.execute("INSERT INTO habit_nudges(list_id,enabled) VALUES(?,?)"
                    " ON CONFLICT(list_id) DO UPDATE SET enabled=excluded.enabled", (caller.list_id, int(body.nudges)))
     return ok(body.model_dump())

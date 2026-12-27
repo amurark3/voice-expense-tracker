@@ -234,7 +234,7 @@ def _heard(store, sarvam, list_id, text, language, now):
     checked = last["checked"] if _is_recent(last, now) and last.get("checked") else []
     today = now.astimezone(INDIA).date()
 
-    if habit := intent(text, last, talk):
+    if habit := intent(text, talk):
         return habit, talk, None, today
     if talk and talk.get("habit"):
         talk = None
@@ -271,7 +271,7 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
             return before
     understood, talk, recent, today = _heard(store, sarvam, list_id, text, language, now)
     if isinstance(understood, str):
-        habit = (understood, talk and talk.get("habit"), language, now)
+        habit = (understood, talk and (talk.get("habit") or talk.get("meant")), language, now)
         result = dict(kind="answered", transcript=text)
         return _read(request_id, *store.end_turn(list_id, request_id, version, result, None, [], habit=habit, day=today))
     if understood.income:

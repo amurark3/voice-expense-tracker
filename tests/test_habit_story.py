@@ -52,7 +52,7 @@ def test_welcome_promises_are_recognised():
     for question in ("मैं कहाँ बचा सकता हूँ?", "কী করে টাকা বাঁচাব?", "पैसे कुठे वाचतील?", "డబ్బు ఎలా మిగులుతుంది?",
                      "எப்படி மிச்சம் பிடிக்கலாம்?", "હું ક્યાં બચાવી શકું?", "ಹಣ ಹೇಗೆ ಉಳಿಸೋದು?",
                      "എങ്ങനെ പണം ലാഭിക്കാം?", "ਪੈਸੇ ਕਿਵੇਂ ਬਚਾਵਾਂ?", "କେମିତି ଟଙ୍କା ବଞ୍ଚାଇବି?"):
-        assert intent(question, None, None) == "look"
+        assert intent(question, None) == "look"
 
 
 def test_singular_and_plural_missing_lines():
