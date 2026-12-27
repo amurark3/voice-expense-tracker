@@ -24,6 +24,7 @@
   container-type: inline-size;
 }
 .habit-paper > * + .habit-card, .habit-paper > * + .habit-start { margin-top: 14px; }
+#habits .habit-card .pot-row { margin-top: 14px; }
 .habit-tell { border-left-color: var(--ink); }
 .habit-well { border-left-color: #348357; }
 .habit-tag { display: block; font-size: var(--text-s); color: var(--accent-text); margin-bottom: 3px; }
@@ -147,6 +148,7 @@
   place-content: center;
   width: min(100%, 44px);
   aspect-ratio: 1;
+  padding: 0;
   border: 2px solid;
   border-radius: 50%;
   line-height: 1;

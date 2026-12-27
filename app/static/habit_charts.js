@@ -77,7 +77,7 @@ export function tryChart(trial) {
     el('b', { class: 'habit-dot ' + state, 'aria-hidden': 'true' }, signs[state])));
   const legend = [...new Set(trial.days.map(d => d.state))].map(state =>
     el('span', {}, signs[state], ' ', words(state)));
-  return box('habit-track', trial.finding.startsWith('day-') ? null : bold(words('count', { n: digits(trial.count) })), el('ol', { class: 'habit-grid' }, ...days),
+  return box('habit-track', trial.state !== 'running' || trial.finding.startsWith('day-') ? null : bold(words('count', { n: digits(trial.count) })), el('ol', { class: 'habit-grid' }, ...days),
     el('small', { 'aria-hidden': 'true' }, ...legend));
 }
 
@@ -85,6 +85,7 @@ export function tryChart(trial) {
 export function projection({ path, goal, findings }, finding) {
   if (!goal || !path || (!finding.path_gain && finding !== findings[0]) || !finding.saves) return null;
   const gain = finding === findings[0] ? path.gain : finding.path_gain;
+  if (gain < 5) return null; // told in tens
   const [start, end] = path.now;
   const after = finding === findings[0] ? path.with[1] :
     Math.min(path.target, (Math.round(end * 100) + Math.round(gain * 100)) / 100);

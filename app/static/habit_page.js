@@ -3,6 +3,7 @@ import { action, pot } from './goalpage.js';
 import { dateName, digits, rupees, box, calendar, categories, habitChart, projection, tryChart, words } from './habit_charts.js';
 import { nudge, reminder } from './habit_nudge.js';
 import { fill, t } from './i18n.js';
+import { shiftDay } from './sums.js';
 
 const heading = text => el('h3', {}, text);
 const note = text => el('p', {}, text);
@@ -15,8 +16,19 @@ const tap = (id, job, text, style = 'button primary wide') => action('habit-' + 
 const row = (id, job, ...parts) => action('habit-' + id, 'pot-row', job, ...parts, ' ›');
 const monthly = n => words('monthly', { amount: rupees(n) });
 const period = data => words('period', { n: digits(data.expenses) });
-const allowed = (data, f) => ['often', 'small', 'day'].includes(f.kind) &&
-  !['running', 'unsure'].includes(data.try?.state);
+const allowed = (data, f) => ['often', 'small', 'day'].includes(f.kind) && data.try?.state !== 'running';
+
+/** What a try still waits for: the week itself, an answer, or where the money goes. */
+const waits = ({ goal, ask_goal: ask, try: trial }) => ['running', 'unsure'].includes(trial.state) ||
+  (trial.state === 'kept' && trial.saved > 0 && !trial.put && Boolean(goal || ask));
+
+/** It has the first page while it runs, the morning after, and for a week while it waits. Then the habits are back. */
+function leads(data, jobs) {
+  const { try: trial } = data;
+  if (data.example || !trial || trial.state === 'stopped') return false;
+  if (trial.state === 'running' || jobs.receipt?.id === trial.id) return true;
+  return jobs.week.today <= shiftDay(trial.to, waits(data) ? 7 : 1);
+}
 
 function reason(goal) {
   if (!goal) return '';
@@ -33,15 +45,30 @@ function goalRow(data, jobs) {
   return data.example ? box('pot-row', ...parts) : row('goal', jobs.goal, ...parts);
 }
 
+/** Before a habit can be found: their own money, and what they keep buying. */
+function soFar(data, jobs) {
+  return card(heading(t('by_category')), categories(data.where), data.so_far ? note(data.so_far) : null,
+    row('week', jobs.spent, t('this_week')));
+}
+
+function record({ done, example }) {
+  if (!done.ended || example) return null;
+  return box('habit-record', box('pot-ledger', words('worked'), el('strong', {}, digits(done.kept + ' / ' + done.ended))),
+    done.kept_amount ? box('pot-ledger', fill('habits_kept_sum', { amount: rupees(done.kept_amount) })) : null,
+    box('pot-ledger', words('total'), el('strong', {}, rupees(done.put))));
+}
+
 function first(data, jobs) {
   const need = ['days','expenses'].filter(k => data.missing[k] > 0).map(k =>
     data.missing[k] === 1 ? t(k === 'days' ? 'habits_one_day' : 'habits_one_expense') :
       words(k, { n: digits(data.missing[k]) }));
   return [cover(words('intro'), data.expenses ? need.join(' ') : words('detail')), page(
+    data.where.length ? soFar(data, jobs) : null,
     card(tag(words('quick')), heading(words('statement')), note(t('habits_quick_reason')),
       tap('statement', jobs.statement, t('statement_open'))),
-    box('habit-card habit-tell', heading(words('tell')), note('“' + t('first_example') + '”')),
-    row('example', jobs.example, words('example')), choices(data, jobs), goalRow(data, jobs))];
+    data.expenses ? null : box('habit-card habit-tell', heading(words('tell')), note('“' + t('first_example') + '”')),
+    row('example', jobs.example, words('example')),
+    choices(data, jobs) ?? (data.goal || !data.expenses ? goalRow(data, jobs) : row('goal', jobs.goal, t('goals_question'))), record(data))];
 }
 
 function findingCard(data, f, i, jobs, main = false) {
@@ -63,13 +90,14 @@ function overview(data, jobs) {
   const summary = data.could_free ? cover(monthly(data.could_free), reason(data.goal), note(words('free'))) :
     cover(words('title'), period(data));
   const rows = others.map((f, i) => row('finding-' + (i + 1), () => jobs.open(i + 1),
-    el('span', {}, f.title), f.saves ? el('strong', {}, rupees(f.saves)) : null));
+    el('span', {}, f.title, f.kind === 'well' ? ' · ' + f.text : null), f.saves ? el('strong', {}, rupees(f.saves)) : null));
   if (data.could_free) summary.classList.toggle('habit-total', true);
   return [summary, page(
     lead ? findingCard(data, lead, 0, jobs, true) : note(words('none')),
     choices(data, jobs),
     ...rows, others.length > 1 ? tap('all', jobs.all, fill('show_all', { count: digits(data.findings.length) }), 'pot-link') : null,
-    goalRow(data, jobs), data.goal && !data.example ? tap('buy', jobs.buy, t('buy_open'), 'pot-link') : null),
+    goalRow(data, jobs), data.goal && !data.example ? tap('buy', jobs.buy, t('buy_open'), 'pot-link') : null,
+    record(data)),
     page(data.where.length ? card(heading(words('where')), categories(data.where)) : null,
       data.grid.length ? calendar(data) : null)];
 }
@@ -115,19 +143,19 @@ function choices(data, jobs, trial = null) {
 }
 
 function result(data, trial, jobs) {
-  const { goal, done } = data;
+  const { goal } = data;
   const kept = trial.state === 'kept' && trial.saved > 0;
   const previous = jobs.receipt?.id === trial.id ? jobs.receipt : null;
   const offer = kept && !trial.put && !previous;
+  const same = trial.state === 'missed' ? data.findings.findIndex(f => f.id === trial.finding && allowed(data, f)) : -1;
   const jar = !previous || previous.goal === goal?.id ? jobs.balance(data) : null;
   return page(kept ? box('habit-reward', jar ? pot(jar, previous?.before) : null,
     heading(t('habits_kept'))) : tryChart(trial),
     offer && goal ? tap('put', jobs.put, words('put', { amount: rupees(trial.saved), name: goal.name })) : null,
     offer && !goal ? choices(data, jobs, trial) ?? goalRow(data, jobs) : null,
+    same < 0 ? null : tap('again', () => jobs.open(same), words('try')),
     tap('later', jobs.overview, offer && goal ? t('buy_later') : words('title'), 'button wide'),
-    box('pot-ledger', words('worked'), el('strong', {}, digits(done.kept + ' / ' + done.ended))),
-    done.kept_amount ? box('pot-ledger', fill('habits_kept_sum', { amount: rupees(done.kept_amount) })) : null,
-    box('pot-ledger', words('total'), el('strong', {}, rupees(done.put))));
+    kept && goal && !offer ? goalRow(data, jobs) : null, record(data));
 }
 
 function trialScreen(data, jobs) {
@@ -146,13 +174,14 @@ export function habitPage(data, screen, jobs) {
   const trial = !data.example && data.try && data.try.state !== 'stopped';
   if (screen === 'all') return findings(data, jobs);
   if (data.findings[screen]) return detail(data, data.findings[screen], jobs);
-  const main = trial && screen !== 'overview' ? trialScreen(data, jobs) :
+  const shown = trial && (screen === 'try' || (screen !== 'overview' && leads(data, jobs)));
+  const main = shown ? trialScreen(data, jobs) :
     data.ready ? overview(data, jobs) : first(data, jobs);
   if (!data.example) {
-    const alert = data.nudges && data.nudge ? nudge(data.nudge, 'habit-mute') : null;
+    const alert = data.nudges && data.nudge && !(shown && data.nudge.kind === 'end') ? nudge(data.nudge, 'habit-mute') : null;
     if (alert) main.splice(1, 0, alert);
-    if (trial && screen === 'overview') main.splice(1, 0, tap('back', jobs.home, data.try.title, 'pot-link habit-return'));
-    if (data.try?.state === 'stopped') main.splice(1, 0, box('habit-return', data.try.text || data.try.title));
+    if (trial && !shown && waits(data)) main.splice(1, 0, tap('back', leads(data, jobs) ? jobs.home : jobs.result, data.try.title, 'pot-link habit-return'));
+    if (data.try?.state === 'stopped' && jobs.stopping === data.try.id) main.splice(1, 0, box('habit-return', data.try.text || data.try.title));
     if (!alert && (data.ready || trial || !data.nudges)) {
       main.at(-1).append(reminder(data.nudges, data.nudges ? 'habit-mute' : 'habit-remind'));
     }

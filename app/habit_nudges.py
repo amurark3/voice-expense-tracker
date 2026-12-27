@@ -13,7 +13,7 @@ from app.rules import week_start, paise_of
 from app.story import was_hard
 from app.summary import EVERYDAY, week_facts
 from app.wording import untagged
-from app.habit_text import cash, figure
+from app.habit_text import cash, figure, sentences
 
 
 def _id(owner, today, kind):
@@ -108,7 +108,7 @@ def _offer(caller, entries, tries, found, view, order):
             words = strings(caller.language)
             name, count, within = _progress(tries[0], entries, today, words) if active and not order else (None, None, None)
             if within:
-                return within, active, False
+                return sentences(caller.language, within, "").strip(), active, False
             count = count or sum(r.day >= week_start(today) and group(r) == group(e) for r in entries)
             estimate = ((paise_of(order["amount"]) if order else price)+500)//1000*1000
             if not estimate:

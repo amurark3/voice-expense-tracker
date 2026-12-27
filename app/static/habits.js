@@ -3,9 +3,10 @@ import { byId, el, newId } from './dom.js';
 import { action } from './goalpage.js';
 import { habitPage } from './habit_page.js';
 import { setupNudges } from './habit_nudge.js';
-import { language, t } from './i18n.js';
+import { rupees } from './habit_charts.js';
+import { fill, language, t } from './i18n.js';
 import { waitAt } from './loader.js';
-import { addView, goHome, onView, takeStep, turnTo, view } from './views.js';
+import { addView, goHome, onView, openWeek, takeStep, turnTo, view } from './views.js';
 
 const active = () => ['habits','habit'].includes(view());
 const tries = '/habits/tries';
@@ -90,6 +91,8 @@ class HabitBook {
   home = goHome;
   all = () => this.visit('all');
   overview = () => this.visit('overview');
+  result = () => this.visit('try');
+  spent = openWeek;
   open = i => this.visit({ id: (this.sample?.book ?? this.data).findings[i].id });
   back = () => action('habit-back', 'pot-link', () => this.sample ? this.visit(null) : goHome(), '‹ ', t('hpage_title'));
   statement = () => byId('open-statement').click();
@@ -206,7 +209,10 @@ class HabitBook {
   start = (b, f, usual) => f.kind === 'often' ? this.limited(b, tries, 'POST', usual, { finding: f.id }) :
     this.write(b, tries, 'POST', { finding: f.id });
   change = b => this.limited(b, path(this.data.try), 'PATCH', this.data.try.usual, {});
-  stop = b => this.write(b, path(this.data.try), 'DELETE');
+  stop = b => {
+    this.stopping = this.data.try.id;
+    return this.write(b, path(this.data.try), 'DELETE');
+  };
   kept = b => this.write(b, path(this.data.try), 'PATCH', { answer: 'kept' });
   missed = b => this.write(b, path(this.data.try), 'PATCH', { answer: 'missed' });
 
@@ -223,7 +229,8 @@ class HabitBook {
   confirm(result, { try: trial, goal }, balance) {
     const before = balance?.saved;
     this.receipt = { id: trial.id, before, goal: goal.id };
-    this.saved({ changes: [], ...result, answer: result.answer || t('mic_done') });
+    this.saved({ changes: [], ...result, answer: result.answer ||
+      fill('pots_put', { amount: rupees(trial.saved).slice(1), name: goal.name }) });
   }
 }
 

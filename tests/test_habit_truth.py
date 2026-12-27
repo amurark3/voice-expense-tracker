@@ -48,7 +48,7 @@ def test_a_nudge_in_a_try_counts_as_the_try_does(build, monkeypatch):
         trial = read(c)["try"]
         assert trial["count"] == n
         assert ("Skip" in text) == (n >= limit), text
-        assert (trial["title"] if n < limit else f"That’s {n} ") in text
+        assert (trial["title"]+"." if n < limit else f"That’s {n} ") in text
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
@@ -81,3 +81,12 @@ def test_a_week_nobody_wrote_down_claims_no_count(build, monkeypatch):
     assert read(c)["try"]["title"] == "Swiggy"
     data(c.patch(URL+f"/tries/{trial['id']}", json=dict(answer="missed")))
     assert read(c)["try"]["title"] == "Swiggy"
+
+
+def test_what_is_bought_again_and_again_is_told_before_it_is_a_habit():
+    rows = [expense(i, 4000, "chai", "chai_snacks") for i in (1, 2, 4)] + [expense(3, 90000, "shoes", "clothes_shopping")]
+    page = report(rows)
+    assert not page["ready"] and page["so_far"] == "chai · 3 times, ₹120 in all"
+    assert report([expense(1)])["so_far"] is None
+    assert report([expense(i, 50000, "medicine", "health") for i in range(4)])["so_far"] is None
+    assert report(cover()+[expense(i) for i in range(8)])["so_far"] is None
