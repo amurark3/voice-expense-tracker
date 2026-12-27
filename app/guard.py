@@ -37,7 +37,7 @@ def _foreign(scope) -> bool:
     return not host or host != headers.get("host", "").lower()
 
 
-def _limited(receive):
+def _limited(receive, maximum=MAX_BODY):
     """Stops reading once too much has arrived, whatever Content-Length claimed."""
     read = 0
 
@@ -45,7 +45,7 @@ def _limited(receive):
         nonlocal read
         message = await receive()
         read += len(message.get("body", b""))
-        if read > MAX_BODY:
+        if read > maximum:
             raise ApiError("too_large")
         return message
 
@@ -77,7 +77,8 @@ class Guard:
             if _foreign(scope):
                 await failure("forbidden")(scope, receive, guarded)
                 return
-            await self.app(scope, _limited(receive), guarded)
+            statement = scope["method"] == "POST" and scope["path"] == "/api/statements"
+            await self.app(scope, _limited(receive, 5 * 1024 * 1024 if statement else MAX_BODY), guarded)
         except Exception as error:
             # Handled here because the framework would log the message as well.
             log_failure(scope, error)

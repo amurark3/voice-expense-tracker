@@ -14,6 +14,7 @@ from app.metered import Metered
 from app.routes import router
 from app.signing_in import router as signing_in
 from app.speaking import router as speaking
+from app.statement_routes import router as statements
 from app.supabase import connect
 from app.turns import Work
 
@@ -39,6 +40,7 @@ def create_app(settings: Settings, store, sarvam, performer=None) -> FastAPI:
     app.add_middleware(Guard, https=settings.secure_cookie)
     app.include_router(router)
     app.include_router(bills)
+    app.include_router(statements)
     app.include_router(speaking)
     app.include_router(signing_in)
     app.add_api_route("/", page, methods=["GET", "HEAD"])

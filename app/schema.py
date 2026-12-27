@@ -22,6 +22,9 @@ CREATE TABLE IF NOT EXISTS bill_jobs (
   remote TEXT NOT NULL, expires {int} NOT NULL, next_poll {int} NOT NULL);
 CREATE TABLE IF NOT EXISTS bill_totals (
   entry_id {int} PRIMARY KEY, list_id {int} NOT NULL REFERENCES lists(id) ON DELETE CASCADE, total {int} NOT NULL);
+CREATE TABLE IF NOT EXISTS statement_sources (
+  entry_id {int} PRIMARY KEY, list_id {int} NOT NULL REFERENCES lists(id) ON DELETE CASCADE, source TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS statement_by_source ON statement_sources(list_id, source);
 CREATE TABLE IF NOT EXISTS batches (
   id {id}, list_id {int} NOT NULL, request_id TEXT NOT NULL,
   changes TEXT NOT NULL, undone {int} NOT NULL DEFAULT 0, day {day} NOT NULL, UNIQUE(list_id, request_id));

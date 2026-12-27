@@ -16,13 +16,17 @@ def clock():
 
 
 def start(caller, photo, mime):
-    handle = secrets.token_urlsafe(24)
-    remote = bill_reader.submit(caller.sarvam, photo, mime)
+    return remember(caller, bill_reader.submit(caller.sarvam, photo, mime))
+
+
+def remember(caller, remote, *, size=24, lifetime=LIFETIME):
+    # Separate handle lengths keep the two routes disjoint even during a rolling deploy.
+    handle = secrets.token_urlsafe(size)
     now = clock()
     with caller.store._db(write=True) as db:
         db.execute("DELETE FROM bill_jobs WHERE expires<=?", (now,))
         db.execute("INSERT INTO bill_jobs (handle,list_id,remote,expires,next_poll) VALUES (?,?,?,?,?)",
-                   (handle, caller.list_id, remote, now + LIFETIME, now))
+                   (handle, caller.list_id, remote, now + lifetime, now))
     return {"job": handle}
 
 
@@ -47,7 +51,7 @@ def _claim(caller, handle):
         return row
 
 
-def check(caller, handle):
+def poll(caller, handle):
     job = _claim(caller, handle)
     if job is None:
         return {"waiting": True}
@@ -68,6 +72,13 @@ def check(caller, handle):
             raise Gone(handle)
     if result is None:
         return {"waiting": True}
+    return result
+
+
+def check(caller, handle):
+    result = poll(caller, handle)
+    if isinstance(result, dict):
+        return result
     fields, notes, partial = result
     draft = review(fields, notes, caller.today, partial=partial)
     if "reason" not in draft:
