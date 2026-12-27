@@ -5,6 +5,7 @@ import { micState, setMic, showLevel, showSecond } from './mic.js';
 import { createRecorder, NoMicrophone } from './recorder.js';
 
 const ACCIDENT_SECONDS = 0.7;
+const COVERED = 'dialog[open], body[data-drawer=true]'; // the mic must not open where its button cannot be reached
 const TOO_LONG_SECONDS = 29.5; // Sarvam takes at most 30
 
 /** onClip(audio); onRest(hint) when nothing is to be sent; onFailed(code or null); onRefused() without permission. */
@@ -19,7 +20,7 @@ export function createListening({ onClip, onRest, onFailed, onRefused }) {
   }
 
   const hands = createHandsFree({
-    open: () => begin(true), finish, quiet,
+    open: () => (document.querySelector(COVERED) ? hands.cancel() : begin(true)), finish, quiet,
     drop: () => {
       const wasOpen = open;
       discard();

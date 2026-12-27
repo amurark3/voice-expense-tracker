@@ -88,3 +88,23 @@ def test_only_natural_completion_reopens_the_mic(tmp_path):
       part.spokenReply(null, hands);
       report(events);
     """) == ["voice", "listen", "voice", "cancel", "cancel", "voice", "listen"]
+
+
+@pytest.mark.parametrize("covered,begun", [("", 2), ("dialog[open]", 1), ("body[data-drawer=true]", 1)])
+def test_the_mic_does_not_open_behind_a_sheet_or_the_menu(covered, begun, tmp_path):
+    around = {
+        "handsfree.js": """export const createHandsFree = acts => (globalThis.acts = acts,
+          {tap(){}, listening(){}, sent(){}, level(){}, active:()=>true, cancel(){globalThis.cancelled = true;}});""",
+        "sound.js": "export const quiet = () => {};",
+        "mic.js": """export const setMic = () => {}, micState = () => 'ready', showLevel = () => {}, showSecond = () => {};""",
+        "recorder.js": """export class NoMicrophone extends Error {}
+          globalThis.starts = 0;
+          export const createRecorder = () => ({async start(){starts++;}, drop(){}});""",
+    }
+    assert run(tmp_path, "listening.js", around, """
+      globalThis.document = {querySelector: wanted => wanted.split(', ').includes('%s') ? {} : null};
+      const listening = part.createListening({onClip(){}, onRest(){}, onFailed(){}, onRefused(){}});
+      await listening.begin();
+      acts.open();
+      report([starts, Boolean(globalThis.cancelled)]);
+    """ % covered) == [begun, begun == 1]
