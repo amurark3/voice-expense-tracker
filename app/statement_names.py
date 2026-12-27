@@ -3,7 +3,7 @@ import re
 import unicodedata
 
 from app.rules import MAX_ITEM
-from app.statement_shops import COMPANIES, NOISE, ONLINE, SHOPS
+from app.statement_shops import BUSINESS, COMPANIES, NOISE, ONLINE, SHOPS
 
 ACRONYMS = frozenset("irctc kfc emi hdfc icici sbi lic bsnl pvr hpcl bpcl iocl sms atm amc sip rd fd".split())
 # How the money went, which says nothing about whom it went to.
@@ -12,7 +12,7 @@ _CHANNEL = re.compile(r"x+|upi|dr|cr|pos|imps|neft|rtgs|p2[amp]|p2pm|ref|utr|txn
 # Only at the very start of a line, because a shop may be called MB Stores.
 _START = re.compile(r"\W*(?:(?:wdl tfr|dep tfr|to transfer|by transfer|by debit card|debit card|debit|othpg|othpos|mmt|inf|inft|"
                     r"infx?|vps|vsi|ips|pcd|pci|mb|mob|tpt|upiar|upiab|upi mandate|upi autopay|ecom pur|pur|prcr|bbps|bpay|"
-                    r"rtp|nfs|sent|recd|me dc si|(?:neft|imps|upi)[ _](?:in|out))\b\W*)+", re.I)
+                    r"rtp|nfs|chq paid|micr cts|sent|recd|me dc si|(?:neft|imps|upi)[ _](?:in|out))\b\W*)+", re.I)
 _REMARK = re.compile(
     r"payment (?:from|fr|for|on|via|using)\b.*|paid (?:via|using|through|for)\b.*|sent (?:from|using|via)\b.*|"
     r"pay(?: to\b.*| via\b.*| for\b.*| bill| request)?|no remarks?|upi(?: (?:intent|payment|transaction|mandate|collect))?|na|nil|"
@@ -24,14 +24,14 @@ _BANK = re.compile(r"(?:(?:yes|hdfc|icici|axis|kotak(?: mahindra)?|idfc(?: first
                    r"indian|paytm payments?|airtel payments?|punjab national|central|uco|au small finance|city union|karur vysya|"
                    r"south indian|jio payments?|fino payments?|india post payments?) ban?k?|state bank(?: of ?i?n?d?i?a?)?|bank of \w+|"
                    r"hdfcbank|icicibank|axisbank|yesbank)(?: (?:of india|ltd|limited|li?m?))*", re.I)
-_CASH = re.compile(r"\W*(?:atw|nwd|eaw|atl|nfs\W+cash|cash w(?:dl|ithdrawal))\b", re.I)
+_CASH = re.compile(r"\W*(?:atw|nwd|eaw|atl|nfs\W+cash|cwdr|(?:cash|csh) w(?:dl?|dr|ithdrawal))\b", re.I)
 _BANK_ITSELF = (
     (re.compile(r"\bint(?:erest)?\.?\s*(?:pd|paid|cr(?:edit)?|credited)\b|\bcredit interest\b", re.I), "Interest"),
     (re.compile(r"\batm\s*card\W*(?:amc|annual)|\bdebit card (?:annual|amc)|\bdcardfee\b", re.I), "Debit Card Fee"),
     (re.compile(r"\bsms (?:alert )?(?:charges?|chgs?|chrgs?)\b", re.I), "SMS Charges"),
     (re.compile(r"\bconsolidated charges\b|\b(?:bank|service|min(?:imum)? bal(?:ance)?) (?:charges?|chgs?|chrgs?)\b|"
                 r"\bnon maint\w*", re.I), "Bank Charges"))
-_AFTER = re.compile(r"(?<=\S)\s*\b(?:upi transaction id|upi ref|transaction id|txn id|order id|utr|paid by|debited from|"
+AFTER = re.compile(r"(?<=\S)\s*\b(?:upi transaction id|upi ref|transaction id|txn id|order id|utr|paid by|debited from|"
                     r"credited to)\b.*", re.I | re.S)
 
 
@@ -71,6 +71,13 @@ def _brand(name):
     return name
 
 
+def _of_the_shop(rest, shop):
+    """ola.money@ybl is Ola, but ola.kumar@ybl and jio9876543210@ybl are people."""
+    if re.search(r"\d{8}", rest):
+        return False
+    return len(shop) >= 6 or set(re.findall("[a-z]+", rest.casefold())) <= BUSINESS
+
+
 def _known_shop(text):
     """A shop's name in a payment address. Only a known one, because others may name a person."""
     for address in re.findall(r"([^/|:;\s@]+)@", text):
@@ -78,7 +85,7 @@ def _known_shop(text):
             letters = re.match("[a-z]*", local, re.I)[0].casefold()
             shop = letters if letters in SHOPS else next(
                 (s for s in SHOPS if len(s) >= 6 and letters.startswith(s)), None)
-            if shop:
+            if shop and _of_the_shop(local[len(shop):], shop):
                 return _shown(shop)
     return ""
 
@@ -101,8 +108,8 @@ def merchant(text):
         return name
     shop = _known_shop(text)
     sent = re.search(r"\b(?:upi|imps|neft|rtgs)", text, re.I)
-    text = _START.sub("", _AFTER.sub("", text), count=1) if _START.match(text) else _AFTER.sub("", text)
-    text = re.sub(r"[^/|:;\s]*@[^/|:;\s]*", " ", text.replace("-", "/"))
+    text = _START.sub("", AFTER.sub("", text), count=1) if _START.match(text) else AFTER.sub("", text)
+    text = re.sub(r"[^/|:;\s]*@[^/|:;\s]*", " ", re.sub(r"\ba/c\b(?: no\b)?", " ", text, flags=re.I).replace("-", "/"))
     text = re.sub(r"\b(?:to transfer|by transfer|paid to|(?:money )?sent to|(?:money )?received from|payment to|me dc si)\b", "", text,
                   flags=re.I)
     parts = [" ".join(part.split()) for part in re.split(r"[/|:;*#<>]", text)]

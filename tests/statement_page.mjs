@@ -56,6 +56,7 @@ connectStatements(result => { done = result; });
 byId('open-statement').click();
 assert.ok(at('sheet').open && !at('file').clicked);
 assert.equal(at('privacy').textContent, 'Sarvam reads PDF');
+assert.deepEqual(at('help').children.map(step => step.children[0]), ['statement_where']);
 const pick = async () => {
   at('choose').click();
   assert.ok(at('file').clicked);
@@ -73,7 +74,7 @@ await pick();
 assert.deepEqual(steps(), ['statement_shorter']);
 failure = 'statement_format';
 await pick();
-assert.deepEqual(steps(), []);
+assert.deepEqual(steps(), ['statement_where']);
 failure = null;
 await pick();
 assert.equal(at('status').textContent, 'statement_warning 2/3 statement_incoming (1), statement_saved (1)');

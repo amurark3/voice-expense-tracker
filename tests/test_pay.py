@@ -29,8 +29,8 @@ def test_repeat_rename_statement_and_undo(make):
     assert not usage(a, "sarvam")
     later = draft(a, ROWS)
     assert [(r["reason"], r["selected"]) for r in later] == [
-        ("saved", False), ("duplicate", False), ("", True)]
-    assert save(a, earlier[:2]).json()["data"]["duplicates"] == [0, 1]
+        ("saved", False), ("", True), ("", True)]  # The bank's reference explains the first, so the second is another payment.
+    assert save(a, earlier[:1]).json()["data"]["duplicates"] == [0]
     assert all(r["selected"] for r in draft(b, ROWS))
     assert a.post(f"/api/batches/{first['batch_id']}/undo").is_success
     assert code(payment(a), 404) == "not_found"
@@ -82,3 +82,12 @@ def test_source_outlives_short_undo_history(make, store):
         db.execute("DELETE FROM batches WHERE id IN (?,?)", (first["batch_id"], second["batch_id"]))
     assert payment(client).json()["data"] == {"batch_id": None, "changes": []}
     assert code(payment(client, "611112223334"), 404) == "not_found"
+
+
+def test_a_statement_does_not_repeat_a_payment_told_in_other_words(make):
+    """The message came first, named by the person. The bank names a stranger and gives no reference."""
+    a = make()
+    join(a)
+    assert payment(a, item="Lunch").is_success
+    rows = b"Date,Details,Debit,Balance\n25/12/25,UPI/RAVI KUMAR,250,250\n25/12/25,UPI/MEENA,250,0\n"
+    assert [(r["reason"], r["selected"]) for r in draft(a, rows)] == [("duplicate", False), ("", True)]

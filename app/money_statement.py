@@ -111,7 +111,4 @@ def known_money(db, owner, rows):
         for source, day, item, value in records:
             existing.add(source)
             near.add((table, day, item.casefold(), value))
-            if source and source.startswith("pay:"):
-                # A message names a payer or card in another way than a statement, and can come a day apart.
-                near.update((table, _next(day, days), None, value) for days in (-1, 0, 1))
     return existing - {None}, near

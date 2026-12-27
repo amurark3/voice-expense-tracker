@@ -12,12 +12,14 @@ from xml.etree import ElementTree
 
 import xlrd
 
-from app.statement_grid import MAX_COLUMNS, MAX_LINES, read_grid, together
+from app.statement_dates import arranged
+from app.statement_grid import MAX_COLUMNS, MAX_LINES, read_grid
 from app.statement_rows import Problem
 
 PART = 8 * 1024 * 1024  # one unpacked part of a workbook
 WHOLE = 16 * 1024 * 1024
 HTML = 1024 * 1024
+LONG = 2100  # more than any cell of a payment may hold
 SHEETS = 10
 OLE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 MADE_FOR_DATES = {*range(14, 18), 22, *range(27, 37), *range(50, 59)}
@@ -72,7 +74,7 @@ class Workbook:
         styles = self.part("xl/styles.xml")
         if styles is None:
             return set()
-        own = {f.get("numFmtId"): re.sub(r'"[^"]*"|\[[^]]*\]|\\.', "", f.get("formatCode", "")).lower()
+        own = {f.get("numFmtId"): re.sub(r'"[^"]*"|\[[^]]*\]|\\.', "", f.get("formatCode", "")[:255]).lower()
                for f in styles.iter("numFmt")}
         formats = [x.get("numFmtId", "0") for group in styles.iter("cellXfs") for x in group.iter("xf")]
         return {i for i, f in enumerate(formats)
@@ -80,18 +82,28 @@ class Workbook:
 
     def sheets(self):
         shared = self.part("xl/sharedStrings.xml")
-        self.strings = [_text(node) for node in shared.iter("si")] if shared is not None else []
+        self.strings = [_text(node) for node in shared.findall("si")] if shared is not None else []
         book = self.part("xl/workbook.xml")
         settings = next(book.iter("workbookPr"), None) if book is not None else None
         self.from_1904 = settings is not None and settings.get("date1904") in ("1", "true")
         self.dates = self.dated()
-        names = [n for n in self.zip.namelist() if re.fullmatch(r"xl/worksheets/[^/]+\.xml", n)]
+        hidden = self.hidden(book)
+        names = [n for n in self.zip.namelist() if re.fullmatch(r"xl/worksheets/[^/]+\.xml", n) and n not in hidden]
         for name in sorted(names, key=lambda n: (len(n), n))[:SHEETS]:
-            yield [self.row(node) for node in _limited(self.part(name).iter("row"))]
+            yield [self.row(node) for node in _limited(self.part(name).findall("sheetData/row"))]
+
+    def hidden(self, book):
+        """Sheets the person never saw may repeat or hold other payments."""
+        links = self.part("xl/_rels/workbook.xml.rels")
+        if book is None or links is None:
+            return set()
+        places = {link.get("Id"): "xl/" + link.get("Target", "").removeprefix("/").removeprefix("xl/") for link in links}
+        return {places.get(next((v for k, v in sheet.attrib.items() if k.endswith("}id")), ""))
+                for sheet in book.iter("sheet") if sheet.get("state") in ("hidden", "veryHidden")}
 
     def row(self, node):
         cells = []
-        for cell in node.iter("c"):
+        for cell in node.findall("c"):
             letters = re.match("[A-Z]{1,3}", cell.get("r", ""))
             place = _place(letters[0]) if letters else len(cells)
             if place >= MAX_COLUMNS:
@@ -115,7 +127,7 @@ class Workbook:
 
 def _text(node):
     spoken = {id(t) for guide in node.iter("rPh") for t in guide.iter("t")}  # how to read Japanese, not the text itself
-    return "".join(t.text or "" for t in node.iter("t") if id(t) not in spoken)
+    return "".join(t.text or "" for t in node.iter("t") if id(t) not in spoken)[:LONG]
 
 
 def _place(letters):
@@ -148,6 +160,8 @@ def _old_sheets(data):
             book = xlrd.open_workbook(file_contents=data, logfile=nowhere, on_demand=True, ragged_rows=True)
             for index in range(min(book.nsheets, SHEETS)):
                 sheet = book.sheet_by_index(index)
+                if sheet.visibility:
+                    continue
                 yield [[_old_cell(cell, book.datemode) for cell in sheet.row(n)[:MAX_COLUMNS]]
                        for n in _limited(range(sheet.nrows))]
     except xlrd.XLRDError as error:
@@ -164,9 +178,10 @@ class _Tables(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         if tag in self.ROW:
+            self.finish()
             self.rows.append([])
-            self.cell = None
         elif tag in self.CELL and self.rows:
+            self.finish()
             place = dict(attrs).get("ss:index") or ""
             if place.isdigit() and int(place) <= MAX_COLUMNS:
                 self.rows[-1] += [""] * (int(place) - 1 - len(self.rows[-1]))
@@ -179,14 +194,22 @@ class _Tables(HTMLParser):
 
     def handle_endtag(self, tag):
         if tag in self.CELL + self.ROW:
-            self.cell = None
+            self.finish()
         elif tag in ("script", "style"):
             self.hidden = False
 
     def handle_data(self, data):
         if self.cell is not None and not self.hidden:
             self.cell.append(data)
+
+    def finish(self):
+        if self.cell is not None:
             self.rows[-1][-1] = " ".join("".join(self.cell).split())
+        self.cell = None
+
+    def close(self):
+        super().close()
+        self.finish()
 
 
 def _html(text):
@@ -237,11 +260,11 @@ def file_rows(data):
     """The transactions of any file but a PDF."""
     try:
         if data.startswith(b"PK\x03\x04"):
-            rows = together(Workbook(data).sheets())
+            rows = arranged(map(read_grid, Workbook(data).sheets()))
         elif data.startswith(OLE):
-            rows = together(_old_sheets(data))
+            rows = arranged(map(read_grid, _old_sheets(data)))
         else:
-            rows = _text_rows(data)
+            rows = arranged([_text_rows(data)])
     except Problem:
         raise
     except Exception:  # A broken file fails in many ways. What it said is private.

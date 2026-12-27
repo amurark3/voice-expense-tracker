@@ -2,9 +2,11 @@
 import re
 
 from app.money_statement import bill_info, metadata
+from app.statement_dates import serial
 from app.statement_rows import LIMIT, Problem, _day, _money
 
 MAX_LINES, MAX_COLUMNS = 5000, 128
+TEXT = 8 * 1024 * 1024  # a small workbook can repeat one long text in every cell
 # In each list, the name that says most comes first.
 HEADINGS = {
     "date": "transactiondate|txndate|trandate|transdate|dateoftransaction|transactiondatetime|transactiondateandtime|"
@@ -16,7 +18,7 @@ HEADINGS = {
              "withdrawaldr|debitdr|withdrawalamountdr|withdrawaldramount|dramount|dramt|debits",
     "credit": "cr|credit|creditamount|deposit|deposits|depositamount|depositamt|creditamt|moneyin|paidin|depositcr|"
               "creditcr|depositamountcr|depositcramount|cramount|cramt|credits",
-    "amount": "transactionamount|txnamount|amount|amountrs|amountdrcr|amountinrdrcr|amountcrdr|value",
+    "amount": "transactionamount|txnamount|amount|amountrs|amountdrcr|amountinrdrcr|amountcrdr|withdrawaldrdepositcr|withdrawaldeposit|amt|value",
     "kind": "drcr|crdr|debitcredit|creditdebit|drcrflag|drc|debitcreditindicator|drcrindicator|transactiontype|txntype|type",
     "status": "status|transactionstatus|txnstatus",
     "balance": "balance|closingbalance|runningbalance|availablebalance|balanceaftertransaction|bal|closingbal|balanceamount|"
@@ -29,11 +31,15 @@ SIDES = HEADINGS["kind"].split("|")[:8]  # columns that say Dr or Cr
 # Lines about the account, not payments. Whole cells only, because a shop may be called Total or Balance.
 TOTAL = re.compile(r"\W*(?:(?:grand|sub|page|transaction|closing|statement)\W*)?totals?[\W\d]*", re.I)
 SUMMARY = re.compile(
-    r"\W*(?:(?:your )?(?:opening|closing|available|current|previous) bal(?:ance)?(?: (?:as )?(?:on|of)\b.*)?|"
+    r"\W*(?:(?:your |to |by )?(?:op(?:ening)?|cl(?:osing)?|available|current|previous)\.? bal(?:ance)?"
+    r"(?:\W*(?:(?:as )?(?:on|of)\b.*|b/?f|c/?f|brought forward|carried forward))?|"
     r"(?:bal(?:ance)? )?(?:b/?f|c/?f|brought forward|carried forward)|bal(?:ance)? as (?:on|of)\b.*|statement summary|"
     r"(?:dr|cr|debit|credit) count|total (?:debits?|credits?|withdrawals?|deposits?|dr|cr|amount)(?: (?:amount|count))?)"
     r"[\W\d]*", re.I)
+FOOT = re.compile(r"\W*(?:page(?: no\.?)?\W*\d+(?:\W*of\W*\d+)?|this is an? (?:computer|system|auto\w*)\W+generated\b.*)\W*", re.I)
 HOLDER = re.compile(r"\W*(?:account |customer |a/?c )?(?:holder(?:'?s)?(?: name)?|name)\s*(?:[:-]+\s*(.*))?", re.I)
+
+TITLED = re.compile(r"(?:mr|mrs|ms|miss|shri|smt)\b\.?(?: [a-z.]+){2,5}", re.I)
 
 
 def _key(field):
@@ -74,6 +80,8 @@ def _cell(value):
 
 def _holder(fields):
     """Whose account it is, only to see which payments went to their own name."""
+    if TITLED.fullmatch(fields[0]):
+        return fields[0]
     for i, field in enumerate(fields[:4]):
         match = HOLDER.fullmatch(field)
         if match:
@@ -103,7 +111,8 @@ def _is_payment(raw):
 
 def _continues(raw, fields, last):
     """The rest of a long narration, on a line of its own."""
-    return bool(last and raw["item"]) and [f for f in fields if f] == [raw["item"]] and not _about_account(raw["item"])
+    return bool(last and raw["item"]) and [f for f in fields if f] == [raw["item"]] and not _about_account(raw["item"]) \
+        and not FOOT.fullmatch(raw["item"])
 
 
 def _raw(fields, columns, width):
@@ -118,11 +127,14 @@ def _raw(fields, columns, width):
 
 def read_grid(rows):
     info, holder, columns, width, result = {}, "", {}, 0, []
-    joined = False
+    joined, text = False, 0
     for cells in rows:
-        fields = [_cell(cell) for cell in cells]
-        if len(fields) > MAX_COLUMNS and any(fields[MAX_COLUMNS:]):
+        text += sum(map(len, cells))
+        if text > TEXT:
+            raise Problem("limit")
+        if any(cell.strip() for cell in cells[MAX_COLUMNS:]):
             raise Problem("format")
+        fields = [_cell(cell) for cell in cells[:MAX_COLUMNS]]
         if not any(fields) or metadata(fields, info):
             continue
         if not columns or not any(c.isdigit() for c in "".join(fields)):
@@ -132,7 +144,7 @@ def read_grid(rows):
         if not columns:
             holder = holder or _holder(fields)
             continue
-        raw = _raw(fields, columns, width)
+        raw = serial(_raw(fields, columns, width))
         if _is_payment(raw):
             if len(result) == LIMIT:
                 raise Problem("limit")
@@ -144,14 +156,4 @@ def read_grid(rows):
     if result:
         bill = bill_info(info)
         result[0] = {**result[0], **({"bill": bill} if bill else {}), **({"holder": holder[:128]} if holder else {})}
-    return result
-
-
-def together(sheets):
-    """A workbook may start with a summary, and may have a sheet for each month."""
-    result = []
-    for sheet in sheets:
-        result += read_grid(sheet)
-        if len(result) > LIMIT:
-            raise Problem("limit")
     return result

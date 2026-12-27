@@ -115,7 +115,7 @@ def _string(data, name):
 
 
 def _number(data, name, default):
-    match = re.search(name + rb"\s+(-?\d{1,12})\b", data)
+    match = re.search(name + rb"(?:\s+|(?=-))(-?\d{1,12})\b", data)
     return int(match[1]) if match else default
 
 
