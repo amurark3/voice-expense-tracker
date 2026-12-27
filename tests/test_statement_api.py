@@ -187,3 +187,11 @@ def test_distinct_small_expenses_and_two_requests_at_once(make):
     [added] = [r for r in replies if r["changes"]]
     assert len(added["changes"]) == 2 and added["tip"] == dict(count=2, amount=2500, item="Tea")
     assert usage(client, "by_hand") == 1
+
+
+def test_never_suggest_skipping_medicine(make):
+    client = make()
+    join(client)
+    rows = draft(client, b"Date,Details,Debit\n1/4/25,Apollo Pharmacy,750\n")
+    tip = save(client, rows).json()["data"]["tip"]
+    assert tip == {"plan": True, "amount": 75000}

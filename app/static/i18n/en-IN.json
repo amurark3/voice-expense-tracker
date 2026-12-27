@@ -291,10 +291,10 @@
   "bill_date": "Choose today or an earlier date.",
   "bill_save_error": "I couldn’t confirm the save. Try again here.",
   "statement_open": "Add a bank statement",
-  "statement_privacy": "Sarvam reads PDFs. We don’t keep the file. Only the expenses you pick are saved.",
-  "statement_choose": "Choose PDF or CSV",
-  "statement_limit": "Up to 5 MiB, 10 PDF pages and 300 transactions. Two statements a day.",
-  "statement_locked": "This PDF is locked. Please choose an unlocked copy or a CSV. Keep your password private.",
+  "statement_privacy": "{reader} reads {pdf}s. We don’t keep the file. Only the expenses you pick are saved.",
+  "statement_choose": "Choose {pdf} or {csv}",
+  "statement_limit": "Up to {size}, 10 {pdf} pages and 300 transactions. Two statements a day.",
+  "statement_locked": "This {pdf} is locked. Please choose an unlocked copy or a {csv}. Keep your password private.",
   "statement_format": "I couldn’t find the transactions. Try a bank or UPI statement with dates and amounts.",
   "statement_error": "I couldn’t read the statement. Please try again later.",
   "statement_wait": "Reading your statement…",
@@ -314,5 +314,6 @@
   "statement_one": "Add {count} expense, {amount}",
   "statement_save": "Add {count} expenses, {amount}",
   "statement_tip": "{count} payments to {item} came to {amount}. Could you skip one next time?",
-  "statement_single": "{item} cost {amount}. Could you spend a little less next time?"
+  "statement_single": "{item} cost {amount}. Could you spend a little less next time?",
+  "statement_plan": "These expenses came to {amount}. Allow for them when you plan your savings."
 }

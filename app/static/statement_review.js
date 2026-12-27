@@ -1,5 +1,5 @@
 import { el, icon } from './dom.js';
-import { CATEGORIES, categoryName, dayName, readAmount, rupees } from './format.js';
+import { CATEGORIES, dayName, readAmount, rupees } from './format.js';
 import { fill, t } from './i18n.js';
 import { categoryNode } from './labels.js';
 
@@ -40,8 +40,9 @@ function editor(row, customs, update) {
 function paint(row) {
   row.name.textContent = row.item || t('bill_shop');
   row.price.textContent = row.amount ? rupees(row.amount / 100) : '—';
-  row.info.textContent = [categoryName(row.category), row.date && dayName(row.date, row.today),
+  const details = [row.date && dayName(row.date, row.today),
     row.reason && t(`statement_${row.reason}`), row.check && t('statement_check')].filter(Boolean).join(' · ');
+  row.info.replaceChildren(categoryNode('span', row.category), details ? ' · ' + details : '');
   row.edit.setAttribute('aria-label', t('edit_title') + ' · ' + row.name.textContent);
 }
 

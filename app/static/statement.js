@@ -9,6 +9,8 @@ import { recheck, review, selection } from './statement_review.js';
 const base = '/api/statements';
 const at = name => byId('statement-' + name);
 
+const fileWords = key => fill(key, { pdf: 'PDF', csv: 'CSV', reader: 'Sarvam', size: '5 MiB' });
+
 function problem(code) {
   if (['limit', 'invalid', 'no_visitor'].includes(code)) return 'err_' + code;
   if (['statement_locked', 'statement_limit', 'statement_format'].includes(code)) return code;
@@ -30,7 +32,8 @@ async function record(view, fields, onDone) {
     } else {
       if (at('save') === view.save) closeSheet('statement-sheet');
       const { item, count, amount } = result.tip;
-      result.answer = fill(count > 1 ? 'statement_tip' : 'statement_single', { item, count, amount: rupees(amount / 100) });
+      const key = result.tip.plan ? 'statement_plan' : count > 1 ? 'statement_tip' : 'statement_single';
+      result.answer = fill(key, { item, count, amount: rupees(amount / 100) });
       onDone(result);
     }
   } catch (error) {
@@ -72,7 +75,7 @@ async function read(file, controller, onDone) {
   } catch (error) {
     if (controller.signal.reason === 'closed' || !at('sheet').open) return;
     at('choose').hidden = false;
-    at('status').textContent = t(problem(error.code));
+    at('status').textContent = fileWords(problem(error.code));
     at('choose').focus();
   }
 }
@@ -83,7 +86,9 @@ export function connectStatements(onDone) {
   byId('open-statement').addEventListener('click', () => {
     at('title').textContent = t('statement_open');
     at('privacy').hidden = at('choose').hidden = false;
-    at('status').textContent = t('statement_limit');
+    for (const part of ['privacy', 'choose', 'limit']) {
+      at(part === 'limit' ? 'status' : part).textContent = fileWords('statement_' + part);
+    }
     openSheet('statement-sheet');
   });
   at('choose').addEventListener('click', () => file.click());

@@ -29,7 +29,7 @@ globalThis.document = {
 };
 import { connectStatements } from './statement.js';
 byId("icon-edit").content = { firstElementChild: { cloneNode: () => new Node("edit") } };
-useWords('en-IN', { statement_save: 'Add {count} expenses, {amount}', statement_one: 'Add {count} expense, {amount}',
+useWords('en-IN', { statement_privacy: '{reader} reads {pdf}', statement_save: 'Add {count} expenses, {amount}', statement_one: 'Add {count} expense, {amount}',
   statement_tip: '{item} {count} {amount}', statement_single: '{item} {amount}' });
 const at = name => byId('statement-' + name);
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -54,6 +54,7 @@ globalThis.fetch = async (url, options) => {
 connectStatements(result => { done = result; });
 byId('open-statement').click();
 assert.ok(at('sheet').open && !at('file').clicked);
+assert.equal(at('privacy').textContent, 'Sarvam reads PDF');
 const pick = async () => {
   at('choose').click();
   assert.ok(at('file').clicked);

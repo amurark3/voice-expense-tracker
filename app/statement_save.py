@@ -12,6 +12,7 @@ from app.routes import Name, RequestId, _with_note
 from app.rules import CATEGORIES, InvalidAction, validate
 from app.statement_review import matches
 from app.statement_rows import LIMIT
+from app.summary import CAN_CUT
 from app.usage import _count
 from app.views import changes_view
 
@@ -32,12 +33,15 @@ class Selection(BaseModel):
 
 
 def _tip(entries):
+    flexible = [entry for entry in entries if entry.category in CAN_CUT]
+    if not flexible:
+        return dict(plan=True, amount=sum(e.amount_paise for e in entries))
     groups = defaultdict(list)
-    for entry in entries:
+    for entry in flexible:
         if entry.amount_paise <= 20000:
             groups[entry.item.casefold()].append(entry)
     if not groups:
-        biggest = max(entries, key=lambda e: e.amount_paise)
+        biggest = max(flexible, key=lambda e: e.amount_paise)
         return dict(item=biggest.item, count=1, amount=biggest.amount_paise)
     amounts = lambda group: sum(e.amount_paise for e in group)
     group = max(groups.values(), key=lambda g: (len(g), amounts(g)))

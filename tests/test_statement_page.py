@@ -19,7 +19,7 @@ def test_statement_sheet_and_words():
         for key in keys:
             assert labels[key].strip()
             assert sorted(re.findall(r"{\w+}", labels[key])) == sorted(re.findall(r"{\w+}", words()[key]))
-        assert "Sarvam" in labels["statement_privacy"] and "PDF" in labels["statement_privacy"]
+        assert "{reader}" in labels["statement_privacy"] and "{pdf}" in labels["statement_privacy"]
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node is not installed")
