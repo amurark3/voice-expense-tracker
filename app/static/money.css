@@ -72,3 +72,5 @@
   .money-bar::after { forced-color-adjust: none; background: CanvasText; }
   .money-bar.went::after { background: LinkText; }
 }
+#statement-type { display: flex; gap: var(--s2); align-items: center; min-height: 46px; cursor: pointer; }
+#statement-card { flex: none; width: 22px; min-height: 22px; accent-color: var(--mic); }

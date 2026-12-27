@@ -78,6 +78,11 @@ def _payments(card):
             yield payment, bill["purchases"]
 
 
+def projection(card):
+    return {p["id"]: card["category"] if not covered and card["in_book"] is False else None
+            for p, covered in _payments(card)}
+
+
 def reconcile(db, caller, batch, names):
     """Only change expenses generated here. Keep links across deletion so ordinary undo restores them."""
     owner = caller.list_id
@@ -91,7 +96,13 @@ def reconcile(db, caller, batch, names):
         for p, covered in _payments(card):
             prior = existing.get(p["id"])
             wanted = not covered and card["in_book"] is False
-            if prior and (prior[1], prior[2], prior[3]) != (name, p["date"], p["amount"]):
+            # A new payment is no reason to overwrite someone's edit or re-add their deletion.
+            before = names[name]["before"].get(p["id"])
+            if before == (card["category"] if wanted else None):
+                continue
+            if before and not prior:
+                continue
+            if prior and tuple(prior[1:]) != (name, p["date"], p["amount"], before):
                 raise UndoConflict
             if wanted and not prior:
                 action = Action("add", None, name, p["amount"], card["category"], date.fromisoformat(p["date"]))

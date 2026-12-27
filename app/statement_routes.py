@@ -20,18 +20,18 @@ async def _body(request: Request):
 
 
 @router.post("")
-def upload(caller: Visitor, data: Annotated[bytes, Depends(_body)]):
+def upload(caller: Visitor, data: Annotated[bytes, Depends(_body)], card: bool = False):
     try:
         pdf = data.startswith(b"%PDF-")
         if pdf:
             statement_pdf.check_pdf(data)
         else:
             records = csv_rows(data)
-        count(caller, "card_statement" if not pdf and records[0].get("bill") else "statement", 2)
+        count(caller, "card_statement" if not pdf and (card or records[0].get("bill")) else "statement", 2)
         if pdf:
             remote = statement_pdf.submit(caller.sarvam, data)
             return ok(bill_jobs.remember(caller, remote, size=30, lifetime=300))
-        return ok(review(caller, records))
+        return ok(review(caller, records, card=card))
     except Problem as error:
         return failure("statement_" + str(error), 422)
 
@@ -42,13 +42,13 @@ def save(caller: Visitor, body: statement_save.Selection):
 
 
 @router.post("/{handle}")
-def poll(caller: Visitor, handle: Handle):
+def poll(caller: Visitor, handle: Handle, card: bool = False):
     result = bill_jobs.poll(caller, handle)
     if isinstance(result, dict):
         return ok(result)
     try:
         records = statement_pdf.extracted(*result)
-        return ok(review(caller, records, job=handle))
+        return ok(review(caller, records, job=handle, card=card))
     except Problem as error:
         return failure("statement_" + str(error), 422)
 

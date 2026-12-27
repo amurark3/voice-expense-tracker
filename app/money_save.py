@@ -9,7 +9,7 @@ from app.bill_save import Paise
 from app.caller import Visitor
 from app.entries import _dump
 from app.errors import ApiError
-from app.money_cards import add_bill, card_name, cards, choose, reconcile
+from app.money_cards import add_bill, card_name, cards, choose, projection, reconcile
 from app.routes import Name, RequestId
 from app.rules import Action, CATEGORIES, InvalidAction, today_india
 from app.statement_rows import LIMIT
@@ -127,8 +127,11 @@ def _card_state(db, caller, body, rows, choice, allowed):
     def get(record):
         name = card_name(record.card)
         record.card = known.setdefault(name.casefold(), name)
-        empty = dict(card=record.card, bills=[], category=None, in_book=None)
-        return touched.setdefault(record.card, current.get(record.card, empty))
+        empty = dict(card=record.card, bills=[], unmatched=[], category=None, in_book=None)
+        if record.card not in touched:
+            old = current.get(record.card, empty)
+            touched[record.card] = dict(old, before=projection(old))
+        return touched[record.card]
 
     if body.bill:
         card = get(body.bill)
@@ -136,8 +139,10 @@ def _card_state(db, caller, body, rows, choice, allowed):
             card["in_book"] = True
     for row in [r for r in rows if r.flow == "payment"] + ([choice] if choice else []):
         card = get(row)
-        if row is not choice and card["in_book"] is not None and row.in_book not in (None, card["in_book"]):
-            raise InvalidAction("stale choice")
+        if row is not choice and card["in_book"] is not None:
+            if row.in_book not in (None, card["in_book"]) or row.in_book is False and row.category != card["category"]:
+                raise InvalidAction("stale choice")
+            continue
         choose(card, row.in_book, row.category, allowed)
     return touched
 

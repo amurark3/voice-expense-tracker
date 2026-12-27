@@ -63,3 +63,73 @@ def test_generated_files(guest, tmp_path, order):
     assert may == dict(income=500025, spent=610000, stayed=-109975, month="2025-05")
     assert money["comparison"]["change"] == -3484925
     assert money["cards"][0]["bills"][0]["left"] == 0
+
+
+def test_new_payment_never_recreates_spending_deleted_by_hand(guest):
+    fields = dict(flow="payment", card="Green", date="2025-04-01", amount=200)
+    response = manual(guest, "a", **fields, in_book=False, category="health")
+    entry = response.json()["data"]["changes"][0]["after"]["id"]
+    assert guest.delete(f"/api/entries/{entry}?request_id=del").is_success
+    assert manual(guest, "b", **dict(fields, date="2025-04-04")).is_success
+    assert month(guest)["total"] == 2
+
+
+def test_card_without_headings_and_total_after_rows(guest):
+    bare = b"Date,Description,Amount\n01/04/25,Tea,-15\n02/04/25,Payment received,+5\n"
+    response = guest.post("/api/statements?card=true", content=bare).json()["data"]
+    assert response["bill"] and [r["flow"] for r in response["rows"]] == ["purchase", "skip"]
+    rows = read(guest, bare + b"Total amount due,15\nDue date,04/05/25\n")
+    assert rows["bill"]["amount"] == 1500 and len(rows["rows"]) == 2
+
+
+def test_edited_card_category_is_not_lost(guest):
+    response = save(guest, "a", BANK)
+    entry = response["changes"][-1]["after"]["id"]
+    assert guest.patch(f"/api/entries/{entry}", json=dict(category="trips", request_id="edit")).is_success
+    assert manual(guest, "b", card="HDFC •1122", flow="payment", date="2025-04-30", amount=300).is_success
+    assert dict(category="trips", amount=40.10) in month(guest)["categories"]
+
+
+def test_stale_review_cannot_overwrite_preference(guest):
+    part = dict(flow="payment", card="Mint", date="2025-04-03", amount=250)
+    assert manual(guest, "p1", **part, in_book=False, category="health").is_success
+    stale = dict(part, date="2025-04-04", in_book=False, category="fuel")
+    assert code(manual(guest, "p2", **stale), 422)
+    assert month(guest)["total"] == 2.5
+
+
+def test_different_cards_of_same_issuer_and_choice_independence(guest):
+    data = BANK + b"29/04/25,HDFC Credit Card Payment XX2233,35,\n"
+    rows = read(guest, data)["rows"]
+    assert rows[2]["card"] != rows[3]["card"]
+    post(guest, "two", rows=[dict(rows[2], in_book=True), dict(rows[3], in_book=False, category="fuel")])
+    assert month(guest)["total"] == 35
+    assert [r["in_book"] for r in read(guest, data)["rows"][2:]] == [True, False]
+
+
+def test_statement_completes_typed_bill_and_respects_due_date(guest):
+    fields = dict(flow="bill", card="HDFC •1122", amount=10019, date="2025-04-25")
+    assert manual(guest, "a", **fields).is_success
+    assert code(manual(guest, "bad", **dict(fields, amount=5000)), 422)
+    save(guest, "b", BANK)
+    statement = save(guest, "s", CARD)
+    [bill] = month(guest)["money"]["cards"][0]["bills"]
+    assert bill["left"] == 6009 and bill["purchases"] and bill["overdue"]
+    undo(guest, statement)
+    [bill] = month(guest)["money"]["cards"][0]["bills"]
+    assert bill["left"] == 6009 and not bill["purchases"] and not bill["due"] and not bill["overdue"]
+
+
+def test_generic_collection_service_needs_a_card_name(guest):
+    raw = b"Date,Details,Debit\n1/4/25,UPI-CRED-cred.club@axisb,500\n"
+    [row] = read(guest, raw)["rows"]
+    assert row["flow"] == "payment" and not row["card"]
+    assert code(guest.post("/api/statements/save", json=dict(request_id="ambiguous",
+                     rows=[dict(row, in_book=True)])), 422)
+
+
+def test_different_card_products(guest):
+    raw = (b"Date,Details,Debit\n1/4/25,HDFC Regalia Credit Card Payment,500\n"
+           b"2/4/25,HDFC Millennia Credit Card Payment,500\n")
+    left, right = read(guest, raw)["rows"]
+    assert left["card"] != right["card"]

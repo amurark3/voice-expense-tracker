@@ -20,14 +20,23 @@ def metadata(fields, info):
     key = " ".join(label.lower().split())
     if key in ("credit card statement", "card statement"):
         info["credit_card"] = True
+        return True
     if key in FIELDS:
         info[FIELDS[key]] = (inline or next((s for s in fields[1:] if s.strip()), "")).strip()[:128]
+        return True
 
 
 def nickname(text):
     bank = re.search(r"\b(hdfc|sbi|icici|axis|kotak|amex|hsbc|idfc)(?:cc|card)?\b", text, re.I)
     suffix = re.search(r"(?:[x*]{2,}|ending (?:in )?)\s*(\d{4})\b", text, re.I)
-    name = bank[1].upper() if bank else merchant(text)
+    # CRED and BillDesk identify a collection service, not the card being paid.
+    clean = re.sub(r"\b(?:credit\s*card|card|cc|bill|autopay|ending|payment|pmt|pay|cred|club|billdesk)\b",
+                   " ", text, flags=re.I)
+    name = merchant(clean)
+    if bank and (suffix or bank[1].casefold() not in name.casefold()):
+        name = bank[1].upper()
+    if not bank and not suffix and re.search(r"\b(?:cred|billdesk|ccpay|ccpayment|ccbill)\b", text, re.I):
+        return ""
     return (name[:53] + (" •" + suffix[1] if suffix else "")).strip()
 
 

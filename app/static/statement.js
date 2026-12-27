@@ -80,15 +80,15 @@ function show(draft, onDone) {
 }
 
 async function read(file, controller, onDone) {
-  at('choose').hidden = true;
+  at('type').hidden = at('choose').hidden = true;
   at('status').textContent = t('statement_wait');
   try {
     if (file.size > 5 * 1024 * 1024) throw { code: 'too_large' };
-    const draft = await readDocument(base, file, controller);
+    const draft = await readDocument(base, file, controller, false, at('card').checked);
     if (!controller.signal.aborted && at('sheet').open) show(draft, onDone);
   } catch (error) {
     if (controller.signal.reason === 'closed' || !at('sheet').open) return;
-    at('choose').hidden = false;
+    at('type').hidden = at('choose').hidden = false;
     at('status').textContent = fileWords(problem(error.code));
     at('choose').focus();
   }
@@ -99,7 +99,7 @@ export function connectStatements(onDone) {
   const file = at('file');
   byId('open-statement').addEventListener('click', () => {
     at('title').textContent = t('money_open');
-    at('privacy').hidden = at('choose').hidden = false;
+    at('card').checked = at('type').hidden = at('privacy').hidden = at('choose').hidden = false;
     for (const part of ['privacy', 'choose', 'limit']) {
       at(part === 'limit' ? 'status' : part).textContent = fileWords(part === 'privacy' ? 'money_privacy' : 'statement_' + part);
     }

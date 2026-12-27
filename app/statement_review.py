@@ -96,10 +96,12 @@ def _nearby(existing, row):
                for name in existing[number + delta, row["amount"]])
 
 
-def review(caller, records, *, job=None):
+def review(caller, records, *, job=None, card=False):
     rows, warning = prepare(records, caller.today)
     store, owner = caller.store, caller.list_id
     bill = records[0].get("bill")
+    if card and not bill:
+        bill = dict(card="", date=None, due=None, amount=None)
     for row, record in zip(rows, records):
         classify(row, record, bill)
     learned = store.learned(owner)

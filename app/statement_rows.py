@@ -66,8 +66,8 @@ def _read(text, delimiter):
     for fields in reader:
         if reader.line_num > 5000:
             raise Problem("format")
-        if fields:
-            metadata(fields, info)
+        if fields and metadata(fields, info):
+            continue
         if not columns and len(fields) < 3:
             continue
         if len(fields) > 128:

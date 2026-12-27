@@ -124,11 +124,12 @@ function sections(list, rows, draft, update) {
   const groupsByCard = new Map();
   for (const row of rows) {
     if (row.flow !== 'payment' || row.reason === 'saved') continue;
-    if (!groupsByCard.has(row.card)) {
+    const key = row.card || row.index;
+    if (!groupsByCard.has(key)) {
       row.ask = answerFields('money-pay-' + row.index, draft, row.card);
-      groupsByCard.set(row.card, row.ask);
+      groupsByCard.set(key, row.ask);
     }
-    row.choice = groupsByCard.get(row.card);
+    row.choice = groupsByCard.get(key);
   }
   const heading = r => r.flow === 'payment' && r.reason !== 'saved' ? 'money_payment' :
     !r.selected ? 'statement_apart' : r.flow === 'income' ? 'money_in' : 'statement_out';
