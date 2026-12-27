@@ -94,8 +94,8 @@ def test_what_is_bought_again_and_again_is_told_before_it_is_a_habit():
 
 def test_an_old_book_says_when_it_was_last_used(build, monkeypatch):
     c = build(goal=False)
-    assert data(c.get("/api/week"))["last_expense"] is None
+    assert data(c.get("/api/week")).get("last_expense") is None
     buy(c, "old")
-    assert data(c.get("/api/week"))["last_expense"] is None
+    assert data(c.get("/api/week")).get("last_expense") is None
     later(monkeypatch, 150)
     assert data(c.get("/api/week"))["last_expense"] == str(NOW.date())

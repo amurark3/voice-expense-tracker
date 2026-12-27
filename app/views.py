@@ -59,7 +59,7 @@ def week_view(store, list_id: int | None, language: str | None, question: str | 
     # Someone back after months must see that the old book is still there.
     away = known and not any((today-e.day).days < 28 for e in recent)
     return pots, [e for e in recent if (today-e.day).days < 30], {**habits, "language": language, "today": today.isoformat(),
-            "last_expense": store.last_day(list_id, today) if away else None,
+            **({"last_expense": store.last_day(list_id, today)} if away else {}),
             "total": sum(e.amount_paise for e in week) / 100, "categories": _by_category(week),
             "entries": [entry_view(e) for e in entries],
             "customs": customs, "question": question, "names": names_view(language, names)}

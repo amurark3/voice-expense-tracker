@@ -37,6 +37,7 @@
 #habits .pot-row { flex-wrap: wrap; gap: 6px; justify-content: space-between; border: 0; border-top: 1px solid var(--fold); }
 #habits .pot-row > :first-child:not(svg), #habits .pot-row bdi { flex: 1 1 7rem; }
 #habits .pot-row > :last-child { margin-left: 0; }
+#habits .pot-row > :first-child { text-align: start; }
 #habits .habit-card + .pot-row { margin-top: 14px; }
 #habits .habit-return, #habits > .habit-nudge { margin: 12px var(--edge) 0; }
 .habit-example {
