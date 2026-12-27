@@ -18,7 +18,7 @@ Built by Aditya Murarka for the **Save More Money** track of the Sarvam Year-End
 4. **Get a nudge when it matters**, such as when you ask "Can I buy this?" or add the third order of the week. There is at most one a day, only inside the app, and you can turn them off.
 5. **Move what you kept.** If you stayed within the limit, one tap notes the difference in your goal.
 
-It looks only at things you can choose to do less of: eating out, snacks, shopping, app cabs, entertainment and subscriptions. Rent, groceries, medicines, school fees, loans, gifts, faith and family support are never suggested as savings. Without a goal, it tells you what the saving comes to in a year.
+It looks only at things you can choose to do less of: eating out, snacks, shopping, app cabs, entertainment and subscriptions. It leaves rent, groceries, medicines, school fees, loans, gifts, faith and family support alone. Without a goal, it tells you what the saving comes to in a year.
 
 Goals are notes in your book. The app never holds or moves money.
 
