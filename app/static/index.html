@@ -24,9 +24,11 @@
   <link rel="stylesheet" href="/static/sideways.css">
   <link rel="stylesheet" href="/static/bill.css">
   <link rel="stylesheet" href="/static/statement.css">
+  <link rel="stylesheet" href="/static/chat.css">
   <script type="module" src="/static/app.js"></script>
 </head>
 <body>
+  <template id="icon-chat"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h6l3 2 3-2h6v15h-6l-3 2-3-2H3zM12 6v14M6 9h3m-3 4h3m6-4h3m-3 4h3"/></svg></template>
   <template id="icon-mic"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22M8.5 22h7"/></svg></template>
   <template id="icon-stop"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect class="solid" x="6" y="6" width="12" height="12" rx="1.5"/></svg></template>
   <template id="icon-check"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg></template>
@@ -93,6 +95,7 @@
       <button type="button" id="menu-week" class="menu-entry" data-icon="week"><span class="menu-words" data-i18n="this_week"></span></button>
       <button type="button" id="menu-month" class="menu-entry" data-icon="month"><span class="menu-words" data-i18n="menu_month"></span></button>
       <button type="button" id="menu-savings" class="menu-entry" data-icon="savings"><span class="menu-words" data-i18n="savings_menu"></span></button>
+      <button type="button" id="menu-chat" class="menu-entry" data-icon="chat"><span class="menu-words" data-i18n="chat_menu"></span></button>
       <button type="button" id="menu-language" class="menu-entry" data-icon="language" aria-haspopup="dialog"><span class="menu-words"><span class="menu-about" data-i18n="change_language"></span> <span id="menu-language-name"></span></span></button>
     </nav>
 
@@ -107,6 +110,10 @@
       </p>
       <p id="hint" class="hint"></p>
       <div class="dock-row">
+        <form id="chat-form">
+          <input id="chat-text" type="text" maxlength="500" autocomplete="off" enterkeyhint="send" data-i18n-label="typed_label">
+          <button type="submit" class="icon-button" data-icon="right" data-i18n-label="chat_send"></button>
+        </form>
         <button type="button" id="drop" class="side-button" data-icon="close"><span data-i18n="cancel"></span></button>
         <button type="button" id="open-typed" class="side-button" data-icon="keyboard"><span data-i18n="typed_open"></span></button>
         <button type="button" id="mic" class="mic" aria-labelledby="mic-status">
@@ -127,6 +134,23 @@
     </div>
 
     <main id="views" class="views">
+      <section id="chat" aria-labelledby="chat-title" hidden>
+        <div class="cover chat-cover">
+          <h2 id="chat-title" tabindex="-1" data-icon="savings"><span data-i18n="chat_title"></span></h2>
+          <button id="chat-clear" type="button" class="button on-cover" hidden>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>
+            <span data-i18n="chat_clear"></span>
+          </button>
+          <p data-i18n="chat_kept"></p>
+        </div>
+        <div id="chat-paper" tabindex="0" role="region" aria-labelledby="chat-title">
+          <button type="button" id="chat-older" class="button" data-i18n="chat_older" hidden></button>
+          <div id="chat-turns"></div>
+        </div>
+        <p id="chat-news" class="unseen" role="status"></p>
+        <p id="chat-error" role="alert"></p>
+        <button type="button" id="chat-retry" class="button" data-i18n="retry" hidden></button>
+      </section>
       <header id="cover" class="cover">
         <div class="week-line">
           <img class="lettering cover-name" src="/static/lettering.svg" alt="" width="910" height="333">

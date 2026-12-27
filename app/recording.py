@@ -3,6 +3,8 @@ from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime, timedelta
 
 from app.answers import answer
+from app.chat_context import context, refine
+from app.chat_numbers import purchase
 from app.goal_request import GoalRequest, answered, is_called_off, joined, retold
 from app.goal_signs import names_a_box, names_a_goal, never_mind, was_not_bought
 from app.goal_talk import Step, called_off, respond, usual_since, which_gullak
@@ -34,7 +36,7 @@ class Result:
 
 
 def _is_recent(talk: dict | None, now: datetime) -> bool:
-    return bool(talk) and now - datetime.fromisoformat(talk["at"]) < QUESTION_LASTS
+    return bool(talk) and timedelta(0) <= now - datetime.fromisoformat(talk["at"]) < QUESTION_LASTS
 
 
 def _is_open(talk: dict | None, now: datetime) -> bool:
@@ -181,15 +183,30 @@ def _ended(understood: Understood, step: Step, text: str, talk: dict | None, now
     return ({**result, "kind": "ask", "question": before["question"]}, before) if before else (result, still_open)
 
 
-def _step(store, list_id: int, goal: GoalRequest | None, language: str, today: date) -> Step:
+def _step(store, list_id: int, goal: GoalRequest | None, language: str, today: date, details=None) -> Step:
     if goal is None:
         return Step()
     if goal.kind == "called_off":
         return called_off(language)
     state = store.goal(list_id)
+    if details is not None and goal.kind == "afford" and goal.price:
+        details["purchase"] = purchase(goal, state, today)
     # Only someone without a goal is told what they usually spend.
     entries = store.entries_between(list_id, usual_since(today), today) if goal.kind == "afford" and goal.price else []
     return respond(goal, state, entries, language, today)
+
+
+def _heard(store, sarvam, list_id, text, language, now):
+    last = store.get_talk(list_id)
+    talk = last if _is_open(last, now) else None
+    recent = last if _is_recent(last, now) and last.get("lookups") else None
+    checked = last["checked"] if _is_recent(last, now) and last.get("checked") else []
+    today = now.astimezone(INDIA).date()
+
+    def read(messages):
+        return _understand(store, sarvam, list_id, text, language, talk, today, messages)
+
+    return refine(read(checked), recent, text, read), talk, recent, today
 
 
 def handle(store, sarvam, list_id: int, text: str, language: str, request_id: str, now: datetime,
@@ -200,41 +217,41 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
         before = repeated(store, list_id, request_id)
         if before:
             return before
-    last = store.get_talk(list_id)
-    talk = last if _is_open(last, now) else None
-    checked = last["checked"] if _is_recent(last, now) and last.get("checked") else []
-    today = now.astimezone(INDIA).date()
-    understood = _understand(store, sarvam, list_id, text, language, talk, today, checked)
+    understood, talk, recent, today = _heard(store, sarvam, list_id, text, language, now)
     fixed = "off_topic" if understood.off_topic else "not_found" if understood.not_found else None
     if fixed:
         # Nothing is saved, and most questions that are open stay so.
         talk = _after_not_found(talk) if understood.not_found else talk
         result = {"kind": fixed, "transcript": text, "answer": strings(language)[fixed],
                   "question": talk and talk["question"]}
-        return _read(request_id, *store.end_turn(list_id, request_id, version, result, talk, [], store.edits(list_id)))
+        return _read(request_id, *store.end_turn(list_id, request_id, version, result, talk, [], store.edits(list_id), day=today))
     step = _step(store, list_id, understood.goal, language, today)
     result, still_open = _ended(understood, step, text, talk, now)
+    details = {}
     answers = bool(understood.lookup or step.answer)
 
     def said() -> tuple[str, int]:
         """The answer, and the number of edits it is based on."""
         edits = store.edits(list_id)
         # Worked out again unless it confirms a change, so that it counts everything up to now.
-        goal = step if step.change or step.question else _step(store, list_id, understood.goal, language, today)
+        goal = step if step.change or step.question else _step(store, list_id, understood.goal, language, today, details)
         # A change that was just saved must be confirmed at once, so then only names known already are translated.
         spent = understood.lookup and answer(sarvam, store, list_id, understood.lookup, language, today,
-                                             not understood.actions)
+                                             not understood.actions, details)
         return fit([*filter(None, (goal.answer, spent))]), edits
 
     edits = None
     if answers and not understood.actions:
         text_said, edits = said()
         result = {**result, "answer": text_said}
-    ended = store.end_turn(list_id, request_id, version, result, still_open, understood.actions, edits, step.change)
+        if understood.lookup and not understood.goal and not still_open:
+            still_open = context(recent, now, text, text_said)
+    ended = store.end_turn(list_id, request_id, version, result, still_open, understood.actions, edits, step.change,
+                           details=details, day=today)
     # Raises when the turn was cancelled, before anything is answered.
     done = _read(request_id, *ended)
     if answers and understood.actions:
         # Answered only now, so that it counts what was just saved.
-        store.add_answer(list_id, request_id, version + 1, *said())
+        store.add_answer(list_id, request_id, version + 1, *said(), details=details)
         return repeated(store, list_id, request_id)
     return done

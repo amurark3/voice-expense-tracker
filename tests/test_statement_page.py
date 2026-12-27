@@ -15,7 +15,7 @@ def test_statement_sheet_and_words():
     assert "statement_locked" in keys and "statement_tip" in keys
     for language in LANGUAGES:
         labels = words(language)
-        assert list(labels)[-len(keys):] == keys
+        assert [key for key in labels if key.startswith("statement_")] == keys
         for key in keys:
             assert labels[key].strip()
             assert sorted(re.findall(r"{\w+}", labels[key])) == sorted(re.findall(r"{\w+}", words()[key]))

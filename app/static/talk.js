@@ -44,19 +44,16 @@ export function createTalk({ refresh, askPrice, openAdd, openEntry, onNoVisitor,
     if (lost) setMic('failed', 'retry');
     else setMic(question ? 'answer' : 'ready', hint);
   }
-
   function done() {
     setMic(question ? 'answer' : 'done');
     clearTimeout(settle);
     settle = setTimeout(() => { if (micState() === 'done') rest(); }, DONE_FOR);
   }
-
   function setQuestion(text) {
     question = text;
     clearTimeout(expiry);
     if (text) expiry = setTimeout(refresh, QUESTION_LASTS);
   }
-
   function showQuestion(note = null, more = []) {
     offer(getSpeech);
     setSlip(questionSlip(question, note, more, cancel, undoable));
@@ -70,12 +67,10 @@ export function createTalk({ refresh, askPrice, openAdd, openEntry, onNoVisitor,
     keepChanges(result, byHand);
     setSlip(undoable);
   }
-
   function keepChanges(result, byHand) {
     markTouched(result.changes.filter((change) => change.after).map((change) => change.after.id));
     undoable = changeSlip(result, { byHand, went: whereItWent(result.changes), onEdit: openEntry, onUndo: () => undo(result.batch_id), onClose: dismiss });
   }
-
   function forgetChange() {
     undoable = null;
     markTouched([]);
@@ -95,7 +90,6 @@ export function createTalk({ refresh, askPrice, openAdd, openEntry, onNoVisitor,
     if (idle()) rest();
     refresh();
   }
-
   function show(result) {
     const fixed = FIXED.includes(result.kind);
     // After a fixed sentence an open question still waits, and still ends when it would have.
@@ -119,11 +113,17 @@ export function createTalk({ refresh, askPrice, openAdd, openEntry, onNoVisitor,
   }
 
   const openTyped = () => openSheet('typed-sheet');
-
-  function startOver() {
+  function resetHistory() {
     lost = null;
+    forgetChange();
+    hush();
     setQuestion(null);
     setSlip(null);
+    if (idle()) rest();
+  }
+
+  function startOver() {
+    resetHistory();
     rest();
     onNoVisitor();
   }
@@ -198,12 +198,12 @@ export function createTalk({ refresh, askPrice, openAdd, openEntry, onNoVisitor,
     run(newTurn(() => sendRecording(audio, id), Boolean(question)));
   }
 
-  function sendTyped(text) {
+  function sendTyped(text, clear = clearSentence) {
     allowSound();
     const id = newId();
     run(newTurn(async () => {
       const result = await sendSentence(text, id);
-      clearSentence();
+      clear();
       return result;
     }, Boolean(question)));
   }
@@ -294,5 +294,5 @@ export function createTalk({ refresh, askPrice, openAdd, openEntry, onNoVisitor,
     setSlip(slip.changes ? undoable : null);
   }
 
-  return { tapMic, drop, sendTyped, hearWeek: summary.hear, syncQuestion, backOnline, leave, savedByHand, showNote, forgetAnswer };
+  return { resetHistory, tapMic, drop, sendTyped, hearWeek: summary.hear, syncQuestion, backOnline, leave, savedByHand, showNote, forgetAnswer };
 }

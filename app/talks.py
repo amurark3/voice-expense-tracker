@@ -4,6 +4,7 @@ import json
 from app.database import Gone
 from app.entries import Change, Entries, saved_batch
 from app.goals import GoalChange
+from app.history import complete, remember
 from app.rules import Action, today_india
 
 CANCELLED = {"kind": "cancelled"}
@@ -63,6 +64,14 @@ class Talks(Entries):
         with self._change(list_id) as db:
             _put_talk(db, list_id, None)
 
+    def erase_history(self, list_id: int) -> None:
+        with self._change(list_id) as db:
+            _put_talk(db, list_id, None)
+            db.execute("DELETE FROM chat_turns WHERE list_id=?", (list_id,))
+            db.execute("DELETE FROM spoken WHERE list_id=? AND kind='speech'", (list_id,))
+            # Keep the short-lived retry guard, without any of the conversation.
+            db.execute("UPDATE results SET data=? WHERE list_id=?", (json.dumps(CANCELLED), list_id))
+
     def result(self, list_id: int, request_id: str) -> dict | None:
         with self._db() as db:
             return _result(db, list_id, request_id)
@@ -71,15 +80,18 @@ class Talks(Entries):
         """The result and the batch of a request, both as they were at one moment."""
         with self._db() as db:
             # One statement, because on Postgres each statement sees its own moment.
-            row = db.execute("SELECT r.data, b.id, b.changes, b.undone FROM (SELECT 1 AS one) o"
+            row = db.execute("SELECT r.data, b.id, b.changes, b.undone, h.id AS past FROM (SELECT 1 AS one) o"
                              " LEFT JOIN results r ON r.list_id=? AND r.request_id=?"
-                             " LEFT JOIN batches b ON b.list_id=? AND b.request_id=?",
-                             (list_id, request_id) * 2).fetchone()
+                             " LEFT JOIN batches b ON b.list_id=? AND b.request_id=?"
+                             " LEFT JOIN chat_turns h ON h.list_id=? AND h.request_id=?",
+                             (list_id, request_id) * 3).fetchone()
+        if row["past"] and not row["data"]:
+            raise Gone(request_id)
         return json.loads(row["data"]) if row["data"] else None, saved_batch(row, request_id)
 
     def end_turn(self, list_id: int, request_id: str, version: int, result: dict,
                  talk: dict | None, actions: list[Action], edits: int | None = None,
-                 goal: GoalChange | None = None) -> Outcome:
+                 goal: GoalChange | None = None, *, details=None, day=None) -> Outcome:
         """Saves the changes, the result and the conversation together and returns them, or a cancelled result
         when the conversation moved on since the given version. A finished request stays as it is.
         An answer can be spoken later only if the entries are still at the given number of edits.
@@ -97,15 +109,20 @@ class Talks(Entries):
             batch = self._apply(db, list_id, actions, request_id, goal) if current and (actions or goal) else None
             kept = result if current else CANCELLED
             if current:
+                remember(db, list_id, request_id, result, batch, details or {}, day)
                 _put_talk(db, list_id, talk, result.get("answer") if up_to_date else None)
             db.execute("INSERT INTO results (list_id, request_id, day, data) VALUES (?,?,?,?)",
                        (list_id, request_id, today_india().isoformat(), json.dumps(kept)))
         return kept, batch
 
-    def add_answer(self, list_id: int, request_id: str, version: int, answer: str, edits: int) -> None:
+    def add_answer(self, list_id: int, request_id: str, version: int, answer: str, edits: int, details=None) -> None:
         """Completes a saved result. It can be spoken only if nothing happened since."""
         with self._change(list_id) as db:
-            result = {**_result(db, list_id, request_id), "answer": answer}
+            previous = _result(db, list_id, request_id)
+            if not previous or previous == CANCELLED:
+                return
+            complete(db, list_id, request_id, answer, details or {})
+            result = {**previous, "answer": answer}
             db.execute("UPDATE results SET data=? WHERE list_id=? AND request_id=?",
                        (json.dumps(result), list_id, request_id))
             if _edits(db, list_id) == edits:
