@@ -1,0 +1,74 @@
+"""Whole utterances only for changes. A fragment, a question or a mixed request never grants permission."""
+import re
+
+from app.speech import YES, tokens
+from app.wording import plain
+
+_LOOK = """
+where can i save|how do i save more|what are my habits|what are my spending habits|how can i save more
+how can i save money|how can i save more money|where can i cut back|where can i save money|show my habits
+how do i save more money|how do i save money|how to save more|show me my spending habits|my spending habits
+main kahan bachat kar sakta hoon|paise kaise bachau|aur paise kaise bachau|meri aadatein kya hain
+मैं कहाँ बचत कर सकता हूँ|मैं कहां बचत कर सकता हूं|मैं कहाँ बचत कर सकती हूँ|कहाँ बचत करूँ|पैसे कैसे बचाऊँ
+मैं और पैसे कैसे बचाऊँ|और बचत कैसे करूँ|मेरी आदतें क्या हैं|मेरी खर्च करने की आदतें क्या हैं|मैं और पैसे कैसे बचाऊं
+কীভাবে আরও টাকা বাঁচাব|কোথায় টাকা বাঁচাতে পারি|আমার খরচের অভ্যাস কেমন|আমার অভ্যাস কী|আরও কীভাবে সঞ্চয় করব
+எப்படி இன்னும் சேமிக்கலாம்|எங்கே சேமிக்கலாம்|என் செலவு பழக்கம் எப்படி|எப்படி அதிகம் சேமிப்பது|என் பழக்கங்கள் என்ன
+ఇంకా ఎలా ఆదా చేయాలి|ఎక్కడ డబ్బు ఆదా చేయగలను|నా అలవాట్లు ఏమిటి|నా ఖర్చు అలవాట్లు ఎలా ఉన్నాయి
+मी कुठे पैसे वाचवू शकतो|मी कुठे पैसे वाचवू शकते|आणखी बचत कशी करू|माझ्या सवयी काय आहेत
+હું ક્યાં બચત કરી શકું|વધુ બચત કેવી રીતે કરું|મારી ટેવો શું છે|મારી ખર્ચ કરવાની ટેવ કેવી છે
+ಇನ್ನಷ್ಟು ಹಣ ಹೇಗೆ ಉಳಿಸಲಿ|ನಾನು ಎಲ್ಲಿ ಉಳಿಸಬಹುದು|ನನ್ನ ಅಭ್ಯಾಸಗಳು ಯಾವುವು|ನನ್ನ ಖರ್ಚಿನ ಅಭ್ಯಾಸ ಹೇಗಿದೆ
+എങ്ങനെ കൂടുതൽ പണം ലാഭിക്കാം|എവിടെ പണം ലാഭിക്കാം|എന്റെ ശീലങ്ങൾ എന്തൊക്കെയാണ്|എന്റെ ചെലവ് ശീലം എങ്ങനെയാണ്
+ਮੈਂ ਕਿੱਥੇ ਬੱਚਤ ਕਰ ਸਕਦਾ ਹਾਂ|ਮੈਂ ਕਿੱਥੇ ਬੱਚਤ ਕਰ ਸਕਦੀ ਹਾਂ|ਹੋਰ ਪੈਸੇ ਕਿਵੇਂ ਬਚਾਵਾਂ|ਮੇਰੀਆਂ ਆਦਤਾਂ ਕੀ ਹਨ
+ମୁଁ କେଉଁଠି ସଞ୍ଚୟ କରିପାରିବି|ଆଉ କେମିତି ଟଙ୍କା ବଞ୍ଚାଇବି|ମୋ ଅଭ୍ୟାସ କଣ
+"""
+_BEGIN = """
+i'll try it|ill try it|i will try it|let's try it|let us try it|start the try|i'll give it a try
+main koshish karunga|main koshish karungi|मैं कोशिश करूँगा|मैं कोशिश करूंगा|मैं कोशिश करूँगी|मैं कोशिश करूंगी
+मैं आज़माऊँगा|कोशिश करता हूँ|कोशिश करती हूँ|चलिए कोशिश करते हैं|कोशिश शुरू करो
+চেষ্টা করব|আমি চেষ্টা করব|চেষ্টা করে দেখব|முயற்சி செய்கிறேன்|முயற்சி செய்து பார்க்கிறேன்|செய்து பார்க்கிறேன்
+ప్రయత్నిస్తాను|నేను ప్రయత్నిస్తాను|చేసి చూస్తాను|मी प्रयत्न करेन|करून पाहतो|करून पाहते|હું પ્રયત્ન કરીશ|કરી જોઈશ
+ಪ್ರಯತ್ನಿಸುತ್ತೇನೆ|ನಾನು ಪ್ರಯತ್ನಿಸುತ್ತೇನೆ|ಮಾಡಿ ನೋಡುತ್ತೇನೆ|ശ്രമിക്കാം|ഞാൻ ശ്രമിക്കാം|ചെയ്തു നോക്കാം
+ਮੈਂ ਕੋਸ਼ਿਸ਼ ਕਰਾਂਗਾ|ਮੈਂ ਕੋਸ਼ਿਸ਼ ਕਰਾਂਗੀ|ਮੈਂ ਕਰ ਕੇ ਵੇਖਾਂਗਾ|ମୁଁ ଚେଷ୍ଟା କରିବି|ଚେଷ୍ଟା କରିବି
+"""
+_STATUS = """
+how is my try going|how's my try going|how is the try going|how am i doing on my try|my try status
+meri koshish kaisi chal rahi hai|मेरी कोशिश कैसी चल रही है|कोशिश कैसी चल रही है|আমার চেষ্টা কেমন চলছে
+என் முயற்சி எப்படி போகிறது|என் முயற்சி எப்படி இருக்கிறது|నా ప్రయత్నం ఎలా సాగుతోంది|నా ప్రయత్నం ఎలా ఉంది
+माझा प्रयत्न कसा चाललाय|माझा प्रयत्न कसा चालला आहे|મારો પ્રયત્ન કેવો ચાલે છે|ನನ್ನ ಪ್ರಯತ್ನ ಹೇಗೆ ಸಾಗಿದೆ
+എന്റെ ശ്രമം എങ്ങനെ പോകുന്നു|ਮੇਰੀ ਕੋਸ਼ਿਸ਼ ਕਿਵੇਂ ਚੱਲ ਰਹੀ ਹੈ|ମୋ ଚେଷ୍ଟା କେମିତି ଚାଲିଛି
+"""
+_STOP = """
+stop the try|stop my try|cancel the try|end the try|koshish band karo|कोशिश बंद करो|कोशिश रोक दो|मेरी कोशिश रोक दो
+চেষ্টা বন্ধ করো|চেষ্টা থামাও|முயற்சியை நிறுத்து|முயற்சியை நிறுத்துங்கள்|ప్రయత్నం ఆపు|ప్రయత్నం ఆపండి
+प्रयत्न थांबवा|प्रयत्न थांबव|પ્રયત્ન બંધ કરો|ಪ್ರಯತ್ನ ನಿಲ್ಲಿಸು|ಪ್ರಯತ್ನ ನಿಲ್ಲಿಸಿ|ശ്രമം നിർത്തൂ|ശ്രമം നിർത്തുക
+ਕੋਸ਼ਿਸ਼ ਬੰਦ ਕਰੋ|ਕੋਸ਼ਿਸ਼ ਰੋਕੋ|ଚେଷ୍ଟା ବନ୍ଦ କର|ଚେଷ୍ଟା ବନ୍ଦ କରନ୍ତୁ
+"""
+
+
+def _clean(text):
+    return " ".join(plain(text).replace("’", "'").split()).strip(" .।!?")
+
+
+_PHRASES = {_clean(phrase): kind for kind, phrases in (
+    ("look", _LOOK), ("start", _BEGIN), ("status", _STATUS), ("stop", _STOP))
+    for phrase in re.split(r"[|\n]", phrases) if phrase}
+_UNCLEAR = re.compile(r"\b(?:habits?|(?:the|my) try|try it|koshish)\b|कोशिश|प्रयत्न|চেষ্টা|முயற்சி|ప్రయత్న|"
+                      r"પ્રયત્ન|ಪ್ರಯತ್ನ|ശ്രമം|ਕੋਸ਼ਿਸ਼|ଚେଷ୍ଟା")
+
+
+def intent(text, last, talk):
+    said = _clean(text)
+    kind = _PHRASES.get(said)
+    offer = talk and talk.get("habit")
+    if kind in ("start", "stop") and "?" in text:
+        return "unclear"
+    if kind:
+        return kind
+    if last and last.get("habit"):
+        if said in YES | {"yes please", "हाँ जी", "हां जी", "haan ji"} and "?" not in text:
+            return "start" if offer else "expired"
+        if not any(map(str.isdigit, said)) or tokens([said]) & YES:
+            return "unclear"
+    if _UNCLEAR.search(said):
+        return "unclear"
+    return None

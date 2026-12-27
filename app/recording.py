@@ -8,6 +8,7 @@ from app.chat_numbers import purchase
 from app.goal_request import GoalRequest, answered, is_called_off, joined, retold
 from app.goal_signs import names_a_box, names_a_goal, never_mind, was_not_bought
 from app.goal_talk import Step, called_off, respond, running, usual_since, which_gullak
+from app.habit_words import intent
 from app.i18n import strings
 from app.income_book import SharedName
 from app.income_talk import resume
@@ -231,6 +232,11 @@ def _heard(store, sarvam, list_id, text, language, now):
     checked = last["checked"] if _is_recent(last, now) and last.get("checked") else []
     today = now.astimezone(INDIA).date()
 
+    if habit := intent(text, last, talk):
+        return habit, talk, None, today
+    if talk and talk.get("habit"):
+        talk = None
+
     def read(messages):
         return _understand(store, sarvam, list_id, text, language, talk, today, messages)
 
@@ -262,11 +268,19 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
         if before:
             return before
     understood, talk, recent, today = _heard(store, sarvam, list_id, text, language, now)
+    if isinstance(understood, str):
+        habit = (understood, talk and talk.get("habit"), language, now)
+        result = dict(kind="answered", transcript=text)
+        return _read(request_id, *store.end_turn(list_id, request_id, version, result, None, [], habit=habit, day=today))
     if understood.income:
         context_income = (understood.income, language, now, talk["asked"] if talk and "income" in talk else 0)
         result = dict(kind="answered", transcript=text)
         return _read(request_id, *store.end_turn(list_id, request_id, version, result, None, [],
                                                  income=context_income, day=today))
+    return _regular(store, sarvam, list_id, text, language, request_id, now, version, understood, talk, recent, today)
+
+
+def _regular(store, sarvam, list_id, text, language, request_id, now, version, understood, talk, recent, today):
     if understood.off_topic or understood.not_found:
         return _fixed(store, list_id, request_id, version, understood, language, text, talk, today)
     step = understood.pot or _step(store, list_id, understood.goal, language, today)

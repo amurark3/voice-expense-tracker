@@ -502,5 +502,11 @@
   "habits_end": "Your week with {name} is up.",
   "habits_today": "{day} was the costliest day for extras. Try skipping one today?",
   "habits_before": "Skip {name} this time and you could keep ₹{amount}.",
-  "habits_after": "{name} this week · {count}. Skipping the next one could free up about ₹{amount}."
+  "habits_after": "{name} this week · {count}. Skipping the next one could free up about ₹{amount}.",
+  "habits_offer": "Try this for a week? {name} · at most {limit}.",
+  "habits_offer_day": "Try keeping {name} extras to ₹{limit} for one week?",
+  "habits_unchanged": "I didn’t change anything. Would you like to check your habits?",
+  "habits_none": "There’s no try running right now.",
+  "habits_missing": "I need a little more to spot a pattern. Days still needed · {days}. Expenses still needed · {expenses}.",
+  "habits_no_pattern": "I don’t see a clear way to cut back yet."
 }
