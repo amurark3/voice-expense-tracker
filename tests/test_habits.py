@@ -123,7 +123,7 @@ def test_contract_week_undo_and_example(build, make):
         assert 60 <= example["expenses"] <= 70 and example["findings"]
     assert data(c.get(URL))["expenses"] == 0
     batch = seed(c)
-    add(c, monthly=3000)
+    add(c, target=9000, by="2027-03-26")
     page = data(c.get(URL))
     assert set(page) == set("ready missing expenses could_free goal findings try done nudge nudges where grid grid_from weekday path ask_goal emergency".split())
     assert page == data(c.get("/api/week"))["habits"]

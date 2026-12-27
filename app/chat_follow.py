@@ -105,7 +105,7 @@ def _plan(p, month, today, words):
     name = untagged(p.name)
     q = words["convo_date"].format(name=name, date=when)
     pending = dict(ask="date", kind="edit", id=p.id, batch=p.batch, fields=dict(due=str(due)))
-    return _step(PotStep(q, name + ". " + pace, waiting=pending))
+    return _step(PotStep(q, name + " · " + pace, waiting=pending))
 
 
 def _which_pot(words, pots, amount):

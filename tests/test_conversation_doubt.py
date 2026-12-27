@@ -237,24 +237,7 @@ def test_agreement_needs_the_open_offer(store, mine, say):
     assert not store.week_data(mine, DAY-timedelta(9), DAY)[2]
 
 
-PURPOSES = """en:My sister's wedding, 40,000:My sister's wedding|en:for a scooter 40000 rupees:scooter
-hi:बहन की शादी के लिए 40,000 रुपये:बहन की शादी|bn:বোনের বিয়ের জন্য 40,000:বোনের বিয়ে|ta:தங்கச்சி கல்யாணத்துக்கு 40,000:தங்கச்சி கல்யாணம்
-te:చెల్లి పెళ్లి కోసం 40,000 రూపాయలు:చెల్లి పెళ్లి|mr:बहिणीच्या लग्नासाठी 40,000:बहिणीच्या लग्न|gu:બહેનના લગ્ન માટે 40,000:બહેનના લગ્ન
-kn:ತಂಗಿ ಮದುವೆಗೆ 40,000:ತಂಗಿ ಮದುವೆ|ml:അനിയത്തിയുടെ കല്യാണത്തിന് 40,000:അനിയത്തിയുടെ കല്യാണം|pa:ਭੈਣ ਦੇ ਵਿਆਹ ਲਈ 40,000:ਭੈਣ ਦੇ ਵਿਆਹ
-od:ଭଉଣୀର ବାହାଘର ପାଇଁ 40,000:ଭଉଣୀର ବାହାଘର""".replace("\n", "|").split("|")
-
-
-@pytest.mark.parametrize("line", PURPOSES)
-def test_any_purpose_answers_the_question_what_for(line, store, mine, say):
-    lang, text, name = line.split(":")
-    habit(store, mine)
-    say(FakeSarvam(), "where can I save?", "a", language=lang+"-IN")
-    result = say(Prism("names_goal"), text, "b", language=lang+"-IN")
-    pot, = store.pots(mine, DAY)
-    assert result.batch_id and (pot.name, pot.target) == (name, 4000000)
-
-
-@pytest.mark.parametrize("text", ["petrol 240", "I paid 5000 for a phone"])
+@pytest.mark.parametrize("text", ["petrol 240", "I paid 5000 for a phone", "phone 299"])
 def test_an_expense_after_that_question_is_no_goal(text, store, mine, say):
     habit(store, mine)
     say(FakeSarvam(), "where can I save?", "a")

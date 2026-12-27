@@ -99,6 +99,7 @@ await Promise.all([click('start'),click('start')]);assert.deepEqual(calls.at(-1)
 assert.equal(calls.length,3);assert.equal(first[0],'/api/habits/tries');
 assert.deepEqual(first[2],{finding:finding.id,limit:0,request_id:first[2].request_id});
 assert.match(page.text,/One Swiggy/);assert(!has('habit-put'));
+assert.equal(document.activeElement.id,'habit-heading');
 get('habit-limit').value='0';await click('change');
 assert.deepEqual(calls.at(-1),['/api/habits/tries/12','PATCH',{limit:0}]);
 await click('stop');assert.deepEqual(calls.at(-1),['/api/habits/tries/12','DELETE',undefined]);
@@ -115,6 +116,9 @@ assert(!has('habit-put'));
 draw({...data,goal:null,try:{...data.try,id:17}});assert(has('habit-goal'));assert(!has('habit-put'));
 draw({...book,findings:[],could_free:0});assert(!has('habit-try'));
 draw({...book,goal:{...book.goal,fixed:false,sooner:3}});assert.match(page.text,/3 days sooner/);
+const usual=globalThis.fetch;
+globalThis.fetch=async()=>({ok:false,status:429,headers:{get(){}},json:async()=>({success:false,data:null,error:{code:'limit'}})});
+draw({...book,try:attempt});await click('stop');assert.match(page.text,/limit for today/);globalThis.fetch=usual;
 const nudge={id:'n/1',kind:'day',try:false,text:'Saturday <img>'};
 draw({...book,nudge});assert.match(page.text,/Saturday <img>/);assert(!page.querySelectorAll('img').length);
 assert.equal(calls.at(-1)[0],'/api/habits/nudges/n%2F1/seen');

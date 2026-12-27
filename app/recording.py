@@ -7,7 +7,7 @@ from app.chat_context import leans, refine, with_memory
 from app.chat_follow import _pot, ask, deposit, explain, follow_up, pointed
 from app.chat_memory import latest
 from app.chat_numbers import purchase
-from app.chat_purpose import answered_goal, undated
+from app.chat_purpose import undated
 from app.chat_reads import HABITS, about_habits
 from app.chat_words import respond as converse, social, unsafe_input
 from app.goal_request import GoalRequest, answered, is_called_off, joined, retold
@@ -265,14 +265,9 @@ def _heard(store, sarvam, list_id, text, language, now, hints):
     if followup:
         return followup, talk if isinstance(followup, str) else None, turns, today
     head, _, rest = text.partition(",")
-    habit = agreed(head) and intent(rest, last, talk) or intent(text, last, talk)
+    habit = agreed(head) and intent(rest, talk) or intent(text, talk)
     if habit in (None, "unclear"):
         habit = about_habits(sarvam, text, talk, turns) or habit
-    offer = talk and talk.get("habit") or {}
-    if habit in (None, "unclear") and offer.get("goal_question"):
-        goal = answered_goal(sarvam, text, offer, store.pots(list_id, today), today, language)
-        if goal:
-            return goal, None, turns, today
     if habit:
         return habit, talk, turns, today
     if agreed(text) and (bare := _bare_yes(talk, turns, language, hints)):
@@ -318,7 +313,7 @@ def _fixed(store, sarvam, list_id, request_id, version, understood, language, te
 def _habit(store, owner, request, version, wanted, talk, text, today, trace, turns):
     now, language, hints = trace
     hints["intent"] = wanted
-    habit = (wanted, talk and talk.get("habit"), language, now, turns, hints)
+    habit = (wanted, talk and (talk.get("habit") or talk.get("meant")), language, now, turns, hints)
     result = dict(kind="answered", transcript=text)
     return _read(request, *store.end_turn(owner, request, version, result, None, [], habit=habit, day=today, trace=trace))
 
