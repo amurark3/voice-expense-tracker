@@ -11,19 +11,8 @@ from app.money_statement import classify, decorate, known_money
 from app.rules import CATEGORIES, OTHER
 from app.sarvam import SarvamUnavailable
 from app.statement_rows import prepare
+from app.statement_shops import RULES
 
-RULES = {
-    "groceries": "blinkit|zepto|bigbasket|big basket|dmart|d mart|instamart|jiomart|kirana",
-    "eating_out": "swiggy|zomato|dominos|mcdonalds|kfc|restaurant|dhaba",
-    "local_travel": "ola|uber|rapido|metro|fastag|namma yatri",
-    "fuel": "indian oil|indianoil|iocl|hpcl|bpcl|bharat petroleum|petrol",
-    "trips": "irctc|makemytrip|indigo|redbus",
-    "health": "apollo|pharmeasy|medplus|pharmacy|hospital",
-    "recharge_internet": "airtel|jio|bsnl|recharge",
-    "clothes_shopping": "myntra|ajio|flipkart|amazon|meesho",
-    "chai_snacks": "chaayos|chai|tea|coffee",
-    "entertainment": "netflix|spotify|bookmyshow|hotstar",
-}
 FORMAT = {"type": "object", "properties": {"categories": {"type": "array", "items": {
     "type": "string", "enum": list(CATEGORIES)}}}, "required": ["categories"], "additionalProperties": False}
 

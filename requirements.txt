@@ -3,4 +3,5 @@ fastapi==0.162.5
 uvicorn
 python-multipart
 psycopg[binary,pool]==3.3.11
+xlrd==2.0.2
 pytest

@@ -2,13 +2,14 @@ from datetime import date
 
 import pytest
 
-from app.statement_rows import csv_rows, prepare, merchant, Problem
+from app.statement_files import file_rows
+from app.statement_rows import Problem, merchant, prepare
 
 TODAY = date(2026, 6, 9)
 
 
 def read(text):
-    return prepare(csv_rows(text.encode()), TODAY)
+    return prepare(file_rows(text.encode()), TODAY)
 
 
 @pytest.mark.parametrize("head,row", [
@@ -63,7 +64,7 @@ def test_unclear(value):
 def test_limits_and_bad_formats():
     for raw in (b"", b"not a file", b"\xff", b"Date,Details,Amount\n" + b"1/1/25,Tea,20\n"*301):
         with pytest.raises(Problem):
-            csv_rows(raw)
+            file_rows(raw)
 
 
 def test_paired_reversal_and_same_day_independent_payments():
