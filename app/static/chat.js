@@ -1,5 +1,6 @@
 // One view of the same book and the same mic. Fetch older pages upward, keeping the line being read still.
 import { send, undoBatch } from './api.js';
+import { stopReading } from './chatvoice.js';
 import { drawTurns } from './chatpage.js';
 import { byId } from './dom.js';
 import { t } from './i18n.js';
@@ -29,6 +30,7 @@ function draw(page, older) {
   const wasLoaded = loaded;
   loaded = true;
   const focused = body.contains(document.activeElement) ? document.activeElement.closest('article')?.id : null;
+  const focusKey = document.activeElement?.dataset?.key;
   const anchor = [...body.querySelectorAll('article')].find(n =>
     n.getBoundingClientRect().bottom > paper.getBoundingClientRect().top);
   const top = anchor?.getBoundingClientRect().top;
@@ -37,7 +39,7 @@ function draw(page, older) {
   earlier.hidden = !next;
   clear.hidden = !turns.length && !page.question;
   drawTurns(body, turns, today(), undo, fillBox);
-  if (focused) (byId(focused)?.querySelector('button') ?? byId(focused) ?? input).focus({ preventScroll: true });
+  if (focused) (byId(focused)?.querySelector(focusKey ? '[data-key="' + focusKey + '"]' : 'button') ?? byId(focused) ?? input).focus({ preventScroll: true });
 
   if (usedButton && page.added) byId('chat-turn-' + page.added)?.focus();
   else if (anchor && byId(anchor.id) && (older || !bottom)) {
@@ -109,6 +111,7 @@ function undo(id) {
 }
 
 function cleared() {
+  stopReading();
   generation++;
   reading = false;
   paper.setAttribute('aria-busy', 'false');
@@ -141,6 +144,7 @@ function open() {
 function leave(name) {
   byId('chat').hidden = name !== 'chat';
   if (name === 'chat') return;
+  stopReading();
   generation++;
   turns = [];
   next = null;

@@ -6,6 +6,13 @@ import { drawActions } from './slip.js';
 let inSheet = null;
 const drawSound = () => (inSheet ?? drawActions)();
 
+let reader = null;
+function finishReader() {
+  const old = reader;
+  reader = null;
+  old?.('idle');
+}
+
 let sound = null; // what is ready to play
 let fetchSound = null; // how to get it, when it is not here yet
 let waiting = false;
@@ -18,6 +25,8 @@ let turn = 0; // whatever belongs to an earlier turn is dropped when it arrives
 
 const player = createPlayer((speaking) => {
   isSpeaking = speaking;
+  if (speaking) reader?.('playing');
+  else finishReader();
   drawSound();
 });
 
@@ -44,6 +53,7 @@ function waitOver() {
 
 export function hush() {
   announce([]);
+  finishReader();
   turn += 1;
   sound = null;
   fetchSound = null;
@@ -80,7 +90,10 @@ async function speak() {
     drawSound();
   }
   if (sound && mayPlay()) await player.play(sound);
-  if (mine === turn) waitOver();
+  if (mine === turn) {
+    if (!isSpeaking) finishReader();
+    waitOver();
+  }
 }
 
 /** Only the Play button, for words that should not be spoken by themselves (again). */
@@ -109,6 +122,7 @@ function toggle() {
 
 /** Stops speech, also what is still on its way. Play stays. */
 export function quiet() {
+  finishReader();
   turn += 1;
   waiting = false;
   announce([]);
@@ -124,4 +138,11 @@ export function soundAction() {
   return [{
     key: 'sound', label: isSpeaking ? 'stop' : 'play', picture: isSpeaking ? 'stop' : 'play', onClick: toggle,
   }];
+}
+
+export function readTurn(fetch, paint) {
+  offer(fetch);
+  reader = paint;
+  reader('loading');
+  return speak();
 }

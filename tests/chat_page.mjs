@@ -29,7 +29,7 @@ globalThis.undos = [];
 const sent = [], paths = [], settles = () => new Promise(setImmediate);
 const entry = {id:1, amount:40, category:'tea', item:'<img>', date:'2026-12-24'};
 const turn = {id:2, day:'2026-12-25', transcript:'<script>', kind:'saved', batch_id:7, status:'undo',
-  changes:[{before:entry, after:{...entry,amount:50}}]};
+  suggestions:['Where next?'], changes:[{before:entry, after:{...entry,amount:50}}]};
 const pot = {name:'<img onerror=bad>',saved:101,target:900,fixed:true,by:'2027-03-31'};
 turn.income = {before:null, after:{item:'<img src=x>', kind:'salary', date:entry.date, amount:43800}};
 turn.pot = {before:pot,after:{...pot,saved:256}};
@@ -65,9 +65,19 @@ assert(body.text.includes('<script>') && body.text.includes('<img>') && body.tex
 assert(body.text.includes('<img onerror=bad>') && body.text.includes('₹101') && body.text.includes('₹256'));
 assert(body.text.includes('₹900') && body.text.includes('2027-03-31') && body.text.includes('chat_fixed'));
 assert(!body.all.some(n=>n.tag==='script' || n.tag==='img'));
+body.all.find(n=>n.tag==='button' && n.text.includes('Where next?')).click();
+assert.equal(input.value, 'Where next?');
+assert.equal(sent.length, 1);
 await get('chat-older').click();
 await settles();
 assert(paths.some(([p])=>p==='/chat?before=2'));
+const voices = body.all.filter(n=>n.tag==='button' && n.text.includes('convo_read'));
+assert.equal(voices.length,2);
+voices[0].click();
+await settles();
+assert(paths.some(([p,m])=>p==='/chat/1/speech' && m==='POST'));
+voices[0].click();
+assert.equal(voices[0]['aria-pressed'],'false');
 assert(body.text.includes('₹90') && body.text.includes('chat_changed'));
 assert.equal(body.all.filter(n=>n.tag==='h3').length,2);
 await body.all.find(n=>n.tag==='button' && n.text.includes('undo')).click();

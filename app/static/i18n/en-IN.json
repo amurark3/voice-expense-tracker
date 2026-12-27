@@ -569,5 +569,10 @@
   "convo_thanks": "You're welcome. I'm here when you need me.",
   "convo_guide": "What would you like to work out from your book?",
   "convo_redirect": "I can help with your book. Shall we check today’s spending?",
-  "convo_instead": "Shall we look for a little room to save in your book?"
+  "convo_instead": "Shall we look for a little room to save in your book?",
+  "convo_read": "Read aloud",
+  "convo_why": "Why?",
+  "convo_more": "What else?",
+  "convo_save": "Where can I save?",
+  "convo_progress": "How is it going?"
 }

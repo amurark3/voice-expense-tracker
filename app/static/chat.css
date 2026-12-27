@@ -137,3 +137,28 @@
 @media (prefers-reduced-motion: reduce) {
   [data-view="chat"] :is(.mic, .button, .mic-thread, .ring-thread) { transition: none; animation: none !important; }
 }
+
+.chat-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s2);
+  border-top: 1px dashed var(--fold);
+  padding-top: var(--s1);
+}
+.chat-tools:empty { display: none; }
+.chat-tools .button {
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  padding: var(--s1) var(--s2);
+  font-size: var(--text-s);
+  white-space: normal;
+  text-align: start;
+  color: var(--accent-text);
+  border-color: var(--fold);
+  background: transparent;
+}
+.chat-tools .button span { min-width: 0; overflow-wrap: anywhere; }
+.chat-tools [data-key="read"] { border-color: transparent; padding-inline-start: 0; }
+.chat-tools [aria-pressed="true"] { text-decoration: underline; }

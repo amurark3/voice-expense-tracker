@@ -7,11 +7,12 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Request, Response
 
 from app.caller import Caller, Visitor
+from app.chat_voice import clip
 from app.errors import ApiError, log_failure
 from app.gullak_story import gullak_line, with_shown_name
 from app.limits import count
 from app.recording import speakable
-from app.routes import Checked
+from app.routes import Checked, Id
 from app.rules import week_start
 from app.sarvam import SarvamUnavailable
 from app.story import Line, script, shown, was_hard, write_story
@@ -36,6 +37,11 @@ def _spoken(caller: Caller, text: str, key: str) -> bytes:
     audio = caller.sarvam.speak(text, caller.language)
     caller.store.save_speech(caller.list_id, key, audio)
     return audio
+
+
+@router.post("/chat/{id}/speech")
+def turn_speech(request: Request, caller: Visitor, id: Id):
+    return Response(clip(caller, id, request.app.state.work), media_type="audio/mpeg")
 
 
 @router.post("/speech")

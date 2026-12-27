@@ -1,4 +1,5 @@
 // A ruled page. Keep the words as spoken, and the accounts beside them as they stood then.
+import { voiceButton } from './chatvoice.js';
 import { button, el, icon } from './dom.js';
 import { dayName, rupees } from './format.js';
 import { habitChart, tryChart } from './habit_charts.js';
@@ -68,11 +69,11 @@ function purchase({ price, item, now, after }) {
   return card;
 }
 
-function note(turn, today, undo) {
+function note(turn, today, undo, fillBox) {
   const result = el('div', { class: 'chat-note' }, label('chat_title'));
-  if (turn.answer) result.append(el('p', { dir: 'auto' }, turn.answer));
+  if (turn.answer) result.append(el('p', { dir: 'auto', lang: turn.language }, turn.answer));
   if (turn.kind === 'gave_up') result.append(el('p', {}, t('gave_up')));
-  if (turn.question) result.append(el('p', { class: 'chat-question', dir: 'auto' }, turn.question));
+  if (turn.question) result.append(el('p', { class: 'chat-question', dir: 'auto', lang: turn.language }, turn.question));
   if (turn.habit) result.append(slip(el('strong', {}, turn.habit.title), habitChart(turn.habit)));
   if (turn.try) result.append(slip(el('strong', {}, turn.try.title), tryChart(turn.try)));
   if (turn.spent) result.append(spending(turn.spent, today));
@@ -81,6 +82,14 @@ function note(turn, today, undo) {
   if (turn.income) result.append(change(turn.income, today, income));
   if (turn.goal) result.append(change(turn.goal, today, goal));
   if (turn.pot) result.append(change(turn.pot, today, pot));
+  const tools = el('div', { class: 'chat-tools' });
+  if (turn.answer || turn.question || turn.changes.length || turn.kind === 'gave_up') {
+    tools.append(voiceButton(turn.id));
+  }
+  for (const text of turn.suggestions ?? []) {
+    tools.append(button({ label: text, onClick: () => fillBox(text) }));
+  }
+  result.append(tools);
   if (turn.status === 'undo') {
     result.append(button({ key: 'undo', picture: 'undo', label: t('undo'), onClick: () => undo(turn.batch_id) }));
   } else if (turn.status) {
@@ -108,7 +117,7 @@ export function drawTurns(place, turns, today, undo, fillBox) {
     }
     pages.at(-1).append(el('article', { id: 'chat-turn-' + turn.id, tabindex: '-1' },
       el('p', { class: 'chat-said' }, label('you_said'), el('bdi', {}, turn.transcript)),
-      note(turn, today, undo)));
+      note(turn, today, undo, fillBox)));
   }
   place.replaceChildren(...pages);
 }

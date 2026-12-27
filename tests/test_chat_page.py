@@ -22,7 +22,7 @@ def test_chat_is_a_view_with_its_own_language():
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node is not installed")
 def test_conversation(tmp_path):
-    files = {name: (STATIC / name).read_text() for name in ("chatpage.js", "dom.js", "labels.js", "habit_charts.js", "languages.js", "sums.js")}
+    files = {name: (STATIC / name).read_text() for name in ("chatpage.js", "chatvoice.js", "sound.js", "dom.js", "labels.js", "habit_charts.js", "languages.js", "sums.js")}
     files.update({
         "api.js": """export const send = (...args) => globalThis.request(...args);
                      export const undoBatch = async id => undos.push(id);""",
@@ -34,6 +34,9 @@ def test_conversation(tmp_path):
         "format.js": "export const dateName = String, dayName = String, customName = String, categoryName = String, rupees = n => '₹'+n;",
         "names.js": "export const shownName = String, shownBeside = String;",
         "i18n.js": "export const t = String, language = () => 'en-IN', fill = (_, v) => JSON.stringify(v);",
+        "player.js": """export const createPlayer = change => ({unlock(){},stop(){change(false)},
+                        async play(){change(true);return true;}});""",
+        "slip.js": "export const drawActions = () => {};",
         "mic.js": "export const micState = () => 'ready';",
     })
     assert run(tmp_path, "chat.js", files, (STATIC.parents[1] / "tests/chat_page.mjs").read_text()) == "ok"
