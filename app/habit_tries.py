@@ -45,6 +45,11 @@ def matches(t, e):
     return e.day.isoweekday() == t["weekday"]
 
 
+def counts(t, e):
+    """What they had already bought when they began is not held against them."""
+    return matches(t, e) and not (e.day == t["start"] and e.id in t.get("before", ()))
+
+
 def by_date(entries):
     days = defaultdict(list)
     for e in entries:
@@ -57,7 +62,7 @@ def evaluate(t, days, today):
     for i in range(7):
         day = t["start"]+timedelta(i)
         rows = days.get(day, [])
-        bought = [e for e in rows if matches(t, e)]
+        bought = [e for e in rows if counts(t, e)]
         purchases.extend(bought)
         state = "ahead" if day > today else "bought" if bought else "clear" if rows else "empty"
         calendar.append(dict(date=str(day), state=state))
@@ -126,6 +131,7 @@ def start(db, owner, today, entries, tries, finding, request, limit=None):
     if not chosen:
         raise Gone(finding)
     plan = plan_for(chosen, limit)
+    plan["before"] = [e.id for e in entries if e.day == today and matches(plan, e)]
     number = db.execute("INSERT INTO habit_tries(list_id,request_id,started,finished,plan)"
                         " VALUES(?,?,?,?,?) RETURNING id",
                         (owner, request, str(today), str(today+timedelta(6)), json.dumps(plan))).fetchone()[0]
@@ -145,7 +151,7 @@ def update(db, owner, today, t, days, *, limit=None, answer=None):
             raise InvalidAction("limit")
         t["limit"] = limit
         plan = {k: t[k] for k in ("finding", "kind", "key", "name", "weekday", "usual", "limit", "price", "cost",
-                                     "purchases", "members", "excluded") if k in t}
+                                     "purchases", "members", "excluded", "before") if k in t}
         db.execute("UPDATE habit_tries SET plan=? WHERE list_id=? AND id=?", (json.dumps(plan), owner, t["id"]))
     else:
         if state != ("running" if answer == "stopped" else "unsure"):

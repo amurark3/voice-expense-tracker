@@ -161,3 +161,28 @@ def test_a_believed_answer_credits_only_what_the_limit_left_over(build, monkeypa
     assert t["saved"] == 150.25 and "150.25" in t["text"]
     data(c.post(path+"/put", json={"request_id": "p", "expected_saved": 150.25}))
     assert read(c)["done"]["put"] == read(c)["done"]["kept_amount"] == 150.25
+
+
+def test_purchases_before_the_tap_do_not_count(build, monkeypatch):
+    c = build(goal=False)
+    seed(c, 0)
+    rows = [Action("add", None, "Swiggy", 30000, "eating_out", NOW.date()-timedelta(i)) for i in (0, 7, 14, 21)]
+    c.app.state.store.apply(1, rows, "weekly")
+    t = data(start(c))
+    assert (t["limit"], t["count"], t["days"][0]["state"]) == (0, 0, "clear") and " 0 " in t["title"]
+    path = TRIES+f'/{t["id"]}'
+    assert data(c.patch(path, json=dict(limit=0)))["count"] == 0
+    bought = data(c.post("/api/entries", json=dict(item="Swiggy", category="eating_out", amount=80, request_id="now")))
+    assert read(c)["try"]["count"] == 1 and read(c)["try"]["days"][0]["state"] == "bought"
+    data(undo(c, bought["batch_id"]))
+    week(c)
+    later(monkeypatch, 7)
+    assert read(c)["try"]["state"] == "kept" and read(c)["try"]["saved"] == 300
+
+
+def test_plans_stored_before_still_count_everything():
+    from app.habit_tries import by_date, evaluate
+    from tests.test_habits import expense
+    old = dict(finding="often-x", kind="often", key="swiggy", name="Swiggy", weekday=None, usual=2, limit=1,
+               price=10000, cost=20000, start=expense(0).day, answer=None)
+    assert evaluate(old, by_date([expense(0)]), expense(0).day)[:2] == ("running", 1)
