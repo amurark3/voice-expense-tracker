@@ -1,0 +1,179 @@
+"""Rolling windows, in whole paise. Reserve a purchase only for a finding worth showing."""
+from bisect import bisect_left
+from collections import Counter, defaultdict
+from dataclasses import dataclass
+from datetime import timedelta
+from hashlib import sha256
+
+from app.pot_treats import treat
+from app.story import TREATS
+from app.wording import plain, untagged, WORD
+
+_PROTECTED = set(plain("""
+alcohol beer wine whisky whiskey rum vodka liquor bar drinks tobacco smoking cigarettes cigarette bidi paan gutka
+hospital doctor medicine pharmacy health medical school tuition uniform fees loan emi rent bills bill electricity
+temple faith church mosque puja pooja charity donation gift gifts family parents mom dad mother father support
+groceries grocery instamart zepto blinkit ration kirana savings sip insurance petrol diesel
+शराब दारू बीयर बियर सिगरेट तंबाकू तम्बाकू दवा पूजा मंदिर किराया राशन स्कूल फीस उपहार तबाकू दारू औषध
+মদ বিয়ার সিগারেট তামাক ওষুধ পুজো பள்ளி மது பீர் சிகரெட் புகையிலை மருந்து பூஜை
+మద్యం బీర్ సిగరెట్ పొగాకు మందులు పూజ દારૂ બીયર સિગારેટ તમાકુ દવા પૂજા
+ಮದ್ಯ ಬಿಯರ್ ಸಿಗರೇಟ್ ತಂಬಾಕು ಔಷಧ ಪೂಜೆ മദ്യം ബിയർ സിഗരറ്റ് പുകയില മരുന്ന് പൂജ
+ਸ਼ਰਾਬ ਬੀਅਰ ਸਿਗਰਟ ਤੰਬਾਕੂ ਦਵਾਈ ਪੂਜਾ ମଦ ବିୟର ସିଗାରେଟ ତମାଖୁ ଔଷଧ ପୂଜା
+""").split())
+_EXCLUDED = {"rent_society", "bijli_gas_water", "recharge_internet", "emi_loans", "school_tuition",
+             "health", "savings_gold", "puja_festivals", "gifts_shaadi", "family_support",
+             "groceries", "vegetables_fruit", "milk_dairy", "alcohol", "tobacco", "loans", "bills"}
+_RIDES = {}
+for line in ("""uber ऊबर उबर উবার ஊபர் ఉబర్ ઉબર ಉಬರ್ ഊബർ ਉਬਰ ଉବର
+ola ओला ওলা ஓலா ఓలా ઓલા ಓಲಾ ഓല ਓਲਾ ଓଲା
+rapido रैपिडो रॅपिडो র‍্যাপিডো ரேபிடோ ర్యాపిడో રેપિડો ರಾಪಿಡೋ റാപ്പിഡോ ਰੈਪਿਡੋ ରାପିଡୋ""").splitlines():
+    brand, *aliases = plain(line).split()
+    _RIDES.update(dict.fromkeys([brand, *aliases], brand))
+
+
+def group(e, recurring=False):
+    if e.category in _EXCLUDED or not untagged(e.item):
+        return None
+    name = " ".join(plain(e.item).split())
+    if _PROTECTED.intersection(WORD.findall(name + " " + plain(e.category).replace("_", " "))):
+        return None
+    if e.category == "local_travel":
+        ride, _, suffix = name.partition(" ")
+        if ride in _RIDES and suffix in ("", "ride", "cab", "auto", "bike", "taxi", "india"):
+            return _RIDES[ride]
+    if recurring or e.category in TREATS:
+        return treat(e) or name
+    return None
+
+
+def total(rows):
+    return sum(e.amount_paise for e in rows)
+
+
+def median(rows):
+    prices = sorted(e.amount_paise for e in rows)
+    return (prices[len(prices)//2] + prices[(len(prices)-1)//2])//2
+
+
+def label(rows):
+    return Counter(e.item for e in rows).most_common(1)[0][0]
+
+
+def groups(rows, key=group):
+    result = defaultdict(list)
+    for e in rows:
+        if name := key(e):
+            result[name].append(e)
+    return result
+
+
+@dataclass
+class Finding:
+    kind: str
+    key: str
+    rows: list
+    saves: int
+    weeks: list | None = None
+    rising: bool = False
+    weekday: int | None = None
+    usual: tuple | None = None
+    drop: int = 0
+    display: str = ""
+
+    @property
+    def id(self):
+        return self.kind + "-" + sha256(self.key.encode()).hexdigest()[:20]
+
+
+def _covered(rows, today):
+    return len({(today-e.day).days//7 for e in rows}) == 4
+
+
+def _often(key, rows, today, covered):
+    weeks = [0]*4
+    for e in rows:
+        weeks[3-(today-e.day).days//7] += e.amount_paise
+    rising = covered and weeks[3]*5 >= weeks[0]*7 and weeks[3]-weeks[0] >= 20000
+    return Finding("often", key, rows, len(rows)//2 * median(rows)*30//28, weeks, rising)
+
+
+def _chain(rows):
+    """Try each latest price as the reference. Search by day and price, even with intervening purchases."""
+    by_day = defaultdict(list)
+    for e in sorted(rows, key=lambda r: (r.amount_paise, r.id)):
+        by_day[e.day].append(e)
+    for latest in sorted(rows, key=lambda r: (r.day, r.id), reverse=True):
+        price = latest.amount_paise
+
+        def previous(day):
+            for gap in range(27, 34):
+                options = by_day.get(day-timedelta(gap), ())
+                i = bisect_left(options, price*95, key=lambda e: e.amount_paise*100)
+                if i < len(options) and options[i].amount_paise*100 <= price*105:
+                    yield options[i]
+
+        for middle in previous(latest.day):
+            if first := next(previous(middle.day), None):
+                return [latest, middle, first]
+    return []
+
+
+def _well(current, before):
+    praised = set()
+    for prefix, key in (("shop", group), ("category", lambda e: e.category)):
+        now = groups(current, key)
+        for name, rows in groups(before, key).items():
+            old, new = total(rows), total(now[name])
+            evidence = frozenset(rows + now[name])
+            if len(rows) >= 2 and old-new >= 20000 and new*4 <= old*3 and evidence not in praised:
+                praised.add(evidence)
+                display = label(rows + now[name]) if prefix == "shop" else ""
+                yield Finding("well", prefix + ":" + name, now[name], 0, drop=old-new, display=display)
+
+
+def _find(rows, now, before, today):
+    covered = _covered(now, today)
+    eligible = groups(now)
+    used = set()
+    for key, items in groups(rows, lambda e: group(e, True)).items():
+        if len(items) >= 3 and (chain := _chain(items)) and chain[0].amount_paise >= 5000:
+            yield Finding("same", key, chain, chain[0].amount_paise)
+            used.update(chain)
+    remaining = []
+    for key, items in eligible.items():
+        free = [e for e in items if e not in used]
+        if len(free) >= 4 and (f := _often(key, free, today, covered)).saves >= 5000:
+            yield f
+        elif len(items) > 1:
+            remaining.extend(free)
+    by_day = groups(remaining, lambda e: e.day.isoweekday())
+    amount = total(remaining)
+    for day, items in by_day.items():
+        if len({e.day for e in items}) < 3:
+            continue
+        cost = total(items)
+        other = amount-cost
+        saves = cost - (other+2)//3  # twice the mean of 24 other days, four times
+        if saves >= 5000:
+            yield Finding("day", str(day), items, saves, weekday=day, usual=(cost//4, other//24))
+            used.update(items)
+    small = [e for e in remaining if e.amount_paise <= 10000]
+    free = [e for e in small if e not in used]
+    if len(free) >= 10 and total(free)//3 >= 5000:
+        yield Finding("small", "small", free, total(free)//3)
+    if covered and _covered(before, today):
+        current = [e for items in eligible.values() for e in items]
+        yield from _well(current, [e for e in before if group(e)])
+
+
+def analyse(entries, today):
+    rows = [e for e in entries if 0 <= (today-e.day).days < 100]
+    now = [e for e in rows if (today-e.day).days < 28]
+    days = {e.day for e in now}
+    span = (max(days)-min(days)).days if days else 0
+    missing = dict(days=max(0, 7-len(days), 14-span), expenses=max(0, 10-len(now)))
+    if any(missing.values()):
+        return len(now), missing, []
+    before = [e for e in rows if 28 <= (today-e.day).days < 56]
+    findings = sorted(_find(rows, now, before, today), key=lambda f: (-f.saves, -f.drop, f.id))
+    return len(now), None, findings[:6]

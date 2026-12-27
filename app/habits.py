@@ -1,0 +1,74 @@
+"""One view for the week, the habits page and the worked example."""
+from datetime import date, timedelta
+
+from app.entries import Entry
+from app.habit_sums import analyse, label, total
+from app.i18n import strings
+from app.pot_sums import Pot, first, progress
+from app.wording import grouped_money as money, untagged
+
+
+def name_of(f, words):
+    if f.kind == "day":
+        return words["habits_weekdays"].split()[f.weekday-1]
+    if f.kind == "small":
+        return words["habits_small"]
+    if f.kind == "well":
+        return f.display or words["cat_"+f.key.split(":", 1)[1]]
+    return label(f.rows)
+
+
+def finding(f, words):
+    name = untagged(name_of(f, words))
+    count, amount = len(f.rows), total(f.rows)
+    title = words["habits_cost"].format(name=name, count=count, total=money(amount)) if count >= 2 else name
+    day, other = f.usual or (0, 0)
+    text = words["habits_" + ("third" if f.kind == "small" else f.kind)].format(
+        fewer=count//2, amount=money(f.drop or f.saves), day=money(day), other=money(other))
+    return dict(id=f.id, kind=f.kind, name=name, count=count, total=amount/100, saves=f.saves/100,
+                weeks=[n/100 for n in f.weeks] if f.weeks else None, rising=f.rising, weekday=f.weekday,
+                usual=dict(day=day/100, other=other/100) if f.usual else None, title=title, text=text)
+
+
+def goal(pot, today, freed):
+    if pot is None:
+        return None
+    plan = progress(pot, today)
+    percent = sooner = None
+    if plan.rate:
+        if pot.fixed:
+            percent = round(100*freed/(30*plan.rate))
+        elif plan.ready:
+            sooner = min((plan.ready-today).days, freed//plan.rate)
+    return dict(id=pot.id, name=pot.name, fixed=pot.fixed, percent=percent, sooner=sooner)
+
+
+def page(entries, pots, today, language):
+    count, missing, found = analyse(entries, today)
+    words = strings(language)
+    freed = sum(f.saves for f in found)//1000*1000
+    return {"ready": missing is None, "missing": missing, "expenses": count, "could_free": freed//100,
+            "goal": goal(first(pots), today, freed), "findings": [finding(f, words) for f in found],
+            "try": None, "done": dict(kept=0, ended=0, put=0), "nudge": None, "nudges": True}
+
+
+def example(language):
+    today = date(2026, 12, 26)
+    pot = Pot(1, "Goa trip", "trip", 5000000, date(2027, 3, 31), None, today-timedelta(60),
+              1, 1, 1850000, 0, today-timedelta(60), True)
+    rows = []
+
+    def add(age, item, price, category):
+        rows.append(Entry(len(rows)+1, 1, item, price, category, today-timedelta(age), False, 1))
+
+    for i in range(28):
+        add(i, "Milk", 3400, "milk_dairy")
+        if i % 2 == 0:
+            add(i, "Coffee", 6500, "chai_snacks")
+        if i % 3 == 0:
+            add(i, "Swiggy", 31000, "eating_out")
+        if i % 4 == 1:
+            add(i, "Uber", 18500, "local_travel")
+        if i % 7 == 0:
+            add(i, "Vegetables", 17500, "vegetables_fruit")
+    return {**page(rows, [pot], today, language), "example": True}

@@ -480,5 +480,13 @@
   "income_in": "{month}માં ₹{amount} આવ્યા.",
   "income_stayed": "{month}માં ખર્ચ બાદ ₹{amount} બચ્યા.",
   "income_short": "{month}માં આવક કરતાં ₹{amount} વધુ ખર્ચાયા.",
-  "income_partial": "આખા મહિનાનો હિસાબ નથી."
+  "income_partial": "આખા મહિનાનો હિસાબ નથી.",
+  "habits_weekdays": "સોમવાર મંગળવાર બુધવાર ગુરુવાર શુક્રવાર શનિવાર રવિવાર",
+  "habits_small": "નાના ખર્ચા",
+  "habits_cost": "{name} · {count} વાર, કુલ ₹{total}",
+  "habits_often": "ચાર અઠવાડિયામાં {fewer} વાર ઓછું કરો તો મહિને આશરે ₹{amount} બચી શકે.",
+  "habits_day": "સરેરાશ ₹{day}, બીજા દિવસે ₹{other}. થોડું ઓછું કરો તો ₹{amount} બચી શકે.",
+  "habits_third": "ત્રીજા ભાગ જેટલું ઓછું કરો તો આશરે ₹{amount} બચી શકે.",
+  "habits_same": "હજી વાપરો છો? બંધ કરો તો મહિને આશરે ₹{amount} બચી શકે.",
+  "habits_well": "અગાઉનાં ચાર અઠવાડિયાં કરતાં ₹{amount} ઓછા. સરસ!"
 }
