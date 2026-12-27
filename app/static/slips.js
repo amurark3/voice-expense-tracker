@@ -8,7 +8,7 @@ export const retryAction = (onClick) => ({ key: 'retry', label: 'retry', picture
 export const undoAction = (onClick) => ({ key: 'undo', label: 'undo', picture: 'undo', onClick });
 export const typeAction = (onClick) => ({ key: 'type', label: 'typed_open', picture: 'keyboard', onClick });
 export const monthAction = (onClick) => ({ key: 'month', label: 'see_that_month', picture: 'month', onClick });
-export const formAction = (onClick) => ({ key: 'add', label: 'add_by_hand', picture: 'form', onClick });
+export const formAction = (onClick) => ({ key: 'add', label: 'add_title', picture: 'form', onClick });
 export const copyAction = (onClick, copied) => ({ key: 'copy', label: copied ? 'copied' : 'copy_link', onClick });
 
 export const noteSlip = (note, more, onClose) => ({ note, actions: () => [...more, closeAction(onClose)] });

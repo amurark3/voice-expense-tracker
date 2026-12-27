@@ -1,9 +1,9 @@
 /* A phone held sideways: the list on the left, the slip and the mic on the right, both clear of the notch. */
-@media (min-width: 37.5em) and (max-height: 29.99em) {
+@media (min-width: 600px) and (max-height: 479px) {
   :root { --column: 100vw; --panel: 17rem; }
   html { scroll-padding-bottom: 0; background: var(--page); }
   /* The cloth runs on behind the notch. One flat colour, painted past the edges. */
-  .menu { border-image: conic-gradient(var(--cloth-pressed) 0 0) fill 0 / 0 / 0 100vw; }
+  #masthead { border-image: conic-gradient(var(--cloth-pressed) 0 0) fill 0 / 0 / 0 100vw; }
   .cover { border-image: conic-gradient(var(--cloth) 0 0) fill 0 / 0 / 0 100vw; padding-bottom: var(--s4); }
   .views { padding-right: var(--panel); }
   .total-line ~ .categories { display: none; }

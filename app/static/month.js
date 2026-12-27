@@ -17,7 +17,7 @@ const isMonth = (value) => /^\d{4}-\d{2}$/.test(value ?? '');
 /** openForm(day) adds an expense; openEntry(entry) edits one; today() is the day in India;
  * serverDay() is the same, but null until the server has said it. */
 export function createMonth({ openForm, openEntry, onNoVisitor, today, serverDay }) {
-  const wide = window.matchMedia('(min-width: 47.5em) and (min-height: 30em)'); // the same width as in desk.css
+  const wide = window.matchMedia('(min-width: 760px) and (min-height: 480px)'); // the same width as in desk.css
   let hasBook = false; // whether there is a list to show a month of
   let found = null; // what is drawn
   let wanted = null; // { month, day } asked for last, until it is there

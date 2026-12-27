@@ -8,7 +8,8 @@ from tests.test_page import STATIC, html, script_text
 from tests.test_page_parts import run
 
 NAV = re.compile(r'<nav id="menu".*?</nav>', re.S)
-ENTRIES = {"menu-week": "week", "menu-month": "month", "menu-savings": "savings", "menu-chat": "chat", "menu-language": "language"}
+ENTRIES = {"menu-goals": "savings", "menu-bill": "camera", "open-statement": "statement", "open-add": "form",
+           "menu-week": "week", "menu-month": "month", "menu-savings": "savings", "menu-chat": "chat", "menu-language": "language"}
 
 
 def test_the_menu_has_a_picture_and_words_for_each_place():
@@ -59,7 +60,8 @@ def test_words_that_nothing_shows_are_gone():
 
 MENU_AROUND = {
     "dom.js": """const nodes = {};
-      export const byId = (id) => (nodes[id] ??= { dataset: {}, has: {}, on: {}, addEventListener(name, job) { this.on[name] = job; },
+      export const byId = (id) => (nodes[id] ??= { id, dataset: id==='menu-bill'?{trigger:'open-bill'}:{},
+        querySelectorAll(){return ['menu-week','menu-month','menu-goals','open-add','menu-bill'].map(byId)}, has: {}, on: {}, addEventListener(name, job) { this.on[name] = job; },
         setAttribute(name, value) { this.has[name] = value; }, removeAttribute(name) { delete this.has[name]; } });""",
     "i18n.js": "export const language = () => 'ml-IN';",
     "languages.js": "export const LANGUAGES = [{ code: 'hi-IN', name: 'हिन्दी' }, { code: 'ml-IN', name: 'മലയാളം' }];",
@@ -74,3 +76,16 @@ def test_the_menu_marks_one_place_and_names_the_language_in_its_own_script(tmp_p
       part.drawMenu();
       report([byId('menu-week').has, byId('menu-month').has, byId('menu-language-name').textContent]);
     """) == [{"aria-current": "page"}, {}, "മലയാളം"]
+
+
+def test_sidebar_routes_views_and_imports_without_a_second_tap(tmp_path):
+    assert run(tmp_path, 'menu.js', MENU_AROUND, """
+      const {byId} = await import('./dom.js');
+      const log = [];
+      byId('open-bill').click = () => log.push('file');
+      part.connectMenu(job=>{log.push('close'); job?.()}, {goals:()=>log.push('goals')});
+      byId('menu-goals').on.click();
+      byId('open-add').on.click();
+      byId('menu-bill').on.click();
+      report(log);
+    """) == ['close', 'goals', 'close', 'close', 'file']

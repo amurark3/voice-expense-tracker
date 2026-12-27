@@ -195,3 +195,12 @@ def test_every_word_of_the_savings_is_used():
     text = script_text() + (STATIC / "index.html").read_text(encoding="utf-8")
     unused = [key for key in strings("en-IN") if key.startswith("savings_") and not re.search(rf"\b{key}\b", text)]
     assert unused == []
+
+
+def test_dated_goals_offer_a_default_but_never_change_a_live_limit(tmp_path):
+    assert sheet(tmp_path, """
+      sheet.open({...nothing, suggested: 1250}, '2026-12-26');
+      const a=byId('goal-saving').value;
+      sheet.open({...running, suggested: 1250}, '2026-12-26');
+      report([a,byId('goal-saving').value,sent]);
+    """) == ['1250', '3000', []]

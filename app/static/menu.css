@@ -1,58 +1,62 @@
-/* The menu bar: index tabs cut into the spine of the book. The tab one is on has the cloth of the cover it opens. */
-.menu {
+.spine { display: contents; }
+#masthead {
   position: sticky;
-  z-index: 3;
   top: 0;
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  padding: calc(env(safe-area-inset-top) + var(--s1)) var(--s2) 0;
-  background: var(--cloth-pressed);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  background: var(--cloth);
+  padding: calc(env(safe-area-inset-top) + 8px) 10px 0;
   color: var(--thread);
 }
-.menu-title .lettering { display: none; }
-.menu-title { position: absolute; }
-.menu-entry {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 1px;
-  min-width: 0;
-  min-height: 52px;
-  padding: var(--s1) 2px 6px;
-  border: 0;
-  border-radius: var(--radius) var(--radius) 0 0;
-  background: transparent;
+#masthead img { height: 34px; margin: 0; }
+#masthead :focus-visible, .menu :focus-visible { outline: 3px solid var(--haldi); outline-offset: -3px; }
+#menu-shade { position: fixed; inset: 0; background: var(--shade); z-index: 4; }
+body[data-drawer="true"] { overflow: hidden; }
+.menu {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 5;
+  width: min(300px, 84vw);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: calc(env(safe-area-inset-top) + 20px) 12px calc(16px + env(safe-area-inset-bottom));
+  background: var(--cloth-pressed);
   color: var(--thread-soft);
-  font-size: 0.8125rem;
-  line-height: 1.35;
-  text-align: center;
-  transition: background-color var(--quick) ease;
+  transform: translateX(-100%);
+  visibility: hidden;
+  transition: transform 200ms ease-out, visibility 200ms;
 }
-.menu-words { max-width: 100%; overflow-wrap: anywhere; }
-.menu-about {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+body[data-drawer="true"] .menu { transform: none; visibility: visible; transition-property: transform; }
+.menu-title .lettering { height: 44px; max-width: 95%; margin: 0 0 12px 10px; }
+.menu p { margin: 12px 12px 2px; font-size: .8125rem; }
+.menu-entry {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  font-size: var(--text-m);
+  text-align: left;
+  overflow-wrap: anywhere;
 }
-.menu-entry[aria-current] { background: var(--cloth); color: var(--thread); font-weight: 700; }
-/* The running stitch says it without colour too. */
-.menu-entry[aria-current]::after {
-  content: "";
-  position: absolute;
-  inset: auto 20% 1px;
-  height: 2px;
-  background: repeating-linear-gradient(90deg, var(--thread) 0 7px, transparent 7px 12px);
+.menu-entry[aria-current] {
+  background: var(--cloth);
+  color: var(--thread);
+  font-weight: 700;
+  outline: 2px dashed #fdfafa88;
+  outline-offset: -5px;
 }
-.menu-entry:active { background: var(--cloth); }
-.menu :focus-visible { outline-color: var(--haldi); outline-offset: -3px; }
-@media (hover: hover) {
-  .menu-entry:not([aria-current]):hover { background: var(--veil); color: var(--thread); }
-}
-@media (forced-colors: active) {
-  .menu-entry[aria-current]::after { height: 4px; background: Highlight; forced-color-adjust: none; }
-}
+.menu-entry:not([aria-current]):is(:active,:hover) { background: var(--veil); color: var(--thread); }
+#menu-language { margin-top: auto; border-top: 1px dashed #fdfafa66; border-radius: 0; }
+.menu-about { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.book .cover-name { display: none; }
+.book .week-label { position: static; width: auto; height: auto; clip-path: none; }
+@media (prefers-reduced-motion: reduce) { .menu { transition: none; } }

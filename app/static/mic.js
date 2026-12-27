@@ -39,7 +39,10 @@ export function setMic(next, instead = null) {
   byId('mic-icon').replaceChildren(icon(LOOKS[next].picture));
   byId('slip').inert = next === 'listening' || next === 'working';
   // A sheet opened now would cover the button that stops the recording.
-  for (const part of ['menu', 'views']) byId(part).inert = next === 'listening';
+  const listening = next === "listening";
+  byId("menu-toggle").disabled = listening;
+  if (document.body.dataset.drawer !== "true") byId("views").inert = listening;
+  if (window.matchMedia("(width >= 900px)").matches) byId("menu").inert = listening;
   byId('mic-time').textContent = next === 'listening' ? '0:00' : '';
   showStitches(next === 'listening' ? 0 : ALL_STITCHES);
   drawMic();

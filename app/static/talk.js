@@ -162,7 +162,7 @@ export function createTalk({ refresh, askPrice, openAdd, openEntry, onNoVisitor,
     setMic('working');
     try {
       const result = await whenFree(turn.send, isWanted);
-      if (isWanted()) show(result);
+      if (isWanted()) { show(result); return refresh(result); }
       // Cancelled too late: it was saved, so the user must see it.
       else if (result.changes.length) showChanges(result);
     } catch (error) {

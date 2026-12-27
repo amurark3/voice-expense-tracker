@@ -25,9 +25,13 @@
   <link rel="stylesheet" href="/static/bill.css">
   <link rel="stylesheet" href="/static/statement.css">
   <link rel="stylesheet" href="/static/chat.css">
+  <link rel="stylesheet" href="/static/goals.css">
   <script type="module" src="/static/app.js"></script>
 </head>
 <body>
+  <template id="goal-pot"><svg viewBox="0 0 100 100" class="jar" aria-hidden="true"><defs><clipPath><path d="M50 18C22 18 9 36 9 56s16 34 41 34 41-14 41-34S78 18 50 18z"/></clipPath></defs><path fill="var(--clay)" d="M50 18C22 18 9 36 9 56s16 34 41 34 41-14 41-34S78 18 50 18z"/><g class="inside"><g class="level" fill="var(--haldi)"><rect y="22" width="100" height="100"/><g stroke="currentColor" stroke-width="2"><ellipse cx="22" cy="22" rx="9" ry="4"/><ellipse cx="41" cy="23" rx="9" ry="4"/><ellipse cx="60" cy="22" rx="9" ry="4"/><ellipse cx="79" cy="23" rx="9" ry="4"/></g></g></g><g fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M50 18C22 18 9 36 9 56s16 34 41 34 41-14 41-34S78 18 50 18zM39 17c2-7 20-7 22 0M34 95h32"/><path d="M41 28h18" stroke-width="4.5"/></g><circle cx="50" cy="10" r="7" fill="var(--haldi)" stroke="#5d0f16" stroke-width="2"/></svg></template>
+  <template id="icon-camera"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg></template>
+  <template id="icon-statement"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/></svg></template>
   <template id="icon-chat"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h6l3 2 3-2h6v15h-6l-3 2-3-2H3zM12 6v14M6 9h3m-3 4h3m6-4h3m-3 4h3"/></svg></template>
   <template id="icon-mic"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22M8.5 22h7"/></svg></template>
   <template id="icon-stop"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect class="solid" x="6" y="6" width="12" height="12" rx="1.5"/></svg></template>
@@ -54,9 +58,7 @@
   <template id="icon-language"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.8 3.2h11.4M10.8 3.2v10.3M3 6c3.4-1.6 5 1.6 1.7 2.4 4.2-.3 3.9 5-1.7 3.9M6.3 8.4h4.5M13.6 20.8l4.2-10.6L22 20.8M15.1 17.2h5.4"/></svg></template>
   <template id="icon-filter"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6.2 7.4v6.2l-3.6-2v-4.2z"/></svg></template>
   <template id="icon-ring"><svg class="icon ring" viewBox="0 0 24 24" aria-hidden="true"><circle class="ring-holes" cx="12" cy="12" r="9" pathLength="96" stroke-dasharray="7.5 4.5"/><circle class="ring-thread" cx="12" cy="12" r="9" pathLength="96" stroke-dasharray="7.5 4.5 7.5 4.5 7.5 64.5"/></svg></template>
-
   <p class="unseen" role="status" data-news></p>
-
   <div id="picker" class="picker">
     <header class="cover picker-cover">
       <h1><img class="lettering" src="/static/lettering.svg" alt="Bahi Khata" width="910" height="333"></h1>
@@ -88,17 +90,24 @@
       </section>
     </main>
   </div>
-
   <div id="book" class="book" hidden>
+    <div id="masthead"><button id="menu-toggle" class="icon-button" aria-controls="menu" aria-expanded="false" data-i18n-label="menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><img class="lettering" src="/static/lettering.svg" alt="Bahi Khata"></div>
+    <div id="menu-shade" hidden></div>
+    <div class="spine">
     <nav id="menu" class="menu" data-i18n-label="menu">
       <h1 class="menu-title"><img class="lettering" src="/static/lettering.svg" alt="" width="910" height="333"><span class="unseen" data-i18n="app_title"></span></h1>
+      <button type="button" id="menu-goals" class="menu-entry" data-icon="savings" hidden><span class="menu-words" data-i18n="goals_title"></span></button>
+      <button type="button" id="menu-chat" class="menu-entry" data-icon="chat"><span class="menu-words" data-i18n="chat_menu"></span></button>
+      <p data-i18n="goals_spending"></p>
       <button type="button" id="menu-week" class="menu-entry" data-icon="week"><span class="menu-words" data-i18n="this_week"></span></button>
       <button type="button" id="menu-month" class="menu-entry" data-icon="month"><span class="menu-words" data-i18n="menu_month"></span></button>
       <button type="button" id="menu-savings" class="menu-entry" data-icon="savings"><span class="menu-words" data-i18n="savings_menu"></span></button>
-      <button type="button" id="menu-chat" class="menu-entry" data-icon="chat"><span class="menu-words" data-i18n="chat_menu"></span></button>
+      <p data-i18n="goals_add"></p>
+      <button type="button" id="menu-bill" class="menu-entry" data-trigger="open-bill" data-icon="camera"><span class="menu-words" data-i18n="goals_bill"></span></button>
+      <button type="button" id="open-statement" class="menu-entry" data-icon="statement" aria-haspopup="dialog"><span class="menu-words" data-i18n="goals_statement"></span></button>
+      <button type="button" id="open-add" class="menu-entry" data-icon="form" aria-haspopup="dialog"><span class="menu-words" data-i18n="add_title"></span></button>
       <button type="button" id="menu-language" class="menu-entry" data-icon="language" aria-haspopup="dialog"><span class="menu-words"><span class="menu-about" data-i18n="change_language"></span> <span id="menu-language-name"></span></span></button>
     </nav>
-
     <div id="dock" class="dock">
       <section id="slip" class="slip">
         <div id="slip-words" aria-live="polite"></div>
@@ -115,25 +124,19 @@
           <button type="submit" class="icon-button" data-icon="right" data-i18n-label="chat_send"></button>
         </form>
         <button type="button" id="drop" class="side-button" data-icon="close"><span data-i18n="cancel"></span></button>
-        <button type="button" id="open-typed" class="side-button" data-icon="keyboard"><span data-i18n="typed_open"></span></button>
+        <button type="button" id="open-typed" class="side-button" data-icon="keyboard"><span data-i18n="goals_type"></span></button>
         <button type="button" id="mic" class="mic" aria-labelledby="mic-status">
           <span id="mic-level" class="mic-level"></span>
           <svg class="mic-ring" viewBox="0 0 100 100" aria-hidden="true"><circle id="mic-stitches" cx="50" cy="50" r="43" pathLength="280" stroke-dasharray="6 4"/><circle class="mic-thread" cx="50" cy="50" r="43" pathLength="280" stroke-dasharray="6 4 6 4 6 4 6 4 6 4 6 4 6 4 6 4 6 204"/></svg>
           <span id="mic-icon" class="mic-icon"></span>
         </button>
-        <button type="button" id="open-add" class="side-button" data-icon="form"><span data-i18n="add_by_hand"></span></button>
-        <div class="book-imports">
-        <button type="button" id="open-bill" aria-haspopup="dialog">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>
-          <span data-i18n="bill_open"></span>
-        </button>
-        <button type="button" id="open-statement" aria-haspopup="dialog" data-icon="month"><span data-i18n="statement_open"></span></button>
-        </div>
+        <button type="button" id="open-bill" class="side-button" data-icon="camera"><span data-i18n="goals_bill"></span></button>
         <input hidden type="file" id="bill-file" accept="image/jpeg,image/png">
       </div>
     </div>
-
+    </div>
     <main id="views" class="views">
+      <section id="goals" tabindex="-1" hidden data-i18n-label="goals_title"></section>
       <section id="chat" aria-labelledby="chat-title" hidden>
         <div class="cover chat-cover">
           <h2 id="chat-title" tabindex="-1" data-icon="savings"><span data-i18n="chat_title"></span></h2>
@@ -167,7 +170,6 @@
         <ul id="categories" class="categories"></ul>
       </header>
       <div id="pages" class="pages"></div>
-
       <div id="month" hidden>
         <header class="cover month-cover">
           <div class="month-turn">
@@ -186,10 +188,9 @@
           <section id="month-list" hidden></section>
         </div>
       </div>
-
       <div id="savings" class="savings" hidden>
         <header class="cover savings-cover">
-          <h2 id="savings-name" class="unseen" tabindex="-1" data-i18n="savings_menu"></h2>
+          <h2 id="savings-name" tabindex="-1" data-i18n="goals_limit"></h2>
           <div class="total-line">
             <div>
               <p id="savings-total" class="total"></p>
@@ -226,7 +227,6 @@
       </div>
     </main>
   </div>
-
   <dialog id="statement-sheet" class="sheet" aria-labelledby="statement-title">
     <div class="sheet-head">
       <h2 id="statement-title" tabindex="-1" autofocus></h2>
@@ -239,7 +239,6 @@
     <div id="statement-review"></div>
     <p class="unseen" role="status" data-news></p>
   </dialog>
-
   <dialog id="bill-sheet" class="sheet" aria-labelledby="bill-title">
     <div class="sheet-head">
       <h2 id="bill-title" tabindex="-1" autofocus></h2>
@@ -254,7 +253,6 @@
     <button type="button" id="bill-manual" class="button wide" data-i18n="bill_manual" hidden></button>
     <button type="button" id="bill-cancel" class="button wide" data-i18n="cancel"></button>
   </dialog>
-
   <dialog id="typed-sheet" class="sheet" aria-labelledby="typed-title">
     <form id="typed-form" novalidate>
       <div class="sheet-head">
@@ -267,7 +265,6 @@
       <button type="submit" class="button primary wide" data-i18n="typed_send"></button>
     </form>
   </dialog>
-
   <dialog id="entry-sheet" class="sheet" aria-labelledby="entry-title">
     <form id="entry-form" novalidate>
       <div class="sheet-head">
@@ -301,7 +298,6 @@
       </div>
     </form>
   </dialog>
-
   <dialog id="buy-sheet" class="sheet" aria-labelledby="buy-title">
     <div class="sheet-head">
       <h2 id="buy-title" data-i18n="buy_open"></h2>
@@ -318,6 +314,10 @@
     </form>
     <section id="buy-result" hidden>
       <h3 id="buy-summary" tabindex="-1" aria-describedby="buy-answer buy-takes"></h3>
+      <div id="buy-goal" hidden><p id="buy-impact"></p>
+        <div id="buy-dates"><div><small id="buy-from-label"></small><strong id="buy-from"></strong></div><span aria-hidden="true">⟶</span><div><small data-i18n="buy_after"></small><strong id="buy-to"></strong></div></div>
+      </div>
+      <details id="buy-numbers" open><summary id="buy-disclosure" hidden data-i18n="goals_numbers"></summary>
       <table class="buy-table" aria-labelledby="buy-summary">
         <thead><tr><td></td><th scope="col" data-i18n="buy_now"></th><th scope="col" data-i18n="buy_after"></th></tr></thead>
         <tbody>
@@ -327,6 +327,7 @@
         </tbody>
       </table>
       <p id="buy-takes" hidden></p>
+      </details>
       <div class="buy-spoken">
         <p id="buy-answer"></p>
         <button type="button" id="buy-play" class="icon-button" hidden></button>
@@ -338,7 +339,10 @@
       </div>
     </section>
   </dialog>
-
+  <dialog id="named-sheet" class="sheet" aria-labelledby="named-title">
+    <div class="sheet-head"><h2 id="named-title" tabindex="-1" autofocus></h2><button type="button" class="icon-button" data-close data-icon="close" data-i18n-label="close"></button></div>
+    <div id="named-content"></div><p id="named-error" class="form-error" role="alert"></p><p class="unseen" role="status" data-news></p>
+  </dialog>
   <dialog id="goal-sheet" class="sheet" aria-labelledby="goal-title">
     <form id="goal-form" novalidate>
       <div class="sheet-head">
@@ -362,7 +366,6 @@
       <button type="submit" id="goal-save" class="button primary wide"></button>
     </form>
   </dialog>
-
   <dialog id="settings-sheet" class="sheet" aria-labelledby="settings-title">
     <div class="sheet-head">
       <h2 id="settings-title" tabindex="-1" autofocus data-i18n="change_language"></h2>
@@ -372,7 +375,6 @@
     <p id="settings-error" class="form-error" role="alert"></p>
     <ul id="settings-list" class="languages"></ul>
   </dialog>
-
   <dialog id="help-sheet" class="sheet" aria-labelledby="help-title">
     <div class="sheet-head">
       <h2 id="help-title" tabindex="-1" autofocus data-i18n="mic_help_title"></h2>
