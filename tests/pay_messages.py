@@ -132,7 +132,31 @@ GENUINE = [
     ("Rs 1.5 lakh debited to Ravi", "expense", None, "Ravi", None),
     ("$20 spent at Notion. Avl limit Rs 50,000", "expense", None, "Notion", None),
     ("Your HDFC Credit Card XX12 bill of Rs 5000 paid. Never share CVV", "card", 500000, "HDFC", None),
-    ("CRED: Payment of Rs 5000 to HDFC credit card successful", "card", 500000, "HDFC", None),
+    ("CRED: Payment of Rs 5000 to HDFC credit card successful", "doubt", 500000, "Hdfc Credit Card", None),
+    # Followed by an advertisement, or paid to a shop with a word like that in its name.
+    ("Rs 500 debited from A/c XX1 on 24-12-26 to Ola. Get 10% off on your next order!", "expense", 50000, "Ola", "2026-12-24"),
+    ("Rs 500 paid to Ola on 24-12-26 get 10% off on next ride", "expense", 50000, "Ola", "2026-12-24"),
+    ("You paid ₹250 to Chaayos. Pay via PhonePe and win cashback up to Rs 100", "expense", 25000, "Chaayos", None),
+    ("Rs 500 paid to Ravi. Cashback of Rs 20 credited to wallet", "expense", 50000, "Ravi", None),
+    ("Rs.500 debited to Save Mart on 24-12-26", "expense", 50000, "Save Mart", "2026-12-24"),
+    ("Rs 40 paid to PIN CODE CAFE", "expense", 4000, "Pin Code Cafe", None),
+    ("Paid Rs 90 to The Offer Shop via UPI", "expense", 9000, "The Offer Shop", None),
+    # A card bill or a purchase: only the person knows.
+    ("Rs 780 debited from HDFC Bank A/c XX1 towards CRED on 24-12-26", "doubt", 78000, "Cred", "2026-12-24"),
+    ("Rs 780 sent to cred.club@axisb", "doubt", 78000, "Cred Club", None),
+    ("Rs 5000 paid to BillDesk Card", "doubt", 500000, "BillDesk Card", None),
+    ("Rs 5000 debited to HDFC Credit Card on 24-12-26", "doubt", 500000, "Hdfc Credit Card", "2026-12-24"),
+    ("Paid Rs 90 to Ravi via CRED", "expense", 9000, "Ravi", None),
+    ("Rs 499 debited from a/c XX1 to BILLDESK ELECTRICITY", "expense", 49900, "Billdesk Electricity", None),
+    # No "to".
+    ("Rs 99 debited from A/c XX1 for Netflix on 24-12-26", "expense", 9900, "Netflix", "2026-12-24"),
+    ("Rs 119 debited for autopay of Spotify on 24-12-26", "expense", 11900, "Spotify", "2026-12-24"),
+    ("Rs 845 debited at IRCTC on 24-12-26", "expense", 84500, "Irctc", "2026-12-24"),
+    ("Rs 199 debited from A/c XX1 for UPI txn", "expense", 19900, "", None),
+    # Cash.
+    ("Rs 2,000 withdrawn from A/c XX11 at ATM on 27-12-26", "cash", 200000, "", "2026-12-27"),
+    ("INR 500 debited at ATM XX11", "cash", 50000, "", None),
+    ("Rs 2000 cash withdrawal from A/c XX1 at SBI ATM. Avl Bal Rs 900. Never share PIN", "cash", 200000, "", None),
 ]
 
 # One-time passwords, requests, failures, dues, offers.
@@ -181,4 +205,11 @@ NEVER = [
     "Rs 500 sent to Ravi. To view details, txn pending click http://a.b",
     "Loan EMI Rs 500 due 05-01-27. Your last EMI was paid on 05-12-26",
     "Rs 40 debited. Your code: 482913",
+    "Paid ₹99 to get 10% off",
+    "You paid ₹1 to win prizes",
+    "Rs 500 paid to Ravi. Offer amount reversed, txn failed",
+    "OTP 482913 for Rs 500 debited to Save Mart. Get 10% off",
+    "Withdraw Rs 2000 at any ATM",
+    "Cash withdrawal limit on your card is Rs 20000",
+    "Rs 2000 withdrawal at ATM failed",
 ]

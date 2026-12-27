@@ -17,7 +17,7 @@ ADVICE = (rf"(?:\b(?:never|without|nobody|(?:do|does|should|must|is|are|will) ?n
           rf"(?=[^.!?\d]{{0,60}}{CODE})(?![^.!?\d]*{CODE}{NUMBER}){REST}"
           rf"|{CODE}(?!{NUMBER})(?=[^.!?\d]{{0,30}}\b(?:never|not)\b[^.!?\d]{{0,20}}\b(?:shared?|disclosed?|needed|required|asked)\b"
           rf"|[^.!?।\d]{{0,60}}\s(?:{NO})(?=[\s.!?।]|\Z)){REST})")
-WORDS = (r"\b(?:debited|credited|spent|sent|received|paid|withdrawn|refund(?:ed)?|transferred|charged|purchase|successful(?:ly)?"
+WORDS = (r"\b(?:debited|credited|spent|sent|received|paid|withdrawn|withdrawal|wdl|refund(?:ed)?|transferred|charged|purchase|successful(?:ly)?"
          r"|(?:debit|credit) (?:inr|rs)|[dc]r\.? (?:from|to))\b")
 PAYMENT = rf"(?is)\A(?!(?:{ADVICE}|(?!{ADVICE}|{CODE}).)*(?!{ADVICE}){CODE}).*{WORDS}.*\Z"
 ids = {n: str(uuid.uuid4()).upper() for n in ("text", "match", "encoded", "group")}
