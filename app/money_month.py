@@ -66,5 +66,5 @@ def report(store, owner, first, end, today, earliest):
         del group["categories"]
         del group["full"]
     return dict(first=min(earliest, start[:7]) if start else earliest,
-                money=dict(months=list(months.values()), comparison=comparison,
+                money=dict(customs=store.customs(owner), months=list(months.values()), comparison=comparison,
                            receipts=list(map(dict, receipts)), cards=list(accounts.values())))

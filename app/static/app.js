@@ -13,6 +13,7 @@ import { drawLesson } from './lessons.js';
 import { waitAt } from './loader.js';
 import { connectMenu, drawMenu } from './menu.js';
 import { drawMic, setMic } from './mic.js';
+import { connectMoney, drawMoney } from './money.js';
 import { createMonth } from './month.js';
 import { learnNames, onNames } from './names.js';
 import { onNewDay } from './newday.js';
@@ -39,7 +40,7 @@ const withoutList = () => ({ today: today(), total: 0, categories: [], entries: 
 
 const talk = createTalk({ refresh, askPrice: (order) => byId('chat').hidden && buy.ask(order), openAdd, openEntry, onNoVisitor: showPicker, whereItWent: (changes) => month.whereItWent(changes) });
 const chat = createChat({ talk, refresh, today, showPicker });
-const month = createMonth({ openForm, openEntry, onNoVisitor: showPicker, today, serverDay: () => serverDay });
+const month = createMonth({ drawMoney, openForm, openEntry, onNoVisitor: showPicker, today, serverDay: () => serverDay });
 const { sheet, buy, savings } = bookForms({ today, week: () => week, refresh, saved: talk.savedByHand, showPicker });
 
 function openForm(day) {
@@ -281,6 +282,7 @@ function connect() {
   const onImport = result => { talk.savedByHand(result); refresh(); };
   connectBills({ openAdd, onDone: onImport });
   connectStatements(onImport);
+  connectMoney(onImport);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) talk.leave();
     else returned();

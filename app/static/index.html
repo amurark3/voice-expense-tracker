@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="/static/bill.css">
   <link rel="stylesheet" href="/static/statement.css">
   <link rel="stylesheet" href="/static/chat.css">
+  <link rel="stylesheet" href="/static/money.css">
   <script type="module" src="/static/app.js"></script>
 </head>
 <body>
@@ -127,7 +128,7 @@
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>
           <span data-i18n="bill_open"></span>
         </button>
-        <button type="button" id="open-statement" aria-haspopup="dialog" data-icon="month"><span data-i18n="statement_open"></span></button>
+        <button type="button" id="open-statement" aria-haspopup="dialog" data-icon="month"><span data-i18n="money_open"></span></button>
         </div>
         <input hidden type="file" id="bill-file" accept="image/jpeg,image/png">
       </div>
@@ -181,6 +182,7 @@
         </header>
         <div id="month-pages" class="month-pages">
           <div id="month-status" role="status"></div>
+          <section id="money" aria-label="" data-i18n-label="money_months"></section>
           <section id="month-day" hidden></section>
           <section id="month-split" hidden></section>
           <section id="month-list" hidden></section>
@@ -227,6 +229,13 @@
     </main>
   </div>
 
+  <dialog id="money-sheet" class="sheet" aria-labelledby="money-title">
+    <form id="money-form">
+      <div class="sheet-head"><h2 id="money-title"></h2><button type="button" class="icon-button" data-close data-icon="close" data-i18n-label="close"></button></div>
+      <div id="money-fields"></div><p id="money-error" class="form-error" role="alert"></p>
+      <button type="submit" id="money-save" class="button primary wide" data-i18n="save"></button>
+    </form>
+  </dialog>
   <dialog id="statement-sheet" class="sheet" aria-labelledby="statement-title">
     <div class="sheet-head">
       <h2 id="statement-title" tabindex="-1" autofocus></h2>
