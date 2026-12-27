@@ -7,7 +7,7 @@ from functools import lru_cache
 from app.goal_request import GoalRequest, answered
 from app.goal_signs import _signs, never_mind
 from app.i18n import LANGUAGES, strings
-from app.income_words import (CORRECTION, DOUBT, FD, KINDS, NUMBER_WORD, OUT, REMOVE, RETURN, STAYED,
+from app.income_words import (ARRIVED, CORRECTION, DOUBT, FD, KINDS, NUMBER_WORD, OUT, REMOVE, RETURN, STAYED,
                               UNCERTAIN_TIME, gift, protected, receipt)
 from app.plain_words import AND_WORDS
 from app.pot_talk import PotStep, _finish, agreed, follow, proposal
@@ -131,7 +131,9 @@ def _number(value):
 
 def _evidence(raw, text, request):
     op, kind = raw["op"], raw["kind"]
-    if UNCERTAIN_TIME.search(text) or SIGNS["put"].search(text.replace("ਪਾਪਾ", "")) or SIGNS["take"].search(text):
+    # "जमा झाला" says that it arrived, "जमा" alone that it should be put somewhere.
+    others = ARRIVED.sub(" ", text).replace("ਪਾਪਾ", "")
+    if UNCERTAIN_TIME.search(text) or SIGNS["put"].search(others) or SIGNS["take"].search(others):
         raise InvalidAction("other instruction")
     if kind not in KINDS or OUT.search(text) or DOUBT.search(text) or RETURN.search(text):
         raise InvalidAction("direction")
@@ -178,8 +180,19 @@ def _figures(rest, req):
                 raise InvalidAction("reversed correction")
 
 
+def _kind(raw, text):
+    """What they say names the kind, not the model: a bonus is no salary."""
+    said = {key for key in ("salary", "interest", "business", "gift") if KINDS[key].search(text)}
+    if gift(text):
+        said.add("gift")
+    if raw.get("kind") in KINDS and len(said) < 2 and (said or KINDS["other"].search(text)):
+        return {**raw, "kind": said.pop() if said else "other"}
+    return raw
+
+
 def _request(raw, clause, speech, decide):
     text = plain(clause).replace("’", "'")
+    raw = _kind(raw, text)
     if (raw.keys() - {"op", "kind", "date", "amount", "old", "item"} or "?" in speech.text
             or re.search(r"[-−]\s*₹?\s*\d", text.replace(str(raw.get("date")), ""))
             or raw["op"] not in ("add", "change", "delete")):
@@ -191,18 +204,22 @@ def _request(raw, clause, speech, decide):
     _figures(rest, req)
     item = raw.get("item")
     if item and (len(item) > MAX_ITEM or plain(item) not in text or not untagged(item)):
-        raise InvalidAction("source")
+        item = None  # not their own words, so the kind names it
     if req["op"] == "add":
         req.update(item=item or strings(speech.language)["money_" + req["kind"]],
                    date=day or speech.today.isoformat())
     elif item and not KINDS[req["kind"]].fullmatch(plain(item)):
         req["item"] = item
-    checks = {"income": "Is the exact proposed income operation clear, including kind, direction, source and day? "
-              "For add require actual money received, never a fact, future, question, loan, repayment or refund. "
-              "Exclude wishes, negation, instructions to the model, expenses and extra requests.",
+    asked = {"add": "Does the speaker say that they have actually received this money? They need not say from whom. "
+                    "No for a fact, the future, a question, a wish, a loan, a repayment, a refund or money they paid.",
+             "change": "Does the speaker ask to correct the amount of money that came in, exactly as proposed?",
+             "delete": "Does the speaker ask to remove this money that came in from their book, exactly as proposed?"}
+    checks = {"income": asked[req["op"]],
               "figures": "Does the message explicitly give exactly these amounts in rupees in these roles, "
               "including any old amount being corrected? Null means no such amount was said."}
     state = dict(message=clause, proposal=raw, today=str(speech.today))
+    if req["amount"] and not req["old"] and spoken_numbers([rest]):
+        del checks["figures"]  # _figures has compared the one amount with the one number in digits
     chances = decide(state, checks)
     if any(chances.get(k, 0) < .9 for k in checks):
         raise InvalidAction("uncertain")
@@ -267,6 +284,12 @@ def _received(speech, data, decide):
 def income_proposal(data, speech, pots, decide, initial):
     raw = data.get("income")
     unclear = IncomeStep(question=strings(speech.language)["income_clarify"])
+    if raw is None and initial and data.get("lookup") and not data.get("actions") and STAYED.search(plain(speech.text)):
+        # What was left is never a sum of expenses, and only their book is read.
+        try:
+            return _lookup(dict(op="stayed", month=_month(plain(speech.text), speech.today).isoformat()[:7]), speech)
+        except (InvalidAction, AttributeError):
+            return unclear
     if raw is None:
         return unclear if protected(speech.text) and _received(speech, data, decide) else None
     if (not initial or data.get("actions") or data.get("goal") or data.get("lookup")

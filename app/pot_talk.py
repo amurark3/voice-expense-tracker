@@ -17,7 +17,8 @@ from app.rules import InvalidAction
 from app.speech import _is_yes, exact, spoken_numbers
 from app.wording import has_words, money, plain, untagged
 
-_VERBS = {"create": "start saving for a named goal", "edit": "edit the named savings goal",
+_VERBS = {"create": "start saving for a named goal",
+          "edit": "change the name, the target or the date of the named savings goal",
           "put": "deposit into a savings pot", "take": "withdraw from a savings pot",
           "first": "make the named goal the first priority", "remove": "delete the named savings goal"}
 _ALLOWED = {"create": {"target", "monthly", "by", "icon", "fixed"}, "edit": {"rename", "target", "by", "fixed"},
@@ -43,6 +44,23 @@ def _literal(name, text):
     return match.group()
 
 
+def _spoken(name, text, pots, kind):
+    """The model often gives the goal's full name for the part they said: "Goa trip" for "Goa"."""
+    try:
+        return _literal(name, text)
+    except InvalidAction:
+        known = [p for p in pots if isinstance(name, str) and plain(p.name) == plain(name)]
+        if kind == "create" or len(known) != 1:
+            raise
+    said = [w for w in known[0].name.split() if has_words(text, w)
+            and not any(has_words(p.name, w) for p in pots if p is not known[0])]
+    if said:
+        return _literal(said[0], text)
+    if kind == "status":  # only read out, so the model's choice is enough
+        return known[0].name
+    raise InvalidAction("name")
+
+
 def _scripts(text):
     return {unicodedata.name(ch, "").split(" ")[0] for ch in text if ch.isalpha()}
 
@@ -50,11 +68,13 @@ def _scripts(text):
 def _matches(name, pots, questions):
     if not name:
         return []
+    # "The Goa goal" is the goal named Goa.
+    short = " ".join(w for w in name.split() if not names_pot(w)) or name
     if plain(name) in _INVESTMENTS:
         return [p for p in pots if plain(name) == plain(p.name)]
     found = []
     for p in pots:
-        if has_words(p.name, name):
+        if has_words(p.name, name) or has_words(p.name, short):
             found.append(p)
         elif _scripts(name) != _scripts(p.name) or not name.isascii() and find_name(p.name, name):
             # Ask about every plausible script variant, never a model-picked id.
@@ -86,12 +106,27 @@ def _date_in(text, due, today):
     return rest
 
 
+def _deadline(text, today):
+    """The end of the one month they named, when the model left it out. A day or a year is not guessed."""
+    words = plain(text)
+    found = {m for lang in LANGUAGES for m in range(1, 13) if has_words(words, plain(strings(lang)[f"month_{m}"]))}
+    if len(found) != 1 or len(spoken_numbers([text])) != 1:
+        return None
+    month = found.pop()
+    return month_end(date(today.year + (month < today.month), month, 1)).isoformat()
+
+
+_BY = re.compile(r"\bby\s+\w|तक|পর্যন্ত|க்குள்|లోపు|पर्यंत|સુધી|ಒಳಗೆ|വരെ|ਤੱਕ|ସୁଦ୍ଧା", re.I)
+
+
 def _values(raw, kind, text, today, questions):
     offered = {k: v for k, v in raw.items() if v is not None and k not in ("kind", "name")}
     if offered.keys() - _ALLOWED.get(kind, set()):
         raise InvalidAction("fields")
     if "rename" in offered:
         offered["name"] = _literal(offered.pop("rename"), text)
+    if kind == "create" and "by" not in offered and _BY.search(text) and (due := _deadline(text, today)):
+        offered["by"] = due
     hint = offered.pop("icon", None)
     if hint is not None and not isinstance(hint, str):
         raise InvalidAction("icon")
@@ -102,7 +137,7 @@ def _values(raw, kind, text, today, questions):
         questions["said_fixed"] = "Did they explicitly specify whether the deadline can move, exactly as proposed?"
     if "due" in fields:
         text = _date_in(text, fields["due"], today)
-    elif kind in ("create", "edit") and re.search(r"\bby\s+\w|तक|পর্যন্ত|க்குள்|లోపు|पर्यंत|સુધી|ಒಳಗೆ|വരെ|ਤੱਕ|ସୁଦ୍ଧା", text, re.I):
+    elif kind in ("create", "edit") and _BY.search(text):
         raise InvalidAction("deadline")
     numbers = spoken_numbers([text])
     prices = {k: fields[k] for k in ("amount", "target", "monthly") if k in fields}
@@ -111,7 +146,9 @@ def _values(raw, kind, text, today, questions):
     for key, amount in prices.items():
         if numbers and amount not in exact(numbers):
             raise InvalidAction("amount")
-        questions[f"said_{key}"] = f"Did they explicitly say {money(amount)} rupees as the {key}, even in words?"
+        # One amount and one number in digits are the same number: Prism is only unsure of what is certain.
+        if not numbers or len(prices) > 1:
+            questions[f"said_{key}"] = f"Did they explicitly say {money(amount)} rupees as the {key}, even in words?"
     if kind == "create" and raw.get("name"):
         name = _literal(raw["name"], text)
         fields.update(checked({"name": name}, today), icon=icon_for(name, hint))
@@ -185,7 +222,9 @@ def follow(pending, text, pots, today, language):
 
 def _verified(raw, speech, pots, decide, pending):
     kind, text, today = raw["kind"], speech.text, speech.today
-    name = _literal(raw["name"], text) if raw.get("name") else None
+    if kind in ("create", "edit") and raw.get("fixed") is None and declaration(text)[0] in (True, False):
+        raw = {**raw, "fixed": declaration(text)[0]}
+    name = _spoken(raw["name"], text, pots, kind) if raw.get("name") else None
     naming = pending and pending["ask"] == "name" and kind == "create" and name == text.strip()
     if (not naming or raw.get("fixed") is not None) and not explicit(kind, text, raw.get("fixed")):
         raise InvalidAction("intent")
@@ -195,6 +234,8 @@ def _verified(raw, speech, pots, decide, pending):
                             f"Does the person clearly want to {_VERBS[kind]} now, with exactly these details? "
                             "Exclude expenses, bank transfers, hypothetical, negative or mixed requests.")
     fields = _values(raw, kind, text, today, questions)
+    if kind == "edit" and fields.keys() == {"fixed"}:
+        del questions["pot"]  # said_fixed asks the same, and better
     if naming:
         fields = {**pending["fields"], **fields}
     if kind == "create":
@@ -210,7 +251,9 @@ def _verified(raw, speech, pots, decide, pending):
     state = {"message": text, "spoken_name": name, "proposal": raw, "today": today.isoformat()}
     state["names"] = {str(p.id): p.name for p in pots if f"same_{p.id}" in questions}
     chances = decide(state, questions)
-    if any(chances.get(k, 0) < .85 for k in questions if not k.startswith("same_")):
+    # Live, clear requests scored 0.79 and more. What cannot be read again after a slip stays at .85.
+    limits = {"pot": .85 if kind == "remove" or naming else .7}
+    if any(chances.get(k, 0) < limits.get(k, .85) for k in questions if not k.startswith("same_")):
         raise InvalidAction("uncertain")
     if kind != "create":
         found.extend(p for p in pots if chances.get(f"same_{p.id}", 0) >= .85)

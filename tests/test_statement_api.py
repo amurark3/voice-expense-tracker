@@ -206,3 +206,18 @@ def test_three_hundred_rows_are_one_batch(make):
     assert len(result["changes"]) == 300 and result["tip"]["amount"] == 30000
     assert client.post(f"/api/batches/{result['batch_id']}/undo").is_success
     assert not save(client, rows).is_success
+
+
+def test_doubt_about_a_name_does_not_stop_a_row_but_doubt_about_money_does():
+    """Live, every name scored 0.29 although each was read rightly; dates and amounts scored 0.92 and more."""
+    from app.statement_pdf import extracted
+    row = dict(date="01/04/25", item="UPI-SWIGGY", debit="87.50", kind="DR", balance="900.00")
+    sure = {k: {"confidence": .95} for k in row}
+    def check(**doubts):
+        note = {**sure, **{k: {"confidence": v} for k, v in doubts.items()}}
+        return extracted({"rows": [row]}, {"rows": [note]}, False)[0]["check"]
+    assert not check(item=.29, kind=.29)
+    assert check(debit=.29) and check(date=.29) and check(balance=.29)
+    single = dict(date="01/04/25", item="UPI-SWIGGY", amount="87.50", kind="DR")
+    notes = {**{k: {"confidence": .95} for k in single}, "kind": {"confidence": .29}}
+    assert extracted({"rows": [single]}, {"rows": [notes]}, False)[0]["check"], "only kind tells in from out"

@@ -12,7 +12,8 @@ lookup and goal null. Use ONLY the latest message, never infer a write from a pr
   amount in rupees, null if missing. date ISO only if said. A plain salary fact, wish, future pay,
   loan, transfer, repayment to them, cashback or refund is NOT income: use op ask. Giving is spending.
 - op change for an explicit correction, amount is the replacement, old the rejected amount if said.
-  op delete for removing a receipt (old if said). Always specify kind. Never use an expense id.
+  "salary was 43000, not 42000" is op change, amount 43000, old 42000, never status ask or not_found.
+  op delete for removing a receipt (old if said): "remove the 900 interest" is op delete, kind interest, old 900. Always specify kind. Never use an expense id.
 - op in for total income, op stayed for income minus spending. month YYYY-MM. Never supply totals.
 - Only exception to one request: a receipt followed by a separate deposit into a savings pot.
   Give BOTH income op add and pot kind put with their own amounts. Never infer either from the other.

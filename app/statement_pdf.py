@@ -79,6 +79,12 @@ def submit(meter, data, *, mode=None):
     return job.job_id
 
 
+def _needed(row):
+    """What the money rests on. Names are looked over by the person, and the service is unsure even of right ones."""
+    keys = {"date", "debit", "credit", "amount", "balance"}
+    return keys if row.get("debit") or row.get("credit") else keys | {"kind"}
+
+
 def extracted(fields, annotations, partial):
     fields = _object(fields)
     rows = fields.get("rows")
@@ -94,7 +100,7 @@ def extracted(fields, annotations, partial):
         for k, value in _object(raw).items():
             if k in FIELDS and type(value) in (str, int, float) and len(str(value)) <= 256:
                 clean[k] = str(value).strip()
-        sure = all(_sure(note, k) for k, v in clean.items() if v)
+        sure = all(_sure(note, k) for k in _needed(clean) if clean.get(k))
         clean["check"] = partial or bool(fields.get("incomplete")) or not sure
         result.append(clean)
     from app.money_statement import bill_info

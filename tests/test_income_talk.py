@@ -66,14 +66,25 @@ def test_neither_side_can_swallow_uncertainty(text, say, store, mine):
 @pytest.mark.parametrize("text,raw", [
     ("Gave papa 5000", reply("gift", 5000)), ("Ramesh returned 500", reply("gift", 500)),
     ("Refund of 300 from Myntra", reply("other", 300)), ("salary aayi 42000", reply(amount=43)),
-    ("salary aayi 42000", reply(date="2026-12-24")), ("salary aayi 42000", reply(item="boss")),
-    ("salary aayi 42000", reply(kind="gift")), ("salary aayi 42000", reply(amount=True)),
+    ("salary aayi 42000", reply(date="2026-12-24")), ("salary aayi 42000", reply(amount=True)),
     ("salary aayi 42000", reply(kind="bogus")), ("salary aayi 42000", reply(date="2027-12-25")),
     ("salary aayi 42000", reply(op="delete")), ("chai 40", reply("other", 40)),
     ("salary aayi 42000", reply(old=500)), ("salary aayi 42000", reply(op="change")),
     ("salary aayi 42000", reply(amount="42000")), ("salary aayi 42000", reply(entry_id=2))])
 def test_untrusted_proposals(text, raw, say):
     assert say(confirmed(raw), text).question
+
+
+@pytest.mark.parametrize("raw", [reply(item="boss"), reply(kind="gift")])
+def test_their_words_name_the_receipt_not_the_model(raw, say, store, mine):
+    assert say(confirmed(raw), "salary aayi 42000").kind == "saved"
+    [row] = receipts(store, mine)
+    assert row["kind"] == "salary" and row["item"] == "Salary"
+
+
+def test_what_was_left_is_not_a_sum_of_expenses(say, store, mine):
+    asked = done(lookup=dict(start="2026-11-01", end="2026-11-30", category=None, item=None))
+    assert "November" in say(FakeSarvam(replies=[asked]), "how much was left in November?").answer
 
 
 def test_outage_and_cancelled_decision(store, mine, say):

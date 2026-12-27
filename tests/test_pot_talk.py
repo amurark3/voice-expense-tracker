@@ -321,8 +321,41 @@ def test_untrusted_names_are_data_in_the_name_check(store, mine, say):
 
 def test_no_silent_loss_of_a_deadline(store, mine, say):
     fake = confirmed(proposal("create", name="camera", target=16000))
-    assert say(fake, "save 16000 for a camera by March").question
+    assert say(fake, "save 16000 for a camera by March").kind == "saved"
+    assert str(store.pots(mine, DAY)[0].due) == "2027-03-31"  # the model left it out, the words did not
+
+
+def test_a_deadline_that_is_not_only_a_month_is_still_asked_about(store, mine, say):
+    for n, text in enumerate(("save 16000 for a camera by 5 March", "save 16000 for a camera by next spring")):
+        assert say(confirmed(proposal("create", name="camera", target=16000)), text, str(n)).question
     assert not store.pots(mine, DAY)
+
+
+@pytest.mark.parametrize("text,kind,name,fields", [
+    ("Goa mein 475 daal do", "put", "Goa", dict(amount=475)),
+    ("Put 280 rupees in my Goa pot", "put", "Goa", dict(amount=280)),
+    ("Take 75 back out of my Goa trip pot", "take", "Goa trip", dict(amount=75)),
+    ("Change the Goa goal target to 21500", "edit", "Goa goal", dict(target=21500))])
+def test_an_amount_in_digits_needs_no_second_opinion(text, kind, name, fields, store, mine, say):
+    """Live, Prism gave these amounts 0.17 to 0.73 although they stand in the sentence."""
+    seed(store, mine)
+    fake = FakeSarvam(replies=[proposal(kind, name=name, **fields),
+                               lambda qs: {k: .1 if k.startswith("said_") else .8 for k in qs}])
+    assert say(fake, text).kind == "saved"
+
+
+def test_an_amount_in_words_still_does(store, mine, say):
+    seed(store, mine)
+    fake = FakeSarvam(replies=[proposal("put", name="Goa", amount=500),
+                               lambda qs: {k: .5 if k.startswith("said_") else .97 for k in qs}])
+    assert say(fake, "Goa mein paanch sau daal do").question
+
+
+def test_the_full_name_for_the_part_they_said(store, mine, say):
+    seed(store, mine)
+    assert say(confirmed(proposal("put", name="Goa trip", amount=475)), "Goa mein 475 daal do").kind == "saved"
+    seed(store, mine, name="Goa wedding", saved=0)
+    assert say(confirmed(proposal("put", name="Goa trip", amount=475)), "Goa mein 475 daal do", "2").question
 
 
 def test_old_offer_cannot_overwrite_a_new_limit(store, mine, say):
