@@ -91,7 +91,7 @@ def test_everything_about_the_names_is_asked_in_one_request_without_the_reply():
 
 
 @pytest.mark.parametrize("chances,saved", [
-    (same(0.7), True), (same(0.69), False), (same(1.0, other=0.49), True), (same(1.0, other=0.5), False)])
+    (same(0.75), True), (same(0.74), False), (same(1.0, other=0.49), True), (same(1.0, other=0.5), False)])
 def test_the_limits(chances, saved):
     rest = [] if saved else [delete("ब्रेड"), chances, ask("कौन सा?")]
     assert bool(said("ब्रेड हटा दो", delete("ब्रेड"), chances, *rest)[1].actions) is saved

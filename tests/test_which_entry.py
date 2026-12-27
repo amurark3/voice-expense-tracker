@@ -108,7 +108,7 @@ def test_the_check_sees_the_names_and_then_the_sentence_but_never_the_reply():
     assert state == {"message": "चाय 50 की थी"} and questions.keys() == {"correction"} and len(sarvam.asked) == 1
 
 
-@pytest.mark.parametrize("chance,saved", [(0.7, True), (0.69, False), (0.5, False), (0.21, False)])
+@pytest.mark.parametrize("chance,saved", [(0.75, True), (0.74, False), (0.5, False), (0.21, False)])
 @pytest.mark.parametrize("text,entry,reply", [
     ("டீசல் 500 இல்ல, 550", PETROL, cost(9, 550, "டீசல்")), ("દહીં 40 નહીં, 50", CHAI, cost(1, 50, "દહીં"))])
 def test_anything_but_a_clear_yes_is_asked_about(text, entry, reply, chance, saved):
