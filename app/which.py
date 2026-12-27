@@ -3,23 +3,27 @@ import json
 from dataclasses import dataclass
 from datetime import date
 
-from app.called import is_called
+from app.called import is_called, says_nothing
 from app.checks import unused
 from app.goal_parts import ambiguous_day, expenses, parts
 from app.instructions import (
-    ALSO, ELSE, KEPT, NEWEST, ONLY_POINTS, SAME, THIS_ONE, also_question, entry_questions, named_question, newest_question,
+    ALSO, ELSE, KEPT, MAYBE_ELSE, NEWEST, ONLY_POINTS, SAME, THIS_ONE, also_question, entry_questions, named_question, newest_question,
     this_question)
 from app.names import closeness, find_name, is_named, only_corrects, same_words, says_more, without
-from app.number_words import said_in_words
-from app.plain_words import only_points, says_and
+from app.number_words import number_words, said_in_words
+from app.plain_words import AND_WORDS, only_points, says_and
 from app.pointing import says_last
 from app.rules import Action
-from app.speech import Speech, days_said, entry_line, exact, spoken_numbers
+from app.speech import Speech, days_said, entry_line, exact, in_order, spoken_numbers
 from app.store import Entry
 from app.wording import plain
 
 # More questions than this are not sent, but asked about.
 MAX_QUESTIONS = 40
+# Beside a name these only say what to do with its entry.
+ORDERS = frozenset(in_order(
+    "take get rid off out list book could can you hey ok thanks thank kar karo make set put fix should must please "
+    "कर करो করো করে કરો કરી ਕਰ ਕਰੋ କର கொஞ்சம் చేయి ಮಾಡಿ ആക്കൂ"))
 NAME_IT = ('"said_item" is what the person called it, and null when they only point to an entry, such as "the last one". '
            'If what they mean is not in the list, the status is "not_found". If it is not clear, the status is "ask".')
 
@@ -119,6 +123,18 @@ def _names_an_entry(speech: Speech) -> bool:
     return any(is_named(name, text) for text in speech.texts for entry in speech.entries for name in speech.names(entry))
 
 
+def _else_from(target: Target, speech: Speech) -> float:
+    """From which chance on something other than the entry may be meant. Words that code does not know could be about
+    a repair, a part or an accessory, unless they also say what the entry cost."""
+    if speech.talk or target.entry.amount_paise in _amounts(speech.texts, speech):
+        return ELSE
+    # The category that they move it to is no part of the thing.
+    names = {name for entry in speech.entries for name in speech.names(entry)} | {target.name, target.action.category or ""}
+    spoken = {word for name in names for word in in_order(find_name(name, speech.text))} | number_words(speech.text) | ORDERS | AND_WORDS
+    unknown = [word for word in in_order(speech.text) if word not in spoken and not says_nothing(word, target.entry.category)]
+    return MAYBE_ELSE if unknown else ELSE
+
+
 def _something_else(target: Target, about: str) -> Doubt:
     item = json.dumps(target.entry.item, ensure_ascii=False)
     return Doubt(f"Check before this is saved. {about} {item}. {NAME_IT}",
@@ -145,7 +161,7 @@ def _target_doubt(number: int, target: Target, asked: dict[str, str], chances: d
         return _something_else(target, "The name they said is another entry's, and not")
     if any(key not in chances for key in (f"same_{number}", f"other_{number}", f"this_{number}", "named") if key in asked):
         return Doubt(ask="It is not clear which entry they mean. Ask which one.")
-    other = chances.get(f"same_{number}", 1) < SAME or chances.get(f"other_{number}", 0) >= ELSE
+    other = chances.get(f"same_{number}", 1) < SAME or chances.get(f"other_{number}", 0) >= _else_from(target, speech)
     points = not target.heard and not _names_an_entry(speech) and chances.get("named", 0) <= ONLY_POINTS
     # Whatever the message seems to name, a doubt about the name given comes first.
     if other or not points and not target.name:
@@ -287,6 +303,13 @@ def answered(speech: Speech) -> Entry | None:
     days = set().union(*(_days(speech.texts, e, speech) for e in alike))
     picked = [e for e in alike if (e.amount_paise in amounts or not amounts) and (e.day in days or not days)]
     return picked[0] if len(picked) == 1 and (amounts or days) else None
+
+
+def told_by_amount_or_day(speech: Speech) -> Entry | None:
+    """The one entry of an amount that was said, or of the day when no amount was."""
+    amounts, days = _amounts([speech.text], speech), days_said([speech.text], speech.today)
+    fitting = [e for e in speech.entries if (e.amount_paise in amounts if amounts else e.day in days)]
+    return fitting[0] if len(fitting) == 1 else None
 
 
 def listed_names(speech: Speech) -> list[str]:

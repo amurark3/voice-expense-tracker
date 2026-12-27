@@ -4,16 +4,17 @@ import time
 from dataclasses import replace
 from datetime import date
 
-from app.checks import UNSAID_PRICE, doubts, not_found_doubt, otherwise_read, refusal, unsaid
+from app.checks import UNSAID_PRICE, doubts, otherwise_read, refusal, unsaid
 from app.goal_parts import goal_date, separate
 from app.goal_request import GoalRequest, beside, goal_doubt, only_said
 from app.goal_signs import names_a_goal
 from app.goal_words import NOT_CLEAR, ONLY_PLANNED
 from app.instructions import (  # noqa: F401
-    ABOUT_EXPENSE, ASKS, CLEARLY_CORRECTION, CLEARLY_ELSE, CORRECTION, LANGUAGE_NAMES, MAYBE_CORRECTION, NAMES_ONLY,
+    ABOUT_EXPENSE, ASKS, CLEARLY_CORRECTION, CORRECTION, LANGUAGE_NAMES, MAYBE_CORRECTION, NAMES_ONLY,
     HEARD, NOT_ASKING, NOT_CORRECTION, NOT_HEARD, ONLY_POINTS, QUESTION_SCHEMA, SCHEMA, SURELY_NOT, amount_questions,
     entry_questions, instructions, named_question)
 from app.metered import CallsUsedUp
+from app.not_there import missing_doubt
 from app.names import find_name, only_corrects
 from app.questions import clean_question
 from app.reply import NOT_FOUND, OFF_TOPIC, Lookup, Understood, parse as read_reply
@@ -44,7 +45,8 @@ ALTERING = ("Check before they are told that you only do expenses. They seem to 
             'they mean, or else reply "not_found". Repeat "off_topic" only if it is clearly no expense.')
 TELLING = ("They seem to tell that they bought or paid for something, and not to ask how much they spent. A total is no "
            'answer to that. If they said no amount, the status is "ask": ask how much it was. If they did ask about '
-           "their spending, repeat your reply.")
+           "their spending, repeat your reply. If they want an entry changed or removed, do that and look nothing up.")
+NO_TOTAL = "They did not ask how much they spent, so give no total. Ask what they want added, changed or removed."
 
 def _correction(reply: str, reason: Exception) -> list[dict]:
     return [{"role": "assistant", "content": reply},
@@ -148,21 +150,10 @@ def _entry_doubt(model: _Model, actions: list[Action], speech: Speech) -> Doubt:
     return doubt
 
 
-def _names_meant(model: _Model, speech: Speech) -> list[str]:
-    """The listed names in the message that are the thing itself, so that nobody may be told that it is not there."""
-    names = listed_names(speech)
-    asked = {key: question for number, name in enumerate(names, 1)
-             for key, question in entry_questions(number, speech.whole, name, None, True).items()}
-    chances = model.decide(NAMES_ONLY, asked) if len(asked) <= MAX_QUESTIONS else {}
-    return [name for number, name in enumerate(names, 1) if chances.get(f"other_{number}", 0) < CLEARLY_ELSE]
-
-
 def _review(model: _Model, result: Understood, speech: Speech, looked: bool = False) -> Doubt:
     """What stands in the way of this reply, before its amounts and dates are looked at."""
     if result.not_found:
-        names = _names_meant(model, speech)
-        return Doubt(not_found_doubt(speech, names),
-                     f"They named {json.dumps(names, ensure_ascii=False)}. Ask which entry they mean." if names else "")
+        return missing_doubt(model.decide, speech)
     if result.off_topic:
         chances = {} if looked else model.decide(_message(speech), CORRECTION | named_question(speech.whole))
         chance = chances.get("correction", 0)
@@ -361,6 +352,16 @@ def _unsafe(model: _Model, first: Understood, second: Understood, speech: Speech
     return refusal(first.actions, second.actions, speech)
 
 
+def _instead_of_a_total(model: _Model, messages: list[dict], second: Understood, speech: Speech) -> Understood:
+    """What to do when they clearly asked for no total, though the first reply looked one up."""
+    if second.question or second.not_found or second.off_topic:
+        return second
+    if second.actions and not second.lookup and all(action.type == "delete" for action in second.actions):
+        unsure = _review(model, second, speech, looked=True).ask
+        return _ask_which(model, messages, unsure, speech) if unsure else second
+    return _ask_user(model, messages, NO_TOTAL, speech)
+
+
 def _saved_or_asked(model: _Model, messages: list[dict], parse, first: Understood, speech: Speech) -> Understood:
     """The reply itself, once its amounts, dates and lookup are ones the person can have meant."""
     if goal_date(first.actions, speech):
@@ -371,11 +372,14 @@ def _saved_or_asked(model: _Model, messages: list[dict], parse, first: Understoo
     seen = beside(speech, first.goal)
     # The price of a mere wish is not worth a check.
     heard = None if unplanned else _heard(model, first.actions, seen)
-    doubt = "\n".join(filter(None, (doubts(first, seen, heard), _telling(model, first, speech), unplanned)))
+    telling = _telling(model, first, speech)
+    doubt = "\n".join(filter(None, (doubts(first, seen, heard), telling, unplanned)))
     if not doubt:
         return first
     check = {"role": "user", "content": f"Check before this is saved. {doubt}"}
     second, messages = _valid_reply(model, [*messages, check], parse)
+    if telling:
+        return _instead_of_a_total(model, messages, second, speech)
     if (second.not_found or second.chat) and first.lookup and not first.actions:
         return first
     unsure = _review(model, second, beside(speech, second.goal), looked=True).ask if unplanned else ""

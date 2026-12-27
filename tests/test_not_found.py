@@ -33,7 +33,8 @@ def said(text, *replies, entries=(PAPER, MILK), talk=()):
 def test_the_model_can_say_that_it_is_not_there():
     sarvam, result = said("kela hata do", not_found())
     assert result.not_found and not result.off_topic
-    assert (result.actions, result.question, result.lookup, len(sarvam.decided)) == ([], None, None, 0)
+    assert (result.actions, result.question, result.lookup, len(sarvam.decided)) == ([], None, None, 1)
+    assert sarvam.decided[0][1].keys() == {"meant_1", "meant_2"}
     assert "not_found" in SCHEMA["properties"]["status"]["enum"]
 
 

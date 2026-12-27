@@ -198,6 +198,7 @@ def instructions(language: str, entries: list[Entry], customs: list[str], today:
 SURE = 0.8  # an item counts in a sum
 SAME = 0.75  # the name said and the name of an entry are for the same thing
 ELSE = 0.5  # something other than the entry itself is meant, so nothing is saved
+MAYBE_ELSE = 0.35  # the same, when the message has other words that may be about it, and not the entry's old amount
 CLEARLY_ELSE = 0.7  # the same, so that they may even be told that it is not in the list
 ONLY_POINTS = 0.15  # a thing is named: up to here the message only points at an entry
 NEWEST = 0.8  # the newest entry is meant, and no other
@@ -219,6 +220,8 @@ SAME_NAME = ("Do the expense names {said} and {name} mean the same product or se
 SOMETHING_ELSE = ("Someone said {message}. Is the thing they want changed or removed something other than {name} itself, "
                   "such as \"the box for the soap\" when {name} is \"soap\", or a thing bought together with it or at its "
                   "shop?")
+MEANT = ("Someone said {message}. Is the thing they want changed or removed the same product or service as {name}, in another word, "
+         "spelling, script or language? A part, a repair or an accessory of it, or a similar thing, is not the same.")
 NAMES_IT = ("Someone said {message}. Do they say which thing it is, such as \"soap\" or \"the box for the soap\", in any "
             "language, and not only point to it, such as \"the last one\", \"that one\" or \"the 40 rupee one\"?")
 THIS = ("Someone said {message}. Is the expense they want changed or removed the one of {rupees} rupees from {day}, and not "
@@ -253,6 +256,10 @@ def entry_questions(number: int, message: str, name: str, said: str | None, says
     same = {} if said is None else {f"same_{number}": SAME_NAME.format(said=_quoted(said), name=_quoted(name))}
     other = SOMETHING_ELSE.format(message=_quoted(message), name=_quoted(name))
     return {**same, **({f"other_{number}": other} if says_more else {})}
+
+
+def meant_question(number: int, message: str, name: str) -> dict[str, str]:
+    return {f"meant_{number}": MEANT.format(message=_quoted(message), name=_quoted(name))}
 
 
 def named_question(message: str) -> dict[str, str]:
