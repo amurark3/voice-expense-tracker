@@ -185,3 +185,10 @@ def test_every_language_has_the_same_gaps_and_no_english(language):
         assert sorted(placeholders(words[key])) == sorted(placeholders(english[key])), key
         bare = words[key].format(**{name: "" for name in placeholders(words[key])})
         assert language == "en-IN" or not any("a" <= char.lower() <= "z" for char in bare), key
+
+
+def test_asking_where_to_save_is_told_apart_from_how_much_is_left():
+    """Heard live in 11 languages: "Is there anywhere I could cut down?" was answered with what was spent this month."""
+    from app import goal_words
+    rules = " ".join(" ".join(v.split()) for v in vars(goal_words).values() if isinstance(v, str))
+    assert "cut down or spend less" in rules and 'the outer status is then "chat"' in rules

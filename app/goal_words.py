@@ -9,6 +9,8 @@ GOAL_RULES = """The goal, which is null or left out for everything else:
 - kind "remove": they no longer want to save, or do not want to answer your question about it, such as "never mind" or
   "rehne do". Deleting a named goal is pot remove.
 - kind "status": they ask how their saving is going without naming a goal, or how much they can still spend.
+  Asking where, on what or how they could save, cut down or spend less, or what their habits are, is no "status" here:
+  the outer status is then "chat", without goal.
 - kind "afford": they ask whether they can or should spend on something. Give price, item, and category as for an expense.
   "Should I get a kettle for 925?" has price 925, item "kettle" and category "home_items".
 - Always give every goal amount they said. Leave out only amounts they did not say. Never guess or ask for them.
