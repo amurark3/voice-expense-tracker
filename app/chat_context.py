@@ -3,9 +3,12 @@ from app.interpret import NotUnderstood, Understood
 from app.sarvam import SarvamUnavailable
 
 
-def refine(first, recent, read):
+def refine(first, recent, text, read):
     """Only the independent interpretation may propose actions, goal work or a pending question."""
     if not recent or first.actions or first.goal or first.not_found:
+        return first
+    # Repeating a complete question needs no extra call.
+    if first.lookup and text == recent["lookups"][-2]["content"]:
         return first
     try:
         again = read(recent["lookups"])

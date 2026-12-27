@@ -206,7 +206,7 @@ def _heard(store, sarvam, list_id, text, language, now):
     def read(messages):
         return _understand(store, sarvam, list_id, text, language, talk, today, messages)
 
-    return refine(read(checked), recent, read), talk, recent, today
+    return refine(read(checked), recent, text, read), talk, recent, today
 
 
 def handle(store, sarvam, list_id: int, text: str, language: str, request_id: str, now: datetime,
