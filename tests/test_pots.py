@@ -205,7 +205,7 @@ def test_undoing_a_deleted_priority_cannot_replace_a_new_one(build):
 
 def test_only_deposits_after_a_limit_was_set_take_from_it(build, monkeypatch):
     c = build(goal=False)
-    add(c, saved=5000)
+    add(c, target=50000, saved=5000)
     monkeypatch.setattr("app.guard.arrival", lambda: NOW + timedelta(days=1))
     data(c.put("/api/goal", json=dict(saving=1000, money=10000, request_id="limit")))
     assert book(c)["month"]["goal"]["until_end"] == 9000
