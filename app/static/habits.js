@@ -18,8 +18,8 @@ class HabitBook {
   busy = false;
   started = false;
 
-  constructor({ refresh, saved, goals, buy, showPicker }) {
-    Object.assign(this, { refresh, saved, goals, buy, showPicker });
+  constructor({ refresh, saved, goals, buy, month, showPicker }) {
+    Object.assign(this, { refresh, saved, goals, buy, month, showPicker });
     addView('habit', { isState: s => this.data && s?.view === 'habit', show: this.show });
     onView(this.arrange);
   }
@@ -67,7 +67,8 @@ class HabitBook {
     const banner = this.sample ? el('aside', { class: 'habit-example' }, el('strong', {}, t('hpage_label')),
       action('habit-exit', 'pot-link', goHome, '‹ ', t('hpage_exit'))) : null;
     const screen = this.screen?.id != null ? data?.findings.findIndex(f => f.id === this.screen.id) : this.screen;
-    const waiting = () => this.sample.failed ? action('habit-retry', 'button', this.example, t('retry')) :
+    const waiting = () => this.sample.failed ? el('div', { class: 'habit-paper' },
+      el('p', { role: 'alert' }, t('err_start')), action('habit-retry', 'button', this.example, t('retry'))) :
       el('p', { role: 'status', class: 'empty' }, t('mic_working'));
     const parts = data ? habitPage(data, screen, this) : [waiting()];
     this.root.replaceChildren(...[banner, ...parts].filter(Boolean));
@@ -185,6 +186,10 @@ class HabitBook {
       }
     } catch (error) {
       if (error.code === 'no_visitor') return this.showPicker();
+      if (url === tries && ['invalid', 'not_found'].includes(error.code) && await this.refresh()) {
+        if (this.data.try?.state === 'running') return goHome();
+        return this.report('hpage_changed');
+      }
       this.report(['offline', 'limit'].includes(error.code) ? 'err_' + error.code : 'savings_failed');
     } finally { this.busy = false; end(); }
   }

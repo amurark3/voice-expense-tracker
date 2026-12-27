@@ -90,3 +90,12 @@ def test_what_is_bought_again_and_again_is_told_before_it_is_a_habit():
     assert report([expense(1)])["so_far"] is None
     assert report([expense(i, 50000, "medicine", "health") for i in range(4)])["so_far"] is None
     assert report(cover()+[expense(i) for i in range(8)])["so_far"] is None
+
+
+def test_an_old_book_says_when_it_was_last_used(build, monkeypatch):
+    c = build(goal=False)
+    assert data(c.get("/api/week"))["last_expense"] is None
+    buy(c, "old")
+    assert data(c.get("/api/week"))["last_expense"] is None
+    later(monkeypatch, 150)
+    assert data(c.get("/api/week"))["last_expense"] == str(NOW.date())

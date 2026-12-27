@@ -179,6 +179,11 @@ class Entries(Database):
                      {r["category"]: r["amount_paise"] for r in parts.get("category", [])},
                      before_by_day, oldest["day"] and date.fromisoformat(oldest["day"]))
 
+    def last_day(self, list_id: int, today: date) -> str | None:
+        with self._db() as db:
+            return db.execute("SELECT CAST(MAX(day) AS TEXT) AS day FROM entries WHERE list_id=? AND day<=?",
+                              (list_id, today.isoformat())).fetchone()["day"]
+
     def customs(self, list_id: int) -> list[str]:
         with self._db() as db:
             rows = db.execute("SELECT category FROM entries WHERE list_id=? GROUP BY category"

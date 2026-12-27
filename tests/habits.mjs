@@ -45,7 +45,7 @@ const {changeSlip,questionSlip}=await import('../app/static/slips.js');
 const calls=[], saved=[];
 let data=empty, fail=false, actual, opened, refreshed=true;
 const goals=createGoals({refresh, saved:r=>saved.push(r)});
-const habits=createHabits({refresh, saved:r=>saved.push(r),goals,showPicker(){},buy:()=>opened='buy'});
+const habits=createHabits({refresh, saved:r=>saved.push(r),goals,showPicker(){},buy:()=>opened='buy',month:day=>opened=day});
 const page=get('habits'), has=id=>page.contains(get(id)), tick=()=>new Promise(setImmediate);
 const click=async id=>{assert(has('habit-'+id),id);get('habit-'+id).click();await tick()};
 function draw(next, reached=[]) {
@@ -209,6 +209,16 @@ draw({...book,try:{...waiting,state:'stopped',text:'You’ve stopped'}});assert(
 // A change that moves nothing by the day has no picture of getting closer.
 draw({...book,path:{...book.path,gain:0,with:book.path.now},findings:[{...finding,path_gain:0}]});
 await click('finding-0');assert(!page.text.includes('closer to'));goHome();
+// An old book is still there, also when nothing was added for months.
+data={...empty,expenses:0,missing:{days:14,expenses:10}};
+habits.draw({habits:data,today:'2026-12-26',last_expense:'2026-07-12',goals:{goals:[],reached:[]}});
+assert.match(page.text,/See that month/);await click('last');assert.equal(opened,'2026-07-12');
+// Another tab began a try meanwhile: show that one, not an error.
+draw(book);await click('try');
+const answers=globalThis.fetch;
+globalThis.fetch=async(path,options)=>path.endsWith('/tries')?(data={...data,try:attempt},{ok:false,status:422,headers:{get(){}},json:async()=>({success:false,data:null,error:{code:'invalid'}})}):answers(path,options);
+await click('start');await tick();assert(has('habit-stop'));assert(!page.text.includes('didn\'t work'));
+globalThis.fetch=answers;
 // Praise says what went well. Money that was put away is shown where it went.
 draw({...book,findings:[finding,book.findings[4]]});assert.match(page.text,/Fewer rides · ₹300 less/);
 draw({...book,try:{...waiting,to:'2026-12-25',put:true}});assert.match(page.text,/Goa trip₹18,500 of ₹50,000/);

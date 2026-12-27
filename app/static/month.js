@@ -171,7 +171,7 @@ export function createMonth({ drawMoney, openForm, openEntry, onNoVisitor, today
   byId('month-after').addEventListener('click', () => step(1, byId('month-after')));
 
   return {
-    open: () => openMonth(), leave, refresh, whereItWent, focusEntry: page.focusEntry,
+    open: () => openMonth(), openAt: (day) => openMonth(monthOf(day), day), leave, refresh, whereItWent, focusEntry: page.focusEntry,
     isOpen, day: () => (isShown() ? chosen.day : null),
     redraw: () => { if (isShown() && found) page.draw(found, chosen, false); },
   };

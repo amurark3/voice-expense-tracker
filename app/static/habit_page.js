@@ -63,7 +63,8 @@ function first(data, jobs) {
     data.missing[k] === 1 ? t(k === 'days' ? 'habits_one_day' : 'habits_one_expense') :
       words(k, { n: digits(data.missing[k]) }));
   return [cover(words('intro'), data.expenses ? need.join(' ') : words('detail')), page(
-    data.where.length ? soFar(data, jobs) : null,
+    data.where.length ? soFar(data, jobs) : jobs.week.last_expense ? row('last', () => jobs.month(jobs.week.last_expense),
+      el('strong', {}, dateName(jobs.week.last_expense)), el('span', {}, t('see_that_month'))) : null,
     card(tag(words('quick')), heading(words('statement')), note(t('habits_quick_reason')),
       tap('statement', jobs.statement, t('statement_open'))),
     data.expenses ? null : box('habit-card habit-tell', heading(words('tell')), note('“' + t('first_example') + '”')),

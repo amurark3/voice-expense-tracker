@@ -46,7 +46,7 @@ const month = createMonth({ drawMoney, openForm, openEntry, onNoVisitor: showPic
 const { sheet, buy, savings } = bookForms({ today, week: () => week, refresh, saved: talk.savedByHand, showPicker });
 
 const goals = createGoals({ refresh, saved: talk.savedByHand, limit: savings.open, buy: buy.open, showPicker });
-const habits = createHabits({ refresh, saved: talk.savedByHand, goals, buy: buy.open, showPicker });
+const habits = createHabits({ refresh, saved: talk.savedByHand, goals, buy: buy.open, month: month.openAt, showPicker });
 function openForm(day) {
   sheet.open(null, week ?? withoutList(), day);
 }
@@ -218,8 +218,8 @@ async function openBook(code) {
 function startFailed(code) {
   week = withoutList();
   draw();
-  const reload = retryAction(() => window.location.reload());
-  trouble = { note: code === 'offline' ? 'err_offline' : 'err_start', actions: () => [reload] };
+  for (const part of ['cover', 'pages']) byId(part).hidden = true; // not ₹0 to someone whose book did not arrive
+  trouble = { note: code === 'offline' ? 'err_offline' : 'err_start', actions: () => [retryAction(() => window.location.reload())] };
   setSlip(trouble);
 }
 
