@@ -36,7 +36,7 @@ def test_mic_and_text_share_private_free_history(make):
     assert page(client) == history and usage(client, "recording") == before
     assert "private recording" not in str(history)
     last, question, first = history["turns"]
-    assert last["answer"] == refusal["answer"] and last["kind"] == "off_topic"
+    assert last["answer"] == refusal["answer"] and last["kind"] == "answered"
     assert question["question"] == history["question"] == "How much?"
     assert first["transcript"] == "chai 40" and first["status"] == "undo"
     assert first["changes"][0]["after"]["amount"] == 40

@@ -40,7 +40,7 @@ let trouble = null; // the slip about a failed start, until a list arrives
 const today = () => serverDay ?? indiaDay(Date.now()); // the phone's clock may be wrong
 const withoutList = () => ({ today: today(), total: 0, categories: [], entries: [], customs: [], question: null, savings: null });
 
-const talk = createTalk({ refresh, askPrice: (order) => (byId('chat').hidden || week?.goals?.goals.length) && buy.ask(order), openAdd, openEntry, onNoVisitor: showPicker, whereItWent: (changes) => month.whereItWent(changes) });
+const talk = createTalk({ refresh, askPrice: (order) => byId('chat').hidden && buy.ask(order), openAdd, openEntry, onNoVisitor: showPicker, whereItWent: (changes) => month.whereItWent(changes) });
 const chat = createChat({ talk, refresh, today, showPicker });
 const month = createMonth({ drawMoney, openForm, openEntry, onNoVisitor: showPicker, today, serverDay: () => serverDay });
 const { sheet, buy, savings } = bookForms({ today, week: () => week, refresh, saved: talk.savedByHand, showPicker });

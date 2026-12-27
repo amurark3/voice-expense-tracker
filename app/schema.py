@@ -39,6 +39,8 @@ CREATE TABLE IF NOT EXISTS chat_turns (
   id {id}, list_id {int} NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
   request_id TEXT NOT NULL, day {day} NOT NULL, data TEXT NOT NULL, batch_id {int},
   changes TEXT NOT NULL, undone {int} NOT NULL DEFAULT 0, UNIQUE(list_id, request_id));
+CREATE TABLE IF NOT EXISTS chat_audio (
+  turn_id {int} PRIMARY KEY REFERENCES chat_turns(id) ON DELETE CASCADE, audio {bytes} NOT NULL);
 CREATE INDEX IF NOT EXISTS chat_by_list ON chat_turns(list_id, id);
 CREATE INDEX IF NOT EXISTS chat_by_day ON chat_turns(day);
 CREATE TABLE IF NOT EXISTS usage (

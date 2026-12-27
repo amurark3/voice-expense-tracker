@@ -1,5 +1,6 @@
 // One view of the same book and the same mic. Fetch older pages upward, keeping the line being read still.
 import { send, undoBatch } from './api.js';
+import { stopReading } from './chatvoice.js';
 import { drawTurns } from './chatpage.js';
 import { byId } from './dom.js';
 import { t } from './i18n.js';
@@ -10,10 +11,17 @@ const active = () => view() === 'chat';
 const busy = () => ['listening', 'working'].includes(micState());
 let talk, refresh, today, showPicker, paper, body, input, earlier, clear, error;
 let turns = [], next = null, reading = false, writing = false, generation = 0, loaded = false;
+let atEnd = true; // whether they were reading the newest turn, whatever has grown or shrunk around it since
 
 function fillBox(text) {
   input.value = text;
   input.focus();
+}
+
+/** A suggestion says all that is needed, so one tap sends it. What they were writing stays. */
+function ask(text) {
+  if (busy() || writing) return;
+  talk.sendTyped(text, () => { if (active()) showNewest(); });
 }
 
 function fail(reason) {
@@ -22,13 +30,30 @@ function fail(reason) {
   byId('chat-retry').hidden = false;
 }
 
+const newestTop = () => (body.lastElementChild?.lastElementChild?.getBoundingClientRect().top ?? 0)
+  - paper.getBoundingClientRect().top;
+
+/** The newest turn in full, or from its first line when it is taller than the page. */
+function showNewest() {
+  paper.scrollTop = paper.scrollHeight;
+  const top = newestTop();
+  if (top < 0) paper.scrollTop += top;
+  atEnd = true;
+}
+
+function scrolled() {
+  atEnd = newestTop() <= 1 || paper.scrollHeight - paper.scrollTop - paper.clientHeight < 32;
+  if (paper.scrollTop < 60) read(true);
+}
+
 function draw(page, older) {
-  const bottom = paper.scrollHeight - paper.scrollTop - paper.clientHeight < 32;
+  const bottom = atEnd;
   const last = turns[0]?.id;
   const usedButton = older && document.activeElement === earlier;
   const wasLoaded = loaded;
   loaded = true;
   const focused = body.contains(document.activeElement) ? document.activeElement.closest('article')?.id : null;
+  const focusKey = document.activeElement?.dataset?.key;
   const anchor = [...body.querySelectorAll('article')].find(n =>
     n.getBoundingClientRect().bottom > paper.getBoundingClientRect().top);
   const top = anchor?.getBoundingClientRect().top;
@@ -36,13 +61,13 @@ function draw(page, older) {
   next = page.next;
   earlier.hidden = !next;
   clear.hidden = !turns.length && !page.question;
-  drawTurns(body, turns, today(), undo, fillBox);
-  if (focused) (byId(focused)?.querySelector('button') ?? byId(focused) ?? input).focus({ preventScroll: true });
+  drawTurns(body, turns, today(), { undo, undoTry, ask, fillBox });
+  if (focused) (byId(focused)?.querySelector(focusKey ? '[data-key="' + focusKey + '"]' : 'button') ?? byId(focused) ?? input).focus({ preventScroll: true });
 
   if (usedButton && page.added) byId('chat-turn-' + page.added)?.focus();
   else if (anchor && byId(anchor.id) && (older || !bottom)) {
     paper.scrollTop += byId(anchor.id).getBoundingClientRect().top - top;
-  } else if (turns.length) paper.scrollTop = paper.scrollHeight;
+  } else if (turns.length) showNewest();
   else paper.scrollTop = 0;
   if (!older && wasLoaded && last !== turns[0]?.id) {
     byId('chat-news').textContent = turns.length ? byId('chat-turn-' + turns[0].id).textContent : '';
@@ -100,15 +125,25 @@ async function change(job) {
   }
 }
 
-function undo(id) {
+const undoTry = id => undo(id, () => send('/chat/' + id + '/undo-try', { method: 'POST' }));
+
+function undo(id, job = () => undoBatch(id)) {
   return change(async () => {
-    await undoBatch(id);
+    await job();
     if (active()) byId('chat-news').textContent = t('undone');
     talk.resetHistory();
   });
 }
 
+function chooseHands(on) {
+  byId('chat-hands').checked = on;
+  byId('chat-hands-hint').hidden = !on;
+  talk.hands?.choose(on);
+}
+
 function cleared() {
+  chooseHands(false);
+  stopReading();
   generation++;
   reading = false;
   paper.setAttribute('aria-busy', 'false');
@@ -141,6 +176,8 @@ function open() {
 function leave(name) {
   byId('chat').hidden = name !== 'chat';
   if (name === 'chat') return;
+  chooseHands(false);
+  stopReading();
   generation++;
   turns = [];
   next = null;
@@ -155,7 +192,7 @@ function submit(event) {
   if (!text || busy() || writing) return;
   talk.sendTyped(text, () => {
     if (input.value.trim() === text) input.value = '';
-    if (active()) paper.scrollTop = paper.scrollHeight;
+    if (active()) showNewest();
   });
 }
 
@@ -167,12 +204,16 @@ export function createChat(options) {
   earlier = byId('chat-older');
   clear = byId('chat-clear');
   error = byId('chat-error');
+  chooseHands(false);
+  byId('chat-hands').addEventListener('change', event => chooseHands(event.target.checked));
   addView('chat', { isState: state => state?.view === 'chat', show });
   onView(leave);
   window.addEventListener('conversationcleared', cleared);
   byId('chat-form').addEventListener('submit', submit);
   earlier.addEventListener('click', () => read(true));
-  paper.addEventListener('scroll', () => { if (paper.scrollTop < 60) read(true); });
+  paper.addEventListener('scroll', scrolled);
+  // The slip and the hands-free hint take room from the turns. Whoever reads the newest one keeps seeing it.
+  if (window.ResizeObserver) new ResizeObserver(() => { if (atEnd && turns.length) showNewest(); }).observe(paper);
   clear.addEventListener('click', erase);
   byId('chat-retry').addEventListener('click', () => read());
   return { open, refresh: () => read() };

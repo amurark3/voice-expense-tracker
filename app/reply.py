@@ -39,6 +39,7 @@ class Understood:
     proposal: str = ""
     income: IncomeStep | None = None
     pot: PotStep | None = None
+    chat: bool = False
     goal_alone: bool = False  # no other use for a number, even before we drop purchases that were only wishes
 
 
@@ -126,8 +127,10 @@ def _actions(raw, speech: Speech, customs: list[str], learned: dict[str, str]) -
 
 def parse(reply: str, speech: Speech, customs: list[str], learned: dict[str, str], pots, decide, initial, pending) -> Understood:
     data = json.loads(reply)
-    if not isinstance(data, dict) or data.get("status") not in ("done", "ask", "off_topic", "not_found"):
+    if not isinstance(data, dict) or data.get("status") not in ("done", "ask", "chat", "off_topic", "not_found"):
         raise InvalidAction("status")
+    if data["status"] == "chat":
+        return Understood([], None, None, chat=True)
     income = income_proposal(data, speech, pots, decide, initial)
     if income:
         return Understood([], income.question, None, income=income)

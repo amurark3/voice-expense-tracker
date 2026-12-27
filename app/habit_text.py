@@ -33,3 +33,9 @@ def headline(f, name, count, words):
     if f.kind in ("often", "small"):
         return words["habits_frequency"].format(name=name, count=figure(words, count))
     return name
+
+
+def sentences(language, first, *rest):
+    """A heading said as a sentence, with the full stop of the language."""
+    stop = "। " if language in ("hi-IN", "bn-IN", "pa-IN", "od-IN") else ". "
+    return stop.join((first, *rest))

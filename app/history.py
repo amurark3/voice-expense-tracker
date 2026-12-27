@@ -2,6 +2,7 @@
 import json
 from datetime import timedelta
 
+from app.chat_undo import newest, undoable
 from app.entries import _goal_notes, _load, _net
 from app.goals import _read
 from app.income_book import card, note, superseded
@@ -75,7 +76,7 @@ def _pot(row):
 
 def _status(row, changes, versions, goal, current, pot, pots):
     if not row["batch_id"]:
-        return None
+        return "undone" if row["undone"] else None
     if row["undone"] or row["reversed"]:
         return "undone"
     if any(c.after and versions.get(c.after.id) != c.after.version for c in changes):
@@ -87,10 +88,11 @@ def _status(row, changes, versions, goal, current, pot, pots):
     return "undo" if row["live"] else "expired"
 
 
-def _turn(row, changes, versions, current, pot, pots):
+def _turn(row, changes, versions, current, pot, pots, attempt):
     notes = _goal_notes(row["changes"])
     goal = notes[0] if notes else None
-    return {**json.loads(row["data"]), "id": row["id"], "day": row["day"], "batch_id": row["batch_id"],
+    data = json.loads(row["data"])
+    return {**data, "try_undo": undoable(data, row["undone"], attempt), "id": row["id"], "day": row["day"], "batch_id": row["batch_id"],
             "changes": [dict(before=_entry(c.before), after=_entry(c.after)) for c in changes if c.before or c.after],
             "goal": goal and {side: _goal(value) for side, value in goal.items()},
             "pot": pot and dict(kind=pot["kind"], before=_pot(pot["before"][0]), after=_pot(pot["after"])),
@@ -108,9 +110,10 @@ def history(store, owner, today, before):
         current = _read(db, owner)
         notes = [next((item["pot"] for item in json.loads(r["changes"]) if "pot" in item), None) for r in rows[:PAGE]]
         pots = pot_versions(db, owner) if any(notes) else {}
+        attempt = newest(db, owner) if any('"try_was"' in r["data"] for r in rows[:PAGE]) else None
         income = [note(row["changes"]) for row in rows[:PAGE]]
         changed = superseded(db, owner) if any(income) else set()
-    turns = [_turn(row, group, versions, current, pot, pots) for row, group, pot in zip(rows, changes, notes)]
+    turns = [_turn(row, group, versions, current, pot, pots, attempt) for row, group, pot in zip(rows, changes, notes)]
     for turn, change in zip(turns, income):
         if change:
             turn["income"] = card(change)

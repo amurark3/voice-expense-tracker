@@ -49,7 +49,7 @@ def test_old_lookup_cannot_write_even_if_a_model_changes_its_mind(monkeypatch, s
     from tests.fakes import done, looking
     assert say(FakeSarvam(replies=[done(lookup=looking(str(DAY), str(DAY)))]), "spent today?").answer
     fake = IncomeStep(dict(op="add", kind="salary", item="Salary", amount=2000, date=str(DAY)))
-    replies = iter([OFF_TOPIC, Understood([], None, None, income=fake)])
+    replies = iter([Understood([], None, None, income=fake), OFF_TOPIC])  # read with the old total first
     monkeypatch.setattr("app.recording.interpret", lambda *a, **kw: next(replies))
     assert not say(FakeSarvam(), "and last month?", "past").batch_id
     assert not receipts(store, mine)

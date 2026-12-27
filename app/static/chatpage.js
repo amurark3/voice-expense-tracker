@@ -1,4 +1,5 @@
 // A ruled page. Keep the words as spoken, and the accounts beside them as they stood then.
+import { voiceButton } from './chatvoice.js';
 import { button, el, icon } from './dom.js';
 import { dayName, rupees } from './format.js';
 import { habitChart, tryChart } from './habit_charts.js';
@@ -68,11 +69,11 @@ function purchase({ price, item, now, after }) {
   return card;
 }
 
-function note(turn, today, undo) {
+function note(turn, today, { undo, undoTry, ask }) {
   const result = el('div', { class: 'chat-note' }, label('chat_title'));
-  if (turn.answer) result.append(el('p', { dir: 'auto' }, turn.answer));
+  if (turn.answer) result.append(el('p', { dir: 'auto', lang: turn.language }, turn.answer));
   if (turn.kind === 'gave_up') result.append(el('p', {}, t('gave_up')));
-  if (turn.question) result.append(el('p', { class: 'chat-question', dir: 'auto' }, turn.question));
+  if (turn.question) result.append(el('p', { class: 'chat-question', dir: 'auto', lang: turn.language }, turn.question));
   const caption = item => turn.answer?.startsWith(item.title) ? null : el('strong', {}, item.title);
   if (turn.habit) result.append(slip(caption(turn.habit), habitChart(turn.habit)));
   if (turn.try) result.append(slip(caption(turn.try), tryChart(turn.try)));
@@ -82,7 +83,17 @@ function note(turn, today, undo) {
   if (turn.income) result.append(change(turn.income, today, income));
   if (turn.goal) result.append(change(turn.goal, today, goal));
   if (turn.pot) result.append(change(turn.pot, today, pot));
-  if (turn.status === 'undo') {
+  const tools = el('div', { class: 'chat-tools' });
+  if (turn.answer || turn.question || turn.changes.length || turn.kind === 'gave_up') {
+    tools.append(voiceButton(turn.id));
+  }
+  for (const text of turn.suggestions ?? []) {
+    tools.append(button({ label: text, onClick: () => ask(text) }));
+  }
+  result.append(tools);
+  if (turn.try_undo) {
+    result.append(button({ key: 'undo', picture: 'undo', label: t('undo'), onClick: () => undoTry(turn.id) }));
+  } else if (turn.status === 'undo') {
     result.append(button({ key: 'undo', picture: 'undo', label: t('undo'), onClick: () => undo(turn.batch_id) }));
   } else if (turn.status) {
     result.append(el('strong', { class: 'chat-status' }, t(turn.status === 'undone' ? 'undone' : 'chat_' + turn.status)));
@@ -98,8 +109,9 @@ function examples(fillBox) {
     }));
 }
 
-export function drawTurns(place, turns, today, undo, fillBox) {
-  if (!turns.length) return place.replaceChildren(examples(fillBox));
+/** acts: undo(batch), undoTry(turn), ask(text) sends a suggestion, fillBox(text) only writes it. */
+export function drawTurns(place, turns, today, acts) {
+  if (!turns.length) return place.replaceChildren(examples(acts.fillBox));
   const pages = [];
   let day;
   for (const turn of [...turns].reverse()) {
@@ -109,7 +121,7 @@ export function drawTurns(place, turns, today, undo, fillBox) {
     }
     pages.at(-1).append(el('article', { id: 'chat-turn-' + turn.id, tabindex: '-1' },
       el('p', { class: 'chat-said' }, label('you_said'), el('bdi', {}, turn.transcript)),
-      note(turn, today, undo)));
+      note(turn, today, acts)));
   }
   place.replaceChildren(...pages);
 }

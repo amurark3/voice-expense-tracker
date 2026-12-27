@@ -1,4 +1,5 @@
 """A finished lookup can refine a read, never authorize a write or seed an open question."""
+import json
 from datetime import timedelta
 
 import pytest
@@ -16,13 +17,13 @@ from tests.test_recording import DAY, NOW, TODAY, mine, say  # noqa: F401
 def test_last_month_and_auto_are_read_only_and_short_lived(say):
     month = looking("2026-11-01", "2026-11-30")
     auto = {**month, "item": "auto"}
-    fake = FakeSarvam(replies=[done(lookup=TODAY), off_topic(), done(lookup=month),
-                              ask("How much?"), done(lookup=auto), done(CHAI)])
+    fake = FakeSarvam(replies=[done(lookup=TODAY), done(lookup=month), done(lookup=auto), done(CHAI)])
     say(fake, "where did my money go today?", "one")
     assert say(fake, "and last month?", "two").kind == "answered"
     assert "auto" in say(fake, "what about auto?", "three").answer
-    assert [m["content"] for m in fake.asked[-1][1::2]] == [
-        "where did my money go today?", "and last month?", "what about auto?"]
+    assert json.loads(fake.asked[-1][1]["content"]) == [TODAY, month]
+    assert "where did my money go" not in str(fake.asked[-1])
+    assert fake.asked[-1][-1]["content"] == "what about auto?"
     assert say(fake, "chai 40", "four", NOW + timedelta(minutes=5)).kind == "saved"
     assert len(fake.asked[-1]) == 2
 
@@ -47,8 +48,8 @@ def test_even_a_validated_proposal_from_history_cannot_write_or_ask(say, mine, s
 
     monkeypatch.setattr(recording, "interpret", proposed)
     result = say(FakeSarvam(), "and last month?", "new")
-    assert calls[0] == [] and len(calls[1]) == 2
-    assert result.kind == "off_topic" and not result.question
+    assert sorted(map(len, calls)) == [0, 2]
+    assert result.kind == "answered" and not result.question
     assert (store.entries(mine, DAY), store.goal(mine), store.edits(mine)) == before
     assert not store.batch(mine, "new") and store.get_talk(mine) is None
 
@@ -62,8 +63,8 @@ def test_open_question_and_plain_purchase_use_only_their_own_evidence(say):
 
 
 def test_context_cannot_replace_a_purchase_and_failure_cannot_lose_an_answer(say):
-    fake = FakeSarvam(replies=[done(lookup=TODAY), done(lookup=TODAY),
-                              SarvamUnavailable("down"), SarvamUnavailable("down"), done(CHAI)])
+    fake = FakeSarvam(replies=[done(lookup=TODAY), SarvamUnavailable("down"), SarvamUnavailable("down"),
+                              done(lookup=TODAY), done(CHAI)])
     say(fake, "spent today?", "one")
     assert say(fake, "and today?", "two").kind == "answered"
     assert say(fake, "chai 40", "three").kind == "saved"
@@ -97,8 +98,8 @@ def test_a_previous_lookup_cannot_authorize_any_pot_step(say, mine, store, monke
 
     monkeypatch.setattr(recording, "interpret", proposed)
     result = say(FakeSarvam(), "and Goa?", "next")
-    assert calls[0] == [] and len(calls[1]) == 2
-    assert result.kind == "off_topic" and not result.question and not result.batch_id
+    assert sorted(map(len, calls)) == [0, 2]
+    assert result.kind == "answered" and not result.question and not result.batch_id
     assert not store.get_talk(mine) and not store.batch(mine, "next")
     assert (store.pot_detail(mine, number, DAY), store.edits(mine)) == before
     assert store.pots(mine, DAY) == [before[0][0]]

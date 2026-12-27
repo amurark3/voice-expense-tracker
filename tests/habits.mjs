@@ -5,7 +5,6 @@ import { createHabits } from '../app/static/habits.js';
 import { createGoals } from '../app/static/goals.js';
 import { useWords } from '../app/static/i18n.js';
 import { connectViews, view, openWeek, goHome } from '../app/static/views.js';
-import { drawTurns } from '../app/static/chatpage.js';
 
 
 const nodes = {};
@@ -41,6 +40,7 @@ const locale=code=>useWords(code,JSON.parse(readFileSync(new URL('../app/static/
 locale('en-IN');
 window.matchMedia=()=>({matches:false});
 globalThis.Audio=class {addEventListener(){}};
+const {drawTurns}=await import('../app/static/chatpage.js');
 const {changeSlip,questionSlip}=await import('../app/static/slips.js');
 const calls=[], saved=[];
 let data=empty, fail=false, actual, opened, refreshed=true;
@@ -127,9 +127,9 @@ await click('remind');assert.deepEqual(calls.at(-1)[2],{nudges:true});
 const slip=changeSlip({changes:[],nudge},{byHand:true});
 assert.equal(slip.nudge,nudge);assert.equal(questionSlip('?',null,[],null,slip).nudge,nudge);
 const chat=get('chat');
-drawTurns(chat,[{id:1,day:'2026-12-26',changes:[],habit:finding,try:attempt}], '2026-12-26');
+drawTurns(chat,[{id:1,day:'2026-12-26',changes:[],habit:finding,try:attempt}], '2026-12-26', {});
 assert.match(chat.text,/₹610/);assert.match(chat.text,/One Swiggy/);
-drawTurns(chat,[{id:1,day:'2026-12-26',changes:[],answer:finding.title+'. '+finding.text,habit:finding}], '2026-12-26');
+drawTurns(chat,[{id:1,day:'2026-12-26',changes:[],answer:finding.title+'. '+finding.text,habit:finding}], '2026-12-26', {});
 assert.equal(chat.text.split(finding.title).length,2);
 for(const lang of ['en-IN','hi-IN','bn-IN','mr-IN','gu-IN','kn-IN','te-IN','pa-IN','ta-IN','ml-IN','od-IN']){
   locale(lang);draw(book);await click('finding-0');assert(!page.text.includes('hpage_'));goHome();
