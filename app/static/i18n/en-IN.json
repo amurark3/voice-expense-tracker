@@ -497,5 +497,10 @@
   "habits_unsure": "Did you keep to it?",
   "habits_stopped": "We’ve stopped this try.",
   "habits_put": "You kept to it! Put about ₹{amount} towards {goal}?",
-  "habits_towards": "You kept to it! What would you like to put ₹{amount} towards?"
+  "habits_towards": "You kept to it! What would you like to put ₹{amount} towards?",
+  "habits_for": "Something to keep in mind for {goal}.",
+  "habits_end": "Your week with {name} is up.",
+  "habits_today": "{day} was the costliest day for extras. Try skipping one today?",
+  "habits_before": "Skip {name} this time and you could keep ₹{amount}.",
+  "habits_after": "{name} this week · {count}. Skipping the next one could free up about ₹{amount}."
 }

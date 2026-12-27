@@ -497,5 +497,10 @@
   "habits_unsure": "ठरवलं तसं जमलं का?",
   "habits_stopped": "हा प्रयत्न इथेच थांबवला.",
   "habits_put": "जमलं! {goal} यासाठी ₹{amount} ठेवूया का?",
-  "habits_towards": "जमलं! ₹{amount} कशासाठी ठेवूया?"
+  "habits_towards": "जमलं! ₹{amount} कशासाठी ठेवूया?",
+  "habits_for": "{goal} याचाही विचार करा.",
+  "habits_end": "{name} साठीच्या प्रयत्नाचा आठवडा झाला.",
+  "habits_today": "हौसेचा खर्च सर्वांत जास्त या दिवशी झाला · {day}. आज एकदा टाळून पाहूया?",
+  "habits_before": "यावेळी {name} टाळलं तर ₹{amount} वाचू शकतात.",
+  "habits_after": "या आठवड्यात {name} · {count} वेळा. पुढच्या वेळी टाळलं तर सुमारे ₹{amount} वाचू शकतात."
 }

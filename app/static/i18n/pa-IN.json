@@ -497,5 +497,10 @@
   "habits_unsure": "ਜੋ ਸੋਚਿਆ ਸੀ, ਕਰ ਸਕੇ?",
   "habits_stopped": "ਇਹ ਕੋਸ਼ਿਸ਼ ਇੱਥੇ ਰੋਕ ਦਿੱਤੀ।",
   "habits_put": "ਕਰ ਲਿਆ! {goal} ਲਈ ₹{amount} ਰੱਖੀਏ?",
-  "habits_towards": "ਕਰ ਲਿਆ! ₹{amount} ਕਾਹਦੇ ਲਈ ਰੱਖੀਏ?"
+  "habits_towards": "ਕਰ ਲਿਆ! ₹{amount} ਕਾਹਦੇ ਲਈ ਰੱਖੀਏ?",
+  "habits_for": "{goal} ਬਾਰੇ ਵੀ ਸੋਚ ਲਓ।",
+  "habits_end": "{name} ਵਾਲੀ ਕੋਸ਼ਿਸ਼ ਦਾ ਹਫ਼ਤਾ ਪੂਰਾ ਹੋ ਗਿਆ।",
+  "habits_today": "ਸ਼ੌਕ ਦਾ ਸਭ ਤੋਂ ਵੱਧ ਖ਼ਰਚਾ {day} ਨੂੰ ਹੋਇਆ। ਅੱਜ ਇੱਕ ਵਾਰ ਛੱਡ ਕੇ ਵੇਖੀਏ?",
+  "habits_before": "ਇਸ ਵਾਰ {name} ਛੱਡ ਦਿਓ ਤਾਂ ₹{amount} ਬਚ ਸਕਦੇ ਨੇ।",
+  "habits_after": "ਇਸ ਹਫ਼ਤੇ {name} · {count} ਵਾਰ। ਅਗਲੀ ਵਾਰ ਛੱਡੋ ਤਾਂ ਕਰੀਬ ₹{amount} ਬਚ ਸਕਦੇ ਨੇ।"
 }

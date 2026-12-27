@@ -497,5 +497,10 @@
   "habits_unsure": "जो सोचा था, कर पाए?",
   "habits_stopped": "ये कोशिश यहीं रोक दी।",
   "habits_put": "कर दिखाया! ₹{amount} रख दें {goal} के लिए?",
-  "habits_towards": "कर दिखाया! ₹{amount} किसके लिए रखें?"
+  "habits_towards": "कर दिखाया! ₹{amount} किसके लिए रखें?",
+  "habits_for": "{goal} के लिए भी सोच लें।",
+  "habits_end": "{name} वाली कोशिश का हफ़्ता पूरा हुआ।",
+  "habits_today": "छोटे शौक पर सबसे ज़्यादा खर्च {day} को हुआ। आज एक बार छोड़कर देखें?",
+  "habits_before": "इस बार {name} छोड़ दें तो ₹{amount} बच सकते हैं।",
+  "habits_after": "इस हफ़्ते {name} · {count} बार। अगली बार छोड़ दें तो करीब ₹{amount} बच सकते हैं।"
 }

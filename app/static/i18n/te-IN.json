@@ -497,5 +497,10 @@
   "habits_unsure": "అనుకున్నట్టు చేయగలిగారా?",
   "habits_stopped": "ఈ ప్రయత్నం ఆపేశాం.",
   "habits_put": "సాధించారు! {goal} కోసం ₹{amount} దాచాలా?",
-  "habits_towards": "సాధించారు! ₹{amount} దేనికి దాచాలి?"
+  "habits_towards": "సాధించారు! ₹{amount} దేనికి దాచాలి?",
+  "habits_for": "{goal} కూడా గుర్తు పెట్టుకోండి.",
+  "habits_end": "{name} కోసం ప్రయత్నం మొదలై వారం అయింది.",
+  "habits_today": "సరదా ఖర్చులు ఎక్కువైన రోజు {day}. ఈ రోజు ఒకటి మానేద్దామా?",
+  "habits_before": "ఈసారి {name} వద్దనుకుంటే ₹{amount} మిగలొచ్చు.",
+  "habits_after": "ఈ వారం {name} · {count} సార్లు. వచ్చేసారి మానుకుంటే దాదాపు ₹{amount} మిగలొచ్చు."
 }

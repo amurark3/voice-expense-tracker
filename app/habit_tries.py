@@ -139,7 +139,7 @@ def update(db, owner, today, t, days, *, limit=None, answer=None):
 def put(caller, number, request):
     store, owner, today = caller.store, caller.list_id, caller.today
     with store._change(owner) as db:
-        pots, entries, tries = week_data(db, owner, today-timedelta(99), today)
+        pots, entries, tries, _ = week_data(db, owner, today-timedelta(99), today)
         t = next((t for t in tries if t["id"] == number), None)
         if not t:
             raise Gone(number)

@@ -3,9 +3,10 @@ from datetime import timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter
-from pydantic import AfterValidator, BaseModel, StrictInt
+from pydantic import AfterValidator, BaseModel, StrictBool, StrictInt
 
 from app.caller import Visitor
+from app.habit_nudges import seen
 from app.habits import example, page
 from app.entries import week_data
 from app.habit_tries import by_date, current, put, show, start, update
@@ -20,8 +21,8 @@ router = APIRouter(prefix="/api/habits")
 
 @router.get("")
 def habits(caller: Visitor):
-    pots, entries, tries = caller.store.week_data(caller.list_id, caller.today-timedelta(99), caller.today)
-    return ok(page(entries, pots, caller.today, caller.language, tries))
+    pots, entries, tries, prefs = caller.store.week_data(caller.list_id, caller.today-timedelta(99), caller.today)
+    return ok(page(entries, pots, caller.today, caller.language, tries, prefs))
 
 
 @router.get("/example")
@@ -49,7 +50,7 @@ class Answer(BaseModel, extra="forbid"):
 def _change(caller, number=None, **fields):
     owner, today = caller.list_id, caller.today
     with caller.store._change(owner) as db:
-        pots, entries, tries = week_data(db, owner, today-timedelta(99), today)
+        pots, entries, tries, _ = week_data(db, owner, today-timedelta(99), today)
         days = by_date(entries)
         if number is None:
             attempt = start(db, owner, today, entries, tries, **fields)
@@ -78,3 +79,21 @@ def stop(caller: Visitor, id: Id):
 @router.post("/tries/{id}/put")
 def deposit(caller: Visitor, id: Id, body: Request):
     return ok(changes_view(*put(caller, id, body.request_id)))
+
+
+class Preferences(BaseModel, extra="forbid"):
+    nudges: StrictBool
+
+
+@router.patch("")
+def preferences(caller: Visitor, body: Preferences):
+    with caller.store._change(caller.list_id) as db:
+        db.execute("INSERT INTO habit_nudges(list_id,enabled) VALUES(?,?)"
+                   " ON CONFLICT(list_id) DO UPDATE SET enabled=excluded.enabled", (caller.list_id, int(body.nudges)))
+    return ok(body.model_dump())
+
+
+@router.post("/nudges/{id}/seen")
+def acknowledge(caller: Visitor, id: str):
+    seen(caller, id)
+    return ok(None)

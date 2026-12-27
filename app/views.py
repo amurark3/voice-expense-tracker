@@ -46,11 +46,11 @@ def week_view(store, list_id: int | None, language: str | None, question: str | 
     monday = week_start(today)
     known = list_id is not None
     since = min(today - REACH, monday)
-    pots, recent, tries = store.week_data(list_id, today - timedelta(99), today) if known else ([], [], [])
+    pots, recent, tries, prefs = store.week_data(list_id, today - timedelta(99), today) if known else ([], [], [], {})
     entries = [e for e in recent if e.day >= since]
     customs, names = store.vocabulary(list_id, language, since) if known else ([], {})
     week = [e for e in entries if e.day >= monday]
-    habits = {"habits": habits_page(recent, pots, today, language, tries)} if known else {}
+    habits = {"habits": habits_page(recent, pots, today, language, tries, prefs)} if known else {}
     return pots, [e for e in recent if (today-e.day).days < 30], {**habits, "language": language, "today": today.isoformat(),
             "total": sum(e.amount_paise for e in week) / 100, "categories": _by_category(week),
             "entries": [entry_view(e) for e in entries],

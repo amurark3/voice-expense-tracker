@@ -2,6 +2,7 @@
 from datetime import date, timedelta
 
 from app.entries import Entry
+from app.habit_nudges import opening
 from app.habit_sums import analyse, label, total
 from app.habit_tries import summary
 from app.i18n import strings
@@ -44,13 +45,15 @@ def goal(pot, today, freed):
     return dict(id=pot.id, name=pot.name, fixed=pot.fixed, percent=percent, sooner=sooner)
 
 
-def page(entries, pots, today, language, tries=()):
+def page(entries, pots, today, language, tries=(), prefs=None):
     count, missing, found = analyse(entries, today)
     words = strings(language)
     freed = sum(f.saves for f in found)//1000*1000
+    status = summary(tries, entries, today, words, first(pots))
+    nudge = opening(prefs, entries, today, words, first(pots), status["try"], missing is None)
     return {"ready": missing is None, "missing": missing, "expenses": count, "could_free": freed//100,
             "goal": goal(first(pots), today, freed), "findings": [finding(f, words) for f in found],
-            **summary(tries, entries, today, words, first(pots)), "nudge": None, "nudges": True}
+            **status, "nudge": nudge, "nudges": prefs["enabled"] if prefs else True}
 
 
 def example(language):

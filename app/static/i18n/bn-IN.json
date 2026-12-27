@@ -497,5 +497,10 @@
   "habits_unsure": "যা ভেবেছিলেন, পেরেছেন কি?",
   "habits_stopped": "এখানেই থামলাম।",
   "habits_put": "পেরেছেন! {goal} এর জন্য ₹{amount} রাখবেন?",
-  "habits_towards": "পেরেছেন! ₹{amount} কীসের জন্য রাখবেন?"
+  "habits_towards": "পেরেছেন! ₹{amount} কীসের জন্য রাখবেন?",
+  "habits_for": "{goal} এর কথাও ভাবতে পারেন।",
+  "habits_end": "{name} নিয়ে এক সপ্তাহ হয়ে গেল।",
+  "habits_today": "শখের জিনিসে সবচেয়ে বেশি খরচ হয়েছে {day}। আজ একটা বাদ দেবেন?",
+  "habits_before": "এবার {name} বাদ দিলে ₹{amount} বাঁচতে পারে।",
+  "habits_after": "এ সপ্তাহে {name} · {count} বার। পরের বার বাদ দিলে প্রায় ₹{amount} বাঁচতে পারে।"
 }

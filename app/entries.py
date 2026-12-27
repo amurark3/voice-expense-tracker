@@ -117,8 +117,8 @@ _WEEK = f"""
 WITH named AS ({POT_QUERY}), attempts AS (SELECT * FROM habit_tries WHERE list_id=?),
 parts AS (SELECT 1 AS part UNION ALL SELECT 0 UNION ALL SELECT 2)
 SELECT p.*, e.id AS entry_id, e.item, e.amount_paise, e.category, e.day, e.by_user, e.version, e.chosen,
- t.id AS try_id, t.plan, t.request_id, t.started AS try_start, t.answer, t.put_batch, t.put_request, m.amount AS moved
-FROM parts LEFT JOIN named p ON parts.part=0
+ t.id AS try_id, t.plan, t.request_id, t.started AS try_start, t.answer, t.put_batch, t.put_request, m.amount AS moved, n.enabled, n.last_day, n.last_id
+FROM parts LEFT JOIN habit_nudges n ON n.list_id=? LEFT JOIN named p ON parts.part=0
 LEFT JOIN attempts t ON parts.part=2
 LEFT JOIN pot_moves m ON t.put_batch=m.batch_id
 LEFT JOIN entries e ON parts.part=1 AND e.list_id=? AND e.day<=? AND (e.day>=? OR EXISTS
@@ -127,7 +127,7 @@ ORDER BY e.day DESC, e.id DESC, t.id DESC"""
 
 
 def week_data(db, list_id, start, today):
-    args = (*pot_args(list_id, today), list_id, list_id, today.isoformat(), start.isoformat())
+    args = (*pot_args(list_id, today), list_id, list_id, list_id, today.isoformat(), start.isoformat())
     rows = db.execute(_WEEK, args).fetchall()
     pots = [read_pot(r) for r in rows if r["id"] is not None]
     entries = [Entry(r["entry_id"], list_id, r["item"], r["amount_paise"], r["category"],
@@ -136,7 +136,8 @@ def week_data(db, list_id, start, today):
     tries = [dict(json.loads(r["plan"]), id=r["try_id"], start=date.fromisoformat(r["try_start"]),
                   request=r["request_id"], answer=r["answer"], batch=r["put_batch"],
                   put_request=r["put_request"], moved=r["moved"]) for r in rows if r["try_id"] is not None]
-    return pots, entries, tries
+    prefs = dict(owner=list_id, enabled=rows[0]["enabled"] != 0, last=rows[0]["last_day"], id=rows[0]["last_id"])
+    return pots, entries, tries, prefs
 
 
 class Entries(Database):

@@ -497,5 +497,10 @@
   "habits_unsure": "ଯାହା ଭାବିଥିଲେ କରିପାରିଲେ କି?",
   "habits_stopped": "ଏ ଚେଷ୍ଟା ଏଇଠି ରଖିଲୁ।",
   "habits_put": "କରିପାରିଲେ! {goal} ପାଇଁ ₹{amount} ରଖିବା କି?",
-  "habits_towards": "କରିପାରିଲେ! ₹{amount} କାହା ପାଇଁ ରଖିବା?"
+  "habits_towards": "କରିପାରିଲେ! ₹{amount} କାହା ପାଇଁ ରଖିବା?",
+  "habits_for": "{goal} କଥା ବି ଭାବିପାରନ୍ତି।",
+  "habits_end": "{name} ପାଇଁ ଚେଷ୍ଟା କରିବାର ସପ୍ତାହେ ହେଲା।",
+  "habits_today": "ସଉକରେ ସବୁଠୁ ଅଧିକ ଖର୍ଚ୍ଚ ହୋଇଥିବା ଦିନ {day}। ଆଜି ଥରେ ଛାଡ଼ି ଦେଖିବା କି?",
+  "habits_before": "ଏଥର {name} ଛାଡ଼ିଦେଲେ ₹{amount} ବଞ୍ଚିପାରେ।",
+  "habits_after": "ଏ ସପ୍ତାହରେ {name} · {count} ଥର। ଆର ଥର ଛାଡ଼ିଲେ ପ୍ରାୟ ₹{amount} ବଞ୍ଚିପାରେ।"
 }
