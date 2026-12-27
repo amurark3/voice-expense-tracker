@@ -283,12 +283,7 @@ function connect() {
   connectMenu(drawer(), { habits: habits.home, week: openWeek, goals: goals.open, month: month.open, savings: savings.open, chat: chat.open, language: openLanguages });
   const onImport = result => { talk.savedByHand(result); refresh(); };
   connectBills({ openAdd, onDone: onImport });
-  connectStatements(async result => {
-    const found = await refresh() && habits.found();
-    // The rows were looked over a moment ago, and on a phone they would cover the habit.
-    talk.savedByHand(found ? { ...result, changes: [], answer: result.tip ? `${t('money_saved')} ${result.answer}` : result.answer } : result);
-    if (found) habits.arrive();
-  });
+  connectStatements(habits.imported);
   connectMoney(onImport, today);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) talk.leave();

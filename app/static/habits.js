@@ -95,10 +95,12 @@ class HabitBook {
 
   home = goHome;
 
-  found = () => Boolean(this.data?.ready && this.data.findings.length && !this.sample);
-
-  /** After an import: show the habit it brought to light. */
-  arrive = () => {
+  /** After an import: show the habit it brought to light, if there is one. */
+  imported = async result => {
+    const found = await this.refresh() && this.data?.ready && this.data.findings.length && !this.sample;
+    if (!found) return this.saved(result);
+    // The rows were looked over a moment ago, and on a phone they would cover the habit.
+    this.saved({ ...result, changes: [], answer: result.tip ? `${t('money_saved')} ${result.answer}` : result.answer });
     if (view() === 'habits') return this.top();
     this.arriving = true;
     goHome();
