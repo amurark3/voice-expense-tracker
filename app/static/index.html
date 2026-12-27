@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="/static/dock.css">
   <link rel="stylesheet" href="/static/sheets.css">
   <link rel="stylesheet" href="/static/month.css">
+  <link rel="stylesheet" href="/static/month_charts.css">
   <link rel="stylesheet" href="/static/menu.css">
   <link rel="stylesheet" href="/static/loader.css">
   <link rel="stylesheet" href="/static/savings.css">
@@ -35,6 +36,7 @@
 </head>
 <body>
   <template id="habit-plot"><svg viewBox="0 0 320 140" aria-hidden="true"><path d="M8 16H312" stroke="currentColor" stroke-dasharray="5 5"/><path class="pace"/><path class="less"/><circle class="pace-end" cx="300" r="5"/><circle class="less-end" cx="300" r="7"/></svg></template>
+  <template id="month-line"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="now-area"/><path class="then-line"/><path class="now-line"/></svg></template>
   <template id="icon-habits"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16v-3m7 3V8m7 8V4" stroke-width="3"/></svg></template>
   <template id="goal-pot"><svg viewBox="0 0 100 100" class="jar" aria-hidden="true"><defs><clipPath><path d="M50 18C22 18 9 36 9 56s16 34 41 34 41-14 41-34S78 18 50 18z"/></clipPath></defs><path fill="var(--clay)" d="M50 18C22 18 9 36 9 56s16 34 41 34 41-14 41-34S78 18 50 18z"/><g class="inside"><g class="level" fill="var(--haldi)"><rect y="22" width="100" height="100"/><g stroke="currentColor" stroke-width="2"><ellipse cx="22" cy="22" rx="9" ry="4"/><ellipse cx="41" cy="23" rx="9" ry="4"/><ellipse cx="60" cy="22" rx="9" ry="4"/><ellipse cx="79" cy="23" rx="9" ry="4"/></g></g></g><g fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M50 18C22 18 9 36 9 56s16 34 41 34 41-14 41-34S78 18 50 18zM39 17c2-7 20-7 22 0M34 95h32"/><path d="M41 28h18" stroke-width="4.5"/></g><circle cx="50" cy="10" r="7" fill="var(--haldi)" stroke="#5d0f16" stroke-width="2"/></svg></template>
   <template id="icon-camera"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg></template>
@@ -197,14 +199,18 @@
           </div>
           <p id="month-total" class="total"></p>
           <p id="month-than" class="than"></p>
-          <div id="month-days" class="days" role="group"></div>
         </header>
         <div id="month-pages" class="month-pages">
           <div id="month-status" role="status"></div>
-          <section id="money" aria-label="" data-i18n-label="money_months"></section>
+          <div id="month-charts" class="month-charts">
+            <section id="month-months" class="month-card" hidden></section>
+            <section id="month-adding" class="month-card" hidden></section>
+            <section id="month-split" class="month-card" hidden></section>
+            <section id="month-days" class="month-card" hidden></section>
+          </div>
           <section id="month-day" hidden></section>
-          <section id="month-split" hidden></section>
           <section id="month-list" hidden></section>
+          <section id="money" aria-label="" data-i18n-label="money_receipts"></section>
         </div>
       </div>
       <div id="savings" class="savings" hidden>

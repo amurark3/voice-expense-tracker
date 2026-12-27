@@ -1,5 +1,5 @@
 // Amounts, dates and categories, the way people here write them.
-import { fill, t } from './i18n.js';
+import { fill, language, t } from './i18n.js';
 import { shownName } from './names.js';
 
 export const CATEGORIES = [
@@ -16,6 +16,9 @@ export function rupees(amount) {
   const digits = Number.isInteger(amount) ? 0 : 2;
   return `₹${new Intl.NumberFormat('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount)}`;
 }
+
+/** The same for the paise of the server. */
+export const paiseAmount = (paise) => rupees(paise / 100);
 
 /** A typed amount as a number, or null. Takes 1,500 and the digits of every Indian script. */
 export function readAmount(text) {
@@ -37,6 +40,20 @@ export const categoryName = (key) => (customName(key) === null ? t(`cat_${key}`)
 export const indiaDay = (moment) => new Date(moment).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
 const dayBefore = (day) => new Date(Date.parse(day) - DAY).toISOString().slice(0, 10);
+
+export function monthName(month) {
+  const [year, number] = month.split('-').map(Number);
+  return fill('month_year', { month: t(`month_${number}`), year });
+}
+
+/** Without the year, for a month beside another one. */
+export const monthWord = (month) => t(`month_${Number(month.slice(5))}`);
+
+const ENDINGS = { one: 'st', two: 'nd', few: 'rd' };
+
+/** A day of the month inside a sentence. Only English puts an ending on it. */
+export const dayNumber = (number) => (language() === 'en-IN'
+  ? `${number}${ENDINGS[new Intl.PluralRules('en', { type: 'ordinal' }).select(number)] ?? 'th'}` : String(number));
 
 export function dateName(day) {
   const [, month, date] = day.split('-').map(Number);

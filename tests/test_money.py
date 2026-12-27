@@ -1,8 +1,5 @@
-from datetime import date
-
 import pytest
 
-from app.rules import Action
 from tests.calls import join
 from tests.test_statement_api import start
 
@@ -72,7 +69,7 @@ def test_income_reasons_and_duplicates(guest):
     result = post(guest, "one", rows=chosen)
     assert result["batch_id"] and not result["changes"]
     assert guest.get("/api/week").json() == before
-    assert month(guest)["money"]["months"][0]["income"] == 410
+    assert month(guest)["money"]["report"]["income"] == 410
     assert not post(guest, "two", rows=chosen)["batch_id"]
     assert read(guest, csv)["rows"][0]["reason"] == "saved"
     undo(guest, result)
@@ -90,7 +87,7 @@ def test_both_orders_and_split_across_months(guest, order):
         if i == 0 and data == CARD:
             assert april["money"]["cards"][0]["bills"][0]["overdue"]
     assert april["total"] == 110.20 and month(guest, "05")["total"] == 0
-    assert april["money"]["months"][0]["stayed"] == 88989
+    assert april["money"]["report"]["stayed"] == 88989
     [card] = april["money"]["cards"]
     [bill] = card["bills"]
     assert bill["due"] == "2025-05-01" and not bill["left"] and not bill["overdue"]
@@ -125,7 +122,7 @@ def test_typed_income_retry_validation(guest):
         result = manual(guest, "ok", **fields).json()["data"]
     report = month(guest, "03")
     assert report["first"] <= "2025-03" and report["total"] == 0
-    assert report["money"]["months"][0]["income"] == 101
+    assert report["money"]["report"]["income"] == 101
     assert report["money"]["receipts"][0]["item"] == "<img>"
     undo(guest, result)
     assert not month(guest, "03")["money"]["months"]
@@ -144,18 +141,3 @@ def test_card_choices_partial_overpayment_and_change(guest):
     assert month(guest)["total"] == 0
     undo(guest, result)
     assert month(guest)["total"] == 5
-
-
-def test_comparison_needs_coverage_and_income(guest, store):
-    owner = store.visitor(guest.cookies["expenses"])[0]
-    actions = [Action("add", None, "Tea", n, "fuel", date(2025, m, n)) for m in (3, 4) for n in (2, 9, 16, 24)]
-    store.apply(owner, actions, "expenses")
-    assert month(guest)["money"]["comparison"] == {"reason": "no_income"}
-    for m in (3, 4):
-        assert manual(guest, str(m), flow="income", item="A", kind="gift", amount=100*m,
-                      date=f"2025-0{m}-01").is_success
-    store.apply(owner, [Action("add", None, "Other", 300, "rent_society", date(2025, 3, 20))], "rent")
-    assert month(guest)["money"]["comparison"] == dict(change=400, category="rent_society", delta=-300)
-    assert month(guest, "03")["money"]["comparison"]["reason"] == "partial"
-    store.apply(owner, [Action("add", None, "Tea", 1, "other", date(2023, n, 1)) for n in range(1, 13)], "old")
-    assert len(month(guest)["money"]["months"]) == 12

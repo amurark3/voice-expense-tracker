@@ -64,28 +64,6 @@ def test_waiting_words_never_pass_to_another_sound(tmp_path):
     """) is None
 
 
-@pytest.mark.parametrize("buttons,chosen", [(1, ["2026-12-15"]), (0, [])])
-def test_a_mouse_without_a_pressed_button_chooses_no_days(tmp_path, buttons, chosen):
-    """buttons is what the mouse holds when it comes back after a press that began on the chart."""
-    around = {"dom.js": DOM, "i18n.js": WORDS, "format.js": FORMAT, "labels.js": LABELS,
-              "sums.js": "export const marks = () => [];"}
-    assert run(tmp_path, "chart.js", around, f"""
-      const on = {{}};
-      const place = {{
-        addEventListener: (name, job) => {{ on[name] = job; }}, style: {{ setProperty() {{}} }}, setAttribute() {{}},
-        replaceChildren() {{}}, getBoundingClientRect: () => ({{ left: 0, width: 310 }}),
-        hasPointerCapture: () => false, setPointerCapture() {{}},
-      }};
-      const chosen = [];
-      const draw = part.createDayChart(place, (day) => chosen.push(day));
-      draw(Array.from({{ length: 31 }}, (_, n) => ({{
-        date: `2026-12-${{String(n + 1).padStart(2, '0')}}`, number: n + 1, amount: 0, part: 0, future: false }})), null, '');
-      on.pointerdown({{ clientX: 45 }});
-      on.pointermove({{ clientX: 145, pointerId: 1, buttons: {buttons} }});
-      report(chosen);
-    """) == chosen
-
-
 MONTH_AROUND = {
     "api.js": """export const getMonth = async (month) => { asked.push(month); return { month, categories: [], names: {} }; };
       export const getWeek = async () => ({ today: '2026-12-25' });""",
@@ -228,8 +206,13 @@ def test_a_form_that_is_open_changes_its_language_and_keeps_what_was_typed(tmp_p
     """) == ["ta edit_title", "hi chai", "my words", "55", "trips"]
 
 
+MONTH_FORMAT = """export const dayName = String, rupees = String, dateName = String, dayNumber = String, monthName = String,
+  monthWord = String, paiseAmount = (paise) => String(paise / 100);"""
 MONTH_PAGE_AROUND = {
-    "chart.js": "export const createDayChart = () => () => {}, categoryBar = (share) => ({ share: share.category });",
+    "chart.js": """export const categoryBar = (share) => ({ share: share.category }), categoryKeys = () => null, changeNote = () => null,
+      dayCalendar = () => [];""",
+    "charttip.js": "export const createTips = () => ({ show() {}, hide() {} });",
+    "monthbars.js": "export const monthBars = () => [];", "monthline.js": "export const monthLine = () => [];",
     "dom.js": """const node = (id) => ({ id, dataset: {}, style: { setProperty() {} }, classList: { toggle() {} }, children: [], textContent: '',
         appendChild: (child) => child, replaceChildren(...all) { this.children = all; }, append() {}, setAttribute() {}, removeAttribute() {},
         contains: () => true, querySelectorAll: () => [], focus() { document.activeElement = this; } });
@@ -237,15 +220,15 @@ MONTH_PAGE_AROUND = {
       export const byId = (id) => (nodes[id] ??= node(id));
       export const el = (tag, attributes, ...children) => { const one = node(attributes.class ?? tag); one.children = children; if (attributes.role) nodes.news = one; return one; };
       export const button = ({ key }) => node(key), icon = () => node('icon');""",
-    "format.js": FORMAT, "i18n.js": WORDS, "names.js": NAMES,
-    "labels.js": "export const categoryNode = (tag, name) => ({ textContent: name });",
+    "format.js": MONTH_FORMAT, "i18n.js": WORDS, "names.js": NAMES,
+    "labels.js": "export const categoryNode = (tag, name) => ({ textContent: name }), phrase = (key, values) => [key, ...Object.values(values)];",
     "week.js": "export const LONG_AMOUNT = 9, day = () => ({}), row = day;",
 }
 MONTH_PAGE_START = """
   globalThis.document = { activeElement: { dataset: {} } };
   const { byId } = await import('./dom.js');
-  const found = (count, first = '2026-01') => ({ month: '2026-12', first, last: '2026-12', today: '2026-12-25', total: 100, previous: null, entries: [{ date: '2026-12-25', category: 'c0', amount: 100 }],
-    days: [], categories: Array.from({ length: count }, (_, n) => ({ category: `c${n}`, amount: 100 - n })) });
+  const found = (count, first = '2026-01') => ({ month: '2026-12', first, last: '2026-12', today: '2026-12-25', total: 100, compare: null, money: { months: [{}] }, entries: [{ date: '2026-12-25', category: 'c0', amount: 100 }],
+    days: [{ date: '2026-12-25', amount: 100 }], categories: Array.from({ length: count }, (_, n) => ({ category: `c${n}`, amount: 100 - n })) });
   const chosen = { day: null, category: null, all: false };
 """
 
@@ -268,7 +251,7 @@ def test_a_chosen_category_is_told_to_screen_readers(tmp_path):
 def test_a_wide_screen_shows_more_categories(tmp_path, roomy, count, shown):
     assert month_drawing(tmp_path, f"""
       part.createMonthPage({{ isRoomy: () => {json.dumps(roomy)} }}).draw(found({count}), chosen);
-      report(byId('month-split').children[1].children.length);
+      report(byId('month-split').children.find((one) => one.id === 'split').children.length);
     """) == shown
 
 
@@ -280,6 +263,24 @@ def test_the_focus_goes_to_the_name_when_there_is_no_earlier_month(tmp_path):
       page.draw(found(2, '2026-12'), chosen);
       report(document.activeElement.id);
     """) == "month-name"
+
+
+@pytest.mark.parametrize("change,until,most,said", [
+    (3150, 28, "c1", ["mpage_more", " ", "mpage_most", "c1"]), (-3150, 28, None, ["mpage_less"]), (0, 28, None, ["mpage_same"]),
+    (5, None, None, ["mpage_whole_more"]), (None, None, None, ["mpage_one_day_on", "2026-12-25", "c0"])])
+def test_one_true_sentence_on_the_cover(tmp_path, change, until, most, said):
+    against = None if change is None else {"month": "2026-11", "until": until, "change": change, "most": most, "categories": {}}
+    assert month_drawing(tmp_path, f"""
+      part.createMonthPage({{ isRoomy: () => false }}).draw({{ ...found(1), compare: {json.dumps(against)} }}, chosen);
+      report(byId('month-than').children.map((one) => one.textContent ?? one));
+    """) == said
+
+
+def test_an_empty_month_says_so_once(tmp_path):
+    assert month_drawing(tmp_path, """
+      part.createMonthPage({ isRoomy: () => false }).draw({ ...found(0), total: 0, days: [], entries: [] }, chosen);
+      report([byId('month-than').children, byId('month-list').hidden]);
+    """) == [["nothing_this_month"], True]
 
 
 def test_the_slip_carries_what_the_goal_leaves_for_today(tmp_path):
@@ -295,7 +296,7 @@ def test_the_slip_writes_amounts_as_the_page_does(tmp_path):
         const node = (tag, about, ...inside) => ({ tag, inside, style: {}, classList: { toggle() {} }, addEventListener() {},
           contains: () => false, querySelector: () => null, append() {}, replaceChildren(...all) { this.inside = all; } });
         export const el = node, button = () => ({}), icon = () => ({}), byId = (id) => (places[id] ??= node(id));""",
-              "i18n.js": "export const t = (key) => key; export const fill = (key, gaps) => `${key} ${Object.values(gaps).join(' ')}`;",
+              "i18n.js": "export const language = () => 'en-IN', t = (key) => key; export const fill = (key, gaps) => `${key} ${Object.values(gaps).join(' ')}`;",
               "labels.js": "export const categoryNode = null, categoryPair = null, nameNode = null, namePair = null;",
               "names.js": "export const shownName = String, askForNames = () => {};", "sound.js": "export const soundComing = () => null;",
               "loader.js": "export const during = null;"}

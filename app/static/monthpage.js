@@ -1,11 +1,14 @@
-// Draws the month: the cover with its columns, the chosen day, the split between categories and the expenses.
-import { categoryBar, createDayChart } from './chart.js';
+// Draws the month: what it came to in a sentence, its charts, the chosen day and the expenses.
+import { categoryBar, categoryKeys, changeNote, dayCalendar } from './chart.js';
+import { createTips } from './charttip.js';
 import { button, byId, el, icon } from './dom.js';
-import { dayName, rupees } from './format.js';
+import { dateName, dayName, dayNumber, monthName, monthWord, paiseAmount, rupees } from './format.js';
 import { fill, t } from './i18n.js';
-import { categoryNode } from './labels.js';
+import { categoryNode, phrase } from './labels.js';
+import { monthBars } from './monthbars.js';
+import { monthLine } from './monthline.js';
 import { askForNames } from './names.js';
-import { columns, comparison, isCut, shares, shiftDay } from './sums.js';
+import { isCut, shares, shiftDay } from './sums.js';
 import { day as daySection, LONG_AMOUNT, row } from './week.js';
 
 const TOP = 6;
@@ -14,23 +17,34 @@ const inPage = (name) => byId(`month-${name}`);
 const amountFor = (found, category) => found.categories.find((one) => one.category === category).amount;
 const amountOn = (found, day) => found.days.find((one) => one.date === day)?.amount ?? 0;
 
-export function monthName(month) {
-  const [year, number] = month.split('-').map(Number);
-  return fill('month_year', { month: t(`month_${number}`), year });
+/** This month against the same days of the one before, and what made most of the difference. */
+function against({ month, until, change, most }) {
+  const kind = change > 0 ? 'more' : change < 0 ? 'less' : 'same';
+  const values = { amount: paiseAmount(Math.abs(change)), month: monthWord(month), day: until && dayNumber(until) };
+  return [fill(until ? `mpage_${kind}` : `mpage_whole_${kind}`, values),
+    ...(most ? [' ', ...phrase('mpage_most', { category: categoryNode('bdi', most) })] : [])];
 }
 
-/** actions: isRoomy(), choose({ day, category }), showAll(open), add(day), openEntry(entry), retry() */
+/** What is true of a month by itself. */
+function alone({ days, categories: [top, second], month, last }) {
+  if (!top) return [t(month === last ? 'nothing_this_month' : 'nothing_that_month')];
+  const category = categoryNode('bdi', top.category);
+  if (days.length > 1) return phrase('mpage_top', { category, amount: rupees(top.amount) });
+  return phrase(second ? 'mpage_one_day' : 'mpage_one_day_on', { day: dateName(days[0].date), category });
+}
+
+const sentence = (found) => (found.compare && found.total ? against(found.compare) : alone(found));
+
+/** actions: isRoomy(), choose({ day, category }), showAll(open), openMonth(month), add(day), openEntry(entry), retry() */
 export function createMonthPage(actions) {
   const news = byId('month').appendChild(el('p', { class: 'unseen', role: 'status' })); // stays, or it would not be read out
-  const drawDays = createDayChart(inPage('days'), (day) => actions.choose({ day }));
+  const tips = createTips(byId('month'));
 
-  function drawCover(found, { day }) {
+  function drawCover(found) {
     const total = inPage('total');
     total.textContent = rupees(found.total);
     total.style.setProperty('--digits', total.textContent.length);
-    const than = comparison(found);
-    inPage('than').textContent = than ? fill(than.key, { amount: rupees(than.amount) }) : '';
-    drawDays(columns(found), day, found.today);
+    inPage('than').replaceChildren(...sentence(found));
   }
 
   /** For screen readers: the chosen day or category or the whole month, with its amount. A new month's name is read out by itself. */
@@ -78,7 +92,7 @@ export function createMonthPage(actions) {
 
   function drawSplit(found, { category, all }) {
     if (!found.categories.length) return [];
-    const every = shares(found.categories, found.total);
+    const every = shares(found.categories, found.compare?.categories ?? null);
     const top = actions.isRoomy() ? TOP_ROOMY : TOP;
     const isDeep = every.findIndex((share) => share.category === category) >= top;
     const open = all || isDeep;
@@ -88,9 +102,15 @@ export function createMonthPage(actions) {
       picture: open ? 'fewer' : 'more', className: 'button quiet', key: 'all', onClick: () => actions.showAll(!open),
     }) : null;
     more?.setAttribute('aria-expanded', String(open));
-    return [el('h2', {}, t('by_category')),
-      el('ul', { class: 'split' }, ...rows.map((share) => categoryBar(share, category, (one) => actions.choose({ category: one })))), more];
+    const about = { month: found.month, against: found.compare, chosen: category, onChoose: (one) => actions.choose({ category: one }) };
+    return [el('h3', {}, t('by_category')), changeNote(found.compare),
+      el('ul', { class: 'split' }, ...rows.map((share) => categoryBar(share, about))), more, categoryKeys(found.month, found.compare)];
   }
+
+  const isNew = (found) => !found.money.months.length;
+  const drawMonths = (found) => monthBars(found, actions.openMonth);
+  const drawAdding = (found) => monthLine(found, tips);
+  const drawDays = (found, { day }) => (isNew(found) ? [] : dayCalendar(found, day, (one) => actions.choose({ day: one })));
 
   /** Says which category the list is cut down to, and stays in sight as long as it is. */
   const chosenHead = (category, amount) => el('div', { class: 'filter list-head' }, icon('filter'),
@@ -99,7 +119,7 @@ export function createMonthPage(actions) {
   function drawList(found, { day, category }) {
     if (day) return [];
     if (!found.entries.length) {
-      return [el('p', { class: 'month-note' }, t(found.month === found.last ? 'nothing_this_month' : 'nothing_that_month'))];
+      return isNew(found) ? [el('p', { class: 'month-note' }, `${t('first_title')}: “${t('first_example')}”`)] : [];
     }
     const listed = category ? found.entries.filter((entry) => entry.category === category) : found.entries;
     const amount = category ? amountFor(found, category) : found.total;
@@ -130,24 +150,26 @@ export function createMonthPage(actions) {
 
   function focusOn(isWanted) {
     const node = [...byId('month').querySelectorAll('[data-key], [data-entry]')].find(isWanted);
-    (node?.disabled === false ? node : inPage('name')).focus({ preventScroll: true });
+    (node && !node.disabled ? node : inPage('name')).focus({ preventScroll: true });
   }
 
   /** found: the month from the server. chosen: { day, category, all }. isTold: whether screen readers should hear of it. */
   function draw(found, chosen, isTold = true) {
     const isNewMonth = inPage('name').textContent !== monthName(found.month);
     keepFocus(() => {
+      tips.hide();
       inPage('name').textContent = monthName(found.month);
       inPage('before').disabled = found.month <= found.first;
       inPage('after').disabled = found.month >= found.last;
       drawCover(found, chosen);
       actions.drawMoney?.(found);
-      for (const [name, parts] of [['day', drawDay], ['split', drawSplit], ['list', drawList]]) {
+      for (const [name, parts] of [['months', drawMonths], ['adding', drawAdding], ['split', drawSplit], ['days', drawDays],
+        ['day', drawDay], ['list', drawList]]) {
         const nodes = parts(found, chosen).filter(Boolean);
         inPage(name).hidden = !nodes.length;
         inPage(name).replaceChildren(...nodes);
       }
-      inPage('list').classList.toggle('whole', !chosen.category && found.entries.length > 0);
+      inPage('list').classList.toggle('whole', !chosen.category);
       widen();
     });
     if (isTold) tell(found, chosen, isNewMonth);
@@ -159,8 +181,11 @@ export function createMonthPage(actions) {
     inPage('name').textContent = month ? monthName(month) : '';
     news.textContent = '';
     actions.drawMoney?.(null);
-    for (const name of ['total', 'than', 'days', 'day', 'split', 'list']) inPage(name).replaceChildren();
-    inPage('days').removeAttribute('aria-label');
+    for (const name of ['total', 'than']) inPage(name).replaceChildren();
+    for (const name of ['months', 'adding', 'split', 'days', 'day', 'list']) {
+      inPage(name).hidden = true;
+      inPage(name).replaceChildren();
+    }
     inPage('before').disabled = true;
     inPage('after').disabled = true;
   }
