@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <script src="/static/paylink.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#841720" media="(prefers-color-scheme: light)">
@@ -27,6 +28,7 @@
   <link rel="stylesheet" href="/static/chat.css">
   <link rel="stylesheet" href="/static/goals.css">
   <link rel="stylesheet" href="/static/money.css">
+  <link rel="stylesheet" href="/static/pay.css">
   <script type="module" src="/static/app.js"></script>
 </head>
 <body>
@@ -109,6 +111,7 @@
       <button type="button" id="open-statement" class="menu-entry" data-icon="statement" aria-haspopup="dialog"><span class="menu-words" data-i18n="goals_statement"></span></button>
       <button type="button" id="open-add" class="menu-entry" data-icon="form" aria-haspopup="dialog"><span class="menu-words" data-i18n="add_title"></span></button>
       <button type="button" id="open-income" class="menu-entry" data-icon="coins" aria-haspopup="dialog"><span class="menu-words" data-i18n="money_add"></span></button>
+      <button type="button" id="menu-pay" class="menu-entry" data-icon="check"><span class="menu-words" data-i18n="pay_title"></span></button>
       <button type="button" id="menu-language" class="menu-entry" data-icon="language" aria-haspopup="dialog"><span class="menu-words"><span class="menu-about" data-i18n="change_language"></span> <span id="menu-language-name"></span></span></button>
     </nav>
     <div id="dock" class="dock">
@@ -139,6 +142,7 @@
     </div>
     </div>
     <main id="views" class="views">
+      <section id="pay" aria-labelledby="pay-heading" hidden></section>
       <section id="goals" tabindex="-1" hidden data-i18n-label="goals_title"></section>
       <section id="chat" aria-labelledby="chat-title" hidden>
         <div class="cover chat-cover">
@@ -232,6 +236,10 @@
     </main>
   </div>
 
+  <dialog id="pay-sheet" class="sheet" aria-labelledby="pay-title">
+    <div class="sheet-head"><h2 id="pay-title" tabindex="-1" autofocus></h2><button type="button" class="icon-button" data-close data-icon="close" data-i18n-label="close"></button></div>
+    <div id="pay-body"></div>
+  </dialog>
   <dialog id="money-sheet" class="sheet" aria-labelledby="money-title">
     <form id="money-form">
       <div class="sheet-head"><h2 id="money-title"></h2><button type="button" class="icon-button" data-close data-icon="close" data-i18n-label="close"></button></div>

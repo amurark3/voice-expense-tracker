@@ -1,0 +1,35 @@
+#pay, #pay-sheet { min-width: 0; overflow-wrap: anywhere; }
+#pay { padding-bottom: calc(var(--dock) + var(--s5)); }
+#pay .cover { padding-block: var(--s4) var(--s5); display: flow-root; }
+#pay .jar { float: right; width: min(24%, 92px); margin-left: var(--s3); }
+#pay .cover p { color: var(--thread-soft); margin: var(--s2) 0 var(--s3); max-width: 52ch; }
+#pay-heading:focus { outline: none; }
+.pay-paper { padding: var(--s4) var(--edge); }
+.pay-platform, .pay-copy { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.pay-platform .button { flex: 1 1 7rem; max-width: 13rem; }
+.pay-platform [aria-pressed="true"] { background: var(--haldi-tint); border-color: var(--accent-text); color: var(--accent-text); }
+.pay-note { max-width: 65ch; margin-block: var(--s4); color: var(--ink-soft); }
+.pay-steps { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,24rem),1fr)); gap: var(--s5); }
+.pay-steps h3 { color: var(--accent-text); }
+.pay-steps ol { margin: 0; padding-inline-start: 1.6em; }
+.pay-steps li { padding: var(--s3) 0 var(--s3) var(--s1); border-bottom: 1px solid var(--fold); }
+.pay-steps li::marker { color: var(--accent-text); font-weight: 700; }
+.pay-copy { margin-top: var(--s2); }
+.pay-copy code { flex: 1 1 11rem; min-width: 0; user-select: all; font-size: .95em; }
+:is(#pay, #pay-sheet) .button { min-width: 0; max-width: 100%; }
+#pay-title { color: var(--accent-text); min-width: 0; }
+#pay-body { container-type: inline-size; }
+.pay-pair { display: grid; gap: 0 var(--s3); grid-template-columns: repeat(auto-fit,minmax(min(100%,11rem),1fr)); }
+.pay-pair label { min-width: 0; }
+#pay-body :is(input, .select) { margin-top: var(--s1); }
+#pay-body .sheet-actions { flex-wrap: wrap; }
+#pay-body .sheet-actions .button { flex: 1 1 7rem; }
+#pay-example, .pay-example { padding: var(--s2); background: var(--haldi-tint); }
+#pay-mic, #pay-income { margin-top: var(--s3); }
+#pay-mic { color: var(--accent-text); text-align: left; }
+@media (min-width: 760px) and (min-height: 480px) {
+  #pay { grid-area: 2 / 1 / -1 / -1; }
+}
+@media (min-width: 900px) {
+  #pay { grid-area: 1 / 2 / -1 / -1; padding-bottom: var(--s5); }
+}

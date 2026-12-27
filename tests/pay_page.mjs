@@ -1,0 +1,110 @@
+import { createHash } from 'node:crypto';
+const tick = () => new Promise(resolve => setImmediate(resolve));
+const at = key => byId('pay-' + key);
+const message = 'Rs.250 debited from A/c XX7711 to Chaayos on 24-12-26 UPI Ref 611112223333';
+const events = {};
+const link = text => '#pay=' + encodeURIComponent(text);
+globalThis.location = { hash: link(message), pathname: '/', search: '', origin: 'https://book.invalid' };
+globalThis.history = { state: null, replaceState(s, _, url) {
+  this.state = s;
+  if (url) { assert.equal(url, '/'); location.hash = ''; }
+}, pushState(s) { this.state = s; } };
+globalThis.window = Object.assign(globalThis, { addEventListener(k, fn) { events[k] = fn; }, scrollTo() {} });
+document.addEventListener = window.addEventListener;
+let copied;
+Object.defineProperty(globalThis,'navigator',{ value: {userAgent:'iPhone', clipboard:{writeText:s=>{copied=s;}}} });
+for (const name of ['mic','stop','close','check','camera','copy']) {
+  byId('icon-' + name).content = { firstElementChild: {cloneNode: () => new Node(name)} };
+}
+globalThis.listened = 0;
+const writes = [], saved = [];
+globalThis.add = async (fields, id) => {
+  writes.push({ fields, id });
+  return { batch_id: 1, changes: [{}], goal_note: {text:'ok'} };
+};
+globalThis.say = async (path, {form}) => {
+  assert.equal(path, '/pay/name');
+  assert.deepEqual([...form.keys()], ['audio']);
+  return { item: '<img> tea' };
+};
+await import('./paylink.js');
+assert.equal(location.hash, '');
+const { connectPay } = await import('./pay.js');
+const book = { today:'2026-12-26', customs:['<svg>'] };
+let week, photo;
+const pay = connectPay(() => week, r => saved.push(r), f => { photo=f; });
+await tick();
+assert.ok(!at('sheet').open);
+week = book;
+pay.ready();
+await tick();
+assert.equal(at('title').textContent, '₹250 to Chaayos. Add it?');
+assert.equal(at('date').value, '2026-12-24');
+assert.equal(at('amount').value, '250');
+assert.equal(at('item').value,'Chaayos');
+assert.equal(listened,0);
+assert.deepEqual(writes,[]);
+at('mic').click(); await tick();
+assert.equal(listened,1);
+at('mic').click(); await tick();
+assert.equal(at('item').value, '<img> tea');
+assert.deepEqual(writes,[]);
+at('category').value = 'chai_snacks';
+const first = at('add').click();
+at('add').click();
+await first;
+assert.equal(writes.length,1);
+assert.deepEqual(writes[0].fields,{ item:'<img> tea', amount:250, date:'2026-12-24',category:'chai_snacks' });
+assert.equal(writes[0].id, 'pay:'+createHash('sha256').update('25000|2026-12-24|611112223333').digest('hex').slice(0,60));
+assert.equal(saved[0].goal_note.text,'ok');
+assert.ok(!at('sheet').open);
+async function visit(hash) {
+  location.hash = hash;
+  events.hashchange();
+  assert.equal(location.hash,'');
+  await tick();
+}
+for (const hash of [link('OTP ₹300 paid to Tea'), '#pay=%zz',link('₹250 paid to Asha, pending')]) {
+  await visit(hash);
+  assert.ok(!at('sheet').open);
+}
+await visit(link(message));
+await at('add').click();
+assert.equal(writes[0].id,writes[1].id);
+await visit('#paid');
+assert.equal(at('title').textContent,'Did you just pay for something?');
+assert.equal(at('amount').value,'');
+await at('add').click();
+assert.equal(writes.length,2);
+at('no').click();
+await visit(link('₹99 received from Leela'));
+assert.ok(!byId('open-income').clicked);
+at('income').click();
+assert.ok(byId('open-income').clicked);
+assert.equal(byId('money-amount').value,'99');
+assert.equal(byId('money-item').value,'Leela');
+pay.open();
+assert.equal(history.state.view,'pay');
+assert.equal(at('iphone').getAttribute?.('aria-pressed') ?? at('iphone')['aria-pressed'],'true');
+await at('copy-word').click();
+assert.equal(copied,'debited');
+await at('copy-link').click();
+assert.equal(copied,location.origin+'/#pay=');
+await at('copy-close').click();
+assert.equal(copied,location.origin+'/#paid');
+at('android').click();
+assert.equal(at('android')['aria-pressed'],'true');
+at('try').click();
+assert.equal(at('item').value,'Chaayos');
+await at('add').click();
+assert.equal(writes.length,2);
+await visit('#paid');
+at('item').value='Auto';
+at('amount').value='35.70';
+await at('add').click();
+assert.equal(writes[2].fields.amount,35.7);
+assert.ok(!('category' in writes[2].fields));
+await visit(link('₹55 and ₹45 debited to Tea'));
+assert.equal(at('amount').value,'');
+at('no').click();
+assert.equal(writes.length,3);

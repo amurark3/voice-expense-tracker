@@ -18,6 +18,7 @@ import { connectMoney, drawMoney } from './money.js';
 import { createMonth } from './month.js';
 import { learnNames, onNames } from './names.js';
 import { onNewDay } from './newday.js';
+import { connectPay } from './pay.js';
 import { drawLanguages, lockLanguages } from './picker.js';
 import { closeSheet, drawHelp, openHelp, openSheet, setUpSheets } from './sheets.js';
 import { currentSlip, drawActions, drawSlip, refitSlip, setSlip, setToday } from './slip.js';
@@ -44,6 +45,7 @@ const chat = createChat({ talk, refresh, today, showPicker });
 const month = createMonth({ drawMoney, openForm, openEntry, onNoVisitor: showPicker, today, serverDay: () => serverDay });
 const { sheet, buy, savings } = bookForms({ today, week: () => week, refresh, saved: talk.savedByHand, showPicker });
 
+const pay = connectPay(() => week, result => { talk.savedByHand(result); refresh(); });
 const goals = createGoals({ refresh, saved: talk.savedByHand, limit: savings.open, buy: buy.open, showPicker });
 function openForm(day) {
   sheet.open(null, week ?? withoutList(), day);
@@ -197,6 +199,7 @@ function take(latest) {
   keep(latest);
   draw();
   showBook();
+  pay.ready();
   month.refresh();
   talk.syncQuestion(week.question);
 }
@@ -276,7 +279,7 @@ function connect() {
   byId('open-typed').addEventListener('click', () => openSheet('typed-sheet'));
   byId('open-add').addEventListener('click', openAdd);
   connectViews();
-  connectMenu(drawer(), { week: openWeek, goals: goals.open, month: month.open, savings: savings.open, chat: chat.open, language: openLanguages });
+  connectMenu(drawer(), { pay: pay.open, week: openWeek, goals: goals.open, month: month.open, savings: savings.open, chat: chat.open, language: openLanguages });
   const onImport = result => { talk.savedByHand(result); refresh(); };
   connectBills({ openAdd, onDone: onImport });
   connectStatements(onImport);
