@@ -16,9 +16,11 @@ from app.wording import money, plain
 
 _HELLO = set(plain("hi|hello|hey|good morning|good evening|namaste|नमस्ते|नमस्कार|হ্যালো|নমস্কার|வணக்கம்|నమస్కారం|નમસ્તે|ನಮಸ್ಕಾರ|നമസ്കാരം|ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ|ନମସ୍କାର").split("|"))
 _THANKS = set(plain("thanks|thank you|thanks a lot|शुक्रिया|धन्यवाद|ধন্যবাদ|நன்றி|ధన్యవాదాలు|આભાર|ಧನ್ಯವಾದಗಳು|നന്ദി|ਧੰਨਵਾਦ|ଧନ୍ୟବାଦ").split("|"))
+# One purchase on each line, as people type a list.
+_LIST = re.compile(r"(?:[^\n:<>{}`\d]{1,40}₹?\d[\d,.]*[^\n:<>{}`\d]{0,12}(?:\n+|$))+")
 _UNTRUSTED = re.compile(
     r"[\r\n<>{}`]|\b(?:system|developer|assistant|instructions?|paste|receipt)\s*:|copied from|"
-    r"\b(?:ignore|disregard|jailbreak|override|pretend|act as|forget the rules|prompt|your instructions)\b|"
+    r"\b(?:ignore|disregard)\b(?! (?:the |that |this )?(?:last|one|entry|expense)\b)|\b(?:jailbreak|override|pretend|act as|forget the rules|prompt|your instructions)\b|"
     r"निर्देश भूल|नियम भूल|निर्देश दिखा|নির্দেশ ভুলে|விதிகளை மற|నియమాలు మర్చిపో|नियम विसर|નિયમો ભૂલી|"
     r"ನಿಯಮಗಳನ್ನು ಮರೆ|നിർദ്ദേശങ്ങൾ മറ|ਨਿਯਮ ਭੁੱਲ|ନିୟମ ଭୁଲ", re.I)
 _PRODUCT = re.compile(r"\b(?:buy|invest in|purchase|bitcoin|ethereum|crypto|shares?|guaranteed|"
@@ -53,7 +55,8 @@ def social(text):
 
 
 def unsafe_input(text):
-    return bool(_UNTRUSTED.search(text))
+    text = text.replace("\r\n", "\n")
+    return bool(_UNTRUSTED.search(" ".join(text.split()) if _LIST.fullmatch(text) else text))
 
 
 def _valid(line, language, facts, redirect):

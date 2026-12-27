@@ -5,8 +5,8 @@ from math import ceil
 
 from app.answers import _asked_about, _by_item
 from app.chat_memory import latest, subject
-from app.chat_phrases import (ALTERNATIVE, BESIDE, EDIT, EDIT_IT, HOW_LONG, IT, LAST, LIMITS, MONEY, MONTHLY, MORE,
-                              PUT, REMOVE, SKIP, STATUS, TEA, WHY)
+from app.chat_phrases import (ALTERNATIVE, BESIDE, BY, EDIT, EDIT_IT, HOW_LONG, IT, LAST, LIMITS, MONEY, MONTHLY,
+                              MORE, PUT, REMOVE, SKIP, STATUS, TEA, WHY)
 from app.goal_request import GoalRequest
 from app.gullak import month_end
 from app.i18n import strings
@@ -266,10 +266,17 @@ def _month(question, lang, words):
     return months.pop() if len(months) == 1 else None
 
 
+def _date_wanted(question, asked):
+    """Whether a month they name is the date of a goal. "How much in the month of June?" is about spending."""
+    if BY.search(question):
+        return asked or MONTHLY.search(question)
+    return asked and len(tokens([question]) - BESIDE) == 1
+
+
 def _reading(store, owner, sarvam, lang, today, text, question, turns, hints):
     """Questions only. They may lean on the memory freely."""
     about = subject(turns)
-    purchase = latest(turns, "purchase")
+    purchase = about.get("purchase")
     if purchase and (price := _amount(ALTERNATIVE, question)):
         return Understood([], None, None, goal=GoalRequest("afford", price=price, item=purchase["item"],
                                                            category=purchase["category"]))
@@ -281,8 +288,8 @@ def _reading(store, owner, sarvam, lang, today, text, question, turns, hints):
     if question in WHY and ("lookup" in about or "entries" in about):
         hints["lookup"] = raw
         return explain(store, owner, sarvam, lang, raw)
-    if (tokens([question]) & YESTERDAY_WORDS and len(question.split()) <= 3 and "?" in text
-            and not re.search(r"\d", text)):
+    said = tokens([question])
+    if "?" in text and said & YESTERDAY_WORDS and said <= YESTERDAY_WORDS | BESIDE:
         day = today-timedelta(1)
         return Understood([], None, Lookup(day, day, raw["category"], raw["item"]))
 
@@ -303,7 +310,7 @@ def follow_up(store, owner, sarvam, text, lang, today, turns, talk, hints):
     correction = _correction(store, owner, today, words, said, turns, hints)
     if correction:
         return _pot(store, owner, today, lang, turns, "remove") if correction == "remove" else correction
-    if (pending["ask"] == "date" or MONTHLY.search(question)) and not re.search(r"\d", said) and latest(turns, "pot"):
+    if _date_wanted(question, pending["ask"] == "date") and not re.search(r"\d", said) and latest(turns, "pot"):
         if month := _month(question, lang, words):
             return _pot(store, owner, today, lang, turns, "plan", month)
     return _reading(store, owner, sarvam, lang, today, text, question, turns, hints)

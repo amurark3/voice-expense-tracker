@@ -1,7 +1,7 @@
 """A complete, undated target. A price next to an item alone is still a purchase."""
 import re
 
-from app.habit_words import _RUPEES, SMALLEST_GOAL, purpose
+from app.habit_words import _RUPEES, LARGE, SMALLEST_GOAL, purpose
 
 _AMOUNT = r"₹?\s*(\d{1,2}(?:,\d{2})*,\d{3}|\d{1,3},\d{3}|\d+)"
 _FOR = r"(?:ke liye|के लिए|এর জন্য|জন্য|க்காக|க்கு|ಗಾಗಿ|ಗೆ|(?<=ിന്)|కోసం|साठी|માટે|വേണ്ടി|ਲਈ|ପାଇଁ)"
@@ -11,7 +11,9 @@ _FORMS = {"ਨਵੇਂ ਫੋਨ": "ਨਵਾਂ ਫੋਨ", "নতুন ফ�
           "नए फ़ोन": "नया फोन", "नये फोन": "नया फोन", "નવા ફોન": "નવો ફોન"}
 
 
-def undated(text):
+def undated(text, asked=False):
+    """asked: they answer what they are saving for. Otherwise a small amount for a phone may well be a repair or a bill,
+    so the model reads it."""
     text = _RUPEES.sub("", " ".join(text.split()).rstrip(".।!"))
     match = re.fullmatch(_AMOUNT + r"\s+(?:rupees\s+)?for (?:an? )?(.+)", text, re.I)
     if match:
@@ -25,5 +27,4 @@ def undated(text):
     else:
         return None
     fields = purpose(f"{_FORMS.get(name, name)}, {amount}")
-    # "299 for a phone" is more likely a recharge.
-    return fields if fields and fields["target"] >= SMALLEST_GOAL else None
+    return fields if fields and fields["target"] >= (SMALLEST_GOAL if asked else LARGE) else None

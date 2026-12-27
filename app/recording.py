@@ -157,10 +157,10 @@ def _ambiguous_box(result, entries, shown, text, talk):
 
 
 def _understand(store, sarvam, list_id: int, text: str, language: str, talk: dict | None, today: date,
-                checked: list[dict]) -> Understood:
-    """checked: the purchase they asked about just before, when no question is open."""
+                checked: list[dict], for_what=False) -> Understood:
+    """checked: the purchase they asked about just before, when no question is open. for_what: they answer that."""
     pots = store.pots(list_id, today)
-    if fields := undated(text):
+    if fields := undated(text, for_what):
         step = _finish(dict(kind="create", fields=fields), pots, today, language)
         return Understood([], step.question, None, pot=step)
     if talk and "income" in talk:
@@ -260,12 +260,14 @@ def _heard(store, sarvam, list_id, text, language, now, hints):
         return Understood([], None, None, off_topic=True), None, turns, today
     if greeting := social(text):
         hints["greeting"] = greeting
-        return Understood([], None, None, off_topic=True), None, turns, today
+        # Our offer is over, so that a later yes cannot take it. What an expense still lacks may be told after it.
+        still = talk if talk and not talk.keys() & {"pot", "habit", "meant"} else None
+        return Understood([], None, None, off_topic=True), still, turns, today
     followup = follow_up(store, list_id, sarvam, text, language, today, turns, talk, hints)
     if followup:
         return followup, talk if isinstance(followup, str) else None, turns, today
-    if talk and (talk.get("habit") or {}).get("goal_question") and undated(text):
-        return _understand(store, sarvam, list_id, text, language, None, today, []), None, turns, today
+    if talk and (talk.get("habit") or {}).get("goal_question") and undated(text, True):
+        return _understand(store, sarvam, list_id, text, language, None, today, [], True), None, turns, today
     head, _, rest = text.partition(",")
     habit = agreed(head) and intent(rest, talk) or intent(text, talk)
     if habit in (None, "unclear"):

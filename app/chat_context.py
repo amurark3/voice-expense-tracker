@@ -9,10 +9,15 @@ SHORT = 3
 _LEANS = re.compile(r"(?:and|what about|how about|then|also|और|আর|மற்றும்|మరి|आणि|અને|ಮತ್ತೆ|ਤੇ|ਅਤੇ|ଆଉ)\s", re.I)
 
 
-def leans(text):
-    """Whether it is half a question that needs the one before. An amount would make it something new."""
+def _is_half(text):
+    """Whether it may need the question before. An amount would make it something new."""
     short = not text.isascii() and len(text.split()) <= SHORT
     return not re.search(r"\d", text) and (short or bool(_LEANS.match(text)))
+
+
+def leans(text):
+    """Whether it is certainly half a question. "Tea forty" and "remove the tea" are just as short, but ask nothing."""
+    return "?" in text and _is_half(text)
 
 
 def _follows_a_total(turns):
@@ -37,6 +42,6 @@ def with_memory(turns, text, read):
 def refine(first, turns, text, read):
     """Read once more, when it made no sense on its own. Half a question was already read that way."""
     if (first.chat or first.actions or first.goal or first.pot or first.income or first.not_found
-            or first.lookup or leans(text)):
+            or first.lookup and not _is_half(text) or leans(text)):
         return first
     return with_memory(turns, text, read) or first
