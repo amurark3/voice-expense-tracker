@@ -1,7 +1,7 @@
 // Each sheet owns its inputs and retry id. An old response cannot close a newer sheet.
 import { byId, el, newId } from './dom.js';
 import { dateName, readAmount, rupees } from './format.js';
-import { action, days, line, pot, progress, target } from './goalpage.js';
+import { action, days, line, pace, pot, progress, target } from './goalpage.js';
 import { fill, t } from './i18n.js';
 import { waitAt } from './loader.js';
 
@@ -43,11 +43,7 @@ function show(title, ...items) {
   field('title').focus({ preventScroll: true });
 }
 
-function amounts(left, count) {
-  const paise = Math.round(left * 100);
-  const portion = n => rupees(Math.ceil(paise * n / count) / 100);
-  return fill('goals_pace', { month: portion(Math.min(30, count)), day: portion(1) });
-}
+const amounts = (left, count) => pace(left * Math.min(30, count) / count, left / count);
 
 function firstDeposit({ deposit, target, name, icon }, save) {
   const submit = button => {
@@ -186,10 +182,10 @@ export function goalForms({ write, today, read, report, showPicker }) {
   }
   function welcome(goal, words) {
     const count = goal.by && days(today(), goal.by);
-    const pace = count > 0 ? amounts(goal.left, count) : goal.rate_day > 0
+    const plan = count > 0 ? amounts(goal.left, count) : goal.rate_day > 0
       ? amounts(goal.rate_day * 30, 30) : goal.text;
     show(words || t('goals_title'), line('pot-pair mini-pot', pot(goal), line('', line('pot-name', goal.name), target(goal))),
-      el('p', { class: 'pot-answer' }, el('strong', {}, fill('goals_opened', { name: goal.name })), ' ', pace, ' ', t('goals_ask')),
+      el('p', { class: 'pot-answer' }, el('strong', {}, fill('goals_opened', { name: goal.name })), ' ', plan, ' ', t('goals_ask')),
       line('pot-actions', action('named-edit', 'button', () => edit(goal), t('goals_edit')),
         action('named-put', 'button primary', () => move(goal, 'put'), t('goals_put'))));
   }

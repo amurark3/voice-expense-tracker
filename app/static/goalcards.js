@@ -1,7 +1,7 @@
 // The first page of the goals: what is saved in all, and a card of the same kind for each goal.
 import { el } from './dom.js';
 import { dateName, rupees } from './format.js';
-import { action, days, line, pot } from './goalpage.js';
+import { action, days, line, pace, pot } from './goalpage.js';
 import { digits, pathPlot } from './habit_charts.js';
 import { fill, t } from './i18n.js';
 
@@ -34,10 +34,7 @@ function when(goal, left) {
 function needs(goal, left) {
   if (goal.state === 'reached') return null;
   if (goal.by && left > 0 && goal.rate_day) {
-    // "About" is a round number: up to the next 50, so that it is never too little.
-    const month = Math.min(goal.left, goal.rate_day * 30);
-    return fill('goals_pace', { month: rupees(month < 1000 ? Math.ceil(month) : Math.ceil(month / 50) * 50),
-      day: rupees(Math.ceil(goal.rate_day)) });
+    return pace(Math.min(goal.left, goal.rate_day * 30), goal.rate_day);
   }
   if (!goal.by && goal.ready_on) return fill('goals_ready', { date: dateName(goal.ready_on) });
   return goal.left > 0 ? fill('goals_to_go', { amount: rupees(goal.left) }) : null;

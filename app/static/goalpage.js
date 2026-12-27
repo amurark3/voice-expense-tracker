@@ -11,6 +11,11 @@ const name = goal => el('bdi', { class: 'pot-name' }, goal.name);
 const by = goal => goal.by ? fill('goals_by', { date: dateName(goal.by) }) : t('goals_undated');
 export const target = goal => [rupees(goal.target), by(goal)].join(' ');
 
+/** So much a month or a day. "About" is a round number: up to the next 50, so that it is never too little. */
+export function pace(month, day) {
+  return fill('goals_pace', { month: rupees(month < 1000 ? Math.ceil(month) : Math.ceil(month / 50) * 50), day: rupees(Math.ceil(day)) });
+}
+
 export function action(id, style, job, ...items) {
   const node = el('button', { id, type: 'button', class: style }, ...items);
   node.addEventListener('click', () => job(node));
