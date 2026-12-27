@@ -42,7 +42,9 @@ def _named_months(text):
     # Longer names may carry a grammatical ending in the same word.
     for token in tokens([text]):
         for word, number in _months().items():
-            if token == word or len(word) > 3 and not word.isascii() and token.startswith(word):
+            # In Malayalam the last letter changes before an ending: നവംബർ, നവംബറിൽ.
+            stem = word[:-1] + "റ" if word.endswith("ർ") else word
+            if token == word or len(word) > 3 and not word.isascii() and token.startswith((word, stem)):
                 yield word, number
 
 
@@ -161,15 +163,18 @@ def _evidence(raw, text, request):
 
 
 def _figures(rest, req):
+    """Stops at amounts that differ from the digits. True when the words also tell which one is the old amount."""
     amounts = [n for n in (req["amount"], req["old"]) if n]
     digits = [paise_of(max(n.values)) for n in spoken_numbers([rest])]
     if not digits and len(amounts) == 1 and NUMBER_WORD.search(rest):
-        return
+        return False
     if sorted(digits) != sorted(amounts) or re.search(r"\d+\.\d{3}", rest):
         raise InvalidAction("figures")
+    certain = len(digits) == 1
     if len(digits) == 2:
-        if re.search(r"\bfrom\b.*\bto\b", rest) and digits[0] != req["old"]:
-            raise InvalidAction("reversed correction")
+        if certain := bool(re.search(r"\bfrom\b.*\bto\b", rest)):
+            if digits[0] != req["old"]:
+                raise InvalidAction("reversed correction")
         # "not 42, 43" / "43, not 42" versus "42 nahi 43".
         parts = re.split(r"\d[\d,.]*", rest)
         denied = [i for i, part in enumerate(parts) if tokens([part]) & _NEGATIVE]
@@ -178,6 +183,8 @@ def _figures(rest, req):
             old = i if "not" in tokens([parts[i]]) else i - 1
             if not 0 <= old < 2 or digits[old] != req["old"]:
                 raise InvalidAction("reversed correction")
+            certain = True
+    return certain
 
 
 def _kind(raw, text):
@@ -201,7 +208,7 @@ def _request(raw, clause, speech, decide):
     req = dict(op=raw["op"], kind=raw["kind"], date=day, amount=_number(raw.get("amount")),
                old=_number(raw.get("old")))
     _evidence(raw, text, req)
-    _figures(rest, req)
+    certain = _figures(rest, req)
     item = raw.get("item")
     if item and (len(item) > MAX_ITEM or plain(item) not in text or not untagged(item)):
         item = None  # not their own words, so the kind names it
@@ -218,10 +225,12 @@ def _request(raw, clause, speech, decide):
               "figures": "Does the message explicitly give exactly these amounts in rupees in these roles, "
               "including any old amount being corrected? Null means no such amount was said."}
     state = dict(message=clause, proposal=raw, today=str(speech.today))
-    if req["amount"] and not req["old"] and spoken_numbers([rest]):
-        del checks["figures"]  # _figures has compared the one amount with the one number in digits
+    if certain:
+        del checks["figures"]  # Prism is only unsure of what the digits already settle
     chances = decide(state, checks)
-    if any(chances.get(k, 0) < .9 for k in checks):
+    # Live, clear receipts scored 0.66 and more, after the words for arriving and the digits were checked above.
+    limits = {"income": .6 if req["op"] == "add" else .9}
+    if any(chances.get(k, 0) < limits.get(k, .9) for k in checks):
         raise InvalidAction("uncertain")
     return req
 

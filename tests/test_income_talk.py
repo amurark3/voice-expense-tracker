@@ -82,6 +82,23 @@ def test_their_words_name_the_receipt_not_the_model(raw, say, store, mine):
     assert row["kind"] == "salary" and row["item"] == "Salary"
 
 
+def test_scores_that_clear_requests_had_live_are_enough(say, store, mine):
+    """0.66 for a bare receipt, 0.77 for the two figures of a correction whose words tell old from new."""
+    low = FakeSarvam(replies=[reply("other", 18500), lambda qs: dict.fromkeys(qs, .66)])
+    assert say(low, "18500 aaye").kind == "saved"
+    fix = FakeSarvam(replies=[reply("salary", 18650, op="change", old=18600),
+                              lambda qs: {k: .77 if k == "figures" else .93 for k in qs}])
+    say(confirmed(reply("salary", 18600)), "salary aayi 18600", "s")
+    assert say(fix, "Correct salary from 18600 to 18650", "c").kind == "saved"
+    unsure = FakeSarvam(replies=[reply("other", 700), lambda qs: dict.fromkeys(qs, .5)])
+    assert say(unsure, "700 aaye", "u").question
+
+
+def test_malayalam_month_with_an_ending(say):
+    asked = done(lookup=dict(start="2026-11-01", end="2026-11-30", category=None, item=None))
+    assert "നവംബർ" in say(FakeSarvam(replies=[asked]), "നവംബറിൽ എത്ര രൂപ ബാക്കി?", language="ml-IN").answer
+
+
 def test_what_was_left_is_not_a_sum_of_expenses(say, store, mine):
     asked = done(lookup=dict(start="2026-11-01", end="2026-11-30", category=None, item=None))
     assert "November" in say(FakeSarvam(replies=[asked]), "how much was left in November?").answer
