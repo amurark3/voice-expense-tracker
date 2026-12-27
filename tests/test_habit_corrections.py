@@ -93,3 +93,11 @@ def test_no_figure_that_nobody_can_picture(fields, shown):
                  batch=1, saved=0, put=0, since=None, fixed=True)
     result = goal(Pot(**{**usual, **fields}), TODAY, 100000)
     assert {k: result[k] for k in shown} == shown
+
+
+def test_no_praise_for_a_book_that_was_hardly_filled_in():
+    old = [expense(i, 30000) for i in range(28, 56)]
+    few = [expense(i, 3400, "Milk", "milk_dairy") for i in (0, 1, 2, 8, 9, 15, 16, 22, 23, 24)]
+    assert not report(old+few)["findings"]
+    more = few + [expense(i, 3400, "Milk", "milk_dairy") for i in (3, 10, 17, 25)]
+    assert [f["kind"] for f in report(old+more)["findings"]] == ["well"]

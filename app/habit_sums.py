@@ -192,7 +192,9 @@ def _find(rows, now, before, today):
     free = [e for e in small if e not in used]
     if len(free) >= 10 and total(free)//3 >= 5000:
         yield Finding("small", "small", free, total(free)//3, excluded_days=tuple(claimed_days))
-    if covered and _covered(before, today):
+    # Less written down is not less spent.
+    filled = 2*len({e.day for e in now}) >= len({e.day for e in before})
+    if covered and filled and _covered(before, today):
         current = [e for items in eligible.values() for e in items]
         yield from _well(current, [e for e in before if group(e)])
 
