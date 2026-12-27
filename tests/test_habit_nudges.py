@@ -108,3 +108,14 @@ def test_previous_hard_week_silences_an_empty_monday(build, monkeypatch):
     buy(c, "school", "fees", "school_tuition")
     later(monkeypatch, 2)
     assert "nudge" not in data(check(c, 200, thing="Swiggy"))
+
+
+def test_price_and_weekday_of_a_possible_purchase_are_todays(build):
+    c = build(goal=False)
+    seed(c, 0)
+    rows = [Action("add", None, n, 5000, "eating_out", NOW.date()-timedelta(i*3+j+1))
+            for i,n in enumerate(["coffee", "cake", "pizza", "tea"]) for j in range(3)]
+    c.app.state.store.apply(1, rows, "small")
+    data(start(c))
+    assert "nudge" not in data(check(c, 200, thing="coffee"))
+    assert data(check(c, 100, thing="coffee"))["nudge"]["try"]

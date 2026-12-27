@@ -135,3 +135,13 @@ def test_goal_question_is_not_permission_to_start_or_spend(build, reply):
     assert not result["question"] and not result["batch_id"]
     page = read(c)
     assert not page["try"] and not page["goal"] and page["expenses"] == 22
+
+
+def test_other_question_after_goal_prompt_uses_ordinary_lookup(build):
+    from tests.fakes import looking
+    day = str(NOW.date())
+    c = build(done(lookup=looking(day, day)), goal=False)
+    seed(c)
+    data(write(c, "where can I save?"))
+    total = data(write(c, "how much did I spend today?", "total"))
+    assert "0.01" in total["answer"] and not total["question"]

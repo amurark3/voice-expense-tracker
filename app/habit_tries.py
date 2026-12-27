@@ -25,7 +25,8 @@ def plan_for(f, limit=None):
     elif limit is None:
         limit = usual-1
     return dict(finding=f.id, kind=f.kind, key=f.key, name=label(f.rows) if f.kind == "often" else "",
-                weekday=f.weekday, usual=usual, limit=limit, price=median(f.rows), cost=total(f.rows)//4)
+                weekday=f.weekday, usual=usual, limit=limit, price=median(f.evidence or f.rows),
+                cost=total(f.evidence or f.rows)//4)
 
 
 def matches(t, e):

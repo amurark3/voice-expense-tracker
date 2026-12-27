@@ -24,7 +24,8 @@ def name_of(f, words):
 def finding(f, words, pot, today):
     projection = path(pot, today, f.saves)
     name = untagged(name_of(f, words))
-    count, amount = len(f.rows), total(f.rows)
+    evidence = f.evidence or f.rows
+    count, amount = len(evidence), total(evidence)
     title = words["habits_cost"].format(name=name, count=count, total=money(amount)) if count >= 2 else name
     day, other = f.usual or (0, 0)
     text = words["habits_" + ("third" if f.kind == "small" else f.kind)].format(
@@ -33,7 +34,8 @@ def finding(f, words, pot, today):
         text += " " + words["habits_year"].format(year=money(f.saves*12))
     return dict(yearly=f.saves*12/100, id=f.id, kind=f.kind, name=name, count=count, total=amount/100, saves=f.saves/100,
                 weeks=[n/100 for n in f.weeks] if f.weeks else None, rising=f.rising, weekday=f.weekday,
-                path_gain=projection and projection['gain'], usual=dict(day=day/100, other=other/100) if f.usual else None, title=title, text=text)
+                path_gain=projection and projection["gain"], usual=dict(day=day/100, other=other/100) if f.usual else None,
+                title=title, text=text)
 
 
 def goal(pot, today, freed):

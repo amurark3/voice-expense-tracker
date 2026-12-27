@@ -1,4 +1,5 @@
 """One daily in-app reminder. The page acknowledges open-time reminders when displayed."""
+from dataclasses import replace
 from datetime import timedelta
 from hashlib import sha256
 
@@ -53,15 +54,18 @@ def opening(prefs, entries, today, words, pot, attempt, ready):
 
 
 def _match(e, entries, tries, found, today, before):
-    if not group(e):
+    key = group(e)
+    if not key:
         return None
     if tries and not tries[0]["answer"] and 0 <= (today-tries[0]["start"]).days < 7 and matches(tries[0], e):
         return tries[0]["price"], True
     for f in (found if before else found[:1]):
-        if f.kind == "well" or not any(group(r, True) == group(e) for r in f.rows):
+        if f.kind == "well" or not any(group(r, True) == key for r in f.rows):
             continue
-        if before or sum(r.day >= week_start(today) and group(r) == group(e) for r in entries) >= 3:
-            return median([r for r in f.rows if group(r, True) == group(e)]), False
+        if f.kind == "small" and e.amount_paise > 10000 or f.weekday and f.weekday != today.isoweekday():
+            continue
+        if before or sum(r.day >= week_start(today) and group(r) == key for r in entries) >= 3:
+            return median([r for r in f.rows if group(r, True) == key]), False
     return None
 
 
@@ -75,7 +79,8 @@ def _purchase(order, entries, today):
         return [e]
     # The known purchase supplies the category. Avoid inferring a ride from an unrelated description.
     key = group(e)
-    return [r for r in entries if key and group(r) == key][:1]
+    known = next((r for r in entries if key and group(r) == key), None)
+    return [replace(e, category=known.category)] if known else []
 
 
 def _offer(caller, entries, tries, found, view, order):
