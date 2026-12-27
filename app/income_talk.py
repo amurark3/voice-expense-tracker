@@ -8,8 +8,7 @@ from app.goal_request import GoalRequest, answered
 from app.goal_signs import _signs, never_mind
 from app.i18n import LANGUAGES, strings
 from app.income_words import (CORRECTION, DOUBT, FD, KINDS, NUMBER_WORD, OUT, REMOVE, RETURN, STAYED,
-                              UNCERTAIN_TIME, gift,
-                              protected, receipt)
+                              UNCERTAIN_TIME, gift, protected, receipt)
 from app.plain_words import AND_WORDS
 from app.pot_talk import PotStep, _finish, agreed, follow, proposal
 from app.pot_words import SIGNS
@@ -130,7 +129,7 @@ def _evidence(raw, text, request):
     specific = {key for key in ("salary", "interest", "business", "gift") if KINDS[key].search(text)}
     if gift(text):
         specific.add("gift")
-    if specific and kind not in specific or not specific and kind != "other":
+    if specific != (set() if kind == "other" else {kind}):
         raise InvalidAction("kind")
     if op != "add" and not KINDS[kind].search(text):
         raise InvalidAction("target")
@@ -138,6 +137,8 @@ def _evidence(raw, text, request):
     if op == "change":
         if not request.get("amount") or not (CORRECTION.search(text) or negative and request.get("old")):
             raise InvalidAction("correction")
+        if negative and (not request.get("old") or CORRECTION.search(text)):
+            raise InvalidAction("negated instruction")
         if REMOVE.search(text) or request["amount"] == request.get("old"):
             raise InvalidAction("ambiguous edit")
     elif negative or (op == "delete") != bool(REMOVE.search(text)) or CORRECTION.search(text):
@@ -156,6 +157,8 @@ def _figures(rest, req):
     if sorted(digits) != sorted(amounts) or re.search(r"\d+\.\d{3}", rest):
         raise InvalidAction("figures")
     if len(digits) == 2:
+        if re.search(r"\bfrom\b.*\bto\b", rest) and digits[0] != req["old"]:
+            raise InvalidAction("reversed correction")
         # "not 42, 43" / "43, not 42" versus "42 nahi 43".
         parts = re.split(r"\d[\d,.]*", rest)
         denied = [i for i, part in enumerate(parts) if tokens([part]) & _NEGATIVE]

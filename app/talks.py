@@ -107,7 +107,10 @@ class Talks(Entries):
             current = (row["version"] or 0) == version
             # Compared first, because an answer that only confirms the change to the goal stays true after it.
             up_to_date = edits is not None and _edits(db, list_id) == edits
-            batch = self._apply(db, list_id, actions, request_id, goal) if current and (actions or goal) else None
+            batch = None
+            if current and (actions or goal):
+                # _put_talk below already replaces the last answer in this transaction.
+                batch = self._apply(db, list_id, actions, request_id, goal, replacing_answer=True)
             if current and income:
                 from app.income_turn import finish
                 result, talk, batch = finish(self, db, list_id, request_id, result, day, income)

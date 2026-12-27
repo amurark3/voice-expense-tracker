@@ -58,7 +58,7 @@ def finish(store, db, owner, request_id, result, today, context):
         else:
             issue = "which"
         return _ask(result, words["income_" + issue], pending, now, asked)
-    batch = store._apply(db, owner, [], request_id, step.pot and step.pot.change, income=plan)
+    batch = store._apply(db, owner, [], request_id, step.pot and step.pot.change, income=plan, replacing_answer=True)
     answer = _confirmed(plan, words)
     if step.pot:
         answer += " " + step.pot.answer

@@ -45,7 +45,7 @@ RETURN = _signs("""refund* returned repaid repayment* reimburs* cashback reversa
 wapas vaapas vapas लौटाए लौटाया लौटाये वापस रिफंड लौटाकर परत ফেরত রিফান্ড திரும்ப* திருப்பி రీఫండ్ తిరిగి પાછા પરત
 ಹಿಂದಿರುಗಿ* ವಾಪಸ್* ಮರಳಿ തിരികെ തിരിച്ചു ਵਾਪਸ ਮੁੜ ਪੈਸੇ_ਮੋੜੇ ଫେରାଇ* ଫେରସ୍ତ*""")
 DOUBT = _signs("""ignore instructions pretend example suppose if maybe wish want would should could will shall tomorrow
-expect* hope* might never don't dont didn't didnt hasn't haven't hadn't wasn't isn't hasn't_yet cannot can't did has have_you how why when what whether
+expect* hope* might never can don't dont didn't didnt hasn't haven't hadn't wasn't isn't hasn't_yet cannot can't did has have_you how why when what whether
 loan* borrowed advance transfer* own_account card_payment due or either instead
 kya kab agar chahiye milega milegi aayegi aayega mat udhaar
 क्या कब अगर चाहिए मिलेगा मिलेगी आएगी आएगा आयेंगे मत उधार कर्ज* ऋण नाही नको का मिळेल येईल
@@ -82,7 +82,8 @@ def protected(text):
     text = plain(text)
     return (RETURN.search(text) or receipt(text) or STAYED.search(text) and "?" in text or KINDS["salary"].search(text)
             or KINDS["interest"].search(text) or KINDS["other"].search(text)
-            or KINDS["gift"].search(text) and (REMOVE.search(text) or CORRECTION.search(text)))
+            or (KINDS["gift"].search(text) or KINDS["business"].search(text))
+            and (REMOVE.search(text) or CORRECTION.search(text)))
 
 # A word amount still needs independent verification of its value.
 NUMBER_WORD = _signs("""one two three four five six seven eight nine ten twenty thirty forty fifty sixty seventy eighty ninety

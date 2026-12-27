@@ -11,7 +11,7 @@ from tests.calls import join, record, write
 from tests.fakes import CHAI, FakeSarvam, done, off_topic, wish
 from tests.test_chat import page
 from tests.test_goal_talk import DAY, NOW, mine, say, spend  # noqa: F401
-from tests.test_money import manual, month, undo
+from tests.test_money import manual, undo
 from tests.test_pot_talk import confirmed, seed
 
 
@@ -257,3 +257,44 @@ def test_duplicate_cannot_follow_an_unrelated_question(store, mine, say):
     assert say(confirmed(reply(None, None, "in", month="2026-12")), "income this month?", "read").answer
     assert not say(FakeSarvam(replies=[off_topic()]), "yes", "no").batch_id
     assert len(receipts(store, mine)) == 1
+
+
+def test_a_spoken_expense_replaces_the_answer_only_once(store, mine, say, monkeypatch):
+    from contextlib import contextmanager
+    original = store._change
+    statements = []
+
+    class Count:
+        def __init__(self, db):
+            self.db = db
+
+        def execute(self, sql, *args):
+            statements.append(sql)
+            return self.db.execute(sql, *args)
+
+    @contextmanager
+    def change(owner):
+        with original(owner) as db:
+            yield Count(db)
+
+    say(confirmed(reply(None, None, "in", month="2026-12")), "income this month?", "read")
+    assert speakable(store, mine, NOW)
+    monkeypatch.setattr(store, "_change", change)
+    assert say(FakeSarvam(replies=[done(CHAI)]), "chai 40").batch_id
+    assert not speakable(store, mine, NOW)
+    assert sum(s.startswith(("INSERT INTO talks", "UPDATE talks")) for s in statements) == 1
+
+
+@pytest.mark.parametrize("text,raw", [
+    ("do not change salary to 39000", reply(amount=39000, op="change")),
+    ("salary 39000 नहीं करना", reply(amount=39000, op="change")),
+    ("can you delete my salary", reply(amount=None, op="delete")),
+    ("if I delete my salary", reply(amount=None, op="delete")),
+    ("remove my salary and my gift", reply(amount=None, op="delete")),
+    ("change my salary from 39000 to 42000", reply(amount=39000, op="change", old=42000)),
+    ("change my salary to 39000 or less", reply(amount=39000, op="change")),
+    ("change salary and remove expense 39000", reply(amount=39000, op="change"))])
+def test_no_edit_when_unclear(text, raw, say, store, mine):
+    say(confirmed(reply()), "salary received 42000")
+    assert not say(confirmed(raw), text, "edit").batch_id
+    assert receipts(store, mine)[0]["amount_paise"] == 4200000

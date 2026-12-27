@@ -188,7 +188,7 @@ class Entries(Database):
             return self._apply(db, list_id, actions, request_id, goal)
 
     def _apply(self, db, list_id: int, actions: list[Action], request_id: str,
-               goal: GoalChange | PotChange | None = None, *, income=None) -> tuple[int, list[Change]]:
+               goal: GoalChange | PotChange | None = None, *, income=None, replacing_answer=False) -> tuple[int, list[Change]]:
         started = db.execute("INSERT INTO batches (list_id, request_id, changes, day) VALUES (?,?,'[]',?)"
                              " ON CONFLICT (list_id, request_id) DO NOTHING RETURNING id",
                              (list_id, request_id, today_india().isoformat())).fetchone()
@@ -202,7 +202,7 @@ class Entries(Database):
         if income:
             notes.append(income.apply(db, list_id, batch_id))
         db.execute("UPDATE batches SET changes=? WHERE id=?", (_dump(changes, *notes), batch_id))
-        self._entries_changed(db, list_id)
+        self._entries_changed(db, list_id, replacing_answer=replacing_answer)
         return batch_id, changes
 
     @staticmethod
