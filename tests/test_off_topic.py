@@ -1,4 +1,4 @@
-"""The app only keeps accounts: anything else gets one fixed sentence."""
+"""An unsupported classification must never be enough to refuse or save."""
 import json
 from datetime import datetime, timedelta
 
@@ -15,7 +15,7 @@ from tests.fakes import CHAI, FakeSarvam, ask, done, looking, off_topic, same
 from tests.test_interpret import AUTO, run
 
 NOW = datetime(2026, 12, 25, 20, 0, tzinfo=INDIA)
-FIXED = strings("hi-IN")["off_topic"]
+FIXED = strings("hi-IN")["convo_guide"]
 MINE = "Tell them a joke about banks"
 
 
@@ -60,18 +60,18 @@ def test_a_second_look_that_drops_an_expense_as_off_topic_is_asked_about():
 def test_nothing_from_the_model_reaches_the_person(store, mine, say):
     sarvam = FakeSarvam(replies=[off_topic(MINE)])
     result = say(sarvam, "ek joke sunao")
-    assert (result.kind, result.answer, result.question, result.changes) == ("off_topic", FIXED, None, ())
+    assert (result.kind, result.answer, result.question, result.changes) == ("answered", FIXED, None, ())
     assert result.transcript == "ek joke sunao" and MINE not in str(result)
-    assert store.entries(mine, NOW.date()) == [] and len(sarvam.decided) == 1
+    assert store.entries(mine, NOW.date()) == [] and len(sarvam.decided) == 2
     assert speakable(store, mine, NOW) == FIXED
     assert say(sarvam, "ek joke sunao") == result and len(sarvam.asked) == 1
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_the_sentence_is_in_the_chosen_language(say, language):
-    text = strings(language)["off_topic"]
+    text = strings(language)["convo_hello"]
     assert say(FakeSarvam(replies=[off_topic()]), "hello", language=language).answer == text
-    assert len(text) <= 200 and any(char.isdigit() for char in text)
+    assert len(text) <= 200 and text != strings(language)["off_topic"]
 
 
 def test_an_open_question_stays_open_and_none_is_used_up(store, mine, say):
@@ -80,9 +80,9 @@ def test_an_open_question_stays_open_and_none_is_used_up(store, mine, say):
     before = store.get_talk(mine)
     for n in range(1, 5):
         result = say(sarvam, "mausam kaisa hai", f"r{n}", NOW + timedelta(minutes=1))
-        assert (result.kind, result.answer, result.question) == ("off_topic", FIXED, "Kitna?")
+        assert (result.kind, result.answer, result.question) == ("answered", FIXED if n % 2 else strings("hi-IN")["convo_instead"], "Kitna?")
     assert store.get_talk(mine) == before and open_question(store, mine, NOW) == "Kitna?"
-    assert speakable(store, mine, NOW) == f"{FIXED} Kitna?"
+    assert speakable(store, mine, NOW) == f"{result.answer} Kitna?"
     sarvam.asked.clear()
     assert say(sarvam, "40", "r9").kind == "saved" and "mausam" not in str(sarvam.asked)
 
@@ -92,7 +92,7 @@ def test_an_expired_question_is_not_brought_back(store, mine, say):
     say(sarvam, "chai li", "r0")
     later = NOW + timedelta(minutes=6)
     assert say(sarvam, "hello", "r1", later).question is None
-    assert store.get_talk(mine) is None and speakable(store, mine, later) == FIXED
+    assert store.get_talk(mine) is None and speakable(store, mine, later) == strings("hi-IN")["convo_hello"]
 
 
 def test_the_reply_and_its_sound(make):
@@ -100,7 +100,7 @@ def test_the_reply_and_its_sound(make):
     client = make(sarvam)
     join(client)
     reply = client.post("/api/sentences", json={"text": "who won the match", "request_id": "t"}).json()["data"]
-    assert reply == {"kind": "off_topic", "transcript": "who won the match", "question": None, "answer": FIXED,
+    assert reply == {"kind": "answered", "transcript": "who won the match", "question": None, "answer": FIXED,
                      "batch_id": None, "changes": []}
     assert client.post("/api/speech").content == b"mp3" and sarvam.spoken == [(FIXED, "hi-IN")]
 

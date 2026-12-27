@@ -7,6 +7,7 @@ from app.chat_context import refine
 from app.chat_follow import ask, follow_up
 from app.chat_numbers import purchase
 from app.chat_purpose import undated
+from app.chat_words import respond as converse, social, unsafe_input
 from app.goal_request import GoalRequest, answered, is_called_off, joined, retold
 from app.goal_signs import names_a_box, names_a_goal, never_mind, was_not_bought
 from app.goal_talk import Step, called_off, respond, running, usual_since, which_gullak
@@ -238,6 +239,12 @@ def _heard(store, sarvam, list_id, text, language, now, hints):
     checked = last["checked"] if _is_recent(last, now) and last.get("checked") else []
     today = now.astimezone(INDIA).date()
 
+    if unsafe_input(text):
+        hints["blocked"] = True
+        return ask(strings(language)), None, turns, today
+    if greeting := social(text):
+        hints["greeting"] = greeting
+        return Understood([], None, None, off_topic=True), None, turns, today
     followup = follow_up(store, list_id, sarvam, text, language, today, turns, talk, hints)
     if followup:
         return followup, talk if isinstance(followup, str) else None, turns, today
@@ -246,7 +253,8 @@ def _heard(store, sarvam, list_id, text, language, now, hints):
     if agreed(text) and not (talk and (talk.get("offer") or talk.get("doubted")
             or (talk.get("income") or {}).get("ask") == "duplicate"
             or (talk.get("pot") or {}).get("ask") in ("date", "confirm"))):
-        return CALLED_OFF, None, turns, today
+        hints["greeting"] = "thanks"
+        return Understood([], None, None, off_topic=True), None, turns, today
     if talk and talk.get("pot") and talk["pot"]["ask"] in ("date", "entry") and not agreed(text):
         talk = None
     if talk and talk.get("habit"):
@@ -261,11 +269,13 @@ def _heard(store, sarvam, list_id, text, language, now, hints):
     return refine(first, turns if not talk else [], text, read), talk, turns, today
 
 
-def _fixed(store, list_id, request_id, version, understood, language, text, talk, today, trace):
-    fixed = "off_topic" if understood.off_topic else "not_found"
+def _fixed(store, sarvam, list_id, request_id, version, understood, language, text, talk, today, trace):
+    fixed, answer = "not_found", strings(language)["not_found"]
+    if understood.off_topic or understood.chat:
+        fixed, answer = converse(store, list_id, sarvam, language, today, text, trace[2].get("greeting"))
     # Nothing is saved, and most questions that are open stay so.
     talk = _after_not_found(talk) if understood.not_found else talk
-    result = {"kind": fixed, "transcript": text, "answer": strings(language)[fixed],
+    result = {"kind": fixed, "transcript": text, "answer": answer,
               "question": talk and talk["question"]}
     return _read(request_id, *store.end_turn(list_id, request_id, version, result, talk, [], store.edits(list_id), day=today, trace=trace))
 
@@ -302,10 +312,12 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
 
 
 def _regular(store, sarvam, list_id, text, language, request_id, now, version, understood, talk, trace, today):
-    if understood.off_topic or understood.not_found:
-        return _fixed(store, list_id, request_id, version, understood, language, text, talk, today, trace)
+    if understood.chat or understood.off_topic or understood.not_found:
+        return _fixed(store, sarvam, list_id, request_id, version, understood, language, text, talk, today, trace)
     step = understood.pot or _step(store, list_id, understood.goal, language, today)
     result, still_open = _ended(understood, step, text, talk, now)
+    if trace[2].get("blocked"):
+        still_open = None
     if understood.goal and understood.goal.kind == "afford":
         trace[2].update(id=request_id, category=understood.goal.category)
     if understood.lookup:

@@ -564,5 +564,10 @@
   "convo_average": "The previous four periods averaged ₹{amount}.",
   "convo_choice": "{names}. Do you mean {first}?",
   "convo_clarify": "Which one do you mean? Please say the name and the change.",
-  "convo_skip": "Skipping two could save about ₹{amount}."
+  "convo_skip": "Skipping two could save about ₹{amount}.",
+  "convo_hello": "Hello! Shall we look at your spending together?",
+  "convo_thanks": "You're welcome. I'm here when you need me.",
+  "convo_guide": "What would you like to work out from your book?",
+  "convo_redirect": "I can help with your book. Shall we check today’s spending?",
+  "convo_instead": "Shall we look for a little room to save in your book?"
 }

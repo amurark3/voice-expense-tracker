@@ -7,7 +7,7 @@ from app.sarvam import SarvamUnavailable
 
 
 def refine(first, turns, text, read):
-    if first.actions or first.goal or first.pot or first.income or first.not_found:
+    if first.chat or first.actions or first.goal or first.pot or first.income or first.not_found:
         return first
     filters = [t["lookup"] for t in turns if "lookup" in t]
     if not filters or "lookup" not in turns[-1] or turns[-1].get("entries"):

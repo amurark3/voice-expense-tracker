@@ -50,7 +50,7 @@ def test_even_a_validated_proposal_from_history_cannot_write_or_ask(say, mine, s
     monkeypatch.setattr(recording, "interpret", proposed)
     result = say(FakeSarvam(), "and last month?", "new")
     assert calls[0] == [] and len(calls[1]) == 2
-    assert result.kind == "off_topic" and not result.question
+    assert result.kind == "answered" and not result.question
     assert (store.entries(mine, DAY), store.goal(mine), store.edits(mine)) == before
     assert not store.batch(mine, "new") and store.get_talk(mine) is None
 
@@ -100,7 +100,7 @@ def test_a_previous_lookup_cannot_authorize_any_pot_step(say, mine, store, monke
     monkeypatch.setattr(recording, "interpret", proposed)
     result = say(FakeSarvam(), "and Goa?", "next")
     assert calls[0] == [] and len(calls[1]) == 2
-    assert result.kind == "off_topic" and not result.question and not result.batch_id
+    assert result.kind == "answered" and not result.question and not result.batch_id
     assert not store.get_talk(mine) and not store.batch(mine, "next")
     assert (store.pot_detail(mine, number, DAY), store.edits(mine)) == before
     assert store.pots(mine, DAY) == [before[0][0]]
