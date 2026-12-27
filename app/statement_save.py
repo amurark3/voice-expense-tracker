@@ -1,5 +1,6 @@
 """Only the selection crosses this boundary. No statement or pending draft is persisted."""
 from collections import defaultdict
+from app.habit_nudges import with_nudge
 from app.money_save import Selection, save_batch
 from app.routes import _with_note
 from app.summary import CAN_CUT
@@ -26,4 +27,4 @@ def save(caller, body: Selection):
     if changes and all(c.after for c in changes):
         view["tip"] = _tip([c.after for c in changes])
         return _with_note(caller, view)
-    return view
+    return with_nudge(caller, view)
