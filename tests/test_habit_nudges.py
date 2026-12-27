@@ -119,3 +119,14 @@ def test_price_and_weekday_of_a_possible_purchase_are_todays(build):
     data(start(c))
     assert "nudge" not in data(check(c, 200, thing="coffee"))
     assert data(check(c, 100, thing="coffee"))["nudge"]["try"]
+
+
+def test_before_an_optional_subscription_but_never_a_bill(build):
+    c = build(goal=False)
+    seed(c, 0)
+    rows = [Action("add", None, "Netflix", 49900, "other", NOW.date()-timedelta(i)) for i in (18, 48, 78)]
+    c.app.state.store.apply(1, rows, "stream")
+    assert read(c)["findings"][0]["kind"] == "same"
+    assert "nudge" not in data(check(c, 499, thing="Netflix", category="recharge_internet"))
+    n = data(check(c, 499, thing="Netflix", category="other"))["nudge"]
+    assert "₹500" in n["text"] and n["kind"] == "before"

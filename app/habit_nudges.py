@@ -5,7 +5,7 @@ from hashlib import sha256
 
 from app.database import Gone
 from app.entries import Entry
-from app.habit_sums import analyse, group, groups, median, total
+from app.habit_sums import analyse, group, groups, median, subscription, total
 from app.habit_tries import matches
 from app.i18n import strings
 from app.pot_sums import first
@@ -55,7 +55,7 @@ def opening(prefs, entries, today, words, pot, attempt, ready):
 
 
 def _match(e, entries, tries, found, today, before):
-    key = group(e)
+    key = group(e) or (subscription(e) if before else None)
     if not key:
         return None
     if tries and not tries[0]["answer"] and 0 <= (today-tries[0]["start"]).days < 7 and matches(tries[0], e):
@@ -63,7 +63,9 @@ def _match(e, entries, tries, found, today, before):
     for f in (found if before else found[:1]):
         if f.kind == "well" or not any(group(r, True) == key for r in f.rows):
             continue
-        if f.kind == "small" and e.amount_paise > 10000 or f.weekday and f.weekday != today.isoweekday():
+        if f.kind == "small" and (e.amount_paise > 10000 or today.isoweekday() in f.excluded_days):
+            continue
+        if f.weekday and f.weekday != today.isoweekday():
             continue
         if before or sum(r.day >= week_start(today) and group(r) == key for r in entries) >= 3:
             return median([r for r in f.rows if group(r, True) == key]), False
@@ -80,7 +82,7 @@ def _purchase(order, entries, today):
         return [e]
     # The known purchase supplies the category. Avoid inferring a ride from an unrelated description.
     key = group(e)
-    known = next((r for r in entries if key and group(r) == key), None)
+    known = next((r for r in entries if key and (group(r) or subscription(r)) == key), None)
     return [replace(e, category=known.category)] if known else []
 
 

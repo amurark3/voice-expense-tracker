@@ -112,10 +112,17 @@ netflix spotify hotstar jiohotstar sonyliv zee5 audible
 _OPTIONAL.update({name+suffix for name in _OPTIONAL for suffix in (" subscription", " membership")})
 
 
+def subscription(e):
+    if e.category in TREATS | {"other", "subscriptions", "membership"}:
+        key = group(e, True)
+        if key in _OPTIONAL:
+            return key
+
+
 def _chain(key, rows):
     if not 3 <= len(rows) <= 5 or key not in _OPTIONAL:
         return []
-    if any(e.category not in TREATS | {"other", "subscriptions", "membership"} for e in rows):
+    if not all(subscription(e) for e in rows):
         return []
     ordered = sorted(rows, key=lambda e: (e.day, e.id), reverse=True)
     # Four payments at most in 100 days, and at most one stray anywhere.
