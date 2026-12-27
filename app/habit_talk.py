@@ -45,6 +45,8 @@ def _status(db, owner, today, intent, result, current, days, words, pot):
 def finish(store, db, owner, request, result, today, context):
     intent, offer, language, now = context
     words = strings(language)
+    if intent == "decline":
+        return _reply(result, words["goal_never_mind"])
     if intent in ("unclear", "expired"):
         return _reply(result, words["habits_unchanged"])
     pots, entries, tries, _ = week_data(db, owner, today-timedelta(99), today)

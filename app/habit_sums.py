@@ -79,6 +79,7 @@ class Finding:
     usual: tuple | None = None
     drop: int = 0
     display: str = ""
+    evidence: list | None = None
 
     @property
     def id(self):
@@ -112,9 +113,14 @@ def _chain(rows):
                 if i < len(options) and options[i].amount_paise*100 <= price*105:
                     yield options[i]
 
+        chain = []
         for middle in previous(latest.day):
-            if first := next(previous(middle.day), None):
-                return [latest, middle, first]
+            for first in previous(middle.day):
+                chain = [latest, middle, first]
+                if earlier := next(previous(first.day), None):
+                    return [*chain, earlier]  # at most four in a hundred days
+        if chain:
+            return chain
     return []
 
 
@@ -129,6 +135,24 @@ def _well(current, before):
                 praised.add(evidence)
                 display = label(rows + now[name]) if prefix == "shop" else ""
                 yield Finding("well", prefix + ":" + name, now[name], 0, drop=old-new, display=display)
+
+
+def _weekdays(eligible, remaining):
+    # Compare whole weekdays, even when another suggestion has first claim on some purchases.
+    all_choices = [e for items in eligible.values() if len(items) > 1 for e in items]
+    free = set(remaining)
+    amount = total(all_choices)
+    for day, items in groups(all_choices, lambda e: e.day.isoweekday()).items():
+        if len({e.day for e in items}) < 3:
+            continue
+        cost = total(items)
+        other = amount-cost
+        available = [e for e in items if e in free]
+        # Twice the mean of 24 other days, four times. No more than the unclaimed purchases.
+        saves = min(total(available), cost - (other+2)//3)
+        if saves >= 5000:
+            yield Finding("day", str(day), available, saves, weekday=day,
+                          usual=(cost//4, other//24), evidence=items)
 
 
 def _find(rows, now, before, today):
@@ -146,17 +170,9 @@ def _find(rows, now, before, today):
             yield f
         elif len(items) > 1:
             remaining.extend(free)
-    by_day = groups(remaining, lambda e: e.day.isoweekday())
-    amount = total(remaining)
-    for day, items in by_day.items():
-        if len({e.day for e in items}) < 3:
-            continue
-        cost = total(items)
-        other = amount-cost
-        saves = cost - (other+2)//3  # twice the mean of 24 other days, four times
-        if saves >= 5000:
-            yield Finding("day", str(day), items, saves, weekday=day, usual=(cost//4, other//24))
-            used.update(items)
+    for finding in _weekdays(eligible, remaining):
+        used.update(finding.rows)
+        yield finding
     small = [e for e in remaining if e.amount_paise <= 10000]
     free = [e for e in small if e not in used]
     if len(free) >= 10 and total(free)//3 >= 5000:

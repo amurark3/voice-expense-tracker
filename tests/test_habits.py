@@ -72,12 +72,12 @@ def test_disjoint_day_and_small():
     rows = [expense(i, 15000, "Ola", "local_travel") for i in (0, 7, 14)]
     rows += [expense(i, 6000, name) for i, name in enumerate(
         ["tea", "tea", "cake", "cake", "chips", "chips", "pizza", "pizza", "chai", "chai", "tea"], 1)]
-    result = report(cover() + rows + [expense(i, 10000) for i in range(28)])
-    often, day, small = result["findings"]
+    result = report(cover() + rows + [expense(i, 5000) for i in range(28)])
+    often, small, day = result["findings"]
     assert often["kind"] == "often"
-    assert day["weekday"] == 6 and day["usual"] == {"day": 127.5, "other": 25}
-    assert day["saves"] == 310 and small["kind"] == "small" and small["saves"] == 200
-    assert result["could_free"] == 2010
+    assert day["weekday"] == 6 and day["usual"] == {"day": 177.5, "other": 75}
+    assert day["saves"] == 110 and small["kind"] == "small" and small["saves"] == 200
+    assert result["could_free"] == 1060
 
 
 def test_many_books_against_slow_groups():
@@ -130,3 +130,16 @@ def test_contract_week_undo_and_example(build, make):
     assert set(page["findings"][0]) == set("id kind name count total saves weeks rising weekday usual title text path_gain yearly".split())
     data(c.post(f"/api/batches/{batch}/undo"))
     assert not data(c.get(URL))["ready"]
+
+
+def test_a_costly_weekday_must_stand_out_even_beside_frequent_purchases():
+    rows = [expense(i, 15000, "Ola", "local_travel") for i in (0, 7, 14)]
+    rows += [expense(i, 90000) for i in range(28)]
+    assert [f["kind"] for f in report(cover()+rows)["findings"]] == ["often"]
+
+
+def test_four_monthly_payments_and_intervening_different_prices():
+    rows = [expense(i, 30001, "Stream", "entertainment") for i in (0, 33, 66, 99)]
+    rows += [expense(32, 40000, "Stream", "entertainment")]
+    f, = report(cover()+rows)["findings"]
+    assert f["kind"] == "same" and f["count"] == 4 and f["saves"] == 300.01

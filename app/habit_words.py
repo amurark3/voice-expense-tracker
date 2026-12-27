@@ -1,6 +1,7 @@
 """Whole utterances only for changes. A fragment, a question or a mixed request never grants permission."""
 import re
 
+from app.goal_signs import never_mind
 from app.speech import YES, tokens
 from app.wording import plain
 
@@ -69,7 +70,9 @@ def intent(text, last, talk):
             return "purpose" if offer and purpose(text) else "unclear"
         if said in YES | {"yes please", "हाँ जी", "हां जी", "haan ji"} and "?" not in text:
             return "start" if offer and not offer.get("goal_question") else "expired"
-        if not any(map(str.isdigit, said)) or tokens([said]) & YES:
+        if never_mind(text) or said in {"no", "nothing yet", "not now", "अभी नहीं", "नहीं"}:
+            return "decline"
+        if tokens([said]) & YES or said.startswith(("no ", "not ")):
             return "unclear"
     if _UNCLEAR.search(said):
         return "unclear"
