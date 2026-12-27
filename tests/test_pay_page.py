@@ -124,6 +124,7 @@ def test_the_link_leaves_the_address_at_once(tmp_path):
       await import('./paylink.js');
       const offered = [];
       window.payLinks(found => offered.push(found));
+      await new Promise(resolve => setTimeout(resolve, 5));
       for (const hash of [...{json.dumps(links)}, '#after-you-pay', '#other']) {{
         location.hash = hash;
         events.hashchange();
