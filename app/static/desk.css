@@ -82,12 +82,27 @@
     position: sticky;
     top: 0;
     align-self: start;
-    display: flex;
-    flex-direction: column;
+    /* The slip takes its own row. Only the menu scrolls in the space above it. */
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
     height: 100dvh;
     background: var(--cloth-pressed);
   }
-  .menu { position: static; width: auto; flex: 1; min-height: 0; visibility: visible; transform: none; transition: none; }
+  .menu { position: static; width: auto; min-height: 0; visibility: visible; transform: none; transition: none; }
+  .book:not([data-view="chat"]) .menu {
+    overflow-y: auto;
+    scrollbar-color: var(--thread-soft) var(--cloth-pressed);
+    scroll-padding-block: min(30%, calc(2lh + 20px));
+    padding-block: var(--s2);
+  }
+  .book:not([data-view="chat"]) .menu-entry { min-width: 0; padding-block: var(--s2); }
+  .book:not([data-view="chat"]) .menu-words { min-width: 0; }
+  .book:not([data-view="chat"]) .menu-entry[aria-current] {
+    position: sticky;
+    inset-block: 0;
+    z-index: 1;
+    box-shadow: 0 0 0 3px var(--cloth-pressed);
+  }
   #cover { grid-area: 1 / 2; }
   #pages { grid-area: 2 / 2; }
   .month-cover { grid-area: 1 / 3; }

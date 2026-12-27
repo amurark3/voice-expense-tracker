@@ -160,3 +160,15 @@ button.change:focus-visible { outline-offset: -3px; }
   #slip-actions:has(.button) { padding-block: var(--s1) var(--s2); }
   .slip-close { top: 0; }
 }
+
+/* A tall message or larger text can scroll inside the dock without squeezing the slip away. */
+@media (min-width: 900px) and (min-height: 480px) {
+  .book:not([data-view="chat"]) .dock {
+    min-width: 0;
+    min-height: 0;
+    overflow-wrap: anywhere;
+    overscroll-behavior: contain;
+  }
+  .book:not([data-view="chat"]) .dock > .slip.filled { min-height: min(6rem, 16dvh); }
+  .book:not([data-view="chat"]) #slip-actions .button { min-width: 0; max-width: 100%; padding-inline: var(--s2); }
+}
