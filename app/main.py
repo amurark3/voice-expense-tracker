@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.bill_routes import router as bills
 from app.caller import renew_token
+from app.chat import router as chat
 from app.config import Settings
 from app.errors import add_error_handlers
 from app.guard import Guard
@@ -38,6 +39,7 @@ def create_app(settings: Settings, store, sarvam, performer=None) -> FastAPI:
     add_error_handlers(app)
     app.add_middleware(Guard, https=settings.secure_cookie)
     app.include_router(router)
+    app.include_router(chat)
     app.include_router(bills)
     app.include_router(speaking)
     app.include_router(signing_in)

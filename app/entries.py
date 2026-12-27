@@ -223,6 +223,7 @@ class Entries(Database):
             if not all(undo_goal(db, list_id, note) for note in _goal_notes(row["changes"])):
                 raise UndoConflict
             self._entries_changed(db, list_id)
+            db.execute("UPDATE chat_turns SET undone=1 WHERE list_id=? AND batch_id=?", (list_id, batch_id))
             db.execute("UPDATE batches SET undone=1 WHERE id=?", (batch_id,))
 
     @staticmethod

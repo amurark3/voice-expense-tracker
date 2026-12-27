@@ -3,6 +3,7 @@ import secrets
 from datetime import date, datetime, time, timedelta
 
 from app.database import Database
+from app.history import cutoff
 from app.rules import INDIA
 
 FREE_RETRIES = 2
@@ -26,6 +27,7 @@ def _count(db, day: date, *uses: tuple[str, str]) -> list[int]:
 def _delete_old(db, today: date) -> None:
     """After this an old batch can no longer be undone, nor an old request recognised."""
     db.execute("DELETE FROM daily_keys WHERE day<?", ((today - timedelta(1)).isoformat(),))
+    db.execute("DELETE FROM chat_turns WHERE day<?", (cutoff(today),))
     for table in ("batches", "results", "usage", "spoken"):
         db.execute(f"DELETE FROM {table} WHERE day<?", ((today - KEPT_DAYS).isoformat(),))
     # Names no entry has any more, because the entry was deleted or the name was only asked about.

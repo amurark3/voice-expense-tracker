@@ -2,6 +2,7 @@
 from collections import Counter
 from datetime import date
 
+from app.chat_numbers import spending
 from app.equivalents import names_at_once
 from app.i18n import category_label, strings
 from app.interpret import Lookup
@@ -97,10 +98,13 @@ def _names(sarvam, store, list_id: int, language: str, wanted: list[str], may_as
     return names_at_once(sarvam, store, list_id, language, wanted, MAX_NAMED + 2 if may_ask else 0)
 
 
-def answer(sarvam, store, list_id: int, lookup: Lookup, language: str, today: date, may_ask: bool = True) -> str:
+def answer(sarvam, store, list_id: int, lookup: Lookup, language: str, today: date, may_ask: bool = True,
+           details=None) -> str:
     """may_ask: whether there is time to ask how names are shown in this language."""
     entries = _asked_about(sarvam, store, list_id, store.entries_between(list_id, lookup.start, lookup.end), lookup,
                            language)
+    if details is not None:
+        details["spent"] = spending(lookup, entries)
     names = _names(sarvam, store, list_id, language, _to_name(entries, lookup), may_ask)
     words = strings(language, names)
     when = period(lookup.start, lookup.end, today, words)

@@ -1,0 +1,95 @@
+"""Durable, list-local pages of conversation. Never a source of instructions for the engine."""
+import json
+from datetime import timedelta
+
+from app.entries import _goal_notes, _load, _net
+from app.goals import _read
+from app.rules import today_india
+
+PAGE = 30
+KEEP = 500
+DAYS = 90
+MAX_TEXT = 1000
+
+
+def cutoff(today):
+    return (today - timedelta(days=DAYS - 1)).isoformat()
+
+
+def _text(text):
+    return text and text[:MAX_TEXT]
+
+
+def remember(db, owner, request, result, batch, details, day):
+    """Inside end_turn's list lock. Keep before/after even when the undo log is gone."""
+    day = day or today_india()
+    data = {key: _text(result.get(key)) for key in ("kind", "transcript", "question", "answer")}
+    batch_id = batch[0] if batch else None
+    changes = db.execute("SELECT changes FROM batches WHERE list_id=? AND id=?",
+                         (owner, batch_id)).fetchone()[0] if batch else "[]"
+    db.execute("INSERT INTO chat_turns (list_id, request_id, day, data, batch_id, changes) VALUES (?,?,?,?,?,?)",
+               (owner, request, day.isoformat(), json.dumps({**data, **details}), batch_id, changes))
+    db.execute("DELETE FROM chat_turns WHERE list_id=? AND (day<? OR id<="
+               " (SELECT id FROM chat_turns WHERE list_id=? ORDER BY id DESC LIMIT 1 OFFSET ?))",
+               (owner, cutoff(day), owner, KEEP))
+
+
+def complete(db, owner, request, answer, details):
+    """A mixed turn is answered after the save. Clearing it in the meantime must win."""
+    row = db.execute("SELECT data FROM chat_turns WHERE list_id=? AND request_id=?", (owner, request)).fetchone()
+    if row:
+        data = {**json.loads(row[0]), "answer": _text(answer), **details}
+        db.execute("UPDATE chat_turns SET data=? WHERE list_id=? AND request_id=?",
+                   (json.dumps(data), owner, request))
+
+
+def _entry(entry):
+    return entry and dict(id=entry.id, item=entry.item, category=entry.category, date=entry.day.isoformat(),
+                          amount=entry.amount_paise / 100)
+
+
+def _goal(goal):
+    return goal and dict(saving=goal["saving"] / 100, money=goal["money"] / 100, first=goal["first"], last=goal["last"])
+
+
+def _versions(db, owner, changes):
+    ids = {c.after.id for group in changes for c in group if c.after}
+    if not ids:
+        return {}
+    marks = ",".join("?" * len(ids))
+    return {row[0]: row[1] for row in db.execute(
+        f"SELECT id, version FROM entries WHERE list_id=? AND id IN ({marks})", (owner, *ids)).fetchall()}
+
+
+def _status(row, changes, versions, goal, current):
+    if not row["batch_id"]:
+        return None
+    if row["undone"] or row["reversed"]:
+        return "undone"
+    if any(c.after and versions.get(c.after.id) != c.after.version for c in changes):
+        return "changed"
+    if goal and (goal["after"] or {}).get("batch") != (current and current.batch):
+        return "changed"
+    return "undo" if row["live"] else "expired"
+
+
+def _turn(row, changes, versions, current):
+    notes = _goal_notes(row["changes"])
+    goal = notes[0] if notes else None
+    return {**json.loads(row["data"]), "id": row["id"], "day": row["day"], "batch_id": row["batch_id"],
+            "changes": [dict(before=_entry(c.before), after=_entry(c.after)) for c in changes if c.before or c.after],
+            "goal": goal and {side: _goal(value) for side, value in goal.items()},
+            "status": _status(row, changes, versions, goal, current)}
+
+
+def history(store, owner, today, before):
+    with store._db() as db:
+        rows = db.execute("SELECT h.*, b.id AS live, b.undone AS reversed FROM chat_turns h"
+                          " LEFT JOIN batches b ON b.list_id=h.list_id AND b.id=h.batch_id"
+                          " WHERE h.list_id=? AND h.day>=? AND h.id<? ORDER BY h.id DESC LIMIT ?",
+                          (owner, cutoff(today), before or 2**63 - 1, PAGE + 1)).fetchall()
+        changes = [_net(_load(row["changes"])) for row in rows[:PAGE]]
+        versions = _versions(db, owner, changes)
+        current = _read(db, owner)
+    turns = [_turn(row, group, versions, current) for row, group in zip(rows, changes)]
+    return {"turns": turns, "next": turns[-1]["id"] if len(rows) > PAGE else None}

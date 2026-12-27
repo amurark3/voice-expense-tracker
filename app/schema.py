@@ -30,6 +30,12 @@ CREATE TABLE IF NOT EXISTS talks (
 CREATE TABLE IF NOT EXISTS results (
   list_id {int} NOT NULL, request_id TEXT NOT NULL, day {day} NOT NULL, data TEXT NOT NULL,
   PRIMARY KEY(list_id, request_id));
+CREATE TABLE IF NOT EXISTS chat_turns (
+  id {id}, list_id {int} NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+  request_id TEXT NOT NULL, day {day} NOT NULL, data TEXT NOT NULL, batch_id {int},
+  changes TEXT NOT NULL, undone {int} NOT NULL DEFAULT 0, UNIQUE(list_id, request_id));
+CREATE INDEX IF NOT EXISTS chat_by_list ON chat_turns(list_id, id);
+CREATE INDEX IF NOT EXISTS chat_by_day ON chat_turns(day);
 CREATE TABLE IF NOT EXISTS usage (
   kind TEXT, key TEXT, day {day}, count {int} NOT NULL, PRIMARY KEY(kind, key, day));
 CREATE TABLE IF NOT EXISTS daily_keys (day {day} PRIMARY KEY, key {bytes} NOT NULL);
