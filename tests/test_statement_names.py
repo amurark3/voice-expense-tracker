@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 
 from app.statement_names import merchant
-from app.statement_review import _category
+from app.shop_words import category as known
 from app.statement_rows import prepare
 
 TODAY = date(2026, 12, 26)
@@ -108,4 +108,4 @@ def test_a_payment_to_ones_own_name_is_a_transfer_but_only_the_full_name():
     ("Starbucks", "chai_snacks"), ("Metro Shoes", "clothes_shopping"), ("Bescom", "bijli_gas_water"), ("Bajaj Finance", "emi_loans"),
     ("Country Delight", "milk_dairy"), ("Ravi Kumar", None), ("Vikas", None)])
 def test_categories_without_a_model(name, category):
-    assert _category(name.casefold(), {}) == category
+    assert known(name.casefold(), {}) == category
