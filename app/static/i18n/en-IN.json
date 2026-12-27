@@ -289,5 +289,21 @@
   "bill_format": "Try a smaller JPEG or PNG photo, up to 2 MB.",
   "bill_share_error": "Enter your share, up to the bill total.",
   "bill_date": "Choose today or an earlier date.",
-  "bill_save_error": "I couldn’t confirm the save. Try again here."
+  "bill_save_error": "I couldn’t confirm the save. Try again here.",
+  "chat_menu": "Talk",
+  "chat_title": "Talk with your bookkeeper",
+  "chat_kept": "This conversation stays with your book.",
+  "chat_clear": "Clear conversation",
+  "chat_confirm": "Delete this conversation? Your expenses and savings goal will stay.",
+  "chat_older": "Earlier turns",
+  "chat_send": "Send",
+  "chat_changed": "Changed later",
+  "chat_expired": "Undo has expired",
+  "chat_before": "Before",
+  "chat_after": "After",
+  "chat_add": "Tea ₹40, auto ₹120",
+  "chat_correct": "The auto was ₹100, not ₹120",
+  "chat_where": "Where did my money go this month?",
+  "chat_save": "I want to save ₹2,000 this month",
+  "chat_buy": "Can I buy shoes for ₹800?"
 }

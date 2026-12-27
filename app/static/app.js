@@ -2,6 +2,7 @@
 import { getWeek, setLanguage } from './api.js';
 import { connectBills } from './bill.js';
 import { bookForms } from './bookforms.js';
+import { createChat } from './chat.js';
 import { copyLink, insideAnotherApp, openElsewhere } from './device.js';
 import { byId, measure, placeIcons } from './dom.js';
 import { CATEGORIES, indiaDay } from './format.js';
@@ -35,7 +36,8 @@ let trouble = null; // the slip about a failed start, until a list arrives
 const today = () => serverDay ?? indiaDay(Date.now()); // the phone's clock may be wrong
 const withoutList = () => ({ today: today(), total: 0, categories: [], entries: [], customs: [], question: null, savings: null });
 
-const talk = createTalk({ refresh, askPrice: (order) => buy.ask(order), openAdd, openEntry, onNoVisitor: showPicker, whereItWent: (changes) => month.whereItWent(changes) });
+const talk = createTalk({ refresh, askPrice: (order) => byId('chat').hidden && buy.ask(order), openAdd, openEntry, onNoVisitor: showPicker, whereItWent: (changes) => month.whereItWent(changes) });
+const chat = createChat({ talk, refresh, today, showPicker });
 const month = createMonth({ openForm, openEntry, onNoVisitor: showPicker, today, serverDay: () => serverDay });
 const { sheet, buy, savings } = bookForms({ today, week: () => week, refresh, saved: talk.savedByHand, showPicker });
 
@@ -67,6 +69,7 @@ function drawBook() {
   drawWeek(week, openEntry);
   savings.draw(week.savings);
   buy.redraw(week);
+  chat.refresh();
 }
 
 function draw() {
@@ -273,7 +276,7 @@ function connect() {
   byId('open-typed').addEventListener('click', () => openSheet('typed-sheet'));
   byId('open-add').addEventListener('click', openAdd);
   connectViews();
-  connectMenu({ onWeek: goHome, onMonth: month.open, onSavings: savings.open, onLanguage: openLanguages });
+  connectMenu({ onWeek: goHome, onMonth: month.open, onSavings: savings.open, onChat: chat.open, onLanguage: openLanguages });
   connectBills({ openAdd, onDone: result => { talk.savedByHand(result); refresh(); } });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) talk.leave();

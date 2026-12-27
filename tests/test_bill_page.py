@@ -17,7 +17,8 @@ def test_bill_control_is_in_the_book_and_every_language_has_the_same_words():
     assert {"bill_open", "bill_check", "bill_unpaid", "bill_duplicate", "bill_equal"} <= keys
     for language in LANGUAGES:
         labels = words(language)
-        assert set(list(labels)[-len(keys):]) == keys
+        start = next(i for i, key in enumerate(labels) if key.startswith("bill_"))
+        assert set(list(labels)[start:start + len(keys)]) == keys
         assert all(labels[k].strip() for k in keys)
         assert "{amount}" in labels["bill_save"]
         assert "{count}" in labels["bill_items"] and "{count}" in labels["bill_item"]

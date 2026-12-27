@@ -1,0 +1,96 @@
+// A ruled page. Keep the words as spoken, and the accounts beside them as they stood then.
+import { button, el, icon } from './dom.js';
+import { dayName, rupees } from './format.js';
+import { fill, t } from './i18n.js';
+import { categoryNode, nameNode } from './labels.js';
+
+// Use names already known in this language. An old page must never enqueue a translation.
+function snapshot(node) {
+  node.removeAttribute('data-name');
+  return node;
+}
+
+const name = text => snapshot(nameNode('bdi', text));
+const categoryLabel = key => snapshot(categoryNode('bdi', key));
+const money = amount => el('strong', {}, amount == null ? '—' : rupees(amount));
+const label = key => el('span', { class: 'unseen' }, t(key) + ' ');
+const line = (...parts) => el('div', { class: 'chat-line' }, ...parts);
+const slip = (...parts) => el('div', { class: 'chat-card' }, ...parts);
+const date = (day, today) => el('time', { datetime: day }, dayName(day, today));
+
+function entry({ item, amount, category, date: day }, today) {
+  return el('div', {}, line(name(item), money(amount)),
+    el('small', {}, categoryLabel(category), ' · ', date(day, today)));
+}
+
+function goal(value, today) {
+  return el('div', {}, line(icon('savings'), t('savings_title'), money(value.saving)),
+    el('small', {}, date(value.first, today), ' – ', date(value.last, today), ' · ', rupees(value.money)));
+}
+
+function change({ before, after }, today, show) {
+  const title = before && after ? 'change_changed' : before ? 'change_deleted' : 'change_added';
+  return slip(el('small', {}, t(title)),
+    before && el('div', { class: 'chat-was' }, label('chat_before'), show(before, today)),
+    after && el('div', {}, before && label('chat_after'), show(after, today)));
+}
+
+function spending({ start, end, total, count, item, category }, today) {
+  const what = el('span', {}, item && name(item), item && category ? ' · ' : null,
+    category && categoryLabel(category), !item && !category ? t('all_expenses') : null);
+  return slip(el('small', {}, date(start, today), start === end ? null : ' – ', start === end ? null : date(end, today)),
+    line(what, money(total)), count > 1 ? el('small', {}, fill('answer_count', { count })) : null);
+}
+
+function purchase({ price, item, now, after }) {
+  const card = slip(line(item ? name(item) : t('buy_open'), money(price)));
+  if (!now) return card;
+  const headings = ['today', 'savings_tomorrow', 'savings_title'];
+  const rows = ['today', 'tomorrow', 'goal'].map((key, i) => el('tr', {},
+    el('th', { scope: 'row' }, t(headings[i])), el('td', {}, money(now[key])), el('td', {}, money(after[key]))));
+  card.append(el('table', { 'aria-label': t('buy_open') },
+    el('thead', {}, el('tr', {}, el('td'), el('th', { scope: 'col' }, t('buy_now')),
+      el('th', { scope: 'col' }, t('buy_after')))), el('tbody', {}, ...rows)));
+  return card;
+}
+
+function note(turn, today, undo) {
+  const result = el('div', { class: 'chat-note' }, label('chat_title'));
+  if (turn.answer) result.append(el('p', { dir: 'auto' }, turn.answer));
+  if (turn.kind === 'gave_up') result.append(el('p', {}, t('gave_up')));
+  if (turn.question) result.append(el('p', { class: 'chat-question', dir: 'auto' }, turn.question));
+  if (turn.spent) result.append(spending(turn.spent, today));
+  if (turn.purchase) result.append(purchase(turn.purchase));
+  for (const one of turn.changes) result.append(change(one, today, entry));
+  if (turn.goal) result.append(change(turn.goal, today, goal));
+  if (turn.status === 'undo') {
+    result.append(button({ key: 'undo', picture: 'undo', label: t('undo'), onClick: () => undo(turn.batch_id) }));
+  } else if (turn.status) {
+    result.append(el('strong', { class: 'chat-status' }, t(turn.status === 'undone' ? 'undone' : 'chat_' + turn.status)));
+  }
+  return result;
+}
+
+function examples(fillBox) {
+  return el('div', { class: 'chat-examples' }, el('p', {}, t('first_title')),
+    ...['add', 'correct', 'where', 'save', 'buy'].map(key => {
+      const text = t(`chat_${key}`);
+      return button({ label: text, picture: 'right', onClick: () => fillBox(text) });
+    }));
+}
+
+export function drawTurns(place, turns, today, undo, fillBox) {
+  if (!turns.length) return place.replaceChildren(examples(fillBox));
+  const pages = [];
+  let day;
+  for (const turn of [...turns].reverse()) {
+    if (day !== turn.day) {
+      day = turn.day;
+      pages.push(el('section', { class: 'chat-day' }, el('h3', {}, date(day, today))));
+    }
+    pages.at(-1).append(el('article', { id: 'chat-turn-' + turn.id, tabindex: '-1' },
+      el('p', { class: 'chat-said' }, label('you_said'), el('bdi', {}, turn.transcript)),
+      note(turn, today, undo)));
+  }
+  place.replaceChildren(...pages);
+}
