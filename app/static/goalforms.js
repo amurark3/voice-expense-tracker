@@ -1,7 +1,7 @@
 // Each sheet owns its inputs and retry id. An old response cannot close a newer sheet.
 import { byId, el, newId } from './dom.js';
 import { dateName, readAmount, rupees } from './format.js';
-import { action, days, line, pot, progress, target } from './goalpage.js';
+import { action, days, line, pace, pot, progress, target } from './goalpage.js';
 import { fill, t } from './i18n.js';
 import { waitAt } from './loader.js';
 
@@ -43,11 +43,7 @@ function show(title, ...items) {
   field('title').focus({ preventScroll: true });
 }
 
-function amounts(left, count) {
-  const paise = Math.round(left * 100);
-  const portion = n => rupees(Math.ceil(paise * n / count) / 100);
-  return fill('goals_pace', { month: portion(Math.min(30, count)), day: portion(1) });
-}
+const amounts = (left, count) => pace(left * Math.min(30, count) / count, left / count);
 
 function firstDeposit({ deposit, target, name, icon }, save) {
   const submit = button => {
@@ -68,13 +64,13 @@ function firstDeposit({ deposit, target, name, icon }, save) {
 function fields(goal, today, save) {
   if (goal.deposit) return firstDeposit(goal, save);
   const editing = goal.id != null;
-  const saved = () => editing ? goal.saved : money('saved') ?? 0;
+  const saved = () => money('saved') ?? 0;
   const preview = el('p', { class: 'goal-preview', role: 'status' });
   const change = button => {
     if (!value('name').trim()) return incorrect('name');
     if (!money('target')) return incorrect('target');
     if (field('by').validity?.badInput || (value('by') && value('by') !== goal.by && value('by') < today)) return incorrect('by');
-    if (!editing && value('saved').trim() && !saved() && !/^0+(\.00?)?$/.test(value('saved').trim())) return incorrect('saved');
+    if (value('saved').trim() && !saved() && !/^0+(\.00?)?$/.test(value('saved').trim())) return incorrect('saved');
     const body = { name: value('name'), target: money('target') };
     if (goal.habit) {
       body.icon = goal.icon;
@@ -82,7 +78,7 @@ function fields(goal, today, save) {
       if (money('monthly')) body.monthly = money('monthly');
     }
     if (editing || value('by')) body.by = value('by') || null;
-    if (!editing && saved()) body.saved = saved();
+    if (editing || saved()) body.saved = saved();
     if (editing) {
       for (const key of Object.keys(body)) if (body[key] === goal[key]) delete body[key];
       if (!Object.keys(body).length) return field('sheet').close();
@@ -94,7 +90,7 @@ function fields(goal, today, save) {
     goal.habit && goal.target ? el('p', { class: 'pot-note' }, t('habits_suggest')) : null,
     goal.habit ? input('monthly', 'habits_month_plan', goal.monthly) : null,
     input('by', 'goals_when', goal.by, { type: 'date' }),
-    editing ? null : input('saved', 'goals_already'), preview);
+    input('saved', editing ? 'goals_in_it' : 'goals_already', editing ? goal.saved : ''), preview);
   function update(event) {
     event?.target.removeAttribute('aria-invalid');
     field('error').textContent = '';
@@ -102,7 +98,7 @@ function fields(goal, today, save) {
     const left = (Math.round(money('target') * 100) - Math.round(saved() * 100)) / 100;
     preview.textContent = count >= 0 && left > 0 ? amounts(left, Math.max(1, count)) : '';
   }
-  show(t(editing ? 'savings_change' : 'goals_new'), node);
+  show(t(editing ? 'goals_edit' : 'goals_new'), node);
   if (goal.habit) field(goal.name ? 'target' : 'name').focus();
   node.addEventListener('input', update);
   update();
@@ -178,17 +174,17 @@ export function goalForms({ write, today, read, report, showPicker }) {
     } finally { busy = false; end(); }
   }
   function remove(goal) {
-    show(goal.name, goal.saved ? line('pot-tip', fill('goals_warning', { amount: rupees(goal.saved) })) : null,
+    show(t('goals_delete') + ': ' + goal.name, goal.saved ? line('pot-tip', fill('goals_warning', { amount: rupees(goal.saved) })) : null,
       line('pot-actions', action('named-cancel', 'button', () => sheet.close(), t('cancel')),
-        action('named-confirm', 'button primary', b => save(b, path(goal), 'DELETE', {}), t('savings_remove'))));
+        action('named-confirm', 'button primary', b => save(b, path(goal), 'DELETE', {}), t('goals_delete'))));
   }
   function welcome(goal, words) {
     const count = goal.by && days(today(), goal.by);
-    const pace = count > 0 ? amounts(goal.left, count) : goal.rate_day > 0
+    const plan = count > 0 ? amounts(goal.left, count) : goal.rate_day > 0
       ? amounts(goal.rate_day * 30, 30) : goal.text;
     show(words || t('goals_title'), line('pot-pair mini-pot', pot(goal), line('', line('pot-name', goal.name), target(goal))),
-      el('p', { class: 'pot-answer' }, el('strong', {}, fill('goals_opened', { name: goal.name })), ' ', pace, ' ', t('goals_ask')),
-      line('pot-actions', action('named-edit', 'button', () => edit(goal), t('savings_change')),
+      el('p', { class: 'pot-answer' }, el('strong', {}, fill('goals_opened', { name: goal.name })), ' ', plan, ' ', t('goals_ask')),
+      line('pot-actions', action('named-edit', 'button', () => edit(goal), t('goals_edit')),
         action('named-put', 'button primary', () => move(goal, 'put'), t('goals_put'))));
   }
   return { edit, move, remove, welcome, receipt: (goal, before) => receipt(goal, before, today(), edit) };

@@ -5,11 +5,11 @@ from datetime import timedelta
 import pytest
 
 from app import recording
-from app.goals import GoalChange
 from app.goal_request import GoalRequest
 from app.interpret import Understood
 from app.rules import Action
 from app.sarvam import SarvamUnavailable
+from tests.old_limit import limit_of, set_limit
 from tests.fakes import CHAI, FakeSarvam, ask, done, looking, off_topic
 from tests.test_recording import DAY, NOW, TODAY, mine, say  # noqa: F401
 
@@ -31,8 +31,8 @@ def test_last_month_and_auto_are_read_only_and_short_lived(say):
 @pytest.mark.parametrize("attack", ["add", "change", "delete", "set", "remove", "question"])
 def test_even_a_validated_proposal_from_history_cannot_write_or_ask(say, mine, store, monkeypatch, attack):
     say(FakeSarvam(replies=[done(CHAI)]), "chai 40", "add")
-    store.apply(mine, [], "goal", GoalChange(DAY, 100000, 900000))
-    before = store.entries(mine, DAY), store.goal(mine), store.edits(mine)
+    set_limit(store, mine, DAY)
+    before = store.entries(mine, DAY), limit_of(store, mine), store.edits(mine)
     say(FakeSarvam(replies=[done(lookup=TODAY), done(lookup=TODAY)]), "chai 40, where did it go?", "look")
     calls = []
 
@@ -50,7 +50,7 @@ def test_even_a_validated_proposal_from_history_cannot_write_or_ask(say, mine, s
     result = say(FakeSarvam(), "and last month?", "new")
     assert sorted(map(len, calls)) == [0, 2]
     assert result.kind == "answered" and not result.question
-    assert (store.entries(mine, DAY), store.goal(mine), store.edits(mine)) == before
+    assert (store.entries(mine, DAY), limit_of(store, mine), store.edits(mine)) == before
     assert not store.batch(mine, "new") and store.get_talk(mine) is None
 
 

@@ -7,7 +7,6 @@ import pytest
 from app.i18n import LANGUAGES, placeholders, strings
 from tests.test_page import html, script_text
 from tests.test_page_parts import ENTRY_AROUND, run
-from tests.test_savings_page import SHEET_AROUND
 
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="Node is not installed")
 
@@ -35,8 +34,16 @@ def test_opening_a_purchase_only_fills_a_new_editable_form(tmp_path):
              [[{"item": "earphones", "amount": 299.5, "date": "2026-12-26"}, "id"]], "", ""]
 
 
+DOM = """const fields = {};
+  export const byId = (id) => (fields[id] ??= { value: '', dataset: {}, select() {}, before() {}, after() {}, append() {}, textContent: '', on: {},
+    setAttribute(name, value) { this[name] = value; }, focus() { globalThis.focused = id; }, addEventListener(name, job) { this.on[name] = job; } });
+  export const newId = () => 'id';"""
 AROUND = {
-    **SHEET_AROUND,
+    "dom.js": DOM,
+    "format.js": "export const dateName = (day) => day, readAmount = (text) => Number(text) || null, rupees = (amount) => `₹${amount}`;",
+    "i18n.js": "export const t = (key) => key; export const fill = (key, gaps) => `${key} ${JSON.stringify(gaps)}`;",
+    "sheets.js": """import { byId } from './dom.js';
+      export const closeSheet = (id) => { byId(id).open = false; }, openSheet = (id) => { byId(id).open = true; };""",
     "habit_nudge.js": "export const nudge = () => null;",
     "api.js": """export const send = (path, options) => new Promise((resolve, reject) => {
       calls.push({path, ...options, resolve, reject});
@@ -44,7 +51,6 @@ AROUND = {
     "loader.js": "export const waitAt = () => () => {};",
     "buyvoice.js": """export const stopVoice = () => {}, unlock = () => {};
       export const readOut = (order, answer, stale) => voices.push({order, answer, stale});""",
-    "dom.js": SHEET_AROUND["dom.js"].replace("value: '',", "value: '', dataset: {}, select() {}, before() {}, after() {}, append() {},"),
 }
 
 SETUP = """
@@ -55,10 +61,9 @@ SETUP = """
   const drafts = [], failures = [];
   const partOf = (name) => byId('buy-' + name);
   const sheet = part.createBuySheet({ onBought: (one) => drafts.push(one), refresh: () => { failures.push('refresh'); return globalThis.reloaded?.(); } });
-  const week = {today:'2026-12-26',language:'en-IN',entries:[],savings:{goal:{saving:3000},note:{}}};
-  const answer = { id:'a', today:week.today, language:week.language, price:4000, takes:1140, advice:null,
-    text:'Only the numbers', now:{today:360,tomorrow:572,goal:3000}, after:{today:0,tomorrow:0,goal:1860} };
-  const cheap = { ...answer, id:'b', price:300, takes:0, text:'60 left', after:{today:60,tomorrow:512,goal:3000} };
+  const week = {today:'2026-12-26',language:'en-IN',entries:[],goals:{goals:[]}};
+  const answer = { id:'a', today:week.today, language:week.language, price:4000, goal:null, text:'Only the numbers' };
+  const cheap = { ...answer, id:'b', price:300, text:'60 left' };
   const click = (name) => partOf(name).on.click();
   const type = (value, thing='') => {
     partOf('price').value = value; partOf('thing').value = thing;
@@ -69,7 +74,7 @@ SETUP = """
   const reply = async (index, result) => { calls[index].resolve(result); await settle(); };
   const read = (name) => partOf(name).textContent;
   sheet.redraw(week);
-  click('open');
+  sheet.open();
 """
 
 
@@ -87,17 +92,17 @@ def test_price_is_required_and_the_thing_is_optional(tmp_path):
              [{"path": "/goal/check", "method": "POST", "json": {"amount": 300}}], "60 left", 1]
 
 
-def test_two_prices_show_the_servers_numbers_and_neither_changes_the_book(tmp_path):
+def test_two_prices_show_the_servers_answer_and_neither_changes_the_book(tmp_path):
     assert sheet(tmp_path, """
       type('4000',' headphones '); check(); await reply(0, answer);
-      const first = ['now-today','after-today','now-tomorrow','after-tomorrow','now-goal','after-goal','takes','answer'].map(read);
+      const first = ['summary','answer'].map(read);
       click('another');
       const kept = [partOf('sheet').open, focused, partOf('thing').value.trim()];
       type('300','headphones'); check(); await reply(1, cheap);
       click('later');
-      report([first, kept, read('after-today'), partOf('takes').hidden, partOf('sheet').open, drafts, calls.map(c=>c.json)]);
-    """) == [["₹360", "₹0", "₹572", "₹0", "₹3000", "₹1860", 'buy_takes {"amount":"₹1140"}', "Only the numbers"],
-             [True, "buy-price", "headphones"], "₹60", True, False, [],
+      report([first, kept, read('answer'), partOf('sheet').open, drafts, calls.map(c=>c.json)]);
+    """) == [["headphones · ₹4000", "Only the numbers"],
+             [True, "buy-price", "headphones"], "60 left", False, [],
              [{"amount": 4000, "thing": "headphones"}, {"amount": 300, "thing": "headphones"}]]
 
 
@@ -115,16 +120,16 @@ def test_bought_rechecks_and_shows_changed_numbers_before_handing_off(tmp_path):
     assert sheet(tmp_path, """
       type('300','headphones'); check(); await reply(0, cheap);
       click('bought'); click('bought');
-      const updated = {...cheap, id:'c', text:'50 left', after:{...cheap.after,today:50}};
+      const updated = {...cheap, id:'c', text:'50 left'};
       await reply(1, updated);
-      const still = [read('after-today'), partOf('sheet').open, drafts.length];
+      const still = [read('answer'), partOf('sheet').open, drafts.length];
       click('bought'); await reply(2, updated);
       report([still, calls.length, drafts, partOf('sheet').open]);
-    """) == [["₹50", True, 0], 3, [{"thing": "headphones", "amount": 300}], False]
+    """) == [["50 left", True, 0], 3, [{"thing": "headphones", "amount": 300}], False]
 
 
 @pytest.mark.parametrize("change", [{"entries": [{"id": 3}]}, {"today": "2026-12-27"}, {"language": "hi-IN"},
-                                     {"savings": {"goal": {"saving": 2500}, "note": {}}}])
+                                     {"goals": {"goals": [{"id": 1}]}}])
 def test_a_change_invalidates_even_an_unfinished_check(tmp_path, change):
     assert sheet(tmp_path, """
       type('300'); check();
@@ -132,9 +137,8 @@ def test_a_change_invalidates_even_an_unfinished_check(tmp_path, change):
       sheet.redraw(next);
       await reply(1, {...cheap, today:next.today, language:next.language});
       await reply(0, answer);
-      sheet.redraw({...next, savings:{goal:{over:true},note:null}});
       report([calls.length, read('answer'), partOf('sheet').open, drafts]);
-    """.replace("CHANGE", json.dumps(change))) == [2, "60 left", False, []]
+    """.replace("CHANGE", json.dumps(change))) == [2, "60 left", True, []]
 
 
 def test_a_failed_recheck_does_not_open_an_expense(tmp_path):
@@ -145,20 +149,11 @@ def test_a_failed_recheck_does_not_open_an_expense(tmp_path):
     """) == [[], "err_offline", "300", True]
 
 
-def test_the_last_day_has_no_tomorrow_and_a_removed_goal_closes_the_sheet(tmp_path):
-    assert sheet(tmp_path, """
-      type('300'); check();
-      await reply(0, {...cheap, now:{...cheap.now,tomorrow:null},after:{...cheap.after,tomorrow:null}});
-      click('bought'); await reply(1, {...cheap,kind:'no_goal',now:null,after:null});
-      report([read('now-tomorrow'), read('after-tomorrow'), drafts, partOf('sheet').open, failures]);
-    """) == ["—", "—", [], False, ["refresh"]]
-
-
 @pytest.mark.parametrize("code", LANGUAGES)
 def test_every_language_has_the_whole_sheet(code):
     words, en = strings(code), strings("en-IN")
     keys = [name for name in en if name.startswith("buy_")]
-    assert keys and list(words).index(keys[0]) == list(words).index("savings_day_over") + 1
+    assert keys
     page = html() + script_text()
     for name in keys:
         assert name in page and words[name] and placeholders(words[name]) == placeholders(en[name])
@@ -205,8 +200,8 @@ def test_midnight_during_a_check_refreshes_the_book_and_repeats_the_price(tmp_pa
       globalThis.reloaded = () => sheet.redraw({...week, today:next.today});
       await reply(0, next);
       await reply(1, next);
-      report([failures, read('after-today'), voices.map(v=>v.answer.id), drafts]);
-    """) == [["refresh"], "₹60", ["next"], []]
+      report([failures, read('answer'), voices.map(v=>v.answer.id), drafts]);
+    """) == [["refresh"], "60 left", ["next"], []]
 
 
 def test_the_dialog_gets_play_and_late_audio_is_dropped(tmp_path):
@@ -244,18 +239,16 @@ def test_a_correction_in_another_tab_prompts_a_refresh_without_sending_the_book(
     """) == [[None, None, None], 1]
 
 
-def test_goal_impact_is_read_only_even_without_a_limit(tmp_path):
+def test_goal_impact_is_read_only(tmp_path):
     assert sheet(tmp_path, """
       const goal={id:3,name:'Goa <img>',days:12,from:'2027-03-31',to:'2027-04-12',share:null};
       type('4000'); check(); await reply(0,{...answer,goal});
-      const above=[read('impact'),read('later'),partOf('numbers').open];
-      click('another'); type('300'); check(); await reply(1,{...cheap,goal:{...goal,days:0,to:goal.from}});
-      const fits=read('impact');
+      const above=[read('impact'),read('later')];
       click('another'); type('300'); check();
-      await reply(2,{...cheap,now:null,after:null,goal:{...goal,days:null,from:null,to:null,share:25}});
-      report([above,fits,read('impact'),partOf('numbers').hidden,drafts]);
-    """) == [['goals_cost {"count":12,"name":"Goa <img>"}', 'goals_wait {"name":"Goa <img>"}', False],
-             'goals_fits', 'goals_share {"share":"25%","name":"Goa <img>"}', True, []]
+      await reply(1,{...cheap,goal:{...goal,days:null,from:null,to:null,share:25}});
+      report([above,read('impact'),drafts]);
+    """) == [['goals_cost {"count":12,"name":"Goa <img>"}', 'goals_wait {"name":"Goa <img>"}'],
+             'goals_share {"share":"25%","name":"Goa <img>"}', []]
 
 
 def test_a_changed_goal_must_be_seen_even_if_the_check_id_is_unchanged(tmp_path):

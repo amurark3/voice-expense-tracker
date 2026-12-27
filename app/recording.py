@@ -12,13 +12,14 @@ from app.chat_reads import HABITS, about_habits
 from app.chat_words import respond as converse, social, unsafe_input
 from app.goal_request import GoalRequest, answered, is_called_off, joined, retold
 from app.goal_signs import names_a_box, names_a_goal, never_mind, was_not_bought
-from app.goal_talk import Step, called_off, respond, running, usual_since, which_gullak
+from app.goal_talk import Step, called_off, respond, usual_since, which_box
 from app.habit_words import intent
 from app.i18n import strings
 from app.income_book import SharedName
 from app.income_talk import resume
 from app.interpret import Understood, interpret
-from app.pot_sums import first, suggested
+from app.money_month import this_month
+from app.pot_sums import first
 from app.pot_talk import PotStep, _finish, agreed, follow
 from app.rules import INDIA
 from app.speech import NOT_WORDS, tokens
@@ -79,9 +80,9 @@ def _read(request_id: str, result: dict | None, saved) -> Result | None:
     return Result(**result, batch_id=batch_id, changes=tuple(changes))
 
 
-def _outcome(understood: Understood, text: str, earlier: list[dict], asked: int, now: datetime, changes: bool = False):
-    """The result to keep, and the conversation that stays open. changes: whether something else is saved."""
-    result = {"kind": "saved" if understood.actions or changes else "answered", "transcript": text}
+def _outcome(understood: Understood, text: str, earlier: list[dict], asked: int, now: datetime):
+    """The result to keep, and the conversation that stays open."""
+    result = {"kind": "saved" if understood.actions else "answered", "transcript": text}
     if understood.question is None:
         return result, None
     if asked >= MAX_QUESTIONS:
@@ -95,20 +96,20 @@ def _outcome(understood: Understood, text: str, earlier: list[dict], asked: int,
 
 
 def _ended_goal_turn(understood: Understood, step: Step, text: str, earlier: list[dict], asked: int, now: datetime):
-    """The same for a turn about the savings goal, whose question comes from code."""
+    """The same for a turn about saving or a purchase, whose question comes from code."""
     if understood.actions:
         # They are saved now, so the conversation goes on about the goal alone.
         text_kept, earlier, asked = retold(understood.goal), [], 0
     else:
         text_kept = text
-    result, talk = _outcome(replace(understood, question=step.question), text_kept, earlier, asked, now, bool(step.change))
+    result, talk = _outcome(replace(understood, question=step.question), text_kept, earlier, asked, now)
     if talk is None and understood.goal.kind == "afford" and not step.question:
         # No question is open, but what comes next may be about this purchase. Its price is left out, so that the one
         # they pay in the end is the only one said.
         about = [{"role": "user", "content": retold(understood.goal)}, {"role": "assistant", "content": NOTHING_SAVED}]
         return {**result, "transcript": text}, {"question": None, "at": now.isoformat(), "checked": about}
     return {**result, "transcript": text}, talk and {
-        **talk, "offer": step.offer, "goal": step.waiting and asdict(step.waiting), "which_entry": step.which_entry}
+        **talk, "goal": step.waiting and asdict(step.waiting), "which_entry": step.which_entry}
 
 
 def _after_not_found(talk: dict | None) -> dict | None:
@@ -180,10 +181,6 @@ def _understand(store, sarvam, list_id: int, text: str, language: str, talk: dic
         return CALLED_OFF
     if is_called_off(text, waiting, None) or checked and was_not_bought(text):
         return CALLED_OFF
-    if waiting and talk.get("offer") and agreed(text):
-        if running(store.goal(list_id), today) or suggested(pots, today) != talk["offer"]:
-            return CALLED_OFF
-        return Understood([], None, None, goal=replace(waiting, saving=talk["offer"]))
     amount = answered(text, waiting)
     if amount:
         return Understood([], None, None, goal=amount)
@@ -198,8 +195,8 @@ def _understand(store, sarvam, list_id: int, text: str, language: str, talk: dic
     if is_called_off(text, waiting, understood.goal):
         return CALLED_OFF
     box = _ambiguous_box(understood, entries, shown, text, talk)
-    if box and (understood.goal or store.goal(list_id)):
-        return Understood([], which_gullak(box, language).question, None, which_entry=True)
+    if box and pots:
+        return Understood([], which_box(box, language).question, None, which_entry=True)
     return replace(understood, goal=joined(waiting, understood.goal)) if understood.goal else understood
 
 
@@ -226,13 +223,12 @@ def _step(store, list_id: int, goal: GoalRequest | None, language: str, today: d
         return Step()
     if goal.kind == "called_off":
         return called_off(language)
-    state = store.goal(list_id)
-    if details is not None and goal.kind == "afford" and goal.price:
-        details["purchase"] = purchase(goal, state, today)
-    # Only someone without a goal is told what they usually spend.
-    entries = store.entries_between(list_id, usual_since(today), today) if goal.kind == "afford" and goal.price else []
-    pots = store.pots(list_id, today) if goal.kind in ("afford", "set") else []
-    return respond(goal, state, entries, language, today, first(pots), pots)
+    if goal.kind == "remove" or goal.kind == "afford" and not goal.price:
+        return respond(goal, [], language, today)
+    if details is not None and goal.kind == "afford":
+        details["purchase"] = purchase(goal)
+    entries = store.entries_between(list_id, usual_since(today), today) if goal.kind == "afford" else []
+    return respond(goal, entries, language, today, first(store.pots(list_id, today)), this_month(store, list_id, today))
 
 
 def _bare_yes(talk, turns, language, hints):
@@ -288,6 +284,9 @@ def _heard(store, sarvam, list_id, text, language, now, hints):
     if not talk and leans(text) and (total := with_memory(turns, text, read)):
         return total, None, turns, today
     first = read(checked)
+    if first.goal and first.goal.kind == "set" and not first.actions and not first.lookup:
+        # Wanting to save leads to where they could, and to what it is for. An amount alone sets nothing.
+        return "wish", talk, turns, today
     if not talk and any(a.type != "add" and not a.said for a in first.actions):
         return pointed(store, list_id, text, today, strings(language), first, turns, language), None, turns, today
     if not talk and first.pot:

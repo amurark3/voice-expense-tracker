@@ -12,6 +12,7 @@
 #habits .cover p:first-child + h2 { margin-block: 4px; }
 #habits .habit-total h2 { font-size: 2.5rem; }
 #habits .cover .pot-link { color: var(--thread-soft); }
+#habits .cover #habit-stop { margin-top: 12px; }
 .habit-paper { min-width: 0; padding: 16px var(--edge) 0; }
 .habit-card, .habit-nudge {
   min-width: 0;
@@ -24,6 +25,7 @@
   container-type: inline-size;
 }
 .habit-paper > * + .habit-card, .habit-paper > * + .habit-start { margin-top: 14px; }
+#habits .habit-card .pot-row { margin-top: 14px; }
 .habit-tell { border-left-color: var(--ink); }
 .habit-well { border-left-color: #348357; }
 .habit-tag { display: block; font-size: var(--text-s); color: var(--accent-text); margin-bottom: 3px; }
@@ -36,6 +38,7 @@
 #habits .pot-row { flex-wrap: wrap; gap: 6px; justify-content: space-between; border: 0; border-top: 1px solid var(--fold); }
 #habits .pot-row > :first-child:not(svg), #habits .pot-row bdi { flex: 1 1 7rem; }
 #habits .pot-row > :last-child { margin-left: 0; }
+#habits .pot-row > :first-child { text-align: start; }
 #habits .habit-card + .pot-row { margin-top: 14px; }
 #habits .habit-return, #habits > .habit-nudge { margin: 12px var(--edge) 0; }
 .habit-example {
@@ -147,6 +150,7 @@
   place-content: center;
   width: min(100%, 44px);
   aspect-ratio: 1;
+  padding: 0;
   border: 2px solid;
   border-radius: 50%;
   line-height: 1;

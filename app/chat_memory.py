@@ -28,10 +28,8 @@ def extend(before, trace, result, batch, details, change, talk):
     if batch:
         if batch[1]:
             row["entries"] = [[c.after.id, c.after.version] for c in reversed(batch[1]) if c.after]
-        if change and hasattr(change, "kind"):
+        if change:
             row["pot"] = [] if change.kind == "remove" else [change.id or batch[0], batch[0]]
-        elif change:
-            row["goal"] = batch[0]
         elif result.get("answer") and result["kind"] == "saved" and hints.get("intent") == "purpose":
             row["pot"] = [batch[0], batch[0]]
     if "spent" in details:

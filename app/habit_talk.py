@@ -33,6 +33,14 @@ def _which(result, words, now):
             dict(at=now.isoformat(), question=question, messages=messages, asked=1, meant=fields), None)
 
 
+def _what_for(result, told, words, now):
+    """They want to save, but the book cannot say yet where. What it is for can be asked all the same."""
+    question = words["pots_name"]
+    messages = [dict(role="user", content=result["transcript"]), dict(role="assistant", content=question)]
+    return (dict(result, kind="ask", answer=told, question=question),
+            dict(at=now.isoformat(), question=question, messages=messages, asked=1, pot=dict(ask="name", kind="create", fields={})), None)
+
+
 def _create(store, db, owner, request, result, today, fields, words):
     if store._batch(db, owner, request):
         return _reply(result, words["habits_unchanged"])
@@ -85,6 +93,11 @@ def finish(store, db, owner, request, result, today, context):
     if intent in ("stop", "status"):
         return _status(db, owner, today, intent, result, current, days, language, pot, prefs, hints)
     count, missing, findings = analyse(entries, today)
+    if intent == "wish":
+        if missing or not findings:
+            told = missing_text(words, missing, count) if missing else words["habits_no_pattern"]
+            return _reply(result, told) if pots else _what_for(result, told, words, now)
+        intent, context = "look", ("look", *context[1:])
     if missing:
         return _reply(result, missing_text(words, missing, count))
     if not findings:

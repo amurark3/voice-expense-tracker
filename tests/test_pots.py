@@ -36,8 +36,7 @@ def undo(client, batch):
 
 def test_contract_and_initial_money(build):
     c = build(goal=False)
-    month = data(c.get("/api/goal"))
-    assert book(c) == dict(goals=[], first=None, reached=[], tip=None, month=month)
+    assert book(c) == dict(goals=[], first=None, reached=[], tip=None)
     batch = add(c, saved=100.25, monthly=300)
     assert add(c, target=5) == batch
     page = book(c)
@@ -119,21 +118,16 @@ def test_invalid(build, bad):
     assert book(c)["goals"] == []
 
 
-def test_limit_counts_only_excess_and_checks_room_today(build):
+def test_the_whole_price_counts_against_the_goal(build):
     c = build()
     add(c, target=10000, monthly=3000, fixed=False)
     path = f"{URL}/{book(c)['first']}"
-    data(move(c, path, 3000))
-    assert book(c)["month"]["goal"]["until_end"] == 3000
-    data(move(c, path, 600, "more"))
-    now = book(c)["month"]["goal"]
-    assert (now["until_end"], now["today"]["left"], now["spent"]) == (2400, 400, 0)
-    assert data(check(c, 400))["goal"]["days"] == 0
+    data(move(c, path, 3600))
     answer = data(check(c, 500.01, thing="headphones"))
-    assert answer["goal"] == {"id": book(c)["first"], "name": "Goa trip", "days": 2,
-                              "from": "2027-02-28", "to": "2027-03-02", "share": None,
+    assert answer["goal"] == {"id": book(c)["first"], "name": "Goa trip", "days": 6,
+                              "from": "2027-02-28", "to": "2027-03-06", "share": None,
                               "fixed": False, "by": None, "more_a_month": None, "short": 0}
-    assert "Goa trip" in answer["text"] and "2 days" in answer["text"]
+    assert "Goa trip" in answer["text"] and "6 days" in answer["text"]
     assert data(c.get(path))["saved"] == 3600
 
 
@@ -201,25 +195,3 @@ def test_undoing_a_deleted_priority_cannot_replace_a_new_one(build):
     assert book(c)["first"] == second
     data(undo(c, other))
     assert book(c)["first"] != second
-
-
-def test_only_deposits_after_a_limit_was_set_take_from_it(build, monkeypatch):
-    c = build(goal=False)
-    add(c, target=50000, saved=5000)
-    monkeypatch.setattr("app.guard.arrival", lambda: NOW + timedelta(days=1))
-    data(c.put("/api/goal", json=dict(saving=1000, money=10000, request_id="limit")))
-    assert book(c)["month"]["goal"]["until_end"] == 9000
-    number = book(c)["first"]
-    for request, amount in (("same-day", 800), ("more", 700)):
-        data(c.post(f"{URL}/{number}/moves", json=dict(amount=amount, kind="put", request_id=request)))
-    # 1,000 were to stay anyway. Only what is put in beyond that leaves less to spend.
-    assert book(c)["month"]["goal"]["until_end"] == 8500
-
-
-def test_monthly_undo_keeps_the_original_storage_shape(build):
-    import json
-    c = build()
-    with c.app.state.store._db() as db:
-        row = db.execute("SELECT changes FROM batches WHERE list_id=1 AND request_id='goal'").fetchone()
-    goal = json.loads(row[0])[0]["goal"]["after"]
-    assert set(goal) == {"first", "last", "money", "saving", "after_entry", "batch"}

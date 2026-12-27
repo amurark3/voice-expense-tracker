@@ -74,7 +74,7 @@ def report(store, owner, days, span, today, earliest):
 
 def for_question(db, owner, first, today):
     """The money of one month, also when it only has income. full: it has something in its first days and in every part."""
-    from app.gullak import month_end
+    from app.period import month_end
     rows = _rows(db, owner, first, min(today, month_end(first)))
     if not rows:
         return None
@@ -82,3 +82,9 @@ def for_question(db, owner, first, today):
     [group] = _sums(rows).values()
     return dict(group, stayed=group["income"] - group["spent"],
                 full=min(days) <= 3 and {min(3, (day - 1) // 7) for day in days} == {0, 1, 2, 3})
+
+
+def this_month(store, owner, today):
+    """What came in, was spent and stayed so far, in paise. None for a month without anything."""
+    with store._db() as db:
+        return for_question(db, owner, today.replace(day=1), today)

@@ -91,6 +91,17 @@ def title(t, words):
     return untagged(t["name"]) or words["habits_small"]
 
 
+def heading(t, words, state, count):
+    """A week nobody wrote down has no count to tell. Neither has one we took their word for."""
+    name = title(t, words)
+    if t["answer"] or state == "unsure":
+        return name
+    money = t["weekday"]
+    count, limit = (cash(words, n) if money else figure(words, n) for n in (count, t["limit"]))
+    key = "habits_spent" if money else "habits_count" if state == "running" else "habits_ended"
+    return words[key].format(name=name, count=count, limit=limit)
+
+
 def may_ask(prefs, today, kept_id):
     return (not prefs or not prefs["dismissed"] or
             (kept_id > prefs["kept_id"] and prefs["dismissed"] <= str(today-timedelta(7))))
@@ -99,18 +110,14 @@ def may_ask(prefs, today, kept_id):
 def show(t, days, today, words, pot, prefs=None):
     state, count, saved, calendar = evaluate(t, days, today)
     divisor = 100 if t["weekday"] else 1
-    name = title(t, words)
     text = words["habits_"+state]
     if state == "kept" and saved and not t["batch"] and (pot or may_ask(prefs, today, t["id"])):
         text = words["habits_put" if pot else "habits_towards"].format(
             amount=cash(words, saved), goal=untagged(pot.name) if pot else "")
-    numbers = dict(count=cash(words, count) if t["weekday"] else figure(words, count),
-                   limit=cash(words, t["limit"]) if t["weekday"] else figure(words, t["limit"]))
-    heading = words["habits_spent" if t["weekday"] else "habits_count"].format(name=name, **numbers)
     return {"id": t["id"], "finding": t["finding"], "from": str(t["start"]), "to": calendar[-1]["date"],
-            "name": name, "usual": t["usual"]/divisor, "limit": t["limit"]/divisor, "count": count/divisor,
+            "name": title(t, words), "usual": t["usual"]/divisor, "limit": t["limit"]/divisor, "count": count/divisor,
             "days": calendar, "state": state, "saved": saved/100 if state in ("kept", "missed") else 0,
-            "title": heading, "text": text, "put": bool(t["batch"])}
+            "title": heading(t, words, state, count), "text": text, "put": bool(t["batch"])}
 
 
 def summary(tries, entries, today, words, pot, prefs=None):

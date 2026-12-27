@@ -3,9 +3,10 @@ import { byId, el, newId } from './dom.js';
 import { action } from './goalpage.js';
 import { habitPage } from './habit_page.js';
 import { setupNudges } from './habit_nudge.js';
-import { language, t } from './i18n.js';
+import { rupees } from './habit_charts.js';
+import { fill, language, t } from './i18n.js';
 import { waitAt } from './loader.js';
-import { addView, goHome, onView, takeStep, turnTo, view } from './views.js';
+import { addView, goHome, onView, openWeek, takeStep, turnTo, view } from './views.js';
 
 const active = () => ['habits','habit'].includes(view());
 const tries = '/habits/tries';
@@ -19,8 +20,8 @@ class HabitBook {
 
   arriving = false;
 
-  constructor({ refresh, saved, goals, buy, showPicker }) {
-    Object.assign(this, { refresh, saved, goals, buy, showPicker });
+  constructor({ refresh, saved, goals, buy, month, showPicker }) {
+    Object.assign(this, { refresh, saved, goals, buy, month, showPicker });
     addView('habit', { isState: s => this.data && s?.view === 'habit', show: this.show });
     onView(this.arrange);
   }
@@ -72,7 +73,8 @@ class HabitBook {
     const banner = this.sample ? el('aside', { class: 'habit-example' }, el('strong', {}, t('hpage_label')),
       action('habit-exit', 'pot-link', goHome, '‹ ', t('hpage_exit'))) : null;
     const screen = this.screen?.id != null ? data?.findings.findIndex(f => f.id === this.screen.id) : this.screen;
-    const waiting = () => this.sample.failed ? action('habit-retry', 'button', this.example, t('retry')) :
+    const waiting = () => this.sample.failed ? el('div', { class: 'habit-paper' },
+      el('p', { role: 'alert' }, t('err_start')), action('habit-retry', 'button', this.example, t('retry'))) :
       el('p', { role: 'status', class: 'empty' }, t('mic_working'));
     const parts = data ? habitPage(data, screen, this) : [waiting()];
     this.root.replaceChildren(...[banner, ...parts].filter(Boolean));
@@ -114,10 +116,12 @@ class HabitBook {
 
   all = () => this.visit('all');
   overview = () => this.visit('overview');
+  result = () => this.visit('try');
+  spent = openWeek;
   open = i => this.visit({ id: (this.sample?.book ?? this.data).findings[i].id });
   back = () => action('habit-back', 'pot-link', () => this.sample ? this.visit(null) : goHome(), '‹ ', t('hpage_title'));
   statement = () => byId('open-statement').click();
-  goal = () => this.week.goals ? this.goals.open() : byId('menu-savings').click();
+  goal = () => this.goals.open();
 
   balance = data => {
     const { goal, path } = data;
@@ -206,6 +210,10 @@ class HabitBook {
       }
     } catch (error) {
       if (error.code === 'no_visitor') return this.showPicker();
+      if (url === tries && ['invalid', 'not_found'].includes(error.code) && await this.refresh()) {
+        if (this.data.try?.state === 'running') return goHome();
+        return this.report('hpage_changed');
+      }
       this.report(['offline', 'limit'].includes(error.code) ? 'err_' + error.code : 'savings_failed');
     } finally { this.busy = false; end(); }
   }
@@ -230,7 +238,10 @@ class HabitBook {
   start = (b, f, usual) => f.kind === 'often' ? this.limited(b, tries, 'POST', usual, { finding: f.id }) :
     this.write(b, tries, 'POST', { finding: f.id });
   change = b => this.limited(b, path(this.data.try), 'PATCH', this.data.try.usual, {});
-  stop = b => this.write(b, path(this.data.try), 'DELETE');
+  stop = b => {
+    this.stopping = this.data.try.id;
+    return this.write(b, path(this.data.try), 'DELETE');
+  };
   kept = b => this.write(b, path(this.data.try), 'PATCH', { answer: 'kept' });
   missed = b => this.write(b, path(this.data.try), 'PATCH', { answer: 'missed' });
 
@@ -247,7 +258,8 @@ class HabitBook {
   confirm(result, { try: trial, goal }, balance) {
     const before = balance?.saved;
     this.receipt = { id: trial.id, before, goal: goal.id };
-    this.saved({ changes: [], ...result, answer: result.answer || t('mic_done') });
+    this.saved({ changes: [], ...result, answer: result.answer ||
+      fill('pots_put', { amount: rupees(trial.saved).slice(1), name: goal.name }) });
   }
 }
 

@@ -21,6 +21,7 @@ import { onNewDay } from './newday.js';
 import { connectPay } from './pay.js';
 import { drawLanguages, lockLanguages } from './picker.js';
 import { closeSheet, drawHelp, openSheet, setUpSheets } from './sheets.js';
+import { createSign } from './sign.js';
 import { currentSlip, drawSlip, refitSlip, setSlip, setToday } from './slip.js';
 import { retryAction } from './slips.js';
 import { connectStatements } from './statement.js';
@@ -38,19 +39,20 @@ let choosing = false;
 let trouble = null; // the slip about a failed start, until a list arrives
 
 const today = () => serverDay ?? indiaDay(Date.now()); // the phone's clock may be wrong
-const withoutList = () => ({ today: today(), total: 0, categories: [], entries: [], customs: [], question: null, savings: null });
+const withoutList = () => ({ today: today(), total: 0, categories: [], entries: [], customs: [], question: null });
 
 const talk = createTalk({ refresh, askPrice: (order) => byId('chat').hidden && buy.ask(order), openAdd, openEntry, onNoVisitor: showPicker, whereItWent: (changes) => month.whereItWent(changes) });
 const chat = createChat({ talk, refresh, today, showPicker });
 const month = createMonth({ drawMoney, openForm, openEntry, onNoVisitor: showPicker, today, serverDay: () => serverDay });
-const { sheet, buy, savings } = bookForms({ today, week: () => week, refresh, saved: talk.savedByHand, showPicker });
+const { sheet, buy } = bookForms({ today, week: () => week, refresh, saved: talk.savedByHand, showPicker });
 
-const goals = createGoals({ refresh, saved: talk.savedByHand, limit: savings.open, buy: buy.open, showPicker });
-const habits = createHabits({ refresh, saved: talk.savedByHand, goals, buy: buy.open, showPicker });
+const goals = createGoals({ refresh, saved: talk.savedByHand, buy: buy.open, habit: () => habits.open(0), showPicker });
+const habits = createHabits({ refresh, saved: talk.savedByHand, goals, buy: buy.open, month: month.openAt, showPicker });
 const onImport = result => { talk.savedByHand(result); refresh(); };
 const pay = connectPay({ week: () => week, done: onImport, photo: file => bills.read(file),
   choose: monthly => goals.jobs.edit({ name: '', icon: 'other', target: null, monthly, habit: true }) });
 let bills;
+const drawSign = createSign({ habits: () => habits.home(), goals: (goal) => (goal ? goals.jobs.select(goal) : goals.open()) });
 function openForm(day) {
   sheet.open(null, week ?? withoutList(), day);
 }
@@ -77,7 +79,7 @@ function drawBook() {
   byId('cover').hidden = byId('pages').hidden;
   goals.draw(week);
   habits.draw(week);
-  savings.draw(week.goals?.month ?? week.savings, week.goals?.goals);
+  drawSign(week);
   buy.redraw(week);
   chat.refresh();
 }
@@ -95,7 +97,6 @@ function keep(latest) {
   learnNames(week.names);
   serverDay = week.today;
   setToday(serverDay);
-  // What is left for today is another amount tomorrow.
   onNewDay(serverDay, returned);
 }
 
@@ -211,8 +212,8 @@ async function openBook(code) {
 function startFailed(code) {
   week = withoutList();
   draw();
-  const reload = retryAction(() => window.location.reload());
-  trouble = { note: code === 'offline' ? 'err_offline' : 'err_start', actions: () => [reload] };
+  for (const part of ['cover', 'pages']) byId(part).hidden = true; // not ₹0 to someone whose book did not arrive
+  trouble = { note: code === 'offline' ? 'err_offline' : 'err_start', actions: () => [retryAction(() => window.location.reload())] };
   setSlip(trouble);
 }
 
@@ -273,7 +274,7 @@ function connect() {
   byId('open-typed').addEventListener('click', () => openSheet('typed-sheet'));
   byId('open-add').addEventListener('click', openAdd);
   connectViews();
-  connectMenu(drawer(), { habits: habits.home, pay: pay.open, week: openWeek, goals: goals.open, month: month.open, savings: savings.open, chat: chat.open, language: openLanguages });
+  connectMenu(drawer(), { habits: habits.home, pay: pay.open, week: openWeek, goals: goals.open, month: month.open, chat: chat.open, language: openLanguages });
   bills = connectBills({ openAdd, onDone: onImport });
   connectStatements(habits.imported);
   connectMoney(onImport, today);

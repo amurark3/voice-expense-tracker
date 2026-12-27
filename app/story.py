@@ -3,7 +3,7 @@ import hashlib
 import json
 import re
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
@@ -29,14 +29,6 @@ PROVERB = ("closing", 3)  # about saving, which would scold after a hard or cost
 PAGE_WAS_BLANK = 2  # the only wording of compare_first that is true for someone who was here before
 TAG = re.compile(r"</?[a-z]+>|\[[A-Z]+\]")
 Pick = Callable[[str, int], int]
-
-
-@dataclass(frozen=True)
-class Line:
-    """One part of the story, with what goes into its gaps."""
-    part: str
-    numbers: dict[str, str] = field(default_factory=dict)
-    names: dict[str, str] = field(default_factory=dict)
 
 
 @lru_cache(maxsize=None)
@@ -158,11 +150,10 @@ def _is_long(parts: list[tuple]) -> bool:
     return figures + sum(units(name) for _, _, names in parts for name in names.values()) > MANY
 
 
-def write_story(facts: Facts, language: str, pick: Pick | None = None, names: dict[str, str] | None = None,
-                gullak: Line | None = None) -> str:
+def write_story(facts: Facts, language: str, pick: Pick | None = None, names: dict[str, str] | None = None) -> str:
     """The story with its tags: a greeting, the total, one notable thing and a goodbye.
 
-    names: how names are shown in this language. gullak: what to say of the savings goal, in place of the notable thing."""
+    names: how names are shown in this language."""
     # Chosen by the facts as they are stored, so that a name found later changes only the name.
     choose, facts = pick or _steady(facts), with_names(facts, names or {})
     lines, words = script(language), strings(language, names)
@@ -171,9 +162,9 @@ def write_story(facts: Facts, language: str, pick: Pick | None = None, names: di
     is_calm = _rose(facts) or was_hard(facts)
 
     parts = [(f"greeting{gentle}", {}, {}), ("total", {"total": facts.total}, {}),
-             (gullak.part, gullak.numbers, gullak.names) if gullak else _notable(facts, words, choose),
+             _notable(facts, words, choose),
              (f"closing{gentle}", {}, {})]
-    is_long, is_teased = _is_long(parts), parts[2][0].endswith(("_repeat", "_daily", "_once", "_back"))
+    is_long, is_teased = _is_long(parts), parts[2][0].endswith("_repeat")
 
     def line(part: str, numbers: dict[str, str], names: dict[str, str]) -> str:
         fixed, fitting = _fixed(facts, part), _fitting(part, lines[part], is_calm, is_teased)

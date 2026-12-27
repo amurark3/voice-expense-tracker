@@ -281,30 +281,3 @@ def test_an_empty_month_says_so_once(tmp_path):
       part.createMonthPage({ isRoomy: () => false }).draw({ ...found(0), total: 0, days: [], entries: [] }, chosen);
       report([byId('month-than').children, byId('month-list').hidden]);
     """) == [["nothing_this_month"], True]
-
-
-def test_the_slip_carries_what_the_goal_leaves_for_today(tmp_path):
-    around = {"slip.js": "export const currentSlip = () => null;", "sound.js": "export const soundAction = () => [];"}
-    assert run(tmp_path, "slips.js", around, """
-      const { left, text, changes } = part.changeSlip({ changes: [{}], goal_note: { text: 'x' } }, { byHand: true });
-      report([left, text, changes.length, part.changeSlip({ changes: [] }, {}).left]);
-    """) == [{"text": "x"}, None, 1, None]
-
-
-def test_the_slip_writes_amounts_as_the_page_does(tmp_path):
-    around = {"dom.js": """const places = {};
-        const node = (tag, about, ...inside) => ({ tag, inside, style: {}, classList: { toggle() {} }, addEventListener() {},
-          contains: () => false, querySelector: () => null, append() {}, replaceChildren(...all) { this.inside = all; } });
-        export const el = node, button = () => ({}), icon = () => ({}), byId = (id) => (places[id] ??= node(id));""",
-              "i18n.js": "export const language = () => 'en-IN', t = (key) => key; export const fill = (key, gaps) => `${key} ${Object.values(gaps).join(' ')}`;",
-              "labels.js": "export const categoryNode = null, categoryPair = null, nameNode = null, namePair = null;",
-              "names.js": "export const shownName = String, askForNames = () => {};", "sound.js": "export const soundComing = () => null;",
-              "loader.js": "export const during = null;"}
-    shutil.copy(STATIC / "format.js", tmp_path / "format.js")
-    around["habit_nudge.js"] = "export const nudge = () => null;"
-    assert run(tmp_path, "slip.js", around, """
-      globalThis.document = { activeElement: null };
-      const { byId } = await import('./dom.js');
-      part.setSlip({ left: { text: 'goal_slip_over', amounts: { amount: 1310, daily: 295.5 } }, actions: () => [] });
-      report(byId('slip-words').inside.map((one) => one.inside));
-    """) == [["goal_slip_over ₹1,310 ₹295.50"]]

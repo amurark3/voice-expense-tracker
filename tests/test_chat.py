@@ -132,16 +132,14 @@ def test_mixed_answer_uses_just_saved_numbers_and_preserves_them(make):
 def test_purchase_numbers_are_a_snapshot(make):
     client = make(FakeSarvam(replies=[wish("afford", price=300, item="shoes")]))
     join(client, "en-IN")
-    client.put("/api/goal", json=dict(saving=3000, money=60000, request_id="g"))
     write(client, "Can I spend 300 on shoes?")
     [turn] = page(client)["turns"]
-    assert turn["purchase"]["price"] == 300
-    assert turn["purchase"]["now"]["today"] - turn["purchase"]["after"]["today"] == 300
-    client.delete("/api/goal?request_id=d")
+    assert turn["purchase"] == {"price": 300, "item": "shoes"}
+    client.post("/api/entries", json=dict(item="rice", amount=50, category="groceries", request_id="d"))
     assert page(client)["turns"] == [turn]
 
 
-def test_long_transcript_is_capped_and_goal_can_be_undone(make):
+def test_long_transcript_is_capped_and_a_wish_to_save_changes_nothing(make):
     fake = FakeSarvam(heard="chai 40 " + "x" * 3000, replies=[done(CHAI), wish("set", saving=2000, money=9000)])
     client = make(fake)
     join(client, "en-IN")
@@ -149,9 +147,7 @@ def test_long_transcript_is_capped_and_goal_can_be_undone(make):
     write(client, "I have 9000, save 2000 this month")
     goal, tea = page(client)["turns"]
     assert len(tea["transcript"]) <= 1000
-    assert goal["goal"]["after"]["saving"] == 2000 and goal["status"] == "undo"
-    client.post(f"/api/batches/{goal['batch_id']}/undo")
-    assert page(client)["turns"][0]["status"] == "undone"
+    assert goal["kind"] == "ask" and not goal["batch_id"] and not goal["status"]
 
 
 def test_late_answer_cannot_restore_cleared_text(store):
@@ -162,24 +158,6 @@ def test_late_answer_cannot_restore_cleared_text(store):
     assert rows(store, "chat_turns") == 0
     assert store.result(mine, "a") == {"kind": "cancelled"} and not store.last_answer(mine)
     assert rows(store, "entries") == 1
-
-
-def test_oldest_day_goal_change_and_a_cancelled_question(make, store):
-    client = make(FakeSarvam(replies=[wish("set", saving=2000, money=9000), ask("How much?")]))
-    join(client, "en-IN")
-    mine = store.visitor(client.cookies["expenses"]).list_id
-    store.end_turn(mine, "old", 0, {"kind": "answered", "answer": "x" * 2000}, None, [],
-                   day=today_india() - timedelta(days=89))
-    write(client, "I have 9000, save 2000 this month")
-    client.put("/api/goal", json=dict(saving=1000, request_id="g"))
-    write(client, "bus", "bus")
-    assert page(client)["question"] == "How much?"
-    client.delete("/api/talk")
-    data = page(client)
-    assert not data["question"]
-    question, goal, old = data["turns"]
-    assert question["question"] == "How much?" and goal["status"] == "changed"
-    assert len(old["answer"]) == 1000
 
 
 def test_history_keeps_both_sides_and_the_day_of_a_correction(make, store):
@@ -195,3 +173,17 @@ def test_history_keeps_both_sides_and_the_day_of_a_correction(make, store):
     [card] = correction["changes"]
     assert card["before"] == original and card["after"] == {
         **original, "amount": 89, "date": today_india().isoformat(), "item": "new"}
+
+
+def test_the_oldest_day_is_still_there_and_a_cancelled_question_is_kept(make, store):
+    client = make(FakeSarvam(replies=[ask("How much?")]))
+    join(client, "en-IN")
+    mine = store.visitor(client.cookies["expenses"]).list_id
+    store.end_turn(mine, "old", 0, {"kind": "answered", "answer": "x" * 2000}, None, [],
+                   day=today_india() - timedelta(days=89))
+    write(client, "bus", "bus")
+    assert page(client)["question"] == "How much?"
+    client.delete("/api/talk")
+    data = page(client)
+    question, old = data["turns"]
+    assert not data["question"] and question["question"] == "How much?" and len(old["answer"]) == 1000

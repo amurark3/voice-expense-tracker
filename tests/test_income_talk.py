@@ -60,7 +60,7 @@ def test_neither_side_can_swallow_uncertainty(text, say, store, mine):
     for n, raw in enumerate([reply(), done(CHAI), wish("set", money=42000)]):
         result = say(confirmed(raw), text, str(n))
         assert not result.batch_id and (result.question or result.kind == "off_topic")
-    assert not store.entries(mine, DAY) and not receipts(store, mine) and not store.goal(mine)
+    assert not store.entries(mine, DAY) and not receipts(store, mine)
 
 
 @pytest.mark.parametrize("text,raw", [

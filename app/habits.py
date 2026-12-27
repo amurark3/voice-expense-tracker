@@ -6,7 +6,7 @@ from math import ceil
 from app.entries import Entry
 from app.habit_charts import charts, path
 from app.habit_nudges import opening
-from app.habit_sums import analyse, estimates, label, total
+from app.habit_sums import analyse, estimates, groups, label, total
 from app.habit_tries import may_ask, summary
 from app.habit_text import cash, figure, headline
 from app.i18n import strings
@@ -44,21 +44,36 @@ def finding(f, words, pot, today):
                 title=title, text=text)
 
 
-def goal(pot, today, freed):
+def goal(pot, today, freed, pots=()):
     if pot is None:
         return None
+    beyond = None
     plan = progress(pot, today)
     percent = sooner = None
     if plan.rate:
         if pot.fixed:
             share = round(100*freed/(30*plan.rate)) if pot.due and pot.due > today else 0
             percent = share if 0 < share <= 100 else None
+            if share > 100:
+                # More than it needs: say so, and which goal the rest could go to.
+                after = first([p for p in pots if p.id != pot.id])
+                spare = int((freed - 30*plan.rate)//1000)*10
+                beyond = dict(name=after.name, amount=spare) if after and spare else {}
         elif plan.ready:
             elapsed = (today-pot.started).days
             pace = Fraction(pot.saved, elapsed) if pot.due and elapsed and pot.saved else plan.rate
             sooner = ceil(pot.left / pace) - ceil(pot.left / (pace + Fraction(freed, 30)))
             sooner = sooner if sooner <= A_YEAR else None
-    return dict(id=pot.id, name=pot.name, fixed=pot.fixed, percent=percent, sooner=sooner)
+    return dict(id=pot.id, name=pot.name, fixed=pot.fixed, percent=percent, sooner=sooner, beyond=beyond)
+
+
+def so_far(entries, today, words):
+    """What was bought again and again, told as a plain sum until there is enough for a finding."""
+    again = [rows for rows in groups([e for e in entries if 0 <= (today-e.day).days < 28]).values() if len(rows) > 1]
+    if not again:
+        return None
+    rows = max(again, key=lambda rows: (total(rows), len(rows)))
+    return words["habits_cost"].format(name=untagged(label(rows)), count=figure(words, len(rows)), total=cash(words, total(rows)))
 
 
 def page(entries, pots, today, language, tries=(), prefs=None):
@@ -76,7 +91,8 @@ def page(entries, pots, today, language, tries=(), prefs=None):
     emergency = ((spent+99999)//100000)*1000 if spent and not pot else None
     nudge = opening(prefs, entries, today, words, pot, attempt, missing is None)
     return {"ready": missing is None, "missing": missing, "expenses": count, "could_free": freed//100,
-            "ask_goal": ask, "emergency": emergency, "goal": goal(pot, today, freed), "findings": [finding(f, words, pot, today) for f in found],
+            "ask_goal": ask, "emergency": emergency, "goal": goal(pot, today, freed, pots), "findings": [finding(f, words, pot, today) for f in found],
+            "so_far": so_far(entries, today, words) if missing else None,
             **charts(entries, today, found, pot), **status, "nudge": nudge, "nudges": prefs["enabled"] if prefs else True}
 
 

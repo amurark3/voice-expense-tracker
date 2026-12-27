@@ -35,7 +35,7 @@ useWords('en-IN', JSON.parse(readFileSync(new URL('words.json',import.meta.url))
 const wait=()=>new Promise(setImmediate);
 const week={today:'2026-12-26',entries:[{item:'Tea',amount:40,date:'2026-12-26',category:'chai_snacks'}],
   total:40,categories:[{category:'chai_snacks',amount:40}]};
-const data={goals:[],reached:[],first:null,month:{goal:{today:{left:360}}},tip:null};
+const data={goals:[],reached:[],first:null,tip:null};
 const goa={id:3,name:'Goa <img>',target:50000,saved:18500,left:31500,by:'2027-03-31',ready_on:'2027-03-31',
   rate_day:332,needs_month:10500,state:'on_track',text:'On time for 31 March.'};
 let moves=[{id:1,day:week.today,amount:500,batch_id:4}],writes=[],fail=false,undone;
@@ -53,8 +53,8 @@ globalThis.request=async (path,opt)=>{
   return {batch_id:5,changes:[]};
 };
 globalThis.undo=async id=>{undone=id;if(fail)throw {code:'undo_conflict'}};
-let limit=false,price=false;
-const goals=createGoals({refresh:async()=>{goals.draw(week);return true},saved(){},limit:()=>limit=true,buy:()=>price=true,showPicker(){}});
+let price=false,habit=false;
+const goals=createGoals({refresh:async()=>{goals.draw(week);return true},saved(){},buy:()=>price=true,habit:()=>habit=true,showPicker(){}});
 connectViews(); goals.draw(week);
 assert.equal(view(),'week');assert(get('menu-goals').hidden);
 week.goals=data;goals.draw(week);
@@ -63,7 +63,6 @@ const click=async id=>{get(id).click();await wait()};
 const type=(k,v)=>{get('named-'+k).value=v;get('named-form').on.input?.()};
 const submit=async()=>{get('named-form').on.submit({preventDefault(){}});await wait()};
 assert.equal(view(),'goals');assert.match(page.text,/saving for/);
-await click('goals-limit');assert(limit);
 for(const name of ['trip','phone','festival','emergency']){
   await click('start-'+name);assert(get('named-name').value);sheet.close();
 }
@@ -74,11 +73,33 @@ fail=false;await Promise.all([submit(),submit()]);
 assert.equal(writes.length,2);assert.equal(writes[0][2].request_id,writes[1][2].request_id);
 assert.equal(writes[1][2].saved,18500);assert.equal(writes[1][2].name,goa.name);
 data.goals=[{...goa,id:7,name:'Phone',by:null},goa];data.first=3;data.tip={text:'Three fewer'};goals.draw(week);
-assert(page.text.indexOf('Goa <img>')<page.text.indexOf('Phone'));assert.match(page.text,/Three fewer/);
+assert(page.text.indexOf('Goa <img>')<page.text.indexOf('Phone'));
+assert.match(page.text,/₹37,000 saved/);assert.match(page.text,/for 2 things that add up to ₹1,00,000/);assert.match(page.text,/37%/);assert.match(page.text,/95 days left/);
+assert(!page.text.includes('Spent today'));assert(page.contains(get('goals-new'))&&page.contains(get('goals-more')));
 assert(!page.all.some(n=>n.tag==='img'));
 await click('goals-buy');assert(price);
+// The first goal also shows the way to its date, and the habit that shortens it. Without true figures neither.
+const best={id:'f',kind:'often',saves:1500,title:'Swiggy, 10 times',text:'Skip 5.'};
+const way={from:week.today,to:'2027-03-31',target:50000,now:[18500,32000],with:[18500,36800],gain:4800};
+week.habits={goal:{id:3},findings:[best],path:way};goals.draw(week);goals.open();
+for(const word of ['At this pace₹32,000','With this change₹36,800','Swiggy, 10 times'])assert(page.text.includes(word),word);
+assert.equal(page.text.split('At this pace').length,2);await click('goal-habit');assert(habit);
+assert.match(page.text,/Needs about ₹10,000 a month/);
+// Without a known pace: what it takes, and what the habit alone would bring. Without a date: when that would be enough.
+week.habits={...week.habits,findings:[{...best,name:'Swiggy'}],path:null};goals.draw(week);assert(!page.text.includes('At this pace'));
+assert.match(page.text,/With the saving on Swiggy₹23,250/);assert.match(page.text,/Ready in about 21 months/);
+week.habits={...week.habits,findings:[]};goals.draw(week);assert(!page.text.includes('Swiggy'));assert.match(page.text,/Needs about/);
+assert.equal(get('edit-7')['aria-label'],'Edit: Phone');assert.equal(get('delete-7')['aria-label'],'Delete: Phone');
+await click('delete-7');assert(sheet.open);assert.match(content.text,/Delete this goal/);sheet.close();
+await click('edit-7');assert.equal(get('named-name').value,'Phone');sheet.close();
+await click('put-7');assert(sheet.open);sheet.close();await click('pot-7');goals.open();
+delete week.habits;goals.draw(week);
 await click('pot-7');await click('goals-first');assert.equal(writes.at(-1)[0],'/goals/7/first');
 goals.open();await click('pot-3');assert.match(page.text,/95 days left/);
+// Edit and Delete stand in the top beside the name, and nowhere else.
+const top=page.all.find(n=>n.tag==='header');
+for(const id of ['goals-edit','goals-remove'])assert(top.contains(get(id)));
+assert.equal(page.text.split('Edit').length,2);assert.equal(page.text.split('Delete').length,2);
 await click('goals-edit');type('name','Goa & family');type('by','');await submit();
 assert.equal(writes.at(-1)[1],'PATCH');assert.equal(writes.at(-1)[2].by,null);
 await click('goals-take');type('amount','19000');await submit();assert.equal(writes.length,4);
@@ -115,7 +136,7 @@ goals.open();
 let finish;
 globalThis.request=()=>new Promise(resolve=>finish=resolve);
 await click('pot-44');goals.open();finish({...data.goals[0],moves:[]});await wait();
-assert(page.text.includes('Save for something new'));
+assert(page.text.includes('Add a goal'));
 globalThis.request=original;
 // Don't turn a misplaced comma or a second sum into a different amount.
 await click('goals-new');type('name','trip');

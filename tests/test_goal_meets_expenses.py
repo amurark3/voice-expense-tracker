@@ -6,7 +6,8 @@ from app.interpret import interpret
 from app.recording import handle, open_question
 from app.sarvam import SarvamUnavailable
 from tests.fakes import FakeSarvam, ask, done, not_found, off_topic, same, wish
-from tests.test_goal_talk import DAY, NOW, SET, mine, say, spend  # noqa: F401
+from tests.old_limit import limit_of, set_limit
+from tests.test_goal_talk import DAY, NOW, mine, say, spend  # noqa: F401
 from tests.test_names import TODAY, WHICH, add, cost, delete, entry
 
 DOWN = SarvamUnavailable("down")
@@ -30,20 +31,9 @@ def understood(text, *replies, entries=(TEA,), talk=(), language="hi-IN", **more
 @pytest.mark.parametrize("text", [
     "Could I buy a lamp for 675?", "६७५ रुपये का दीपक ले लूँ?", "৬৭৫ টাকায় বাতি কিনতে পারি?"])
 def test_the_price_left_out_of_a_wish(store, mine, say, text):
-    store.apply(mine, [], "g", SET)
     result = say(FakeSarvam(replies=[wish("afford", item="lamp"), checks(said=0.7)]), text)
-    assert result.kind == "answered" and "325 rupees" in result.answer
+    assert result.kind == "answered"
     assert result.batch_id is None and store.entries(mine, DAY) == []
-
-
-@pytest.mark.parametrize("text", [
-    "Of my 8,400 I want to put aside 1700", "I have eighty-four hundred and want to save 1700",
-    "నా దగ్గర ౮౪౦౦ ఉన్నాయి, ౧౭౦౦ దాచాలి", "૧૭૦૦ બચાવવા છે, મારી પાસે ૮૪૦૦ છે"])
-def test_the_saving_left_out_beside_the_money(store, mine, say, text):
-    result = say(FakeSarvam(replies=[wish("set", money=8400), checks(said=0.7)]), text)
-    assert result.kind == "saved" and store.entries(mine, DAY) == []
-    goal, _ = store.goal(mine)
-    assert (goal.money, goal.saving) == (840_000, 170_000)
 
 
 @pytest.mark.parametrize("text,chance", [
@@ -53,15 +43,6 @@ def test_the_saving_left_out_beside_the_money(store, mine, say, text):
 def test_no_clear_price_means_a_question(store, mine, say, text, chance):
     result = say(FakeSarvam(replies=[wish("afford"), checks(said=chance)]), text)
     assert result.question == "How much does it cost?" and store.entries(mine, DAY) == []
-
-
-@pytest.mark.parametrize("text", [
-    "I have 3000 and want to save", "I have 2000 no, 3000", "I have 3000 and want to save 500 or 600",
-    "I have 3000 and want to save 3000"])
-def test_no_second_amount_for_the_saving(store, mine, say, text):
-    result = say(FakeSarvam(replies=[wish("set", money=3000), checks()]), text)
-    assert result.kind == "ask" and "save" in result.question
-    assert store.goal(mine) is None and store.entries(mine, DAY) == []
 
 
 @pytest.mark.parametrize("check", [checks(said=0.69), DOWN])
@@ -108,16 +89,6 @@ def test_a_goal_in_words_is_checked_as_a_goal_and_not_as_a_price():
     assert understood("do hazaar bachane hain", wish("set", saving=200), checks(said=0.1))[1].goal.saving is None
 
 
-def test_an_amount_that_we_asked_for_needs_less_to_be_believed(store, mine, say):
-    say(FakeSarvam(replies=[wish("set", saving=2000), checks()]), "save 2000", "r1")
-    second = FakeSarvam(replies=[wish("set", money=9000), checks(said=0.3)])
-    assert say(second, "nine thousand", "r2").kind == "saved" and store.goal(mine)[0].money == 900_000
-    store.undo(mine, say(second, "nine thousand", "r2").batch_id)
-    say(FakeSarvam(replies=[wish("set", saving=2000), checks()]), "save 2000", "r3")
-    third = FakeSarvam(replies=[wish("set", money=9000), checks(said=0.29)])
-    assert say(third, "nine thousand", "r4").kind == "ask" and store.goal(mine) is None
-
-
 def test_a_wished_price_in_words_is_never_saved():
     text = "do hazaar ke joote le loon?"
     sarvam, result = understood(text, add("joote", 2000), checks(), add("joote", 2000), ask(WHICH))
@@ -140,8 +111,8 @@ def test_a_price_in_words_beside_a_goal_is_checked():
 
 @pytest.fixture
 def both_open(store, mine, say):
-    """We asked how much money there is, and then whether a price in words was 250."""
-    say(FakeSarvam(replies=[wish("set", saving=2000), checks()]), "2000 bachane hain", "a1")
+    """We asked how much a lamp costs, and then whether a price in words was 250."""
+    say(FakeSarvam(replies=[wish("afford", item="lamp")]), "can I buy a lamp", "a1")
     before = open_question(store, mine, NOW)
     low = checks(amount=0.1)
     asked = say(FakeSarvam(replies=[add("tea", 250), low, add("tea", 250), ask("Was it 250?")]), "tea dhaayi sou", "a2")
@@ -149,30 +120,22 @@ def both_open(store, mine, say):
     return before
 
 
-def test_yes_is_about_the_price_and_the_goal_is_asked_about_again(store, mine, say, both_open):
+def test_yes_is_about_the_price_and_the_lamp_is_asked_about_again(store, mine, say, both_open):
     result = say(FakeSarvam(replies=[add("tea", 250), checks()]), "haan", "a3")
-    assert [e.amount_paise for e in store.entries(mine, DAY)] == [25_000] and store.goal(mine) is None
+    assert [e.amount_paise for e in store.entries(mine, DAY)] == [25_000]
     assert result.question == both_open == open_question(store, mine, NOW)
-    assert say(FakeSarvam(), "9000", "a4").kind == "saved" and store.goal(mine)[0].money == 900_000
+    assert say(FakeSarvam(), "900", "a4").kind == "answered" and len(store.entries(mine, DAY)) == 1
 
 
 def test_a_bare_number_is_the_price_and_not_the_money(store, mine, say, both_open):
     say(FakeSarvam(replies=[add("tea", 260), checks(paid=0.9)]), "260", "a3")
-    assert [e.amount_paise for e in store.entries(mine, DAY)] == [26_000] and store.goal(mine) is None
+    assert [e.amount_paise for e in store.entries(mine, DAY)] == [26_000]
 
 
 def test_no_is_about_the_price(store, mine, say, both_open):
     low = checks(amount=0.1)
     result = say(FakeSarvam(replies=[add("tea", 250), low, add("tea", 250), ask("How much?")]), "nahi", "a3")
     assert result.question == "How much?" and store.entries(mine, DAY) == []
-
-
-def test_a_goal_after_a_price_question_leaves_the_price_alone(store, mine, say):
-    low = checks(amount=0.1)
-    say(FakeSarvam(replies=[add("tea", 250), low, add("tea", 250), ask("Was it 250?")]), "tea dhaayi sou", "a1")
-    say(FakeSarvam(replies=[wish("set", saving=2000), checks()]), "2000 bachane hain", "a2")
-    assert say(FakeSarvam(), "9000", "a3").kind == "saved"
-    assert store.entries(mine, DAY) == [] and store.goal(mine)[0].money == 900_000
 
 
 # A day in a goal is no day of an entry
@@ -223,15 +186,16 @@ def test_a_gullak_that_is_not_listed_never_removes_another_entry():
 
 @pytest.mark.parametrize("first", [[not_found()], [off_topic(), checks(correction=0.9, named=0.5), off_topic()]])
 def test_removing_the_goal_is_not_answered_with_not_in_your_book(store, mine, say, first):
-    store.apply(mine, [], "g", SET)
-    assert say(FakeSarvam(replies=[*first, wish("remove")]), "gullak hata do").kind == "saved" and store.goal(mine) is None
+    set_limit(store, mine, DAY)
+    result = say(FakeSarvam(replies=[*first, wish("remove")]), "gullak hata do")
+    assert (result.kind, result.answer) == ("answered", "I’ve left your book as it was.") and limit_of(store, mine)
 
 
 def test_a_gullak_in_the_book_and_a_goal_are_asked_about(store, mine, say):
-    store.apply(mine, [], "g", SET)
+    say(FakeSarvam(), "60,000 for a new phone", "goal")
     handle(store, FakeSarvam(replies=[add("gullak", 150)]), mine, "gullak kharida 150", "en-IN", "b", NOW)
     assert say(FakeSarvam(replies=[wish("remove")]), "gullak hata do").kind == "ask"
-    assert store.goal(mine) and store.entries(mine, DAY)
+    assert store.pots(mine, DAY) and store.entries(mine, DAY)
 
 
 # Bought, or only asked
@@ -287,23 +251,23 @@ def test_only_yes_to_this_purchase(store, mine, say, both_open, answer, item):
 
 @pytest.mark.parametrize("both", [False, True])
 def test_hold_both_gullaks(store, mine, say, both):
-    store.apply(mine, [], "g", SET)
+    say(FakeSarvam(), "60,000 for a new phone", "goal")
     say(FakeSarvam(replies=[add("gullak", 150)]), "gullak kharida 150", "box")
     box, = store.entries(mine, DAY)
     remove = dict(type="delete", entry_id=box.id, said_item="gullak")
     reply = wish("remove", remove) if both else done(remove)
     result = say(FakeSarvam(replies=[reply, checks()]), "gullak hata do")
-    assert not result.changes and store.goal(mine) and store.entries(mine, DAY) == [box]
+    assert not result.changes and store.pots(mine, DAY) and store.entries(mine, DAY) == [box]
     assert result.kind == "ask" and "savings goal" in result.question
 
 
 def test_another_gullak_question_does_not_resolve_the_first(store, mine, say):
-    store.apply(mine, [], "g", SET)
+    say(FakeSarvam(), "60,000 for a new phone", "goal")
     say(FakeSarvam(replies=[add("gullak", 150)]), "gullak 150", "box")
     fake = FakeSarvam(replies=[wish("remove"), wish("remove")])
     first = say(fake, "remove my piggy bank")
     assert say(fake, "which one?", "again").question == first.question
-    assert store.goal(mine) and store.entries(mine, DAY)
+    assert store.pots(mine, DAY) and store.entries(mine, DAY)
 
 
 @pytest.mark.parametrize("reply", [
@@ -346,10 +310,10 @@ def test_leave_it_cancels_the_price_without_a_model(store, mine, say, both_open)
 
 
 def test_buying_a_box_cannot_remove_the_goal_on_retry(store, mine, say):
-    store.apply(mine, [], "g", SET)
+    say(FakeSarvam(), "60,000 for a new phone", "goal")
     fake = FakeSarvam(replies=[wish("status"), checks(paid=1), wish("remove"), ask("Did you buy a box?")])
     result = say(fake, "I bought a gullak for 150")
-    assert result.question and store.goal(mine) and not result.changes
+    assert result.question and store.pots(mine, DAY) and not result.changes
 
 
 def test_yes_cannot_confirm_a_price_we_never_asked(store, mine, say):

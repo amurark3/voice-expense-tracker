@@ -6,14 +6,14 @@ from hashlib import sha256
 from app.database import Gone
 from app.entries import Entry
 from app.habit_sums import analyse, group, groups, median, subscription, total
-from app.habit_tries import matches
+from app.habit_tries import by_date, evaluate, heading, matches, title
 from app.i18n import strings
 from app.pot_sums import first
 from app.rules import week_start, paise_of
 from app.story import was_hard
 from app.summary import EVERYDAY, week_facts
 from app.wording import untagged
-from app.habit_text import cash, figure
+from app.habit_text import cash, figure, sentences
 
 
 def _id(owner, today, kind):
@@ -30,9 +30,9 @@ def _allowed(prefs, entries, today):
     return all(e.category in EVERYDAY for e in entries if e.day >= week_start(today)-timedelta(7))
 
 
-def _nudge(owner, today, kind, text, attempt, pot, words):
+def _nudge(owner, today, kind, text, attempt, pot, words, skip=True):
     if pot:
-        text += " " + words["habits_goal_reason" if kind in ("day", "end") else "habits_for"].format(goal=untagged(pot.name))
+        text += " " + words["habits_goal_reason" if kind in ("day", "end") or not skip else "habits_for"].format(goal=untagged(pot.name))
     return {"id": _id(owner, today, kind), "kind": kind, "text": text, "try": bool(attempt)}
 
 
@@ -86,6 +86,14 @@ def _purchase(order, entries, today):
     return [replace(e, category=known.category)] if known else []
 
 
+def _progress(t, entries, today, words):
+    """(name, count, what to say while another one is still within the plan), counted as on the page of the try."""
+    state, count, _, _ = evaluate(t, by_date(entries), today)
+    room = count < t["limit"]
+    name, times = (None, None) if t["weekday"] else (title(t, words), count)
+    return name, times, room and heading(t, words, state, count)
+
+
 def _offer(caller, entries, tries, found, view, order):
     today = caller.today
     if order:
@@ -98,13 +106,16 @@ def _offer(caller, entries, tries, found, view, order):
         if match:
             price, active = match
             words = strings(caller.language)
-            count = sum(r.day >= week_start(today) and group(r) == group(e) for r in entries)
+            name, count, within = _progress(tries[0], entries, today, words) if active and not order else (None, None, None)
+            if within:
+                return sentences(caller.language, within, "").strip(), active, False
+            count = count or sum(r.day >= week_start(today) and group(r) == group(e) for r in entries)
             estimate = ((paise_of(order["amount"]) if order else price)+500)//1000*1000
             if not estimate:
                 continue
             text = words["habits_before" if order else "habits_after"].format(
-                name=untagged(e.item), count=figure(words, count), amount=cash(words, estimate))
-            return text, active
+                name=name or untagged(e.item), count=figure(words, count), amount=cash(words, estimate))
+            return text, active, True
 
 
 def with_nudge(caller, view, order=None):
@@ -119,7 +130,8 @@ def with_nudge(caller, view, order=None):
     if not offer:
         return view
     kind = "before" if order else "after"
-    nudge = _nudge(owner, today, kind, *offer, first(pots), strings(caller.language))
+    text, active, skip = offer
+    nudge = _nudge(owner, today, kind, text, active, first(pots), strings(caller.language), skip)
     if _claim(caller, nudge["id"]):
         return {**view, "nudge": nudge}
     return view

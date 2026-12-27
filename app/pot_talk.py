@@ -6,7 +6,7 @@ from datetime import date
 
 from app.goal_request import GoalRequest, answered
 from app.goal_signs import never_mind
-from app.gullak import month_end
+from app.period import month_end
 from app.i18n import LANGUAGES, strings
 from app.names import find_name
 from app.pot_page import view

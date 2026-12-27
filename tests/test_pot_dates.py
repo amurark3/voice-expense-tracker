@@ -46,15 +46,15 @@ def test_projection_survives_take_and_undo(build, monkeypatch, fixed):
     assert data(c.get(path)) == ahead
 
 
-def test_fixed_check_uses_only_uncovered_price_and_existing_gap(build, monkeypatch):
+def test_fixed_check_uses_the_whole_price_and_the_existing_gap(build, monkeypatch):
     c = build()
     add(c, by="2027-02-04", saved=100)
-    assert data(check(c, 400))["goal"]["short"] == 0
+    assert data(check(c, 400))["goal"]["short"] == 400
     answer = data(check(c, 600, thing="shoes"))
     g = answer["goal"]
     assert g["fixed"] and g["from"] is g["to"] is g["days"] is None
-    assert (g["more_a_month"], g["short"]) == (75, 100)
-    assert "75" in answer["text"] and "Goa trip" in answer["text"] and "later" not in answer["text"]
+    assert (g["more_a_month"], g["short"]) == (450, 600)
+    assert "450" in answer["text"] and "Goa trip" in answer["text"] and "later" not in answer["text"]
     monkeypatch.setattr("app.guard.arrival", lambda: NOW + timedelta(days=10))
     assert book(c)["goals"][0]["short"] == 600
     assert data(check(c, 100))["goal"]["short"] == 700

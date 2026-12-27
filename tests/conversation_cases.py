@@ -34,8 +34,8 @@ def prepare(store, lang, monthly=False):
                for name, price, kind in zip(names, [310, 40, 100], kinds)
                for n in range(1, 25 if price != 100 else 6)]
     if monthly:
-        from app.goals import GoalChange
-        store.apply(owner, [], "monthly", GoalChange(DAY, 100000, 1000000))
+        from tests.old_limit import set_limit
+        set_limit(store, owner, DAY, saving=1000, money=10000)
     store.apply(owner, entries, "seed")
     adds = [dict(type="add", item=name, amount=price, category=kind)
             for name, price, kind in zip(names, [350, 40, 120], kinds)]

@@ -11,9 +11,8 @@ from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 from app.caller import Anyone, Caller, Visitor, keep_token
 from app.equivalents import MAX_ASKED, learn_names
 from app.errors import ApiError
-from app.goal_page import goal_view, planned_change, purchase_check
-from app.goal_talk import current_purchase, note
-from app.goals import GoalChange
+from app.buying import purchase_check
+from app.goal_talk import current_purchase
 from app.habit_nudges import with_nudge
 from app.i18n import LANGUAGES
 from app.limits import count, count_by_hand, count_new_visitor
@@ -26,7 +25,7 @@ from app.sarvam import AUDIO_TYPES
 from app.shop_words import category
 from app.store import Entry
 from app.turns import Work, take_turn
-from app.views import changes_view, names_view, noted, ok, result_view, week_view
+from app.views import changes_view, names_view, ok, result_view, week_view
 
 router = APIRouter(prefix="/api")
 MAX_TYPED = 500
@@ -69,13 +68,6 @@ class NewEntry(BaseModel):
     date: str | None = None
 
 
-class NewGoal(BaseModel):
-    request_id: RequestId
-    saving: Amount
-    money: Amount | None = None  # may be left out to change only the amount to save
-    fresh: bool = False  # count from now on, also when the money is the same as before
-
-
 class Purchase(BaseModel):
     amount: Amount
     thing: Text | None = None
@@ -103,10 +95,8 @@ def week(caller: Anyone):
     if caller.list_id is not None:
         question = open_question(caller.store, caller.list_id, caller.now)
     pots, recent, shown = week_view(caller.store, caller.list_id, caller.language, question, caller.today)
-    # The cover shows how full the gullak is, or the invitation to start one.
-    savings = goal_view(caller.store.goal(caller.list_id), caller.language, caller.today) if caller.language else None
-    goals = pots_page(caller, savings, pots, recent) if caller.language else None
-    return ok({**shown, "goals": goals, "savings": savings, "sign_in": caller.supabase is not None, "signed_in": caller.signed_in})
+    goals = pots_page(caller, pots, recent) if caller.language else None
+    return ok({**shown, "goals": goals, "sign_in": caller.supabase is not None, "signed_in": caller.signed_in})
 
 
 @router.get("/month")
@@ -140,9 +130,7 @@ def settings(body: Language, caller: Anyone, response: Response):
 
 
 def _with_note(caller: Caller, view: dict) -> dict:
-    if not view["changes"]:
-        return view
-    return with_nudge(caller, noted(view, note(caller.store.goal(caller.list_id), caller.today)))
+    return with_nudge(caller, view) if view["changes"] else view
 
 
 def _turn(work: Work, caller: Caller, request_id: str, hear: Callable[[], str]) -> dict:
@@ -252,15 +240,9 @@ def delete(entry_id: Id, caller: Visitor, request_id: Annotated[RequestId, Query
     return _edit(caller, {"type": "delete", "entry_id": entry_id}, request_id)
 
 
-@router.get("/goal")
-def goal(caller: Visitor):
-    return ok(goal_view(caller.store.goal(caller.list_id), caller.language, caller.today))
-
-
 def check_purchase(caller: Visitor, body: Purchase) -> dict:
     edits = caller.store.edits(caller.list_id)
-    result = purchase_check(caller.store, caller.list_id, caller.language, caller.today, body.amount, body.thing,
-                            body.category)
+    result = purchase_check(caller.store, caller.list_id, caller.language, caller.today, body.amount, body.thing)
     shown = {**result, "today": caller.today.isoformat(), "language": caller.language}
     # Even an edit that leaves the same totals can change which category the book remembers.
     version = json.dumps([edits, shown], sort_keys=True).encode()
@@ -272,32 +254,8 @@ Checked = Annotated[dict, Depends(check_purchase)]
 
 @router.post("/goal/check")
 def goal_check(checked: Checked, caller: Visitor, body: Purchase):
-    """Whether a purchase fits the goal, worked out without a model. It writes nothing."""
+    """What a purchase would do, worked out without a model. It writes nothing."""
     return ok(with_nudge(caller, checked, body.model_dump()) if body.thing else checked)
-
-
-def _change_goal(caller: Caller, request_id: str, work_out: Callable[[], GoalChange | None]) -> dict:
-    """work_out() gives the change, or None when everything is as it should be."""
-    done = caller.store.batch(caller.list_id, request_id)
-    if done is None:
-        change = work_out()
-        if change is None:
-            return ok(changes_view(None, ()))
-        count_by_hand(caller, "edit", caller.settings.edits_per_day)
-        done = caller.store.apply(caller.list_id, [], request_id, change)
-    return ok(changes_view(*done))
-
-
-@router.put("/goal")
-def set_goal(caller: Visitor, body: NewGoal):
-    """Works without Sarvam, like the form for expenses."""
-    return _change_goal(caller, body.request_id, lambda: planned_change(
-        caller.store.goal(caller.list_id), body.saving, body.money, caller.today, body.fresh))
-
-
-@router.delete("/goal")
-def remove_goal(caller: Visitor, request_id: Annotated[RequestId, Query()]):
-    return _change_goal(caller, request_id, lambda: GoalChange(caller.today) if caller.store.goal(caller.list_id) else None)
 
 
 @router.post("/batches/{batch_id}/undo")

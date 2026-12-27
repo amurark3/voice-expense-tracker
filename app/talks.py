@@ -4,7 +4,6 @@ import json
 from app.chat_memory import extend, recent
 from app.database import Gone
 from app.entries import Change, Entries, saved_batch
-from app.goals import GoalChange
 from app.income_book import check_names
 from app.history import complete, remember
 from app.pots import PotChange
@@ -110,7 +109,7 @@ class Talks(Entries):
 
     def end_turn(self, list_id: int, request_id: str, version: int, result: dict,
                  talk: dict | None, actions: list[Action], edits: int | None = None,
-                 goal: GoalChange | PotChange | None = None, *, details=None, day=None, income=None, habit=None,
+                 goal: PotChange | None = None, *, details=None, day=None, income=None, habit=None,
                  trace=None) -> Outcome:
         """Saves the changes, the result and the conversation together and returns them, or a cancelled result
         when the conversation moved on since the given version. A finished request stays as it is.

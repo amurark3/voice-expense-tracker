@@ -6,7 +6,7 @@ from datetime import date
 from app.database import Database, Gone
 from app.money_tables import undo_money
 from app.income_book import note as income_note
-from app.goals import GoalChange, change_goal, undo_goal
+from app.goals import undo_goal
 from app.pots import POT_QUERY, PotChange, change_pot, pot_args, read_pot, undo_pot
 from app.rules import CATEGORIES, Action, today_india
 
@@ -66,7 +66,7 @@ def _entry(row) -> Entry:
 
 
 def _dump(changes: list[Change], *notes: dict) -> str:
-    """notes: what happened to the savings goal."""
+    """notes: what happened to a goal."""
     return json.dumps([*(asdict(c) for c in changes), *notes], default=str)
 
 
@@ -179,6 +179,11 @@ class Entries(Database):
                      {r["category"]: r["amount_paise"] for r in parts.get("category", [])},
                      before_by_day, oldest["day"] and date.fromisoformat(oldest["day"]))
 
+    def last_day(self, list_id: int, today: date) -> str | None:
+        with self._db() as db:
+            return db.execute("SELECT CAST(MAX(day) AS TEXT) AS day FROM entries WHERE list_id=? AND day<=?",
+                              (list_id, today.isoformat())).fetchone()["day"]
+
     def customs(self, list_id: int) -> list[str]:
         with self._db() as db:
             rows = db.execute("SELECT category FROM entries WHERE list_id=? GROUP BY category"
@@ -197,12 +202,12 @@ class Entries(Database):
             return _find(db, list_id, entry_id)
 
     def apply(self, list_id: int, actions: list[Action], request_id: str,
-              goal: GoalChange | PotChange | None = None) -> tuple[int, list[Change]]:
+              goal: PotChange | None = None) -> tuple[int, list[Change]]:
         with self._change(list_id) as db:
             return self._apply(db, list_id, actions, request_id, goal)
 
     def _apply(self, db, list_id: int, actions: list[Action], request_id: str,
-               goal: GoalChange | PotChange | None = None, *, income=None, replacing_answer=False) -> tuple[int, list[Change]]:
+               goal: PotChange | None = None, *, income=None, replacing_answer=False) -> tuple[int, list[Change]]:
         started = db.execute("INSERT INTO batches (list_id, request_id, changes, day) VALUES (?,?,'[]',?)"
                              " ON CONFLICT (list_id, request_id) DO NOTHING RETURNING id",
                              (list_id, request_id, today_india().isoformat())).fetchone()
@@ -211,8 +216,7 @@ class Entries(Database):
         batch_id = started[0]
         changes = [self._apply_one(db, list_id, a, batch_id) for a in actions]
         # After the entries: what was bought in the same breath is no longer in the money they have.
-        apply_change = change_pot if isinstance(goal, PotChange) else change_goal
-        notes = [apply_change(db, list_id, goal, batch_id)] if goal else []
+        notes = [change_pot(db, list_id, goal, batch_id)] if goal else []
         if income:
             notes.append(income.apply(db, list_id, batch_id))
         db.execute("UPDATE batches SET changes=? WHERE id=?", (_dump(changes, *notes), batch_id))

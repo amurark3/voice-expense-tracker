@@ -5,7 +5,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.goals import GoalChange
 from app.rules import today_india
 from tests.calls import code, join, usage
 from tests.test_bill_reader import Documents
@@ -144,13 +143,10 @@ def test_invalid_and_goal(make, store):
                 dict(date="2025-02-29"), dict(item=" "), dict(source="fake")]:
         assert code(save(client, [rows[0], dict(rows[1], **bad)]), 422) == "invalid"
     assert save(client, rows*151).status_code == 422 and not usage(client, "by_hand")
-    store.apply(owner, [], "goal", GoalChange(today, saving=5000, money=100000))
     rows[0]["date"] = (today - timedelta(days=1)).isoformat()
     rows[1]["date"] = today.isoformat()
     result = save(client, rows).json()["data"]
-    goal, spent = store.goal(owner)
-    assert goal.first == today and result["changes"][0]["after"]["id"] > goal.after_entry
-    assert spent == {today: 1000}
+    assert len(result["changes"]) == 2 and len(store.entries(owner, today - timedelta(days=1))) == 2
 
 
 def test_recover_poll_without_repeating_category_call(make, monkeypatch):

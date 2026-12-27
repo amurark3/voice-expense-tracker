@@ -45,7 +45,7 @@ const {changeSlip,questionSlip}=await import('../app/static/slips.js');
 const calls=[], saved=[];
 let data=empty, fail=false, actual, opened, refreshed=true;
 const goals=createGoals({refresh, saved:r=>saved.push(r)});
-const habits=createHabits({refresh, saved:r=>saved.push(r),goals,showPicker(){},buy:()=>opened='buy'});
+const habits=createHabits({refresh, saved:r=>saved.push(r),goals,showPicker(){},buy:()=>opened='buy',month:day=>opened=day});
 const page=get('habits'), has=id=>page.contains(get(id)), tick=()=>new Promise(setImmediate);
 const click=async id=>{assert(has('habit-'+id),id);get('habit-'+id).click();await tick()};
 function draw(next, reached=[]) {
@@ -110,7 +110,7 @@ draw({...book,try:{...attempt,state:'unsure'}});await click('kept');
 assert.deepEqual(calls.at(-1)[2],{answer:'kept'});assert.match(page.text,/Put ₹310 in Goa trip/);
 actual={...data,goal:{...book.goal,id:9}};
 await click('put');assert.equal(saved.length,0);actual=null;
-refreshed=false;await click('put');assert.equal(saved[0].batch_id,90);refreshed=true;
+refreshed=false;await click('put');assert.equal(saved[0].batch_id,90);assert.match(saved[0].answer,/310 rupees going into Goa trip/);refreshed=true;
 assert.equal(calls.at(-1)[0],'/api/habits/tries/12/put');assert(calls.at(-1)[2].request_id);
 assert(!has('habit-put'));
 draw({...data,goal:null,try:{...data.try,id:17}});assert(has('habit-goal'));assert(!has('habit-put'));
@@ -182,3 +182,52 @@ assert.equal(saved.at(-1).batch_id,90);
 draw({...book,try:{...attempt,state:'kept',put:true}});assert(!has('habit-put'));
 habits.draw({});
 assert.equal(page.text,'');
+// The days before a habit can be found show the person's own money, not only what is missing.
+locale('en-IN');
+const early={...empty,where:[{category:'chai_snacks',amount:160,keep:0},{category:'eating_out',amount:320,keep:0}],
+  so_far:'chai · 4 times, ₹160 in all'};
+draw(early);
+for(const word of ['Where it went','₹320','chai · 4 times','What are you saving for'])assert(page.text.includes(word),word);
+assert(has('habit-statement'));assert(!page.text.includes('Or just tell me'));
+await click('week');assert.equal(view(),'week');goHome();
+draw({...empty,expenses:0,missing:{days:14,expenses:10}});assert.match(page.text,/Or just tell me/);assert(!has('habit-week'));
+// An ended try owns the first page only until it is told, or while something waits.
+const over={...attempt,id:40,to:'2026-12-25',state:'missed',saved:0,title:'Swiggy · planned up to 1, bought 3',text:'Try one fewer?'};
+draw({...book,try:over,nudge:{id:'end1',kind:'end',try:true,text:'Your week is up. Try one fewer?'}});
+assert.equal(page.text.split('Try one fewer?').length,2);assert(!page.text.includes('Purchases so far'));
+await click('again');assert(has('habit-start'));goHome();
+draw({...book,try:{...over,to:'2026-12-24'}});
+assert(has('habit-try'));assert.match(page.text,/Tries that worked3 \/ 4/);assert(!has('habit-back'));
+const waiting={...over,id:41,to:'2026-12-20',state:'kept',saved:310};
+draw({...book,try:waiting});assert(has('habit-put'));
+draw({...book,try:{...waiting,put:true}});assert(has('habit-try'));
+draw({...book,try:{...waiting,to:'2026-12-10'}});assert(has('habit-try'));assert(!has('habit-put'));
+await click('back');assert(has('habit-put'));goHome();
+draw({...book,try:{...waiting,to:'2026-12-10',state:'unsure'}});assert(has('habit-try'));
+await click('back');assert(has('habit-kept'));goHome();
+draw({...book,try:{...waiting,state:'stopped',text:'You’ve stopped'}});assert(!page.text.includes('You’ve stopped'));
+// A change that moves nothing by the day has no picture of getting closer.
+draw({...book,path:{...book.path,gain:0,with:book.path.now},findings:[{...finding,path_gain:0}]});
+await click('finding-0');assert(!page.text.includes('closer to'));goHome();
+// An old book is still there, also when nothing was added for months.
+data={...empty,expenses:0,missing:{days:14,expenses:10}};
+habits.draw({habits:data,today:'2026-12-26',last_expense:'2026-07-12',goals:{goals:[],reached:[]}});
+assert.match(page.text,/See that month/);await click('last');assert.equal(opened,'2026-07-12');
+// Another tab began a try meanwhile: show that one, not an error.
+draw(book);await click('try');
+const answers=globalThis.fetch;
+globalThis.fetch=async(path,options)=>path.endsWith('/tries')?(data={...data,try:attempt},{ok:false,status:422,headers:{get(){}},json:async()=>({success:false,data:null,error:{code:'invalid'}})}):answers(path,options);
+await click('start');await tick();assert(has('habit-stop'));assert(!page.text.includes('didn\'t work'));
+globalThis.fetch=answers;
+// Praise says what went well. Money that was put away is shown where it went.
+draw({...book,findings:[finding,book.findings[4]]});assert.match(page.text,/Fewer rides · ₹300 less/);
+draw({...book,try:{...waiting,to:'2026-12-25',put:true}});assert.match(page.text,/Goa trip₹18,500 of ₹50,000/);
+// Never a bare name under the total.
+draw({...book,goal:{...book.goal,percent:null,beyond:{name:'Vietnam',amount:1160}}});
+assert.match(page.text,/Covers all that Goa trip needs each month · about ₹1,160 left for Vietnam/);
+draw({...book,goal:{...book.goal,percent:null,beyond:{}}});assert.match(page.text,/Covers all that Goa trip needs each month/);
+draw({...book,goal:{...book.goal,percent:null}});assert.match(page.text,/You’re saving for Goa trip/);
+// The rent has no bar beside what can be kept.
+assert.equal(page.all.filter(n=>n.class==='habit-whole').length,1);assert.match(page.text,/Auto, bus and cab₹1,900/);
+// What stops a try stands at its top.
+draw({...book,try:attempt});assert(page.all.find(n=>n.tag==='header').contains(get('habit-stop')));

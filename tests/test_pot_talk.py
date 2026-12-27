@@ -140,7 +140,7 @@ def test_no_wrong_saves_even_with_a_confident_model(store, mine, say, text, repl
     before = store.pots(mine, DAY)
     result = say(confirmed(reply), text)
     assert not result.batch_id and (result.question or result.kind == "off_topic")
-    assert store.pots(mine, DAY) == before and not store.entries(mine, DAY) and not store.goal(mine)
+    assert store.pots(mine, DAY) == before and not store.entries(mine, DAY)
 
 
 def test_outage_does_not_move_money(store, mine, say):
@@ -260,35 +260,6 @@ def test_gujarati_possessive_is_not_a_refusal(store, mine, say):
     assert say(fake, "Goa ના ગલ્લામાં ૪૫૦ રૂપિયા નાખો", language="gu-IN").batch_id
 
 
-def test_dated_goals_offer_a_monthly_default_without_writing(store, mine, say):
-    for name, target in [("Trip", 140000), ("Phone", 280000)]:
-        fields = dict(name=name, target=target, due="2027-01-08")
-        store.apply(mine, [], name, PotChange(DAY, "create", None, fields))
-    fake = confirmed(wish("set", money=9000))
-    ask = say(fake, "I have 9000 to last this month")
-    assert "2100" in ask.question and not store.goal(mine)
-    result = say(fake, "yes", "b")
-    assert result.batch_id and store.goal(mine)[0].saving == 210000
-
-
-def test_offer_is_not_silently_accepted_after_a_change(store, mine, say):
-    fields = dict(name="Rent", target=140000, due="2027-01-08")
-    number = store.apply(mine, [], "rent", PotChange(DAY, "create", None, fields))[0]
-    fake = confirmed(wish("set", money=9000))
-    assert "700" in say(fake, "I have 9000 to last this month").question
-    store.apply(mine, [], "a", PotChange(DAY, "put", number, {"amount": 140000}))
-    assert not say(fake, "yes", "b").batch_id
-    assert not store.goal(mine)
-
-
-def test_deposits_before_a_limit_were_not_in_the_money_they_still_have(store, mine, say):
-    seed(store, mine, saved=550000)
-    fake = confirmed(wish("set", money=9000, saving=2000))
-    result = say(fake, "I have 9000 and want to save 2000")
-    assert "1000 rupees a day" in result.answer
-    assert store.goal(mine)[0].to_spend == 700000
-
-
 def test_a_goal_cannot_move_money_to_a_different_goal(store, mine, say):
     seed(store, mine)
     seed(store, mine, "Phone")
@@ -356,13 +327,3 @@ def test_the_full_name_for_the_part_they_said(store, mine, say):
     assert say(confirmed(proposal("put", name="Goa trip", amount=475)), "Goa mein 475 daal do").kind == "saved"
     seed(store, mine, name="Goa wedding", saved=0)
     assert say(confirmed(proposal("put", name="Goa trip", amount=475)), "Goa mein 475 daal do", "2").question
-
-
-def test_old_offer_cannot_overwrite_a_new_limit(store, mine, say):
-    from app.goals import GoalChange
-    fields = dict(name="Goa", target=140000, due="2027-01-08")
-    store.apply(mine, [], "g", PotChange(DAY, "create", None, fields))
-    assert say(confirmed(wish("set", money=9000)), "I have 9000 to last this month").question
-    store.apply(mine, [], "manual", GoalChange(DAY, 100000, 500000))
-    assert not say(FakeSarvam(), "yes", "next").batch_id
-    assert store.goal(mine)[0].money == 500000

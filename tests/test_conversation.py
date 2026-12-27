@@ -13,7 +13,7 @@ def test_undated_purpose_beats_monthly_limit_and_expense(reply, store, mine, say
     result = say(confirmed(reply), "60,000 for a new phone")
     pot, = store.pots(mine, DAY)
     assert (pot.target, pot.name, pot.due) == (6000000, "new phone", None)
-    assert not store.goal(mine) and not store.entries(mine, DAY)
+    assert not store.entries(mine, DAY)
     store.undo(mine, result.batch_id)
     assert not store.pots(mine, DAY)
 

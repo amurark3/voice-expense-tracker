@@ -21,7 +21,7 @@
   <link rel="stylesheet" href="/static/month_charts.css">
   <link rel="stylesheet" href="/static/menu.css">
   <link rel="stylesheet" href="/static/loader.css">
-  <link rel="stylesheet" href="/static/savings.css">
+  <link rel="stylesheet" href="/static/sign.css">
   <link rel="stylesheet" href="/static/buy.css">
   <link rel="stylesheet" href="/static/desk.css">
   <link rel="stylesheet" href="/static/sideways.css">
@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="/static/statement.css">
   <link rel="stylesheet" href="/static/chat.css">
   <link rel="stylesheet" href="/static/goals.css">
+  <link rel="stylesheet" href="/static/goalcards.css">
   <link rel="stylesheet" href="/static/money.css">
   <link rel="stylesheet" href="/static/habits.css">
   <link rel="stylesheet" href="/static/pay.css">
@@ -56,6 +57,8 @@
   <template id="icon-form"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="7" rx="1.5"/><rect x="4" y="14" width="16" height="7" rx="1.5"/><path d="M7.5 6.5h4M7.5 17.5h4"/></svg></template>
   <template id="icon-down"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M6.5 13.5L12 19l5.5-5.5"/></svg></template>
   <template id="icon-edit"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z"/></svg></template>
+  <template id="icon-bin"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></template>
+  <template id="goal-plot"><svg viewBox="0 0 320 104" aria-hidden="true"><path class="floor" d="M8 98H312"/><path class="pace"/><path class="now"/><path class="less"/><circle class="pace-end" cx="300" r="5"/><circle class="less-end" cx="300" r="7"/></svg></template>
   <template id="icon-month"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20.5h16M6.5 17v-4M10.2 17V8M13.8 17v-6.5M17.5 17V4"/></svg></template>
   <template id="icon-left"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></template>
   <template id="icon-right"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></template>
@@ -64,7 +67,6 @@
   <template id="icon-plus"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></template>
   <template id="icon-week"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h12.5A1.5 1.5 0 0 1 19 5v14a1.5 1.5 0 0 1-1.5 1.5H5zM8.7 3.5v17M12.2 8.2h3.4M12.2 12h3.4"/></svg></template>
   <template id="icon-savings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 5.2V3.5h3v1.7M8 20.5h8M9.2 8.8h5.6"/><path d="M12 5.2c5.2 0 8.5 3.3 8.5 7.7s-3.3 7.6-8.5 7.6-8.5-3.2-8.5-7.6S6.8 5.2 12 5.2z"/></svg></template>
-  <template id="pot"><svg class="pot" viewBox="0 0 120 132" aria-hidden="true"><defs><clipPath><path d="M60 22c33 0 52 20 52 48 0 30-20 50-52 50S8 100 8 70c0-28 19-48 52-48z"/></clipPath></defs><g class="pot-inside"><rect class="pot-clay" x="0" y="0" width="120" height="132"/><g class="pot-level"><rect x="0" y="22" width="120" height="110"/><path d="M14 27a9 5 0 0 1 18 0 9 5 0 0 1-18 0M36 25a9 5 0 0 1 18 0 9 5 0 0 1-18 0M60 27a9 5 0 0 1 18 0 9 5 0 0 1-18 0M84 25a9 5 0 0 1 18 0 9 5 0 0 1-18 0"/></g></g><path class="pot-line" d="M60 22c33 0 52 20 52 48 0 30-20 50-52 50S8 100 8 70c0-28 19-48 52-48zM50 23v-9q10-4 20 0v9M38 124h44"/><path class="pot-slot" d="M44 38h32"/><path class="pot-stitches" d="M12 90q48 20 96 0"/><g class="pot-coins"><circle cx="60" cy="4" r="7"/><circle cx="60" cy="4" r="7"/><circle cx="60" cy="4" r="7"/></g></svg></template>
   <template id="icon-language"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.8 3.2h11.4M10.8 3.2v10.3M3 6c3.4-1.6 5 1.6 1.7 2.4 4.2-.3 3.9 5-1.7 3.9M6.3 8.4h4.5M13.6 20.8l4.2-10.6L22 20.8M15.1 17.2h5.4"/></svg></template>
   <template id="icon-filter"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6.2 7.4v6.2l-3.6-2v-4.2z"/></svg></template>
   <template id="icon-ring"><svg class="icon ring" viewBox="0 0 24 24" aria-hidden="true"><circle class="ring-holes" cx="12" cy="12" r="9" pathLength="96" stroke-dasharray="7.5 4.5"/><circle class="ring-thread" cx="12" cy="12" r="9" pathLength="96" stroke-dasharray="7.5 4.5 7.5 4.5 7.5 64.5"/></svg></template>
@@ -112,7 +114,6 @@
       <p data-i18n="goals_spending"></p>
       <button type="button" id="menu-week" class="menu-entry" data-icon="week"><span class="menu-words" data-i18n="this_week"></span></button>
       <button type="button" id="menu-month" class="menu-entry" data-icon="month"><span class="menu-words" data-i18n="menu_month"></span></button>
-      <button type="button" id="menu-savings" class="menu-entry" data-icon="savings"><span class="menu-words" data-i18n="savings_menu"></span></button>
       <p data-i18n="goals_add"></p>
       <button type="button" id="menu-bill" class="menu-entry" data-trigger="open-bill" data-icon="camera"><span class="menu-words" data-i18n="goals_bill"></span></button>
       <button type="button" id="open-statement" class="menu-entry" data-icon="statement" aria-haspopup="dialog"><span class="menu-words" data-i18n="goals_statement"></span></button>
@@ -213,43 +214,6 @@
           <section id="money" aria-label="" data-i18n-label="money_receipts"></section>
         </div>
       </div>
-      <div id="savings" class="savings" hidden>
-        <header class="cover savings-cover">
-          <h2 id="savings-name" tabindex="-1" data-i18n="goals_limit"></h2>
-          <div class="total-line">
-            <div>
-              <p id="savings-total" class="total"></p>
-              <p id="savings-label" class="savings-label"></p>
-            </div>
-            <button type="button" id="buy-open" class="button on-cover" data-i18n="buy_open" aria-haspopup="dialog" hidden></button>
-          </div>
-          <p id="savings-text" class="savings-text"></p>
-          <dl id="savings-facts" class="facts"></dl>
-        </header>
-        <div class="savings-pages">
-          <section class="savings-pot">
-            <div class="pot-line-up">
-              <div id="savings-pot" class="pot-place"></div>
-              <div id="savings-box">
-                <h3 data-i18n="savings_in_pot"></h3>
-                <p id="savings-holds" class="savings-holds"></p>
-                <p id="savings-goal"></p>
-              </div>
-            </div>
-            <div class="savings-actions">
-              <button type="button" id="savings-set" class="button primary"><span id="savings-set-words"></span></button>
-              <button type="button" id="savings-change" class="button" data-icon="edit"><span data-i18n="savings_change"></span></button>
-              <button type="button" id="savings-remove" class="button"><span data-i18n="savings_remove"></span></button>
-            </div>
-            <p class="buy-example" data-i18n="buy_example"></p>
-            <div id="savings-why" class="savings-why"><p data-i18n="goal_why"></p><p data-i18n="goal_from_book"></p></div>
-          </section>
-          <section id="savings-days" class="savings-days">
-            <h3 data-i18n="by_day"></h3>
-            <ul id="savings-list"></ul>
-          </section>
-        </div>
-      </div>
     </main>
   </div>
 
@@ -308,6 +272,7 @@
     <form id="entry-form" novalidate>
       <div class="sheet-head">
         <h2 id="entry-title" tabindex="-1" autofocus></h2>
+        <button type="button" id="entry-delete" class="button goal-delete head-tool" data-icon="bin"><span data-i18n="delete"></span></button>
         <button type="button" class="icon-button" data-close data-icon="close" data-i18n-label="close"></button>
       </div>
       <label for="entry-item" data-i18n="field_item"></label>
@@ -332,7 +297,6 @@
       <p class="unseen" role="status" data-news></p>
       <p id="entry-error" class="form-error" role="alert"></p>
       <div class="sheet-actions">
-        <button type="button" id="entry-delete" class="button" data-i18n="delete"></button>
         <button type="submit" id="entry-save" class="button primary" data-i18n="save"></button>
       </div>
     </form>
@@ -352,21 +316,10 @@
       <button type="submit" id="buy-check" class="button primary wide" data-i18n="buy_check"></button>
     </form>
     <section id="buy-result" hidden>
-      <h3 id="buy-summary" tabindex="-1" aria-describedby="buy-answer buy-takes"></h3>
+      <h3 id="buy-summary" tabindex="-1" aria-describedby="buy-answer"></h3>
       <div id="buy-goal" hidden><p id="buy-impact"></p>
         <div id="buy-dates"><div><small id="buy-from-label"></small><strong id="buy-from"></strong></div><span aria-hidden="true">⟶</span><div><small data-i18n="buy_after"></small><strong id="buy-to"></strong></div></div>
       </div>
-      <details id="buy-numbers" open><summary id="buy-disclosure" hidden data-i18n="goals_numbers"></summary>
-      <table class="buy-table" aria-labelledby="buy-summary">
-        <thead><tr><td></td><th scope="col" data-i18n="buy_now"></th><th scope="col" data-i18n="buy_after"></th></tr></thead>
-        <tbody>
-          <tr><th scope="row" data-i18n="today"></th><td id="buy-now-today"></td><td id="buy-after-today"></td></tr>
-          <tr><th scope="row" data-i18n="savings_tomorrow"></th><td id="buy-now-tomorrow"></td><td id="buy-after-tomorrow"></td></tr>
-          <tr><th scope="row" data-i18n="savings_title"></th><td id="buy-now-goal"></td><td id="buy-after-goal"></td></tr>
-        </tbody>
-      </table>
-      <p id="buy-takes" hidden></p>
-      </details>
       <div class="buy-spoken">
         <p id="buy-answer"></p>
         <button type="button" id="buy-play" class="icon-button" hidden></button>
@@ -381,29 +334,6 @@
   <dialog id="named-sheet" class="sheet" aria-labelledby="named-title">
     <div class="sheet-head"><h2 id="named-title" tabindex="-1" autofocus></h2><button type="button" class="icon-button" data-close data-icon="close" data-i18n-label="close"></button></div>
     <div id="named-content"></div><p id="named-error" class="form-error" role="alert"></p><p class="unseen" role="status" data-news></p>
-  </dialog>
-  <dialog id="goal-sheet" class="sheet" aria-labelledby="goal-title">
-    <form id="goal-form" novalidate>
-      <div class="sheet-head">
-        <h2 id="goal-title" tabindex="-1" autofocus></h2>
-        <button type="button" class="icon-button" data-close data-icon="close" data-i18n-label="close"></button>
-      </div>
-      <fieldset id="goal-kinds" class="kinds" aria-labelledby="goal-title">
-        <label class="kind"><input type="radio" id="goal-only" name="kind" value="only"><span><strong data-i18n="savings_only"></strong> <span data-i18n="savings_only_hint"></span></span></label>
-        <label class="kind"><input type="radio" id="goal-fresh" name="kind" value="fresh"><span><strong data-i18n="savings_fresh"></strong> <span data-i18n="goal_fresh"></span></span></label>
-      </fieldset>
-      <div id="goal-money-row">
-        <label id="goal-money-label" for="goal-money"></label>
-        <div class="rupee"><input id="goal-money" name="money" type="text" inputmode="decimal" maxlength="14" autocomplete="off" enterkeyhint="next"></div>
-      </div>
-      <label id="goal-saving-label" for="goal-saving"></label>
-      <div class="rupee"><input id="goal-saving" name="saving" type="text" inputmode="decimal" maxlength="14" autocomplete="off" enterkeyhint="done" aria-describedby="goal-part"></div>
-      <p id="goal-part" class="field-hint" data-i18n="savings_part"></p>
-      <p id="goal-preview" class="goal-preview" role="status"></p>
-      <p class="unseen" role="status" data-news></p>
-      <p id="goal-error" class="form-error" role="alert"></p>
-      <button type="submit" id="goal-save" class="button primary wide"></button>
-    </form>
   </dialog>
   <dialog id="settings-sheet" class="sheet" aria-labelledby="settings-title">
     <div class="sheet-head">

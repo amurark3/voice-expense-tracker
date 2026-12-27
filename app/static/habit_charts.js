@@ -46,14 +46,18 @@ export function habitChart(finding) {
     fill('answer_count', { count: digits(finding.count) }), finding.total);
 }
 
+/** With something to keep, those come first and have the bars. What cannot be saved on, such as the rent, is only listed. */
 export function categories(rows) {
-  const peak = Math.max(...rows.map(row => row.amount));
-  return el('ul', { class: 'habit-categories' }, ...rows.map(({ category, amount, keep }) => {
+  const free = rows.filter(row => row.keep >= 5);
+  const drawn = free.length ? free : rows;
+  const peak = Math.max(...drawn.map(row => row.amount));
+  return el('ul', { class: 'habit-categories' }, ...drawn.map(({ category, amount, keep }) => {
     const whole = mark('habit-whole', amount / peak);
     whole.append(mark('habit-keep', keep / amount));
     return el('li', {}, pair(categoryNode('span', category), amount), whole,
       keep >= 5 ? el('small', {}, words('keep', { amount: estimate(keep) })) : null);
-  }));
+  }), ...rows.filter(row => !drawn.includes(row)).map(({ category, amount }) =>
+    el('li', { class: 'habit-fixed' }, pair(categoryNode('span', category), amount))));
 }
 
 export function calendar({ grid, grid_from: first, weekday: day }) {
@@ -77,25 +81,32 @@ export function tryChart(trial) {
     el('b', { class: 'habit-dot ' + state, 'aria-hidden': 'true' }, signs[state])));
   const legend = [...new Set(trial.days.map(d => d.state))].map(state =>
     el('span', {}, signs[state], ' ', words(state)));
-  return box('habit-track', trial.finding.startsWith('day-') ? null : bold(words('count', { n: digits(trial.count) })), el('ol', { class: 'habit-grid' }, ...days),
+  return box('habit-track', trial.state !== 'running' || trial.finding.startsWith('day-') ? null : bold(words('count', { n: digits(trial.count) })), el('ol', { class: 'habit-grid' }, ...days),
     el('small', { 'aria-hidden': 'true' }, ...legend));
 }
 
-// The contract gives both endpoints for the lead finding and a gain for each other one.
-export function projection({ path, goal, findings }, finding) {
-  if (!goal || !path || (!finding.path_gain && finding !== findings[0]) || !finding.saves) return null;
-  const gain = finding === findings[0] ? path.gain : finding.path_gain;
+/** The way to the date: at this pace, and with the change. Each line is named below the picture, where no two names can meet. */
+export function pathPlot(path, gain, after) {
+  if (!(gain >= 5)) return null; // told in tens
   const [start, end] = path.now;
-  const after = finding === findings[0] ? path.with[1] :
-    Math.min(path.target, (Math.round(end * 100) + Math.round(gain * 100)) / 100);
   const plot = byId('habit-plot').content.firstElementChild.cloneNode(true);
   const y = n => 126 - 110 * n / path.target;
   for (const [key, from, to] of [['pace', start, end], ['less', path.with[0], after]]) {
     plot.querySelector('.' + key).setAttribute('d', 'M10 ' + y(from) + ' L300 ' + y(to));
     plot.querySelector('.' + key + '-end').setAttribute('cy', y(to));
   }
-  return box('habit-card habit-path',
-    el('h3', {}, words('gain', { name: goal.name, amount: estimate(gain), date: dateName(path.to) })),
-    pair(goal.name, path.target), plot, pair(dateName(path.from), start),
-    box('habit-pace', pair(words('pace'), Math.floor(end / 10) * 10)), box('habit-less', pair(words('less'), Math.floor(after / 10) * 10)));
+  return [pair(t('chat_target'), path.target), plot,
+    box('habit-pair habit-ends', el('span', {}, t('today')), el('span', {}, dateName(path.to))),
+    box('habit-pace', pair(words('pace'), Math.floor(end / 10) * 10)), box('habit-less', pair(words('less'), Math.floor(after / 10) * 10))];
+}
+
+// The contract gives both endpoints for the lead finding and a gain for each other one.
+export function projection({ path, goal, findings }, finding) {
+  if (!goal || !path || (!finding.path_gain && finding !== findings[0]) || !finding.saves) return null;
+  const gain = finding === findings[0] ? path.gain : finding.path_gain;
+  const after = finding === findings[0] ? path.with[1] :
+    Math.min(path.target, (Math.round(path.now[1] * 100) + Math.round(gain * 100)) / 100);
+  const plot = pathPlot(path, gain, after);
+  return plot && box('habit-card habit-path',
+    el('h3', {}, words('gain', { name: goal.name, amount: estimate(gain), date: dateName(path.to) })), pair(goal.name, path.target), ...plot.slice(1));
 }

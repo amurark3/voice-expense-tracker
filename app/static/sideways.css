@@ -7,7 +7,7 @@
   .cover { border-image: conic-gradient(var(--cloth) 0 0) fill 0 / 0 / 0 100vw; padding-bottom: var(--s4); }
   .views { padding-right: var(--panel); }
   .total-line ~ .categories { display: none; }
-  .pages, .month-pages, .savings-pages { padding-bottom: var(--s5); }
+  .pages, .month-pages { padding-bottom: var(--s5); }
 
   .dock {
     inset: var(--menu) 0 0 auto;

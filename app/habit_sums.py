@@ -80,6 +80,11 @@ def _covered(rows, today):
     return len({(today-e.day).days//7 for e in rows}) == 4
 
 
+def _whole(rows, today):
+    """A book begun within the first week cannot say what that week cost. One day late is near enough."""
+    return max((today-e.day).days for e in rows) >= 26
+
+
 def _often(key, rows, today, covered):
     weeks = [0]*4
     for e in rows:
@@ -160,6 +165,7 @@ def _weekdays(eligible, remaining):
 
 def _find(rows, now, before, today):
     covered = _covered(now, today)
+    whole = covered and _whole(rows, today)
     eligible = groups(now)
     used = set()
     for key, items in groups(rows, lambda e: group(e, True)).items():
@@ -169,7 +175,7 @@ def _find(rows, now, before, today):
     remaining = []
     for key, items in eligible.items():
         free = [e for e in items if e not in used]
-        if len(free) >= 4 and (f := _often(key, free, today, covered)).saves >= 5000:
+        if len(free) >= 4 and (f := _often(key, free, today, whole)).saves >= 5000:
             yield f
         elif len(items) > 1:
             remaining.extend(free)
@@ -189,14 +195,20 @@ def _find(rows, now, before, today):
         yield from _well(current, [e for e in before if group(e)])
 
 
+def _missing(days, now, today):
+    """The days go down every morning, also after one without an expense."""
+    begun = (today-min(days)).days if days else 0
+    left = max(0, 7-len(days), 14-begun)
+    return dict(days=left, expenses=max(0 if left else 1, 10-len(now)))
+
+
 def analyse(entries, today):
     rows = [e for e in entries if 0 <= (today-e.day).days < 100]
     now = [e for e in rows if (today-e.day).days < 28]
     days = {e.day for e in now}
     span = (max(days)-min(days)).days if days else 0
-    missing = dict(days=max(0, 7-len(days), 14-span), expenses=max(0, 10-len(now)))
-    if any(missing.values()):
-        return len(now), missing, []
+    if span < 14 or len(days) < 7 or len(now) < 10:
+        return len(now), _missing(days, now, today), []
     before = [e for e in rows if 28 <= (today-e.day).days < 56]
     findings = sorted(_find(rows, now, before, today), key=lambda f: (-f.saves, -f.drop, f.id))
     return len(now), None, findings[:6]

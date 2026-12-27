@@ -5,7 +5,6 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel, StrictBool
 
 from app.caller import Visitor
-from app.goal_page import goal_view
 from app.limits import count_by_hand
 from app.pot_page import page, view
 from app.pots import PotChange, checked
@@ -27,6 +26,7 @@ class Edit(Request):
     monthly: Amount | None = None
     icon: str | None = None
     fixed: StrictBool | None = None
+    saved: Amount | None = None  # what is in it now, when they correct it
 
 
 class New(Edit):
@@ -54,8 +54,7 @@ def _save(caller, body, kind, number=None):
 
 @router.get("")
 def goals(caller: Visitor):
-    month = goal_view(caller.store.goal(caller.list_id), caller.language, caller.today)
-    return ok(page(caller, month))
+    return ok(page(caller))
 
 
 @router.post("")

@@ -1,4 +1,4 @@
-// Midnight in India, when what is left for today becomes another amount.
+// Midnight in India, when the days to a goal become one fewer.
 const DAY = 24 * 60 * 60 * 1000;
 const INDIA_AHEAD = 5.5 * 60 * 60 * 1000;
 const SOONEST = 5 * 60 * 1000; // between two looks, when the phone's clock is wrong
