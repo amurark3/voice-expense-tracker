@@ -23,6 +23,10 @@ CREATE TABLE IF NOT EXISTS card_entries (
  list_id {int} NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
  payment {int} NOT NULL, entry_id {int} PRIMARY KEY, batch {int} NOT NULL);
 CREATE INDEX IF NOT EXISTS payment_entries ON card_entries(list_id,payment);
+CREATE TABLE IF NOT EXISTS pay_refunds (
+ list_id {int} NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+ source TEXT NOT NULL, batch {int} NOT NULL,
+ item TEXT NOT NULL, amount {int} NOT NULL, day {day} NOT NULL, PRIMARY KEY(list_id, source));
 """
 
 
@@ -34,6 +38,6 @@ def undo_money(db, owner, batch, income=None):
                   " WHERE a.list_id=? AND a.batch=? AND b.batch>a.batch", (owner, batch)).fetchone():
         return False
     db.execute("UPDATE talks SET answer=NULL WHERE list_id=? AND data LIKE ?", (owner, '%"income_answer": true%'))
-    for table in ("income", "card_bills", "card_choices", "card_payments", "card_entries"):
+    for table in ("income", "card_bills", "card_choices", "card_payments", "card_entries", "pay_refunds"):
         db.execute(f"DELETE FROM {table} WHERE list_id=? AND batch=?", (owner, batch))
     return restore(db, owner, income)

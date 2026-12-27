@@ -97,13 +97,15 @@ async function scan(file, controller, onDone) {
 export function connectBills({ openAdd, onDone }) {
   let controller;
   const file = at('file');
+  function read(photo) {
+    controller = new AbortController();
+    scan(photo, controller, onDone);
+  }
   byId('open-bill').addEventListener('click', () => file.click());
   file.addEventListener('change', () => {
     const [photo] = file.files;
     file.value = '';
-    if (!photo) return;
-    controller = new AbortController();
-    scan(photo, controller, onDone);
+    if (photo) read(photo);
   });
   at('sheet').addEventListener('close', () => {
     controller?.abort('closed');
@@ -111,4 +113,5 @@ export function connectBills({ openAdd, onDone }) {
   });
   at('cancel').addEventListener('click', close);
   at('manual').addEventListener('click', () => { close(); openAdd(); });
+  return { read };
 }
