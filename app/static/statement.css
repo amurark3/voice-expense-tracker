@@ -70,8 +70,10 @@
 .statement-fields label { min-width: 0; }
 .statement-foot {
   position: sticky;
-  bottom: -1px;
-  padding: var(--s2) 0;
+  /* Down to the edge of the sheet, over its own padding, so that no row shows below the button. */
+  bottom: calc(-1 * (env(safe-area-inset-bottom) + var(--s4)));
+  margin-bottom: calc(-1 * (env(safe-area-inset-bottom) + var(--s4)));
+  padding: var(--s2) 0 calc(env(safe-area-inset-bottom) + var(--s4));
   background: var(--page-raised);
   border-top: 1px solid var(--fold);
 }

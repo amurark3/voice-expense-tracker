@@ -20,7 +20,7 @@ class Statement(Documents):
         self.called("extract", request_options)
         assert file[0][0] == "statement.pdf" and file[0][2] == "application/pdf"
         assert "rows" in json.loads(schema)["properties"] and "instructions" in instructions
-        assert options["mode"] == "advanced" and options["auto_orient"]
+        assert options["mode"] == "basic" and options["auto_orient"]
         return SimpleNamespace(job_id="remote-id")
 
 

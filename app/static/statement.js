@@ -9,7 +9,7 @@ import { recheck, review, selection } from './statement_review.js';
 const base = '/api/statements';
 const at = name => byId('statement-' + name);
 
-const fileWords = key => fill(key, { pdf: 'PDF', csv: 'CSV', reader: 'Sarvam', size: '5 MiB' });
+const fileWords = key => fill(key, { pdf: 'PDF', csv: 'CSV', reader: 'Sarvam', size: '5 MB' });
 
 function problem(code) {
   if (['limit', 'invalid', 'no_visitor'].includes(code)) return 'err_' + code;

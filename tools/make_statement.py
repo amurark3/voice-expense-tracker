@@ -9,7 +9,7 @@ SAMPLE = [
     (1, "NEFT-SALARY-APR", 4200000, "Salary", "incoming"),
     (1, "UPI-SWIGGY-food@ybl-71001", -34150, "Swiggy", ""),
     (2, "UPI/DR/71002/CHAAYOS/ICIC", -8500, "Chaayos", ""),
-    (3, "ATM WDL/ORCHARD ROAD", -200000, "Atm Wdl", "cash"),
+    (3, "ATM WDL/ORCHARD ROAD", -200000, "ATM Wdl", "cash"),
     (3, "UPI-ZEPTO-shop@ybl-71003", -72925, "Zepto", ""),
     (4, "IMPS-SELF TRANSFER-SAVINGS", -400000, "Self", "self"),
     (5, "UPI/DR/71004/UBER/AXIS", -11200, "Uber", ""),
@@ -24,7 +24,7 @@ SAMPLE = [
     (11, "UPI-AIRTEL-phone@ybl-71011", -34900, "Airtel", ""),
     (12, "POS-APOLLO PHARMACY", -26475, "Apollo Pharmacy", ""),
     (13, "UPI-SWIGGY-food@ybl-71012", -21600, "Swiggy", ""),
-    (14, "UPI/DR/71013/IRCTC", -134000, "Irctc", ""),
+    (14, "UPI/DR/71013/IRCTC", -134000, "IRCTC", ""),
     (15, "UPI/DR/71014/CHAAYOS", -8500, "Chaayos", ""),
 ]
 HEAD = ["Date", "Narration", "Withdrawal Amt.", "Deposit Amt.", "Closing Balance"]

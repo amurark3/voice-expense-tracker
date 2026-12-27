@@ -10,6 +10,7 @@ from app.sarvam import SarvamUnavailable
 from app.statement_rows import LIMIT, Problem
 
 PAGES = 10
+MODE = "basic"  # on bills it was as right as "advanced", quicker, and surer of what it read
 FIELDS = {
     "date": "Printed transaction date, day first, include year.",
     "item": "Payee name with any self transfer, cash withdrawal, card payment or refund label. No identifiers.",
@@ -64,9 +65,9 @@ def check_pdf(data):
         raise Problem("format")
 
 
-def submit(meter, data):
+def submit(meter, data, *, mode=None):
     job = _call(meter, "extract", file=[("statement.pdf", data, "application/pdf")], schema=SCHEMA,
-                instructions=GUIDE, output_format="json", mode="advanced", language="indic",
+                instructions=GUIDE, output_format="json", mode=mode or MODE, language="indic",
                 auto_orient=True, idempotency_key=str(uuid4()))
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,160}", job.job_id):
         raise SarvamUnavailable("statement")

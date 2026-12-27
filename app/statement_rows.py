@@ -24,12 +24,17 @@ HEADINGS = {
     "ref": "refno|referenceno|chequerefno|chqrefno|transactionid|upitransactionid|utr|utrno|referencenumber|refnochequeno|chequeno|upirefno|bankreferenceid",
 }
 REASONS = {
-    "failed": r"failed|failure|unsuccessful|pending|processing|initiated|declined|cancelled|rejected|reversal|reversed|revert|reversalof|rev|rvsl|return",
+    "failed": r"failed|failure|unsuccessful|pending|initiated|declined|cancelled|rejected|reversal|reversed|revert|reversalof|rev|rvsl|"
+              r"returned|(?:chq|cheque|ach|nach|ecs|neft|imps) (?:return|rtn)|upi rtn",
     "refund": r"refund(?:ed)?|cashback|chargeback",
     "self": r"self|own (?:a c|ac|account|transfer)|between accounts",
-    "card": r"(?:credit card|cc|creditcard|card) (?:bill|payment|pmt|pay|autopay)|ccbill|ccpayment|ccpay|cred club|cardpayment|billdesk cc",
+    "card": r"(?:credit card|cc|creditcard|card) (?:bill|payment|pmt|pay|autopay)|ccbill|ccpayment|ccpay|cred club|cardpayment|billdesk cc|"
+            r"billpay dr [a-z]*cc|cc x* ?autopay|upi cred|(?:sbi|hdfc|icici|axis|kotak)card|(?:to|dr) [a-z]+ credit card",
     "cash": r"atm|atw|nwd|cash (?:wdl|withdrawal|withdraw|w d)|cashwdl|cashwithdrawal",
 }
+ACRONYMS = frozenset("irctc kfc emi hdfc icici sbi lic bsnl pvr hpcl bpcl iocl sms atm".split())
+SHOPS = frozenset("swiggy zomato blinkit zepto bigbasket dmart instamart jiomart dominos ola uber rapido irctc makemytrip "
+                  "redbus pharmeasy apollo airtel jio myntra ajio flipkart amazon meesho netflix spotify bookmyshow".split())
 NUMBER = re.compile(r"([+-]?)\s*(\d{1,13}|\d{1,2}(?:,\d{2}){0,4},\d{3}|\d{1,3}(?:,\d{3}){1,3})"
                     r"(?:\.(\d{1,2}))?\s*(dr|cr|debit|credit|[+-])?\.?", re.I | re.ASCII)
 
@@ -137,23 +142,43 @@ def _money(value):
     return int(match[2].replace(",", ""))*100 + int((match[3] or "").ljust(2, "0")), next(iter(signs), 0)
 
 
+# How the money went, which says nothing about whom it went to.
+_CHANNEL = re.compile(r"x+|upi|dr|cr|pos|imps|neft|rtgs|p2[am]|ref|utr|txn|transfer|vpa|inr|purchase|payment|to|by|ach|nach|ecs|"
+                      r"d|bil|onl|ib|inb|billpay|ecom|dc|si|chq|atw", re.I)
+_FROM_APP = re.compile(r"payment from ph(?:one)?|paid via \w+|sent from \w+|pay to|no remarks|upi", re.I)
+
+
+def _name(part):
+    words = []
+    for word in part.split():
+        if re.search(r"[\d@]", word) or _CHANNEL.fullmatch(word):
+            continue
+        clean = "".join(c for c in word if unicodedata.category(c)[0] in "LM")
+        if clean and len(clean) <= 30:
+            known = clean.casefold() in ACRONYMS
+            words.append(clean.upper() if known else clean.capitalize() if clean.isupper() or clean.islower() else clean)
+    return " ".join(words[:5])[:MAX_ITEM].strip()
+
+
+def _known_shop(text):
+    """A shop's name in a payment address. Only a known one, because others may name a person."""
+    for address in re.findall(r"([a-z]+)[^/|:;\s@]*@", text, re.I):
+        if address.casefold() in SHOPS:
+            return address.upper() if address.casefold() in ACRONYMS else address.capitalize()
+    return ""
+
+
 def merchant(text):
     text = unicodedata.normalize("NFKC", text)
+    shop = _known_shop(text)
     text = re.sub(r"[^/|:;\s]*@[^/|:;\s]*", " ", text.replace("-", "/"))
-    text = re.sub(r"\b(?:to transfer|by transfer|paid to|received from|payment to|sent to)\b", "", text, flags=re.I)
-    for part in re.split(r"[/|:;*#<>]", text):
-        words = []
-        for word in part.split():
-            if re.search(r"[\d@]", word) or re.fullmatch(r"x+|upi|dr|cr|pos|imps|neft|rtgs|p2[am]|"
-                                                         r"ref|utr|txn|transfer|vpa|inr|purchase|payment|to|by",
-                                                         word, re.I):
-                continue
-            clean = "".join(c for c in word if unicodedata.category(c)[0] in "LM")
-            if clean and len(clean) <= 30:
-                words.append(clean.capitalize() if clean.isupper() or clean.islower() else clean)
-        if words:
-            return " ".join(words[:5])[:MAX_ITEM].strip()
-    return ""
+    text = re.sub(r"\b(?:to transfer|by transfer|paid to|received from|payment to|sent to|me dc si)\b", "", text, flags=re.I)
+    parts = [part for part in re.split(r"[/|:;*#<>]", text) if not _FROM_APP.fullmatch(part.strip())]
+    names = [name for name in map(_name, parts) if name]
+    # With an address of a known shop, a bank's name is all that the rest would give.
+    if shop and (not names or names[0].casefold().endswith("bank")):
+        return shop
+    return names[0] if names else ""
 
 
 def _transaction(raw, today):
@@ -187,6 +212,8 @@ def _transaction(raw, today):
     info = re.sub("[^a-z]+", " ", info.lower())
     reason = next((k for k, pattern in REASONS.items() if re.search(r"\b(" + pattern + r")\b", info)), "")
     status = raw.get("status", "").strip().lower()
+    if status in ("processing", "in progress"):
+        reason = "failed"
     if status and not reason and status not in ("success", "successful", "completed", "paid", "settled", "done"):
         bad = True
     return dict(date=day.isoformat() if day else "", amount=amount, item=merchant(text), reason=reason,

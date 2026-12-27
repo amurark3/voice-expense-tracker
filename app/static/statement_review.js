@@ -48,7 +48,8 @@ function editor(row, customs, update) {
 function paint(row) {
   row.name.textContent = row.item || t('bill_shop');
   row.price.textContent = row.amount ? rupees(row.amount / 100) : '—';
-  const details = [row.date && dayName(row.date, row.today),
+  // The day stands above the row, unless it was corrected since.
+  const details = [row.date !== row.under && row.date && dayName(row.date, row.today),
     row.reason && t(`statement_${row.reason}`), row.check && t('statement_check')].filter(Boolean).join(' · ');
   row.info.replaceChildren(categoryNode('span', row.category), details ? ' · ' + details : '');
   row.edit.setAttribute('aria-label', t('edit_title') + ' · ' + row.name.textContent);
@@ -94,7 +95,7 @@ function groups(rows, draft, update) {
 }
 
 export function review(draft) {
-  const rows = draft.rows.map((r, index) => ({ ...r, index, today: draft.today, original: r.category }));
+  const rows = draft.rows.map((r, index) => ({ ...r, index, under: r.date, today: draft.today, original: r.category }));
   const error = el('p', { class: 'form-error', role: 'alert' });
   const save = el('button', { id: 'statement-save', type: 'button', class: 'button primary wide', 'aria-live': 'polite' });
   const picked = () => rows.filter(r => r.pick.checked && !r.pick.disabled);

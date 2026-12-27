@@ -26,11 +26,11 @@ class Sample(Rehearsal):
                                result={"rows": rows}, annotations={"rows": notes})
 
 
-def read(data, meter, fake):
+def read(data, meter, fake, mode=None):
     statement_pdf.check_pdf(data)
     if fake and data != make_statement.pdf():
         raise Problem("sample_only")
-    remote = statement_pdf.submit(meter, data)
+    remote = statement_pdf.submit(meter, data, mode=mode)
     end = time.monotonic() + 300
     while time.monotonic() < end:
         result = bill_reader.poll(meter, remote)
@@ -67,7 +67,7 @@ def check(path, args, budget, truth):
             if budget.full():
                 raise Stop()
             meter.client = SimpleNamespace(doc_ai=Sample()) if args.fake else connect().client
-            records = read(data, meter, args.fake)
+            records = read(data, meter, args.fake, args.mode)
         result = score(records, truth)
     except Stop:
         result = {"reason": "budget"}
@@ -83,6 +83,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--folder", required=True, type=Path)
     parser.add_argument("--only", choices=["sample.csv", "sample.pdf"])
+    parser.add_argument("--mode", choices=["basic", "advanced"])
     parser.add_argument("--max-requests", type=int, default=30)
     parser.add_argument("--fake", action="store_true")
     args = parser.parse_args(argv)
