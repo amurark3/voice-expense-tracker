@@ -17,6 +17,7 @@ from app.habit_words import intent
 from app.i18n import strings
 from app.income_book import SharedName
 from app.income_talk import resume
+from app.insights import for_talk
 from app.interpret import Understood, interpret
 from app.money_month import this_month
 from app.pot_sums import first
@@ -302,7 +303,7 @@ def _fixed(store, sarvam, list_id, request_id, version, understood, language, te
                                 trace[2].get("greeting"), turns, understood.off_topic)
     if fixed == "read":
         if answer in HABITS:
-            return _habit(store, list_id, request_id, version, answer, talk, text, today, trace, turns)
+            return _habit(store, sarvam, list_id, request_id, version, answer, talk, text, today, trace, turns)
         read = (_pot(store, list_id, today, language, turns, "status") if answer == "pot" else
                 explain(store, list_id, sarvam, language, latest(turns, "lookup")))
         return _regular(store, sarvam, list_id, text, language, request_id, trace[0], version, read, None, trace, today, turns)
@@ -313,8 +314,11 @@ def _fixed(store, sarvam, list_id, request_id, version, understood, language, te
     return _read(request_id, *store.end_turn(list_id, request_id, version, result, talk, [], store.edits(list_id), day=today, trace=trace))
 
 
-def _habit(store, owner, request, version, wanted, talk, text, today, trace, turns):
+def _habit(store, sarvam, owner, request, version, wanted, talk, text, today, trace, turns):
     now, language, hints = trace
+    if wanted in ("look", "wish"):
+        # Looked up before the book is locked, so that a slow model holds up nobody.
+        hints["insight"] = for_talk(sarvam, store, owner, today, language)
     hints["intent"] = wanted
     habit = (wanted, talk and (talk.get("habit") or talk.get("meant")), language, now, turns, hints)
     result = dict(kind="answered", transcript=text)
@@ -341,7 +345,7 @@ def handle(store, sarvam, list_id: int, text: str, language: str, request_id: st
     trace = now, language, hints
     understood, talk, recent, today = _heard(store, sarvam, list_id, text, language, now, hints)
     if isinstance(understood, str):
-        return _habit(store, list_id, request_id, version, understood, talk, text, today, trace, recent)
+        return _habit(store, sarvam, list_id, request_id, version, understood, talk, text, today, trace, recent)
     if understood.income:
         context_income = (understood.income, language, now, talk["asked"] if talk and "income" in talk else 0)
         result = dict(kind="answered", transcript=text)

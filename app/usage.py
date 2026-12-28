@@ -28,7 +28,7 @@ def _delete_old(db, today: date) -> None:
     """After this an old batch can no longer be undone, nor an old request recognised."""
     db.execute("DELETE FROM daily_keys WHERE day<?", ((today - timedelta(1)).isoformat(),))
     prune(db, today)
-    for table in ("batches", "results", "usage", "spoken"):
+    for table in ("batches", "results", "usage", "spoken", "insights"):
         db.execute(f"DELETE FROM {table} WHERE day<?", ((today - KEPT_DAYS).isoformat(),))
     # Names no entry has any more, because the entry was deleted or the name was only asked about.
     db.execute("DELETE FROM shown_names WHERE tried<? AND NOT EXISTS (SELECT 1 FROM entries e"

@@ -2,6 +2,7 @@
 from app.accounts import Accounts
 from app.database import Gone, Unavailable
 from app.entries import Change, Entry, UndoConflict
+from app.insight_store import Insights
 from app.pots import Pots
 from app.rules import today_india
 from app.shown_names import ShownNames
@@ -11,7 +12,7 @@ from app.usage import Usage
 __all__ = ["Change", "Entry", "Gone", "Store", "Unavailable", "UndoConflict"]
 
 
-class Store(Accounts, Talks, Usage, ShownNames, Pots):
+class Store(Accounts, Talks, Usage, ShownNames, Pots, Insights):
     def set_language(self, list_id: int, language: str, clear_talk=False) -> None:
         with self._change(list_id) as db:
             changed = db.execute("UPDATE lists SET language=? WHERE id=? AND language<>?",

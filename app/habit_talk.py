@@ -9,6 +9,7 @@ from app.habit_tries import by_date, plan_for, show, start, title, update
 from app.habit_words import large, purpose
 from app.habits import finding, name_of
 from app.i18n import strings
+from app.insight_text import view as insight_view
 from app.pot_sums import first
 from app.pots import PotChange
 from app.wording import grouped_money
@@ -64,6 +65,7 @@ def _status(db, owner, today, intent, result, current, days, language, pot, pref
 
 def finish(store, db, owner, request, result, today, context):
     intent, offer, language, now, turns, hints = context
+    insight = hints.pop("insight", None)  # not to be kept with the talk
     words = strings(language)
     if intent == "decline":
         return _reply(result, words["goal_never_mind"])
@@ -116,10 +118,10 @@ def finish(store, db, owner, request, result, today, context):
     elif intent == "look":
         f = findings[0]
     hints["names"] = [[f.id, name_of(f, words)] for f in findings]
-    return _finding(store, db, owner, request, result, today, context, f, words, pot, pots, current, entries, tries, days)
+    return _finding(store, db, owner, request, result, today, context, f, words, pot, pots, current, entries, tries, days, insight)
 
 
-def _finding(store, db, owner, request, result, today, context, f, words, pot, pots, current, entries, tries, days):
+def _finding(store, db, owner, request, result, today, context, f, words, pot, pots, current, entries, tries, days, insight=None):
     intent, offer, language, now, turns, hints = context
     shown = finding(f, words, pot, today)
     answer = sentences(language, shown["title"], shown["text"])
@@ -127,6 +129,9 @@ def _finding(store, db, owner, request, result, today, context, f, words, pot, p
         answer = sentences(language, shown["title"], words["convo_skip"].format(amount=cash(words, 2*median(f.rows))))
     if intent == "why" and f.weeks:
         answer = sentences(language, shown["title"], " · ".join("₹"+cash(words, n) for n in f.weeks), shown["text"])
+    if insight and {e.id for e in insight.rows} <= {e.id for e in entries}:
+        told = insight_view(insight, language)
+        answer = " ".join((answer, told["fact"], told["action"]))
     running = current and not current["answer"] and (today-current["start"]).days < 7
     plan = plan_for(f) if not running and f.kind not in ("same", "well") else None
     proposed = dict(plan=plan, day=str(today), previous=current and current["id"], finding=shown,
