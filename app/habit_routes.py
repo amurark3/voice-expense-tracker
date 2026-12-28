@@ -2,16 +2,19 @@
 from datetime import timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request as HttpRequest
 from pydantic import AfterValidator, BaseModel, StrictBool, StrictInt
 
-from app.caller import Visitor
+from app.caller import Anyone, Visitor
 from app.habit_nudges import seen
-from app.habits import example, page
+from app.errors import ApiError
+from app.habits import example, example_book, page
 from app.entries import week_data
 from app.habit_tries import by_date, evaluate, current, put, show, start, update
 from app.i18n import strings
-from app.limits import count_with
+from app.insight_swaps import swaps
+from app.insights import Found, built, find, rules, shown
+from app.limits import count, count_with
 from app.pot_sums import first
 from app.routes import Amount, Id, Name, RequestId, _offered
 from app.rules import InvalidAction
@@ -29,6 +32,35 @@ def habits(caller: Visitor):
 @router.get("/example")
 def sample(language: Annotated[str, AfterValidator(_offered)] = "en-IN"):
     return ok(example(language))
+
+
+def _insights_view(found, findings, language):
+    return ok(dict(insights=shown(found.insights, findings, language), swaps=swaps(found.insights, findings, language), ready=found.ready))
+
+
+def _sample_insights(language):
+    book = example_book(language)
+    findings, _ = rules(book.entries, book.today)
+    return _insights_view(Found(built(book.claims, book.entries, findings, book.today)), findings, language)
+
+
+@router.get("/insights")
+def insights(request: HttpRequest, caller: Anyone, example: bool = False,
+             language: Annotated[str, AfterValidator(_offered)] = "en-IN"):
+    """The swaps of the rules come even while a model is busy or down. The example asks none."""
+    if example:
+        return _sample_insights(language)
+    if caller.list_id is None:
+        raise ApiError("no_visitor")
+    today, owner = caller.today, caller.list_id
+    entries = caller.store.entries_between(owner, today-timedelta(99), today)
+    try:
+        with request.app.state.work.one("insights", owner):
+            found = find(caller.sarvam, caller.store, owner, entries, today, caller.language,
+                         allow=lambda: count(caller, "insights", caller.settings.insights_per_day))
+    except ApiError:  # busy, or enough for today
+        found = Found(ready=False)
+    return _insights_view(found, rules(entries, today)[0], caller.language)
 
 
 class Request(BaseModel, extra="forbid"):

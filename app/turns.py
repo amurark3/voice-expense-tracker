@@ -11,15 +11,17 @@ from app.sarvam import SarvamUnavailable
 
 # Requests share 40 threads. The rest stay free for reading and editing.
 AT_ONCE = 20
-# Beside those 20, so that names, which nobody waits for, never keep an expense from being saved.
+# Beside those 20, so that names and insights, which nobody waits for, never keep an expense from being saved.
 NAMES_AT_ONCE = 5
+INSIGHTS_AT_ONCE = 5
 
 
 class Work:
     def __init__(self):
         self._guard = threading.Lock()
         self._slots = threading.Semaphore(AT_ONCE)
-        self._few = {"names": threading.Semaphore(NAMES_AT_ONCE)}
+        self._few = {"names": threading.Semaphore(NAMES_AT_ONCE),
+                     "insights": threading.Semaphore(INSIGHTS_AT_ONCE)}
         self._busy = set()
 
     @contextmanager

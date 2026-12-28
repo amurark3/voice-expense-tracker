@@ -73,6 +73,9 @@ CREATE TABLE IF NOT EXISTS habit_tries (
   id {id}, list_id {int} NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
   request_id TEXT NOT NULL, started {day} NOT NULL, finished {day} NOT NULL, plan TEXT NOT NULL,
   answer TEXT, put_batch {int}, put_request TEXT, UNIQUE(list_id, request_id), UNIQUE(list_id, put_request));
+CREATE TABLE IF NOT EXISTS insights (
+  list_id {int} PRIMARY KEY REFERENCES lists(id) ON DELETE CASCADE,
+  key TEXT NOT NULL, day {day} NOT NULL, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS goals (
   list_id {int} PRIMARY KEY REFERENCES lists(id), first_day {day} NOT NULL, last_day {day} NOT NULL,
   money {int} NOT NULL, saving {int} NOT NULL, after_entry {int} NOT NULL, batch {int} NOT NULL);
