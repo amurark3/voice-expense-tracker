@@ -1,3 +1,4 @@
+import { connectAddresses, openAsked } from './address.js';
 import { writeAmounts } from './amounts.js';
 import { getWeek, setLanguage } from './api.js';
 import { connectBills } from './bill.js';
@@ -28,7 +29,7 @@ import { currentSlip, drawSlip, refitSlip, setSlip, setToday } from './slip.js';
 import { retryAction } from './slips.js';
 import { connectStatements } from './statement.js';
 import { createTalk } from './talk.js';
-import { connectViews, openWeek, leaveViews, restoreView } from './views.js';
+import { openWeek, leaveViews } from './views.js';
 import { warnAboutApp } from './otherapp.js';
 import { drawWaiting, drawWeek, focusEntry } from './week.js';
 import { prepareWelcome } from './welcome.js';
@@ -47,14 +48,14 @@ const talk = createTalk({ refresh, askPrice: (order) => byId('chat').hidden && b
 const chat = createChat({ talk, refresh, today, showPicker });
 const month = createMonth({ drawMoney, openForm, openEntry, onNoVisitor: showPicker, today, serverDay: () => serverDay });
 const { sheet, buy } = bookForms({ today, week: () => week, refresh, saved: talk.savedByHand, showPicker });
-
 const goals = createGoals({ refresh, saved: talk.savedByHand, buy: buy.open, habit: () => habits.open(0), showPicker });
 const habits = createHabits({ refresh, saved: talk.savedByHand, goals, buy: buy.open, month: month.openAt, showPicker });
 const onImport = result => { talk.savedByHand(result); refresh(); };
 const pay = connectPay();
 const tap = (id) => () => byId(id).click();
-const home = createHome({ speak: tap('mic'), example: habits.example, habits: habits.home, goals: goals.open, chat: chat.open, buy: buy.open,
-  week: openWeek, month: month.open, bill: tap('open-bill'), statement: tap('open-statement'), pay: pay.open, language: openLanguages });
+const PLACES = { habits: habits.home, goals: goals.open, chat: chat.open, week: openWeek, month: month.open, pay: pay.open };
+const home = createHome({ ...PLACES, speak: tap('mic'), example: habits.example, buy: buy.open, bill: tap('open-bill'), statement: tap('open-statement'), language: openLanguages });
+PLACES.home = home.open;
 const drawSign = createSign({ habits: () => habits.home(), goals: (goal) => (goal ? goals.jobs.select(goal) : goals.open()) });
 function openForm(day) {
   sheet.open(null, week ?? withoutList(), day);
@@ -142,8 +143,8 @@ function showPicker() {
   goals.draw(withoutList());
   habits.draw(withoutList());
   month.leave();
-  leaveViews();
   byId('book').hidden = true;
+  leaveViews();
   byId('picker').hidden = false;
   byId('welcome').hidden = true;
   byId('choose-language').hidden = false;
@@ -183,7 +184,7 @@ async function choose(code, where, tapped) {
     switchLanguage(code, words);
     if (where === 'settings') closeSheet('settings-sheet');
     take(latest);
-    if (where === 'picker') home.open();
+    if (where === 'picker') openAsked(PLACES);
   } catch (error) {
     complain(error.code && error.code !== 'unavailable' ? `err_${error.code}` : null);
   } finally {
@@ -246,7 +247,7 @@ async function start() {
   } else {
     if (latest.language !== language()) await openBook(latest.language).catch(showPicker);
     if (language()) take(latest);
-    restoreView();
+    openAsked(PLACES);
   }
 }
 
@@ -277,10 +278,10 @@ function connect() {
   byId('hear').addEventListener('click', talk.hearWeek);
   byId('open-typed').addEventListener('click', () => openSheet('typed-sheet'));
   byId('open-add').addEventListener('click', openAdd);
-  connectViews();
+  connectAddresses();
   byId('masthead-home').addEventListener('click', home.open);
   writeAmounts();
-  connectMenu(drawer(), { home: home.open, habits: habits.home, pay: pay.open, week: openWeek, goals: goals.open, month: month.open, chat: chat.open, language: openLanguages });
+  connectMenu(drawer(), { ...PLACES, language: openLanguages });
   connectBills({ openAdd, onDone: onImport });
   connectStatements(habits.imported);
   connectMoney(onImport, today);

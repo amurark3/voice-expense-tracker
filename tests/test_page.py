@@ -51,7 +51,10 @@ def test_styles_load_nothing_from_outside(path):
 
 
 def test_the_html_has_nothing_the_security_policy_blocks():
-    assert not re.search(OUTSIDE, html())
+    # Only the preview of a shared link needs whole addresses, and those are our own. The browser loads nothing for them.
+    shared = r'<meta property="og:(?:url|image)" content="https://bahi-khata-voice\.vercel\.app/[\w./]*">'
+    assert len(re.findall(shared, html())) == 2
+    assert not re.search(OUTSIDE, re.sub(shared, "", html()))
     assert not re.search(r"<style|\sstyle=|\son\w+=|javascript:", html())
     assert all("src=" in tag for tag in re.findall(r"<script[^>]*>", html()))
 

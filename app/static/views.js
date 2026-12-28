@@ -5,7 +5,7 @@ let HOME = 'week';
 const views = new Map(); // name -> { isState, show }
 const watchers = [];
 let now = HOME;
-let leaving = false; // on the way back, which takes a moment
+let arriving = false;
 let homeScroll = 0;
 
 export const view = () => now;
@@ -27,24 +27,28 @@ function arrange() {
 /** Shows a view without a new step to go back from. */
 export function turnTo(name) {
   if (now === HOME && name !== HOME) homeScroll = window.scrollY;
-  leaving = false;
   now = name;
   arrange();
 }
 
-/** The step for a view that is about to open. After a reload the old one is still there, and a second would need a second Back. */
+/** The step for a view that is about to open, so that Back leads to the one before. A view that is open already keeps its step. */
 export function takeStep(state) {
-  const isBeside = now !== HOME || nameOf(window.history.state);
-  window.history[isBeside ? 'replaceState' : 'pushState'](state, '');
+  const name = nameOf(state);
+  const same = name && [now, nameOf(window.history.state)].includes(name);
+  window.history[arriving || same ? 'replaceState' : 'pushState'](state, '');
 }
 
-/** The same way as the phone's Back button, so that the step is used up. */
+/** The first page of a visit takes no step of its own: Back leaves the app. */
+export function arrive(open) {
+  arriving = true;
+  try { open(); } finally { arriving = false; }
+}
+
+/** Opens the first page of the book. */
 export function goHome() {
-  if (now === HOME) window.scrollTo(0, 0);
-  else if (!leaving) {
-    leaving = true;
-    window.history.back();
-  }
+  if (now === HOME) return window.scrollTo(0, 0);
+  takeStep({ view: HOME });
+  comeHome();
 }
 
 function comeHome() {
@@ -60,10 +64,12 @@ export function leaveViews() {
   turnTo(HOME);
 }
 
-/** After a reload, the view that was open opens again. */
+/** After a reload, the view that was open opens again. Says whether there was one. */
 export function restoreView() {
   const { state } = window.history;
-  if (now === HOME && nameOf(state)) views.get(nameOf(state)).show(state);
+  const name = nameOf(state);
+  if (now === HOME && name) views.get(name).show(state);
+  return Boolean(name);
 }
 
 export function connectViews() {
@@ -80,8 +86,7 @@ export function landing(named, habits) {
   if (next === HOME) return;
   HOME = next;
   homeScroll = 0;
-  // A page that was open before a reload keeps its step, and restoreView() opens it.
-  if (!nameOf(window.history.state)) window.history.replaceState(null, '');
+  // The step of a page that was open before a reload stays as it is: some pages know theirs only after the book is there.
   turnTo(HOME);
   window.scrollTo(0, 0);
 }

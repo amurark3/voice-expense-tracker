@@ -21,14 +21,20 @@ def test_home_is_there_and_speaks_every_language():
         assert all(labels[k].strip() for k in keys) and "{count}" in labels["home_languages"]
 
 
+def test_a_shared_link_has_a_picture():
+    """The size the tags promise is the size of the file, and it is small enough for WhatsApp."""
+    data = (STATIC / "preview.png").read_bytes()
+    assert (int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")) == (1200, 630) and len(data) < 300_000
+    assert 'og:image:width" content="1200"' in html() and 'og:image:height" content="630"' in html()
+
+
 def test_nothing_is_hidden_from_someone_who_wants_no_motion():
     """Every animation leads to the plain style, so without animations the page is complete."""
     plain, moving = (STATIC / "home.css").read_text(), (STATIC / "home_motion.css").read_text()
     assert "animation:" not in plain and "@keyframes" not in plain
     assert plain.count("opacity: 0;") == 1  # the ring around the mic, which is only there while it moves
     before, rest = moving.split("@media (prefers-reduced-motion: no-preference) {", 1)
-    assert "animation" not in before and "home-motion { display: none; }" in rest
-    assert "#home.still *, #home.still *::before, #home.still *::after { animation: none !important; }" in rest
+    assert "animation" not in before.split("*/")[1] and rest.count("@media (prefers-reduced-motion: no-preference)") == 1
 
 
 def test_the_sentence_at_the_top_uses_the_words_of_each_language():

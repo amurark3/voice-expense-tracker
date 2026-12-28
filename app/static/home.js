@@ -2,7 +2,7 @@
 import { byId, el, icon } from './dom.js';
 import { rupees } from './format.js';
 import { action } from './goalpage.js';
-import { isStill, repeat, setStill, watch } from './home_motion.js';
+import { repeat, watch } from './home_motion.js';
 import { bars, jar, KEPT, ledger, numbered, piles, streams, voice, YEAR } from './home_pictures.js';
 import { fill, language, t } from './i18n.js';
 import { htmlLang, LANGUAGES } from './languages.js';
@@ -35,26 +35,14 @@ export function createHome(jobs) {
   let stop = () => {};
   let hearing = null; // the sentence at the top
 
-  /** Stops the pictures, or lets them move again. */
-  function motion() {
-    const node = action('home-motion', 'home-motion', () => { setStill(root, !root.classList.contains('still')); name(); });
-    const name = () => {
-      const still = root.classList.contains('still');
-      node.replaceChildren(icon(still ? 'play' : 'stop'), el('span', {}, words(still ? 'play' : 'pause')));
-    };
-    name();
-    return node;
-  }
-
   function draw() {
     stop();
-    root.classList.toggle('still', isStill());
     hearing = ledger(language());
     root.replaceChildren(
       el('header', { class: 'cover' }, box('home-hello', el('h2', { id: 'home-heading', tabindex: -1 }, words('title')), el('p', {}, words('intro')),
         box('home-start', action('home-speak', 'button home-main', jobs.speak, icon('mic'), words('speak')),
           action('home-example', 'button on-cover', jobs.example, t('hpage_example')))), hearing.node),
-      box('home-paper', box('home-line', el('h3', {}, words('how')), motion()),
+      box('home-paper', el('h3', {}, words('how')),
         el('ol', { class: 'home-steps' }, step('say', voice()), step('see', bars()), step('save', jar())),
         box('home-stories', story('streams', t('by_category'), streams()),
           story('piles', words('piles'), piles(), { week: rupees(KEPT), year: rupees(YEAR) })),

@@ -2,7 +2,7 @@
 
 Keep Bahi Khata usable as a guest from the first tap. Do not add or enable login, signup, account prompts, email collection, or an authentication step for any feature. Leave the existing optional auth backend alone. This supersedes the older sign-in plans in docs/superpowers.
 
-First visit goes from a short welcome to **Get started**, then language selection. Show the confirmation button in the selected language. Save the choice and open the ledger only after confirmation. Returning visitors go straight to their book. Only ask for microphone access when the person taps the mic.
+First visit goes from a short welcome to **Get started**, then language selection. Show the confirmation button in the selected language. Save the choice and open the ledger only after confirmation. The plain address opens Home for everyone, new or returning. A refresh keeps the page that was open. Only ask for microphone access when the person taps the mic.
 
 Review [the Save More Money proposals](docs/save-more-money-review.md) before planning the next feature. These are ideas for review, not an instruction to build them all.
 

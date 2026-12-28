@@ -104,26 +104,25 @@ def test_one_back_closes_the_month_also_after_a_reload(tmp_path, state, step):
     assert month_page(tmp_path, "month.open(); report(steps);", state=state) == [step]
 
 
-def test_two_quick_taps_on_the_week_go_back_only_once(tmp_path):
+def test_two_quick_taps_on_the_week_take_only_one_step(tmp_path):
     assert month_page(tmp_path, """
       goHome();
       month.open();
       goHome(); goHome();
-      window.on.popstate({ state: null });
-      goHome();
       report([steps, marked]);
-    """) == [["pushState", "back"], "week"]
+    """) == [["pushState", "pushState"], "week"]
 
 
-def test_from_the_month_to_the_savings_one_back_still_leads_to_the_week(tmp_path):
+def test_back_leads_to_the_page_before(tmp_path):
     assert month_page(tmp_path, """
       month.open();
       takeStep({ view: 'savings' }); turnTo('savings');
       const there = [marked, byId('month').hidden, byId('pages').hidden];
-      goHome();
+      window.on.popstate({ state: { month: '2026-12' } });
+      const before = marked;
       window.on.popstate({ state: null });
-      report([steps, there, marked]);
-    """) == [["pushState", "replaceState", "back"], ["savings", True, True], "week"]
+      report([steps, there, before, marked]);
+    """) == [["pushState", "pushState"], ["savings", True, True], "month", "week"]
 
 
 def test_on_a_phone_the_month_is_asked_for_only_when_opened(tmp_path):

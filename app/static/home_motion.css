@@ -1,7 +1,6 @@
 /* How Home moves. A picture marked "again" plays its parts, waits, fades and starts over: home_motion.js sets its parts back. */
 @media (prefers-reduced-motion: no-preference) {
   .scene:not(.seen), .scene:not(.seen) *, .scene:not(.seen)::after, .scene:not(.seen) *::before { animation-play-state: paused !important; }
-  #home.still *, #home.still *::before, #home.still *::after { animation: none !important; }
   .again { animation: home-again 6.5s linear infinite; }
   .home-hello > * { animation: home-rise .5s ease-out both; }
   .home-hello > :nth-child(2) { animation-delay: .08s; }
@@ -51,9 +50,6 @@
 }
 @media (prefers-reduced-motion: no-preference) and (min-width: 760px) and (min-height: 480px) {
   .home-steps > li::after { animation-name: home-sew, home-run-right; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .home-motion { display: none; }
 }
 @keyframes home-again { 0%, 94% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes home-rise { from { opacity: 0; transform: translateY(12px); } }

@@ -27,6 +27,9 @@ STATIC = Path(__file__).parent / "static"
 # FastAPI's own telemetry would record error messages and request bodies.
 NO_TELEMETRY = {"tracing": False, "metrics": False, "logs": False, "operation_spans": False, "auto_configure": False}
 
+# Every page of the book has its own address: PATHS in address.js.
+PAGES = ("/", "/habits", "/goals", "/talk", "/week", "/month", "/coming-soon")
+
 
 def page(request: Request) -> Response:
     moved_to = request.app.state.settings.moved_to
@@ -56,6 +59,7 @@ def create_app(settings: Settings, store, sarvam, performer=None) -> FastAPI:
     app.include_router(speaking)
     app.include_router(signing_in)
     app.include_router(phone_files)
-    app.add_api_route("/", page, methods=["GET", "HEAD"])
+    for path in PAGES:
+        app.add_api_route(path, page, methods=["GET", "HEAD"])
     app.mount("/static", StaticFiles(directory=STATIC))
     return app

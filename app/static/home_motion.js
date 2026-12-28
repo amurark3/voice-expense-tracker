@@ -1,6 +1,4 @@
-// The pictures on Home play again and again while they can be seen, until someone stops them.
-const KEY = 'home_still';
-export const isStill = () => { try { return localStorage.getItem(KEY) === 'yes'; } catch { return false; } };
+// The pictures on Home play again and again while they can be seen.
 
 /** Starts everything inside a picture from the beginning, except the round it goes in. */
 export function replay(picture) {
@@ -25,9 +23,4 @@ export function repeat(root, changed) {
     changed(target);
     replay(target);
   });
-}
-
-export function setStill(root, still) {
-  root.classList.toggle('still', still);
-  try { localStorage.setItem(KEY, still ? 'yes' : 'no'); } catch { /* Only this visit remembers it. */ }
 }
