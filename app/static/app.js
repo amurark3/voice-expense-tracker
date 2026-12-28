@@ -7,6 +7,7 @@ import { drawer } from './drawer.js';
 import { byId, measure, placeIcons } from './dom.js';
 import { createHabits } from './habits.js';
 import { createGoals } from './goals.js';
+import { createHome } from './home.js';
 import { CATEGORIES, indiaDay } from './format.js';
 import { language, loadWords, t, useWords } from './i18n.js';
 import { LANGUAGES } from './languages.js';
@@ -51,6 +52,9 @@ const goals = createGoals({ refresh, saved: talk.savedByHand, buy: buy.open, hab
 const habits = createHabits({ refresh, saved: talk.savedByHand, goals, buy: buy.open, month: month.openAt, showPicker });
 const onImport = result => { talk.savedByHand(result); refresh(); };
 const pay = connectPay();
+const tap = (id) => () => byId(id).click();
+const home = createHome({ speak: tap('mic'), example: habits.example, habits: habits.home, goals: goals.open, chat: chat.open, buy: buy.open,
+  week: openWeek, month: month.open, bill: tap('open-bill'), statement: tap('open-statement'), pay: pay.open, language: openLanguages });
 const drawSign = createSign({ habits: () => habits.home(), goals: (goal) => (goal ? goals.jobs.select(goal) : goals.open()) });
 function openForm(day) {
   sheet.open(null, week ?? withoutList(), day);
@@ -87,6 +91,7 @@ function draw() {
   drawBook();
   month.redraw();
   pay.redraw();
+  home.redraw();
   drawSlip();
   drawMic();
   sheet.redraw(week);
@@ -178,7 +183,7 @@ async function choose(code, where, tapped) {
     switchLanguage(code, words);
     if (where === 'settings') closeSheet('settings-sheet');
     take(latest);
-    if (where === 'picker') byId('mic').focus();
+    if (where === 'picker') home.open();
   } catch (error) {
     complain(error.code && error.code !== 'unavailable' ? `err_${error.code}` : null);
   } finally {
@@ -273,8 +278,9 @@ function connect() {
   byId('open-typed').addEventListener('click', () => openSheet('typed-sheet'));
   byId('open-add').addEventListener('click', openAdd);
   connectViews();
+  byId('masthead-home').addEventListener('click', home.open);
   writeAmounts();
-  connectMenu(drawer(), { habits: habits.home, pay: pay.open, week: openWeek, goals: goals.open, month: month.open, chat: chat.open, language: openLanguages });
+  connectMenu(drawer(), { home: home.open, habits: habits.home, pay: pay.open, week: openWeek, goals: goals.open, month: month.open, chat: chat.open, language: openLanguages });
   connectBills({ openAdd, onDone: onImport });
   connectStatements(habits.imported);
   connectMoney(onImport, today);

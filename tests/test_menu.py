@@ -8,7 +8,7 @@ from tests.test_page import STATIC, html, script_text
 from tests.test_page_parts import run
 
 NAV = re.compile(r'<nav id="menu".*?</nav>', re.S)
-ENTRIES = {"menu-habits": "habits", "menu-pay": "check", "menu-goals": "savings", "menu-bill": "camera", "open-statement": "statement", "open-add": "form", "open-income": "coins",
+ENTRIES = {"menu-home": "home", "menu-habits": "habits", "menu-pay": "check", "menu-goals": "savings", "menu-bill": "camera", "open-statement": "statement", "open-add": "form", "open-income": "coins",
            "menu-week": "week", "menu-month": "month", "menu-chat": "chat", "menu-language": "language"}
 
 
