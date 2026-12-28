@@ -23,10 +23,26 @@ def test_home_is_there_and_speaks_every_language():
 
 def test_nothing_is_hidden_from_someone_who_wants_no_motion():
     """Every animation leads to the plain style, so without animations the page is complete."""
-    plain, moving = (STATIC / "home.css").read_text().split("@media (prefers-reduced-motion: no-preference)")
-    assert "animation" not in plain.replace("the animations only lead there", "")
-    assert "infinite" not in moving
+    plain, moving = (STATIC / "home.css").read_text(), (STATIC / "home_motion.css").read_text()
+    assert "animation:" not in plain and "@keyframes" not in plain
     assert plain.count("opacity: 0;") == 1  # the ring around the mic, which is only there while it moves
+    before, rest = moving.split("@media (prefers-reduced-motion: no-preference) {", 1)
+    assert "animation" not in before and "home-motion { display: none; }" in rest
+    assert "#home.still *, #home.still *::before, #home.still *::after { animation: none !important; }" in rest
+
+
+def test_the_sentence_at_the_top_uses_the_words_of_each_language():
+    script = (STATIC / "home_pictures.js").read_text()
+    said = re.findall(r"'(\w\w-IN)': \['([^']+)', '([^']+)'\]", script)
+    assert {code: names for code, *names in said} == {code: [words(code)["home_chai"], words(code)["home_auto"]] for code in LANGUAGES}
+
+
+def test_the_amounts_in_the_pictures_agree():
+    """What is skipped in four weeks and a bit is the month's part for the goal, and the piles end at the year."""
+    script = (STATIC / "home_pictures.js").read_text()
+    kept = int(re.search(r"KEPT = (\d+)", script)[1])
+    goal = int(re.search(r"'home_trip', (\d+)", script)[1])
+    assert abs(kept * 52 / 12 - goal) < 20 and "FOUR_WEEKS = 13" in script and "KEPT * 52" in script
 
 
 def test_commas_are_put_in_the_indian_places(tmp_path):
