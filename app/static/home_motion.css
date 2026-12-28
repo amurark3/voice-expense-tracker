@@ -8,16 +8,18 @@
   /* Heard, then written, then added up. */
   .home-ledger .icon { animation: home-hear .45s ease-in-out 2 both; }
   .home-ledger .word { animation: home-show .15s calc(var(--n) * .16s) both; }
-  .home-ledger .written li > *, .picker-cover .written li > * { animation: home-write .45s ease-out both; }
+  .home-ledger .written li > * { animation: home-write .45s ease-out both; }
   .home-ledger .written li:nth-child(1) > * { animation-delay: .55s; }
   .home-ledger .written li:nth-child(2) > * { animation-delay: .75s; }
   .home-ledger .written li:nth-child(3) > * { animation-delay: 1.05s; }
 
-  /* The same on the first screen, before a language is chosen. */
-  .picker-cover .spoken { animation: home-lift .4s ease-out both; }
-  .picker-cover .written li:nth-child(1) > * { animation-delay: .1s; }
-  .picker-cover .written li:nth-child(2) > * { animation-delay: .3s; }
-  .picker-cover .written li:nth-child(3) > * { animation-delay: .6s; }
+  /* The same on the first screens, before a language is chosen. */
+  .picker .home-said > span:last-child { animation: home-lift .4s ease-out both; }
+  .picker .home-slip li:not(.home-slip-head) > * { animation: home-write .45s ease-out both; }
+  .picker .home-slip li:nth-child(2) > * { animation-delay: .1s; }
+  .picker .home-slip li:nth-child(3) > * { animation-delay: .3s; }
+  .picker .home-slip li:nth-child(4) > * { animation-delay: .6s; }
+  .picker .home-stamp { animation: home-stamp .35s 1s cubic-bezier(.3, 1.5, .6, 1) both; }
 
   /* The thread is sewn once and then keeps running. */
   .home-steps > li::after { animation: home-sew .9s .5s linear both, home-run-down 1.4s linear infinite; }
@@ -54,6 +56,7 @@
 @keyframes home-lift { from { transform: translateY(8px); } }
 @keyframes home-show { from { opacity: 0; } }
 @keyframes home-hear { 50% { transform: scale(1.25); } }
+@keyframes home-stamp { from { opacity: 0; transform: rotate(-5deg) scale(1.7); } }
 @keyframes home-write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 @keyframes home-sew { from { clip-path: inset(0 100% 100% 0); } to { clip-path: inset(0); } }
 @keyframes home-run-down { to { background-position: 0 12px; } }

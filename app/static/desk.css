@@ -33,17 +33,6 @@
   /* Sheets lie in the middle of the desk. */
   .sheet { inset: 0; width: min(34rem, 100vw - 4rem - var(--safe-left) - var(--safe-right)); height: fit-content; max-height: calc(100dvh - 4rem); margin: auto; padding: var(--s4) var(--edge) var(--s5); }
   .sheet .languages { margin-inline: calc(-1 * var(--s3)); }
-
-  /* First visit: the cover on the left, the languages on the right. */
-  .picker { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); max-width: 72rem; }
-  .picker-cover { display: flex; flex-direction: column; justify-content: center; padding-block: var(--s6); }
-  .picker-cover .lettering { width: min(100%, 19rem); height: auto; margin-top: 0; }
-  .picker-cover::after { inset: 0 6px 0 auto; width: 2px; height: auto; background: repeating-linear-gradient(0deg, var(--thread) 0 7px, transparent 7px 12px); }
-  .written { padding-bottom: var(--s3); }
-  .picker main { align-self: center; padding: var(--s5); }
-  .welcome { padding: 0 clamp(0px, 4vw, 3rem); }
-  .welcome .button { width: auto; min-width: 12rem; }
-  #choose-language { padding: 0 clamp(0px, 3vw, 2rem); }
 }
 
 @media (min-width: 900px) {

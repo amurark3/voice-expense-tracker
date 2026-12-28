@@ -1,0 +1,31 @@
+/* The navy example card with its slip, on the first screens and on Home. Its animations are in home_motion.css. */
+.home-headline { font-size: clamp(2.1875rem, 5cqi, 3.75rem); font-weight: 850; line-height: 1.05; letter-spacing: -.04em; }
+.home-headline > span { display: block; width: fit-content; max-width: 100%; text-wrap: balance; }
+.home-headline > .home-mark { margin: 6px 0 0 -4px; padding: 0 14px 4px; border: 2px solid var(--on-haldi); border-radius: 16px; background: var(--haldi); color: var(--on-haldi); }
+/* Other scripts are wider and need room above and below. */
+.home-headline:not(:lang(en)) { font-size: clamp(1.625rem, 3.7cqi, 2.875rem); line-height: 1.35; letter-spacing: 0; }
+.home-headline:not(:lang(en)) > .home-mark { padding-block: 2px; }
+.home-headline:is(:lang(ml), :lang(ta), :lang(te), :lang(kn)) { font-size: clamp(1.375rem, 3.1cqi, 2.375rem); line-height: 1.45; }
+
+.home-navy { min-width: 0; padding: 22px; border: 1.5px solid var(--navy-raised); border-radius: var(--card); background: var(--navy); color: var(--on-navy); overflow-wrap: anywhere; }
+.home-said { display: flex; align-items: center; gap: var(--s3); font-size: 1.3125rem; font-weight: 750; line-height: 1.3; letter-spacing: -.015em; }
+:is(.home-said, .home-said > span):not(:lang(en)) { font-size: 1.1875rem; line-height: 1.45; letter-spacing: 0; }
+.home-wave { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 28px; }
+.home-wave i { width: 5px; height: 35%; border-radius: 3px; background: var(--haldi); }
+.home-wave i:nth-child(2), .home-wave i:nth-child(5) { height: 75%; }
+.home-wave i:nth-child(3) { height: 50%; }
+.home-wave i:nth-child(4) { height: 100%; }
+.home-slip { margin-top: var(--s4); padding: 14px 18px; border: 1.5px solid var(--edge-line); border-radius: 18px; background: var(--page-raised); color: var(--ink); font-weight: 600; }
+.home-slip li { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 44px; padding-block: 9px; border-bottom: 1px solid var(--fold); }
+.home-slip li > b { flex: none; }
+.home-slip small { display: block; color: var(--ink-soft); font-size: .875rem; font-weight: 400; line-height: 1.4; }
+.home-slip .home-slip-head { min-height: 40px; padding-block: 0; border: 0; }
+.home-slip-head > b { flex: 0 1 auto !important; font-weight: 650; }
+.home-slip li:nth-last-child(2) { border-bottom: 2px dashed var(--edge-line); }
+.home-slip .home-slip-total { min-height: 36px; padding-bottom: 0; border: 0; }
+.home-slip-total > b { color: var(--accent-text); }
+.home-stamp { flex: 0 1 auto; padding: 2px 10px; border: 2.5px solid var(--accent-text); border-radius: 7px; color: var(--accent-text); font-size: .875rem; font-weight: 800; letter-spacing: .06em; text-align: center; text-transform: uppercase; transform: rotate(-5deg); }
+.home-stamp:not(:lang(en)) { letter-spacing: 0; }
+@media (max-width: 47.49em) {
+  .home-navy { padding: 18px; border-radius: 20px; }
+}
