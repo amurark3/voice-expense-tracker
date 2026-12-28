@@ -629,15 +629,5 @@
   "home_bill_text": "Take a photo, check it and save",
   "home_statement_text": "Add many expenses at once from {pdf}, {excel} or {csv}",
   "home_languages": "Speaks {count} languages",
-  "home_guest": "No login. The mic opens only when you tap it.",
-  "home_how": "How it works",
-  "home_say": "Say it",
-  "home_say_text": "Tap the mic and talk the way you always do. Every expense gets its own line.",
-  "home_see": "See the habit",
-  "home_see_text": "After two weeks it can show what is growing, and what buying it less often could save.",
-  "home_save": "Save for something",
-  "home_save_text": "Try one small change for a week and note what you kept towards your goal. The money itself stays with you.",
-  "home_streams_text": "Rent and groceries stay as they are. What you skip goes towards your trip.",
-  "home_piles": "Small amounts add up",
-  "home_piles_text": "{week} kept every week is {year} in a year."
+  "home_guest": "No login. The mic opens only when you tap it."
 }
