@@ -101,10 +101,10 @@ export function drawMoney(data) {
   for (const id of expanded) if (byId(id)) byId(id).open = true;
 }
 
-function fields(flow, card, cards) {
+function fields(flow, card) {
   // Income can be added from the sidebar before any month was opened.
   const day = found?.today ?? onDay();
-  const draft = { cards: cards ?? found?.money.cards ?? [], today: day, customs: found?.money.customs };
+  const draft = { cards: found?.money.cards ?? [], today: day, customs: found?.money.customs };
   if (flow === 'bill') return billFields('money', draft);
   const choice = flow === 'choice';
   const answer = flow === 'income' ? null : answerFields('money', draft, card, choice);
@@ -124,8 +124,8 @@ function fields(flow, card, cards) {
   } };
 }
 
-function open(flow, card = '', given = {}) {
-  const group = fields(flow, card, given.cards);
+function open(flow, card = '') {
+  const group = fields(flow, card);
   pending = null;
   byId('money-title').textContent = words(flow === 'income' ? 'add' : flow);
   byId('money-fields').replaceChildren(...group.nodes);
@@ -134,16 +134,9 @@ function open(flow, card = '', given = {}) {
   byId('money-fields').inert = false;
   read = () => {
     const values = group.read();
-    return values && { ...values, flow, source: given.source, request_id: newId() };
+    return values && { ...values, flow, request_id: newId() };
   };
   openSheet('money-sheet');
-}
-
-/** A card bill that a message told of. The form asks what is still missing. */
-export function openPayment({ card, amount, date, cards, source }) {
-  open('payment', card, { cards, source });
-  byId('money-amount').value = String(amount / 100);
-  if (date) byId('money-date').value = date;
 }
 
 async function save(event) {

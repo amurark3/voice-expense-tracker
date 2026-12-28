@@ -14,8 +14,6 @@ from app.guard import Guard
 from app.habit_routes import router as habits
 from app.metered import Metered
 from app.money_save import router as money
-from app.pay import router as payments
-from app.pay_book import router as pay_book
 from app.routes import router
 from app.phone_files import router as phone_files
 from app.pot_routes import router as pots
@@ -55,8 +53,6 @@ def create_app(settings: Settings, store, sarvam, performer=None) -> FastAPI:
     app.include_router(bills)
     app.include_router(statements)
     app.include_router(money)
-    app.include_router(payments)
-    app.include_router(pay_book)
     app.include_router(speaking)
     app.include_router(signing_in)
     app.include_router(phone_files)

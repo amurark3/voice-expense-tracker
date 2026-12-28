@@ -10,15 +10,5 @@
   "icons": [
     { "src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml" },
     { "src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png" }
-  ],
-  "share_target": {
-    "action": "/shared",
-    "method": "POST",
-    "enctype": "multipart/form-data",
-    "params": {
-      "title": "title",
-      "text": "text",
-      "files": [{ "name": "picture", "accept": ["image/jpeg", "image/png"] }]
-    }
-  }
+  ]
 }

@@ -113,5 +113,4 @@ export function connectBills({ openAdd, onDone }) {
   });
   at('cancel').addEventListener('click', close);
   at('manual').addEventListener('click', () => { close(); openAdd(); });
-  return { read };
 }

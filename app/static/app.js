@@ -49,9 +49,7 @@ const { sheet, buy } = bookForms({ today, week: () => week, refresh, saved: talk
 const goals = createGoals({ refresh, saved: talk.savedByHand, buy: buy.open, habit: () => habits.open(0), showPicker });
 const habits = createHabits({ refresh, saved: talk.savedByHand, goals, buy: buy.open, month: month.openAt, showPicker });
 const onImport = result => { talk.savedByHand(result); refresh(); };
-const pay = connectPay({ week: () => week, done: onImport, photo: file => bills.read(file),
-  choose: monthly => goals.jobs.edit({ name: '', icon: 'other', target: null, monthly, habit: true }) });
-let bills;
+const pay = connectPay();
 const drawSign = createSign({ habits: () => habits.home(), goals: (goal) => (goal ? goals.jobs.select(goal) : goals.open()) });
 function openForm(day) {
   sheet.open(null, week ?? withoutList(), day);
@@ -87,6 +85,7 @@ function draw() {
   drawMenu();
   drawBook();
   month.redraw();
+  pay.redraw();
   drawSlip();
   drawMic();
   sheet.redraw(week);
@@ -194,7 +193,6 @@ function take(latest) {
   keep(latest);
   draw();
   showBook();
-  pay.ready();
   month.refresh();
   talk.syncQuestion(week.question);
 }
@@ -275,7 +273,7 @@ function connect() {
   byId('open-add').addEventListener('click', openAdd);
   connectViews();
   connectMenu(drawer(), { habits: habits.home, pay: pay.open, week: openWeek, goals: goals.open, month: month.open, chat: chat.open, language: openLanguages });
-  bills = connectBills({ openAdd, onDone: onImport });
+  connectBills({ openAdd, onDone: onImport });
   connectStatements(habits.imported);
   connectMoney(onImport, today);
   document.addEventListener('visibilitychange', () => {

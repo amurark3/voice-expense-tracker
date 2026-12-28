@@ -36,7 +36,7 @@ Goals are notes in your book. The app never holds or moves money.
 | "Salary aa gayi 42,000" | Notes money that came in |
 | "How much did I spend on chai this month?" | Adds it up from your book |
 
-Bill photos, PDF or CSV statements, card bills paid in parts, a monthly view and typing are there too.
+Bill photos, PDF, Excel or CSV statements, card bills paid in parts, a monthly view and typing are there too.
 
 ![Asking in Hindi where to save, and asking whether to buy headphones for ₹4,000](docs/images/talk.png)
 
@@ -78,6 +78,14 @@ The server is Python with FastAPI. The page is plain JavaScript with no framewor
 - **Doubt means a question.** This includes two entries that could both be meant, or "maid ki salary 3,000 di", which is an expense although it has the word salary in it.
 - **Photos and statements wait for you.** Nothing from them is saved until you have checked it.
 - **Undo.** Any change to your expenses, goals or income can be undone for about two days, unless something later depends on it. Then the app refuses, so it does not overwrite newer work.
+
+## Coming soon
+
+**Payments that add themselves.** The next step is for Bahi Khata to work with your messages and mail, so you don't have to write down each expense. This is planned and not built yet. The app has a page about it.
+
+- **Messages.** When your bank or payment app writes that you paid or got money, the amount, the shop and the day go into your book.
+- **Mail.** Receipts, orders and card bills are added too, and each payment counts only once.
+- **Your choice.** It starts only if you allow it. Anything unclear becomes a question, and Undo works as it does everywhere else.
 
 ## Privacy
 
