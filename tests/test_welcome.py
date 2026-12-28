@@ -60,14 +60,16 @@ def test_preview_in_every_language_and_save_only_the_last_on_confirmation(tmp_pa
       const choices = page['picker-list'].children;
       const labels = choices.map(label => {
         label.children[0].change();
-        return [page['confirm-language'].lang, page['confirm-label'].textContent];
+        return [page['confirm-language'].lang, page['confirm-label'].textContent, page['picker-title'].textContent, page['picker-hint'].textContent];
       });
       const before = saved.length;
       page['confirm-language'].click();
       report({ labels, before, saved });
     """)
     assert result["before"] == 0
-    labels = dict(result["labels"])
+    labels = {code: words[0] for code, *words in result["labels"]}
+    for column in zip(*result["labels"]):  # the heading and the hint change with the button
+        assert len(set(column)) == len(LANGUAGES)
     assert labels.keys() == {"or-IN" if code == "od-IN" else code for code in LANGUAGES}
     assert len(set(labels.values())) == len(LANGUAGES)
     assert labels["en-IN"] == "Continue in English"

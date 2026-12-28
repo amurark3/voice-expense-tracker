@@ -220,6 +220,10 @@ button { cursor: pointer; touch-action: manipulation; }
 @media (max-width: 47.49em) and (min-height: 680px) {
   .picker:has(#welcome:not([hidden])) .picker-cover { padding-top: calc(env(safe-area-inset-top) + 5vh); }
 }
+@media (max-width: 47.49em) {
+  .picker:has(#welcome:not([hidden])) .picker-cover { padding-bottom: var(--s6); }
+  .picker-cover .written { padding-bottom: var(--s3); }
+}
 @media (max-width: 47.49em) and (max-height: 740px) {
   .welcome { padding-block: var(--s5) var(--s4); }
   .welcome h2 { font-size: 1.875rem; }

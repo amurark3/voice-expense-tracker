@@ -72,6 +72,8 @@
   <template id="icon-edit"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z"/></svg></template>
   <template id="icon-bin"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></template>
   <template id="goal-plot"><svg viewBox="0 0 320 104" aria-hidden="true"><path class="floor" d="M8 98H312"/><path class="pace"/><path class="now"/><path class="less"/><circle class="pace-end" cx="300" r="5"/><circle class="less-end" cx="300" r="7"/></svg></template>
+  <template id="icon-calendar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 2.8v4M16 2.8v4M8 14h.1M12 14h.1M16 14h.1M8 17.2h.1M12 17.2h.1"/></svg></template>
+  <template id="icon-soon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.7"/><path d="M12 7v5.3l3.6 2"/></svg></template>
   <template id="icon-month"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20.5h16M6.5 17v-4M10.2 17V8M13.8 17v-6.5M17.5 17V4"/></svg></template>
   <template id="icon-left"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></template>
   <template id="icon-right"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></template>
@@ -121,6 +123,7 @@
     <div class="spine">
     <nav id="menu" class="menu" data-i18n-label="menu">
       <h1 class="menu-title"><img class="lettering" src="/static/lettering.svg" alt="" width="910" height="333"><span class="unseen" data-i18n="app_title"></span></h1>
+      <button type="button" id="menu-close" class="icon-button" data-icon="close" data-i18n-label="close"></button>
       <button type="button" id="menu-home" class="menu-entry" data-icon="home"><span class="menu-words" data-i18n="home"></span></button>
       <button type="button" id="menu-habits" class="menu-entry" data-icon="habits" hidden><span class="menu-words" data-i18n="hpage_title"></span></button>
       <button type="button" id="menu-goals" class="menu-entry" data-icon="savings" hidden><span class="menu-words" data-i18n="goals_title"></span></button>
@@ -133,7 +136,7 @@
       <button type="button" id="open-statement" class="menu-entry" data-icon="statement" aria-haspopup="dialog"><span class="menu-words" data-i18n="goals_statement"></span></button>
       <button type="button" id="open-add" class="menu-entry" data-icon="form" aria-haspopup="dialog"><span class="menu-words" data-i18n="add_title"></span></button>
       <button type="button" id="open-income" class="menu-entry" data-icon="coins" aria-haspopup="dialog"><span class="menu-words" data-i18n="money_add"></span></button>
-      <button type="button" id="menu-pay" class="menu-entry" data-icon="check"><span class="menu-words" data-i18n="pay_soon"></span></button>
+      <button type="button" id="menu-pay" class="menu-entry" data-icon="soon"><span class="menu-words" data-i18n="pay_soon"></span></button>
       <button type="button" id="menu-language" class="menu-entry" data-icon="language" aria-haspopup="dialog"><span class="menu-words"><span class="menu-about" data-i18n="change_language"></span> <span id="menu-language-name"></span></span></button>
     </nav>
     <div id="dock" class="dock">

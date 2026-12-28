@@ -76,3 +76,18 @@ def test_the_caret_stays_where_the_person_types(tmp_path):
       report([type('1000', 4), type('1,0050', 3), type('1234', 1), type('1000', 4, 'numeric'), type('chai 40', 7),
         skip('1,000', 2, 'deleteContentBackward'), skip('1,000', 1, 'deleteContentForward'), skip('1,000', 5, 'deleteContentBackward')]);""")
     assert found == [["1,000", 5], ["10,050", 2], ["1,234", 1], ["1000", 4], ["chai 40", 7], 1, 2, 5]
+
+
+def test_dates_are_written_and_read_day_first(tmp_path):
+    typed = ["25/12/2026", "5/1/2027", "25-12-26", "२५/१२/२०२६", "12/25/2026", "31/02/2026", "29/02/2028", "2026-12-25", "25/12", ""]
+    assert run(tmp_path, "format.js", AROUND, f"report([part.writtenDate('2026-12-25'), ...{json.dumps(typed)}.map(part.readDate)]);") == [
+        "25/12/2026", "2026-12-25", "2027-01-05", "2026-12-25", "2026-12-25", "", "", "2028-02-29", "", "", ""]
+
+
+def test_every_language_puts_the_day_first():
+    for code in LANGUAGES:
+        labels = words(code)
+        for key in ("date_short", "period_day"):
+            assert labels[key].index("{day}") < labels[key].index("{month}"), (code, key)
+        assert labels["month_year"].index("{month}") < labels["month_year"].index("{year}"), code
+        assert labels["period_days"].index("{last}") < labels["period_days"].index("{month}"), code

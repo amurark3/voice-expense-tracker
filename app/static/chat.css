@@ -106,7 +106,8 @@
 [data-view="chat"] #dock .dock-row { display: flex; align-items: center; padding: var(--s2) var(--s3) 0; }
 [data-view="chat"] #dock .mic { flex: none; width: 56px; height: 56px; margin: 2px; }
 [data-view="chat"] #dock .mic-icon .icon { width: 26px; height: 26px; }
-[data-view="chat"] #dock .mic-line { font-size: var(--text-s); padding-block: var(--s1) 0; min-height: 0; }
+/* It names the mic, so it stands over the mic. */
+[data-view="chat"] #dock .mic-line { font-size: var(--text-s); padding: var(--s1) var(--s3) 0; min-height: 0; justify-content: end; text-align: end; }
 [data-view="chat"] #dock:not([data-state="working"], [data-state="listening"]) #drop { display: none; }
 [data-view="chat"] #dock[data-state="listening"] #chat-form { display: none; }
 [data-view="chat"] #dock[data-state="working"] #drop { flex: none; width: 46px; }

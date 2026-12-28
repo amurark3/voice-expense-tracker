@@ -8,13 +8,14 @@ from tests.test_page import STATIC, html, script_text
 from tests.test_page_parts import run
 
 NAV = re.compile(r'<nav id="menu".*?</nav>', re.S)
-ENTRIES = {"menu-home": "home", "menu-habits": "habits", "menu-pay": "check", "menu-goals": "savings", "menu-bill": "camera", "open-statement": "statement", "open-add": "form", "open-income": "coins",
+ENTRIES = {"menu-home": "home", "menu-habits": "habits", "menu-pay": "soon", "menu-goals": "savings", "menu-bill": "camera", "open-statement": "statement", "open-add": "form", "open-income": "coins",
            "menu-week": "week", "menu-month": "month", "menu-chat": "chat", "menu-language": "language"}
 
 
 def test_the_menu_has_a_picture_and_words_for_each_place():
     menu = NAV.search(html()).group(0)
     found = dict(re.findall(r'<button type="button" id="([\w-]+)"[^>]*data-icon="(\w+)"', menu))
+    assert found.pop("menu-close") == "close"
     assert found == ENTRIES
     assert menu.count("menu-words") == len(ENTRIES)
 

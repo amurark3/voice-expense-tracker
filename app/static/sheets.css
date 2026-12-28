@@ -50,8 +50,12 @@
   transform: rotate(45deg);
   pointer-events: none;
 }
-.sheet input[type="date"] { -webkit-appearance: none; appearance: none; text-align: left; }
-.sheet input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+/* A date is typed into the field or taken from the calendar behind the picture. */
+.date-box { position: relative; display: block; }
+.date-box > input:not(.calendar) { padding-right: 40px; font-variant-numeric: tabular-nums; }
+.date-box > .icon { position: absolute; top: calc(50% - 10px); right: 12px; width: 20px; height: 20px; color: var(--ink-soft); pointer-events: none; }
+.sheet .date-box > .calendar { position: absolute; inset: 0 0 0 auto; width: 44px; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+@media (pointer: coarse) { .sheet .date-box > .calendar { width: 100%; } }
 .sheet textarea { resize: none; }
 .sheet :is(input, select, textarea):focus-visible { outline-offset: -1px; }
 .sheet [aria-invalid="true"] { border-color: var(--accent-text); background: var(--haldi-tint); }

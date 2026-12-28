@@ -356,7 +356,7 @@
   "chat_flexible": "Flexible date",
   "chat_priority": "First priority",
   "money_open": "Add a bank or card statement",
-  "money_privacy": "{reader} reads {pdf} files. We don't keep the file. Check what to save first.",
+  "money_privacy": "{reader} reads {pdf} files. {excel} and {csv} are read by this app itself. We don't keep the file. Check what to save first.",
   "money_review": "Choose what to add",
   "money_saved": "Saved in your book.",
   "money_in": "Came in",

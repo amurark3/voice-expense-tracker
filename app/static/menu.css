@@ -32,6 +32,7 @@ body[data-drawer="true"] { overflow: hidden; }
 }
 body[data-drawer="true"] .menu { transform: none; visibility: visible; transition-property: transform; }
 .menu-title .lettering { height: 44px; max-width: 95%; margin: 0 0 12px 10px; }
+#menu-close { position: absolute; top: calc(env(safe-area-inset-top) + 16px); right: 8px; color: var(--thread); }
 .menu p { margin: 12px 12px 2px; font-size: .8125rem; }
 .menu-entry {
   flex: none;
@@ -55,7 +56,8 @@ body[data-drawer="true"] .menu { transform: none; visibility: visible; transitio
   outline-offset: -5px;
 }
 .menu-entry:not([aria-current]):is(:active,:hover) { background: var(--veil); color: var(--thread); }
-#menu-language { margin-top: auto; border-top: 1px dashed #fdfafa66; border-radius: 0; }
+/* However short the window is, the language can be reached without scrolling. */
+#menu-language { position: sticky; bottom: 0; z-index: 2; margin-top: auto; border-top: 1px dashed #fdfafa66; border-radius: 0; background: var(--cloth-pressed); }
 .menu-about { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .book .cover-name { display: none; }
 .book .week-label { position: static; width: auto; height: auto; clip-path: none; }

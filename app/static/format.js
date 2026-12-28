@@ -31,12 +31,15 @@ export function grouped(text) {
   }).join('') + rest;
 }
 
+/** The digits of every Indian script as 0 to 9. */
+const plainDigits = (text) => text.replace(/\p{Nd}/gu, (digit) => {
+  const code = digit.codePointAt(0);
+  return code < FIRST_INDIAN_ZERO ? digit : String((code - FIRST_INDIAN_ZERO) % 0x80);
+});
+
 /** A typed amount as a number, or null. Takes 1,500 and the digits of every Indian script. */
 export function readAmount(text) {
-  const plain = text.replace(/\p{Nd}/gu, (digit) => {
-    const code = digit.codePointAt(0);
-    return code < FIRST_INDIAN_ZERO ? digit : String((code - FIRST_INDIAN_ZERO) % 0x80);
-  }).replace(/[₹,\s]/g, '');
+  const plain = plainDigits(text).replace(/[₹,\s]/g, '');
   if (!/^\d+(\.\d{1,2})?$/.test(plain)) return null;
   const amount = Number(plain);
   return amount > 0 && amount <= MAX_RUPEES ? amount : null;
@@ -49,6 +52,18 @@ export const categoryName = (key) => (customName(key) === null ? t(`cat_${key}`)
 
 /** The calendar day in India at a moment, as the server counts it. */
 export const indiaDay = (moment) => new Date(moment).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+/** 2026-12-25 as 25/12/2026, the way it is written here. */
+export const writtenDate = (day) => day.split('-').reverse().join('/');
+
+/** 25/12/2026, 25-12-2026 or 25.12.26 as 2026-12-25. An empty text for anything that is not a day of the calendar. */
+export function readDate(text) {
+  const [, date, month, year] = plainDigits(text).trim().match(/^(\d{1,2})[/.\- ](\d{1,2})[/.\- ](\d{4}|\d{2})$/) ?? [];
+  if (!date) return '';
+  const day = [year.padStart(4, '20'), month.padStart(2, '0'), date.padStart(2, '0')].join('-');
+  const moment = new Date(day);
+  return !Number.isNaN(moment.getTime()) && moment.toISOString().startsWith(day) ? day : '';
+}
 
 const dayBefore = (day) => new Date(Date.parse(day) - DAY).toISOString().slice(0, 10);
 

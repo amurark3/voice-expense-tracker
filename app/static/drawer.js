@@ -56,7 +56,7 @@ export function drawer() {
     history.pushState({ drawer: true }, '');
     paint(true);
   });
-  shade.addEventListener('click', () => close());
+  for (const node of [shade, byId('menu-close')]) node.addEventListener('click', () => close());
   gestures(nav, buttons, () => { if (opened) close(); });
   wide.addEventListener('change', () => { if (opened) close(); else paint(false); });
   paint(false);

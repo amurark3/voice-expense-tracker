@@ -1,4 +1,5 @@
 // What all bottom sheets share, and the two simple ones: typing a sentence and microphone help.
+import { writeDates } from './dates.js';
 import { byId } from './dom.js';
 import { copyLink, insideAnotherApp, microphoneHelp } from './device.js';
 import { t } from './i18n.js';
@@ -59,6 +60,7 @@ export function setUpSheets({ onSentence }) {
     closeOnTapOutside(sheet);
     sheet.querySelector('[data-close]').addEventListener('click', () => sheet.close());
   }
+  writeDates();
   followKeyboard();
   byId('copy-link').addEventListener('click', copyFromHelp);
   byId('help-typed').addEventListener('click', () => {

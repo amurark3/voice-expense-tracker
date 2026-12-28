@@ -86,7 +86,7 @@ const greetings = {
 export function prepareWelcome(onConfirm) {
   const offered = new Map(LANGUAGES.map(({ code }) => [htmlLang(code).split('-')[0], code]));
   const suggested = navigator.languages.map((tag) => offered.get(tag.split('-')[0])).find(Boolean) ?? 'en-IN';
-  const { title, detail, action, picker, hint } = greetings[suggested];
+  const { title, detail, action } = greetings[suggested];
   byId('picker').lang = htmlLang(suggested);
   byId('welcome-title').textContent = title;
   byId('welcome-detail').textContent = detail;
@@ -94,8 +94,6 @@ export function prepareWelcome(onConfirm) {
     byId('welcome-' + ['ask', 'usual', 'less', 'keep'][i]).textContent = word;
   });
   byId('welcome-action').textContent = action;
-  byId('picker-title').textContent = picker;
-  byId('picker-hint').textContent = hint;
 
   const confirm = byId('confirm-language');
   const list = byId('picker-list');
@@ -104,7 +102,10 @@ export function prepareWelcome(onConfirm) {
     selected = code;
     byId('picker-error').textContent = '';
     confirm.lang = htmlLang(code);
-    byId('confirm-label').textContent = greetings[code].confirm;
+    for (const [id, word] of [['confirm-label', 'confirm'], ['picker-title', 'picker'], ['picker-hint', 'hint']]) {
+      byId(id).lang = htmlLang(code);
+      byId(id).textContent = greetings[code][word];
+    }
   }
 
   const first = LANGUAGES.find(({ code }) => code === suggested);

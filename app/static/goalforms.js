@@ -69,7 +69,7 @@ function fields(goal, today, save) {
   const change = button => {
     if (!value('name').trim()) return incorrect('name');
     if (!money('target')) return incorrect('target');
-    if (field('by').validity?.badInput || (value('by') && value('by') !== goal.by && value('by') < today)) return incorrect('by');
+    if (field('by').validity?.customError || (value('by') && value('by') !== goal.by && value('by') < today)) return incorrect('by');
     if (value('saved').trim() && !saved() && !/^0+(\.00?)?$/.test(value('saved').trim())) return incorrect('saved');
     const body = { name: value('name'), target: money('target') };
     if (goal.habit) {
