@@ -7,7 +7,7 @@ from functools import lru_cache
 from app.goal_request import GoalRequest, answered
 from app.goal_signs import _signs, never_mind
 from app.i18n import LANGUAGES, strings
-from app.income_words import (ARRIVED, CORRECTION, DOUBT, FD, KINDS, NUMBER_WORD, OUT, REMOVE, RETURN, STAYED, asks_total,
+from app.income_words import (ARRIVED, CORRECTION, DOUBT, FD, KINDS, NUMBER_WORD, OUT, PAID, REMOVE, RETURN, STAYED, asks_total,
                               UNCERTAIN_TIME, gift, protected, receipt)
 from app.plain_words import AND_WORDS
 from app.pot_talk import PotStep, _finish, agreed, follow, proposal
@@ -192,6 +192,8 @@ def _kind(raw, text):
     said = {key for key in ("salary", "interest", "business", "gift") if KINDS[key].search(text)}
     if gift(text):
         said.add("gift")
+    if raw.get("kind") is None and len(said) < 2:
+        return {**raw, "kind": said.pop() if said else "other"}
     if raw.get("kind") in KINDS and len(said) < 2 and (said or KINDS["other"].search(text)):
         return {**raw, "kind": said.pop() if said else "other"}
     return raw
@@ -290,6 +292,25 @@ def _received(speech, data, decide):
     return decide(state, _RECEIVED).get("received", 1) > NOT_RECEIVED
 
 
+def _spending(data, text):
+    """Whether it is about an expense although a word sounds like income: one that was paid, or one to change or remove."""
+    text, actions = plain(text), [a for a in data.get("actions") or [] if isinstance(a, dict)]
+    kinds = {a.get("type") for a in actions}
+    if PAID.search(text) and not receipt(PAID.sub(" ", text).replace("bill aaya", "").replace("बिल आया", "")):
+        return kinds <= {"add"}
+    if any(KINDS[kind].search(text) for kind in ("salary", "interest", "other")):
+        return False
+    if kinds and kinds <= {"change", "delete"}:
+        return all(type(a.get("entry_id")) is int for a in actions)
+    return data.get("status") == "not_found" and bool(REMOVE.search(text)) and not re.search(r"\d", text)
+
+
+def _came_back(speech):
+    """A refund or a repayment with its amount: nothing is left to ask, and it is no income."""
+    text = plain(speech.text)
+    return bool(RETURN.search(text) and spoken_numbers([text]) and "?" not in text and not CORRECTION.search(text) and not REMOVE.search(text))
+
+
 def _unclear(data, speech):
     """Asks, unless they only wanted a total. That is read from the book, so nothing can be saved wrongly."""
     if not data.get("actions") and not data.get("goal") and asks_total(speech.text):
@@ -298,6 +319,8 @@ def _unclear(data, speech):
                 return IncomeStep(dict(op="in", month=first.isoformat()))
         except InvalidAction:
             pass
+    if _came_back(speech):
+        return IncomeStep(answer=strings(speech.language)["income_returned"])
     return IncomeStep(question=strings(speech.language)["income_clarify"])
 
 
@@ -311,7 +334,7 @@ def income_proposal(data, speech, pots, decide, initial):
         except (InvalidAction, AttributeError):
             return unclear
     if raw is None:
-        return unclear if protected(speech.text) and _received(speech, data, decide) else None
+        return unclear if protected(speech.text) and not _spending(data, speech.text) and _received(speech, data, decide) else None
     if (not initial or data.get("actions") or data.get("goal") or data.get("lookup")
             or data["status"] != "done" or not isinstance(raw, dict) or raw.get("op") == "ask"):
         return unclear

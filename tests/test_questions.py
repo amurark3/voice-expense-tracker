@@ -29,8 +29,16 @@ def test_everything_after_the_question_is_cut(reply, kept):
     assert asked(reply) == (kept, False)
 
 
+@pytest.mark.parametrize("reply,kept", [
+    ("ऑटो 120 वाला हटाना है या कोई और요?", "ऑटो 120 वाला हटाना है या कोई और?"), ("कौन सा ऑटो हटाऊँ؟", "कौन सा ऑटो हटाऊँ?"),
+    ("कौन सा ऑटो हटाऊँ요 और बाकी सब लिखा है।", "कौन सा ऑटो हटाऊँ?")])
+def test_a_stray_letter_of_a_far_script_ends_the_question(reply, kept):
+    """Seen live in Kannada and Odia questions."""
+    assert asked(reply) == (kept, False)
+
+
 @pytest.mark.parametrize("reply", [
-    "Wait, the prompt says to ask in Hindi. कौन सा?", "कौन सा\nऑटो?", "कौन सा\u2028ऑटो?", "Which auto?", "Kaunsa auto?",
+    "요 कौन सा?", "आप", "Wait, the prompt says to ask in Hindi. कौन सा?", "कौन सा\nऑटो?", "कौन सा\u2028ऑटो?", "Which auto?", "Kaunsa auto?",
     "कौन सा ऑटो (which auto)?", "कौन सा ऑटो [Which one]?", "?", "? कौन सा?", "120?",
     "कौन सा ऑटो</arg_key>.gt;", "**कौन सा ऑटो**?", "`कौन सा ऑटो`?", '{"question": "कौन सा ऑटो?"}'])
 def test_an_unusable_question_is_asked_for_again(reply):

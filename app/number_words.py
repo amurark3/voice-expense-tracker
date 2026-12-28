@@ -14,6 +14,7 @@ SCRIPTS = {0x0900: ("hi", "mr"), 0x0980: ("bn",), 0x0A00: ("pa",), 0x0A80: ("gu"
 SMALLEST = 10  # smaller ones are also everyday words: "do" is two and give, "che" is six and is
 BREAK = re.compile(r"(?<!\d)[,.]|[,.](?!\d)|[;:!?।॥|\n]+")
 ONLY_DIGITS = re.compile(r"\d+(?:\.\d+)?")
+_DIGITS = {name: value for value, name in enumerate("zero one two three four five six seven eight nine".split())}
 # A part of a number: what it does, and with how much.
 Part = tuple[str, float]
 
@@ -183,8 +184,26 @@ def _numbers(parts: list[Part], pairs: bool) -> list[float]:
     return done
 
 
+def _digit_by_digit(words: list[str]) -> tuple[list[Read], list[str]]:
+    """English prices said one digit after the other: "two nine zero" is 290. And the words that are left."""
+    found, rest, run = [], [], []
+    for word in [*words, ""]:
+        if word in _DIGITS:
+            run.append(word)
+            continue
+        if 3 <= len(run) <= 6 and run[0] != "zero":
+            # In "make the latest one two nine zero" the first "one" may be no digit.
+            for said in ([run, run[1:]] if run[0] == "one" and len(run) > 3 and run[1] != "zero" else [run]):
+                found.append(Read(int("".join(str(_DIGITS[one]) for one in said)) * 100, tuple(said)))
+        else:
+            rest += run
+        rest, run = [*rest, word], []
+    return found, rest[:-1]
+
+
 def _clause(words: list[str], language: str) -> list[Read]:
-    found, run = [], []
+    found, run = _digit_by_digit(words) if language == "en" else ([], words)
+    words, run = run, []
     for word in [*words, ""]:
         parts = _parts(word, language) if word else ()
         if parts:

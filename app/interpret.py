@@ -11,8 +11,9 @@ from app.goal_signs import names_a_goal
 from app.goal_words import NOT_CLEAR, ONLY_PLANNED
 from app.instructions import (  # noqa: F401
     ABOUT_EXPENSE, ASKS, CLEARLY_CORRECTION, CORRECTION, LANGUAGE_NAMES, MAYBE_CORRECTION, NAMES_ONLY,
-    HEARD, NOT_ASKING, NOT_CORRECTION, NOT_HEARD, ONLY_POINTS, QUESTION_SCHEMA, SCHEMA, SURELY_NOT, amount_questions,
+    HEARD, NEWEST, NOT_ASKING, NOT_CORRECTION, NOT_HEARD, ONLY_POINTS, QUESTION_SCHEMA, SCHEMA, SURELY_NOT, amount_questions,
     entry_questions, instructions, named_question)
+from app.income_words import HOW_MUCH
 from app.metered import CallsUsedUp
 from app.not_there import missing_doubt
 from app.names import find_name, only_corrects
@@ -22,6 +23,7 @@ from app.rules import Action
 from app.sarvam import BACKUP_MODEL, DECIDE_SECONDS, MAIN_MODEL, SarvamUnavailable
 from app.speech import Speech, entry_line, exact, spoken_numbers
 from app.store import Entry
+from app.wording import plain
 from app.which import (
     MAX_QUESTIONS, Doubt, answered, entry_doubt, listed_names, named_too, new_or_not, questions, targets)
 
@@ -143,7 +145,9 @@ def _entry_doubt(model: _Model, actions: list[Action], speech: Speech) -> Doubt:
     asked = questions(found, speech)
     chances = model.decide(NAMES_ONLY, asked) if len(asked) <= MAX_QUESTIONS else {}
     doubt = entry_doubt(found, asked, chances, speech)
-    unclear = "" if doubt != Doubt() else new_or_not(found, speech)
+    # "Make the last one 130" cannot be a new expense once it is known that the newest entry is meant.
+    settled = doubt != Doubt() or chances.get("newest", 0) >= NEWEST
+    unclear = "" if settled else new_or_not(found, speech)
     limit = MAYBE_CORRECTION if named_too(found) else CLEARLY_CORRECTION
     if unclear and model.decide(_message(speech), CORRECTION).get("correction", 0) < limit:
         return Doubt(ask=unclear)
@@ -218,6 +222,8 @@ def _telling(model: _Model, result: Understood, speech: Speech) -> str:
     lookup = result.lookup
     if result.actions or lookup is None or not (lookup.item or lookup.category):
         return ""
+    if HOW_MUCH.search(plain(speech.text)) and not spoken_numbers([speech.text]):
+        return ""  # they asked "how much" and gave no price, though speech often comes without its question mark
     return TELLING if model.decide(_message(speech), ASKS).get("asks", 1) <= NOT_ASKING else ""
 
 

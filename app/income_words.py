@@ -57,6 +57,9 @@ kya kab agar chahiye milega milegi aayegi aayega mat udhaar
 ਕੀ ਜੇ ਮਿਲੇਗੀ ਆਵੇਗੀ ਕਰਜ਼ਾ କି ଯଦି ଆସିବ ମିଳିବ ଋଣ""")
 OUT = _signs("""i_gave gave_papa gave_dad gave_mom gave_to lent paid_salary i_paid paid_for spent bought purchased liya li liye kharida kharidi खरीदा लिया ली लिए কিনেছি வாங்கினேன் కొన్నాను घेतले લીધું ಕೊಂಡೆ വാങ്ങി ਖਰੀਦਿਆ କିଣିଲି sent_to got_a got_an मला_द्यायचे
 maine मैंने को_दिए को_दिये खर्च* दिले_मी দিলাম கொடுத்தேன் ఇచ్చాను આપ્યા_મેં ಕೊಟ್ಟೆ കൊടുത്തു ਦਿੱਤੇ_ਮੈਂ ଦେଲି""")
+# "Bhar diya": a bill or interest was paid, whatever else sounds like money that came.
+PAID = _signs("""bhara bhar_diya bhar_di bhar_diye भरा भर_दिया भर_दी भर_दिए भरलं भरला भरले ભર્યું ભર્યા ભરી_દીધું ਭਰਿਆ ਭਰ_ਦਿੱਤਾ
+கட்டினேன் கட்டிட்டேன் కట్టాను కట్టేశాను ಕಟ್ಟಿದೆ ಕಟ್ಟಿದ್ದೇನೆ അടച്ചു ଭରିଲି ଦେଇଦେଲି""")
 CORRECTION = _signs("""change correct update replace make actually badal* बदल* सुधार* करो कर_दो বদল* করো
 மாற்ற* மாத்த* మార్చ* दुरुस्त बदल* कर* બદલ* સુધાર* ಬದಲ* ತಿದ್ದ* മാറ്റ* തിരുത്ത* ਬਦਲ* ਸੋਧ* ବଦଳ* ସୁଧାର*""")
 REMOVE = SIGNS["remove"]
@@ -78,7 +81,7 @@ def receipt(text):
 
 
 _signs_got = _signs("got")
-HOW_MUCH = _signs("""how_much kitna kitne kitni कितना कितने कितनी किती কত எவ்வளவு எத்தனை ఎంత ఎన్ని કેટલા કેટલું કેટલી
+HOW_MUCH = _signs("""how_much eshtu ethra evvalavu evlo entha ketla ketlu ketli koto kiti kinne kete kitna kitne kitni कितना कितने कितनी किती কত எவ்வளவு எத்தனை ఎంత ఎన్ని કેટલા કેટલું કેટલી
 ಎಷ್ಟು എത്ര ਕਿੰਨੇ ਕਿੰਨਾ ਕਿੰਨੀ କେତେ""")
 NOT_YET = _signs("will would should not never didn't won't nahi नहीं नाही না இல்லை లేదు નથી ಇಲ್ಲ ഇല്ല ਨਹੀਂ ନାହିଁ")
 

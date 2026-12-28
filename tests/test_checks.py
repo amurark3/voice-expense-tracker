@@ -5,6 +5,7 @@ from datetime import date
 import pytest
 
 from app.interpret import NotUnderstood, interpret
+from app.number_words import said_in_words
 from app.speech import spoken_numbers
 from app.store import Entry
 from tests.fakes import FakeSarvam, ask, done
@@ -238,3 +239,26 @@ def test_a_price_in_the_latest_answer_is_never_lost():
     pen = adds(("pen", 30))
     assert said("₹30, aur auto ₹70", pen, pen, ask(WHAT), talk=talk)[1].question == WHAT
     assert saved(said("₹30 wala", pen, pen, talk=talk)[1]) == [("pen", 30)]
+
+
+def test_a_correction_to_the_amount_already_there_is_asked_about():
+    """Seen live: "kappayude arupathu maatti ambathanju aakku" (not 60, make it 55) was saved as 60 again."""
+    first = done(dict(type="change", said_item="chai", entry_id=1, amount=65))
+    again = done(dict(type="change", said_item="chai", entry_id=1, amount=40))
+    _, result = said("chai ka chalees hata ke pachpan kar do", first, again, json.dumps({"question": "Kitna karna hai?"}))
+    assert result.question == "Kitna karna hai?" and not result.actions
+
+
+@pytest.mark.parametrize("text,amounts", [
+    ("make my latest one two nine zero", {129000, 29000}), ("tea one five zero", {15000}), ("one coffee two hundred", {20000}),
+    ("two three", set()), ("one two", set())])
+def test_a_price_said_digit_by_digit(text, amounts):
+    """Sarvam writes English numbers as words, also those said one digit after the other."""
+    assert said_in_words([text]) == amounts
+
+
+@pytest.mark.parametrize("text", ["gym pe pichle mahine kitna gaya", "જિમ પાછળ ગયા મહિને કેટલા ઢીલા કર્યા મેં."])
+def test_a_spoken_question_without_its_mark_is_still_a_question(text):
+    """Speech comes without a question mark, and the check then took it for a new expense."""
+    sarvam, result = said(text, done(lookup=dict(start="2026-11-01", end="2026-11-30", category="health", item=None)))
+    assert result.lookup and not sarvam.decided

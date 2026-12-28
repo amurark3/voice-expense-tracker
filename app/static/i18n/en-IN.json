@@ -398,6 +398,7 @@
   "money_full": "Paid in full",
   "money_receipts": "What came in",
   "income_on_time": "You’re still on track to reach your goal on time.",
+  "income_returned": "Money that comes back to you isn't income, so I haven't recorded it. If it was for something in your book, ask me to remove that expense.",
   "income_clarify": "What money actually came in, and how much? I haven’t recorded anything.",
   "income_amount": "How much came in?",
   "income_duplicate": "This looks like an entry already in your book. Add it again?",

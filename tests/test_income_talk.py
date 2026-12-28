@@ -59,13 +59,13 @@ def test_receipt_retry_chat_and_undo(text, kind, amount, item, store, mine, say)
 def test_neither_side_can_swallow_uncertainty(text, say, store, mine):
     for n, raw in enumerate([reply(), done(CHAI), wish("set", money=42000)]):
         result = say(confirmed(raw), text, str(n))
-        assert not result.batch_id and (result.question or result.kind == "off_topic")
+        assert not result.batch_id and (result.question or result.kind == "off_topic"
+                                        or result.answer == strings("en-IN")["income_returned"])
     assert not store.entries(mine, DAY) and not receipts(store, mine)
 
 
 @pytest.mark.parametrize("text,raw", [
-    ("Gave papa 5000", reply("gift", 5000)), ("Ramesh returned 500", reply("gift", 500)),
-    ("Refund of 300 from Myntra", reply("other", 300)), ("salary aayi 42000", reply(amount=43)),
+    ("Gave papa 5000", reply("gift", 5000)), ("salary aayi 42000", reply(amount=43)),
     ("salary aayi 42000", reply(date="2026-12-24")), ("salary aayi 42000", reply(amount=True)),
     ("salary aayi 42000", reply(kind="bogus")), ("salary aayi 42000", reply(date="2027-12-25")),
     ("salary aayi 42000", reply(op="delete")), ("chai 40", reply("other", 40)),
@@ -73,6 +73,23 @@ def test_neither_side_can_swallow_uncertainty(text, say, store, mine):
     ("salary aayi 42000", reply(amount="42000")), ("salary aayi 42000", reply(entry_id=2))])
 def test_untrusted_proposals(text, raw, say):
     assert say(confirmed(raw), text).question
+
+
+@pytest.mark.parametrize("text,raw", [
+    ("Ramesh returned 500", reply("gift", 500)), ("Refund of 300 from Myntra", reply("other", 300)),
+    ("Neha paid back the 675 I lent her", reply(None, None, "ask")), ("टिकट के 470 रुपये वापस आए", reply(None, None, "ask"))])
+def test_money_that_comes_back_is_explained_and_not_asked_about_again(text, raw, say, store, mine):
+    """They said how much, so "how much?" would only sound deaf."""
+    result = say(confirmed(raw), text)
+    assert result.answer == strings("en-IN")["income_returned"] and not result.question and not result.batch_id
+    assert not receipts(store, mine) and not store.entries(mine, DAY)
+
+
+@pytest.mark.parametrize("text,raw,amount", [("Correct salary from 18600 to 18650", dict(op="change", amount=18650, old=18600), 18650)])
+def test_a_kind_that_the_model_left_out_is_read_from_the_words(text, raw, amount, say, store, mine):
+    say(confirmed(reply("salary", 18600)), "salary aayi 18600", "s")
+    assert say(confirmed(json.dumps({**json.loads(done()), "income": raw})), text, "c").kind == "saved"
+    assert receipts(store, mine)[0]["amount_paise"] == amount * 100
 
 
 @pytest.mark.parametrize("raw", [reply(item="boss"), reply(kind="gift")])
@@ -108,7 +125,8 @@ def test_a_question_about_income_is_answered_however_the_model_files_it(text, ra
                                   "how much will come in this month?", "how much did not come in this month?"])
 def test_other_money_is_not_answered_with_the_income(text, say, store, mine):
     say(confirmed(reply()), "salary aa gayi 42000", "s")
-    assert say(confirmed(reply(None, None, "ask")), text, "q").question
+    result = say(confirmed(reply(None, None, "ask")), text, "q")
+    assert result.question or result.answer == strings("en-IN")["income_returned"]
 
 
 def test_spending_that_came_to_a_sum_stays_a_question_about_spending(say, store, mine):

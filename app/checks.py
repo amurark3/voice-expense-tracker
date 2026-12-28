@@ -58,6 +58,12 @@ def _within_words(texts: list[str], used: set[int]) -> set[int]:
     return {round(float(word) * 100 * times) for word, after in parts for times in (1, SCALE.get(after, 1))}
 
 
+def same_again(actions: list[Action], speech: Speech) -> bool:
+    """Whether a correction would write the amount that is there already, and nothing else."""
+    return any(a.type == "change" and a.amount_paise is not None and a.amount_paise == speech.entry(a).amount_paise
+               and a.item is None and a.category is None and a.day is None for a in actions)
+
+
 def unused(actions: list[Action], speech: Speech) -> list[Spoken]:
     targets = [speech.entry(a) for a in actions if a.type != "add"]
     names = [f"{a.item or ''} {a.category or ''}" for a in actions] + [e.item for e in targets]
@@ -203,6 +209,8 @@ def refusal(first: list[Action], second: list[Action], speech: Speech) -> str:
         amounts = amounts & {e.amount_paise for e in speech.entries} if not speech.talk else set()
     if amounts:
         return UNSAID_PRICE
+    if same_again(second, speech):
+        return "They want an amount changed, but you gave the amount that is already written down. Ask for the new amount."
     # Only the latest message counts, or a price taken back earlier would be asked about for ever.
     latest = spoken_numbers([speech.text])
     if second and any(number.marked and number in latest for number in numbers):

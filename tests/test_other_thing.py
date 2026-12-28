@@ -65,7 +65,7 @@ def test_what_they_wanted_instead_of_a_total_is_done_when_it_is_sure():
 
 
 def test_a_question_still_gets_its_total():
-    assert said("sofa pe kitna gaya", TOTAL, same(asks=0.21))[1].lookup
+    assert said("sofa ka hisaab", TOTAL, same(asks=0.21))[1].lookup
 
 
 @pytest.mark.parametrize("text", ["nariyal hatao", "நாரியல் வேண்டாம்", "drop the naariyal"])

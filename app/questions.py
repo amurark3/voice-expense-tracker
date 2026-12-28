@@ -2,6 +2,7 @@
 import re
 import unicodedata
 
+from app.letters import block_of
 from app.rules import InvalidAction
 from app.speech import Speech, shows_entry
 
@@ -25,7 +26,21 @@ def _mostly_latin(text: str) -> bool:
     return 2 * len(LATIN.findall(text)) > _letters(text)
 
 
+def _without_strays(text: str) -> str:
+    """A question in an Indian script up to a letter of a far one. The model sometimes ends with one instead of a mark."""
+    indian = sum(char.isalpha() and block_of(char) is not None for char in text)
+    if 2 * indian <= sum(char.isalpha() for char in text):
+        return text
+    text = text.replace("؟", "?")
+    stray = next((i for i, char in enumerate(text) if char.isalpha() and block_of(char) is None and not LATIN.match(char)), None)
+    if stray is None:
+        return text
+    before = text[:stray].rstrip()
+    return before if not before or QUESTION_MARK.search(before) else before + "?"
+
+
 def _only_question(text: str) -> str:
+    text = _without_strays(text)
     end = QUESTION_MARK.search(text)
     return (text[:end.end()] if end else text).strip()
 
@@ -48,7 +63,7 @@ def clean_question(value, speech: Speech) -> str:
     question = _only_question(value) if isinstance(value, str) else ""
     if (not _letters(question) or len(question) > MAX_QUESTION or len(question.splitlines()) > 1
             or any(pattern.search(question) for pattern in (MARKUP, ENTRY_ID, ISO_DATE))
-            or shows_entry(question, speech.entries)):
+            or shows_entry(question, speech.entries) or not QUESTION_MARK.search(question) and len(question.split()) < 2):
         raise InvalidAction("bad question")
     if _translated(question, speech.language == ENGLISH) or _foreign(question, speech):
         raise InvalidAction("write only the question, in the person's own script, without a translation or a note")

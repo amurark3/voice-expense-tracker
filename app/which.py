@@ -1,5 +1,6 @@
 """Whether the entries to change or delete are the ones the person means."""
 import json
+import re
 from dataclasses import dataclass
 from datetime import date
 
@@ -13,6 +14,7 @@ from app.names import closeness, find_name, is_named, only_corrects, same_words,
 from app.number_words import number_words, said_in_words
 from app.plain_words import AND_WORDS, only_points, says_and
 from app.pointing import says_last
+from app.pot_words import SIGNS
 from app.rules import Action
 from app.speech import Speech, days_said, entry_line, exact, in_order, spoken_numbers
 from app.store import Entry
@@ -26,6 +28,9 @@ ORDERS = frozenset(in_order(
     "कर करो डालो रखो করো করে કરો કરી ਕਰ ਕਰੋ କର கொஞ்சம் చేయి ಮಾಡಿ ആക്കൂ"))
 NAME_IT = ('"said_item" is what the person called it, and null when they only point to an entry, such as "the last one". '
            'If what they mean is not in the list, the status is "not_found". If it is not clear, the status is "ask".')
+
+
+_PARTS = re.compile(r"(?<!\d)[,;:]|[,;:](?!\d)|[।|]|\.(?=\s|$)|(?<!hundred)\s+(?:" + "|".join(map(re.escape, sorted(AND_WORDS))) + r")\s+", re.I)
 
 
 @dataclass(frozen=True)
@@ -66,18 +71,45 @@ def _corrects_plainly(target: Target, speech: Speech) -> bool:
             and {action.amount_paise, old.amount_paise} <= _amounts(speech.texts, speech) and only_corrects(target.called, speech.text))
 
 
+def _own_parts(found: list[Target], speech: Speech) -> list[str]:
+    """What to read about each entry. "Remove the mangoes and make the broom 80" says two things, and beside the other one
+    each entry looks as if something else was meant. Every part must say by itself what to do, or "the tea and coffee mugs"
+    would become the tea."""
+    whole = [speech.whole] * len(found)
+    if speech.talk or speech.expense_texts is not None or len(found) < 2 or not all(target.heard for target in found):
+        return whole
+    parts = [part.strip() for part in _PARTS.split(speech.text) if part.strip()]
+    own = []
+    for target in found:
+        mine = [part for part in parts if _says(target, part)]
+        if len(mine) != 1 or any(_says(other, mine[0]) for other in found if other is not target) or not _orders(target, mine[0]):
+            return whole
+        own.append(mine[0])
+    return own
+
+
+def _says(target: Target, part: str) -> bool:
+    return bool(find_name(target.called, part) or is_named(target.called, part))
+
+
+def _orders(target: Target, part: str) -> bool:
+    if target.action.type == "delete":
+        return bool(SIGNS["remove"].search(plain(part)))
+    return target.action.amount_paise in exact(spoken_numbers([part])) | said_in_words([part])
+
+
 def questions(found: list[Target], speech: Speech) -> dict[str, str]:
     """What to ask about the entries, all in one request. Nothing for a listed name that was said and no more."""
     asked = {}
-    for number, target in enumerate(found, 1):
+    for (number, target), part in zip(enumerate(found, 1), _own_parts(found, speech)):
         if target.name:
             if _kept(target, speech):
                 asked |= this_question(number, speech.whole, target.entry, speech.today)
             elif _untold(target, speech):
                 for place, entry in enumerate([target.entry, *_namesakes(target, speech)]):
                     asked |= this_question(f"{number}_{place}" if place else number, speech.whole, entry, speech.today)
-            asked |= entry_questions(number, speech.whole, target.called, None if _is_its_name(target, speech) else target.name,
-                                     says_more(target.called, speech.whole) and not _corrects_plainly(target, speech))
+            asked |= entry_questions(number, part, target.called, None if _is_its_name(target, speech) else target.name,
+                                     says_more(target.called, part) and not _corrects_plainly(target, speech))
     if any(not target.heard and (target.action.said or not only_points(speech.text)) for target in found):
         asked |= named_question(speech.whole)
         if not speech.talk and not only_points(speech.text) and says_last(speech.text):

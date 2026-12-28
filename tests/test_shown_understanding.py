@@ -100,17 +100,17 @@ def test_a_shown_name_that_was_said_is_not_denied():
     ("all", None, None), ("Everything", None, None), ("none", None, None), ("null", None, None),
     ("", None, None), (None, None, None)])
 def test_the_category_asked_about(given, category, item):
-    lookup = said("how much", spent(category=given), *([same(asks=1)] if category or item else []))[1].lookup
+    lookup = said("how much", spent(category=given))[1].lookup
     assert (lookup.category, lookup.item) == (category, item)
 
 
 def test_an_unknown_category_does_not_replace_the_item_asked_about():
-    lookup = said("how much on beer", spent(category="drinks", item="beer"), same(asks=1))[1].lookup
+    lookup = said("how much on beer", spent(category="drinks", item="beer"))[1].lookup
     assert (lookup.category, lookup.item) == (None, "beer")
 
 
 def test_an_own_category_called_like_everything_is_found():
-    assert said("how much on all", spent(category="All"), same(asks=1), customs=["All"])[1].lookup.category == "All"
+    assert said("how much on all", spent(category="All"), customs=["All"])[1].lookup.category == "All"
 
 
 def test_a_question_that_names_a_shown_item_is_looked_at_again():

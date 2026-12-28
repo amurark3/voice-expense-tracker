@@ -328,9 +328,11 @@ def test_a_purchase_without_an_amount_is_not_answered_with_a_total():
     assert result.question == "Kitna?" and "amount" in sarvam.asked[1][-1]["content"]
 
 
-@pytest.mark.parametrize("answer", [{"asks": 0.21}, DOWN])
-def test_a_question_about_spending_is_answered_at_once(answer):
-    assert said("petrol pe kitna gaya", SPENT, answer)[1].lookup.item == "petrol"
+@pytest.mark.parametrize("text,answers", [
+    ("petrol pe kitna gaya", []), ("petrol ka hisaab", [{"asks": 0.21}]), ("petrol ka hisaab", [DOWN])])
+def test_a_question_about_spending_is_answered_at_once(text, answers):
+    """Whoever says "how much" is not even checked."""
+    assert said(text, SPENT, *answers)[1].lookup.item == "petrol"
 
 
 # Waiting, and what people type

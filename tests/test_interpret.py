@@ -290,8 +290,8 @@ def test_model_is_told_that_a_price_taken_back_is_not_an_expense():
 
 
 def test_a_question_over_200_characters_is_bad():
-    sarvam = FakeSarvam(replies=[ask("a" * 201), ask("a" * 200)])
-    assert run(sarvam).question == "a" * 200
+    sarvam = FakeSarvam(replies=[ask("ab " * 68), ask("ab " * 66)])
+    assert run(sarvam).question == ("ab " * 66).strip()
     assert len(sarvam.asked) == 2
 
 

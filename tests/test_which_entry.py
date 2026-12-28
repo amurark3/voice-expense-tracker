@@ -330,3 +330,31 @@ def test_a_question_may_not_show_an_entry_id(question):
     "எண்ணெய் 7 வாங்கினீர்களா?", "Entry 40 wali?"])
 def test_an_ordinary_number_in_a_question_may_equal_an_id(question):
     assert said("auto hata do", ask(question), entries=(AUTO, OLD_AUTO))[1].question == question
+
+
+@pytest.mark.parametrize("text,reply", [
+    ("chai hata do aur petrol 600 ka kar do", done(dict(type="delete", entry_id=1, said_item="chai"),
+                                                   dict(type="change", entry_id=9, said_item="petrol", amount=600))),
+    ("fix two things: the chai was three hundred and twenty and the petrol was 399",
+     done(dict(type="change", entry_id=1, said_item="chai", amount=320), dict(type="change", entry_id=9, said_item="petrol", amount=399)))])
+def test_two_instructions_are_each_checked_in_their_own_part(text, reply):
+    """Seen live: beside the other instruction, each entry looked as if something else was meant."""
+    sarvam, result = said(text, reply, dict(other_1=.1, other_2=.1, also=.1), dict(correction=.95), entries=(CHAI, PETROL))
+    asked_about = sarvam.decided[0][1]
+    assert "petrol" not in asked_about["other_1"].casefold() and "chai" not in asked_about["other_2"].casefold()
+    assert len(result.actions) == 2
+
+
+@pytest.mark.parametrize("text", ["remove the chai and petrol cans", "chai and petrol money box, remove it"])
+def test_words_that_belong_to_both_are_not_taken_from_one(text):
+    sarvam, result = said(text, delete(1, 9, said=("chai", "petrol")), dict(other_1=.9, other_2=.9, also=.1),
+                          delete(1, 9, said=("chai", "petrol")), dict(other_1=.9, other_2=.9, also=.1), ask(WHICH_ONE),
+                          entries=(CHAI, PETROL))
+    assert "cans" in sarvam.decided[0][1]["other_1"] or "box" in sarvam.decided[0][1]["other_1"]
+    assert result.question and not result.actions
+
+
+def test_a_new_amount_for_the_last_one_is_no_new_expense():
+    """Seen live in Odia: the check was sure of the newest entry and then doubted that anything was corrected."""
+    sarvam, result = said("aakhri wala 130 kar do", cost(1, 130), dict(named=.03, newest=.93))
+    assert [(a.entry_id, a.amount_paise) for a in result.actions] == [(1, 13000)] and len(sarvam.decided) == 1
