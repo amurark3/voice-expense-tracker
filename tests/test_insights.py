@@ -298,3 +298,77 @@ def test_a_slow_model_is_an_outage(app):
         raise SarvamUnavailable("ask: ReadTimeout", retryable=True)
     client, _ = app(fake=dict(insights=slow))
     assert read(client)["ready"] is False
+
+
+# From the live run over eight books
+
+def small(*rows):
+    entries = book(rows)
+
+    def make_claim(kind, items, skip, fewer=2, when=None, action="Eat before you leave."):
+        return dict(kind=kind, ids=ids(*items, entries=entries), skip=ids(skip, entries=entries)[0], fewer=fewer, when=when, action=action)
+    return entries, make_claim
+
+
+def test_one_insight_for_each_thing_to_have_less_of():
+    snack = [(d, "Samosa", 60, "chai_snacks") for d in (FRIDAY, FRIDAY+7, FRIDAY+14, FRIDAY+21, FRIDAY+2)]
+    entries, told = small(*[(d, "cinema", 600, "entertainment") for d in (2, 9, 16, 24)],
+                          *[(d, "Swiggy", 700, "eating_out") for d in (2, 9, 16)], *snack)
+    when = next(d for d in ("mon", "tue", "wed", "thu", "fri", "sat", "sun") if d == (TODAY-timedelta(2)).strftime("%a").lower())
+    time = told("time", ("cinema",), "cinema", when=when)
+    pair = told("together", ("Swiggy", "cinema"), "cinema")
+    friday = told("time", ("Samosa",), "Samosa", when="fri")
+    kept, refused = verified([time, pair, friday], entries, [], TODAY)
+    assert [i.kind for _, i in kept] == ["together", "time"] and kept[1][1].names[1] == "Samosa"
+    assert refused == [(time, "the same thing twice")]
+
+
+def test_two_specific_ones_about_the_same_ride_leave_the_first_kind():
+    ride = claim(items=("Uber", "Swiggy"), skip="Uber", fewer=2)
+    kept, refused = verified([INSTEAD, OVERLAP, ride], BOOK, [], TODAY)
+    assert [i.kind for _, i in kept] == ["overlap", "together"] and refused[0][0] == INSTEAD
+
+
+def test_a_time_on_the_days_of_a_pair_is_no_news():
+    entries, told = small(*[(d, "movie", 220, "entertainment") for d in (3, 10, 17, 24)],
+                          *[(d, "Zomato", 200, "eating_out") for d in (3, 6, 10, 13, 17, 20, 24)])
+    when = (TODAY-timedelta(3)).strftime("%a").lower()
+    time, pair = told("time", ("movie",), "movie", when=when), told("together", ("movie", "Zomato"), "Zomato")
+    kept, refused = verified([time, pair], entries, [], TODAY)
+    assert [i.kind for _, i in kept] == ["together"] and refused == [(time, "the days of a pair")]
+    assert len(verified([time], entries, [], TODAY)[0]) == 1
+
+
+@pytest.mark.parametrize("typed,title,label", [("bus", "Bus instead of Ola", "Bus on 2 Ola days"), ("eBus", "eBus instead of Ola", "eBus on 2 Ola days")])
+def test_an_english_sentence_starts_with_a_capital(typed, title, label):
+    from app.insight_text import view
+    entries, told = small(*[(d, typed, 25, "local_travel") for d in (5, 8, 11, 16)], *[(d, "Ola", 280, "local_travel") for d in (1, 7, 12, 18)])
+    insight = verify(told("instead", (typed, "Ola"), "Ola"), entries, [], TODAY)
+    assert (view(insight, "en-IN")["title"], view(insight, "en-IN")["swap"]) == (title, label)
+    assert typed in view(insight, "hi-IN")["title"]
+
+
+def test_a_fact_that_starts_with_the_thing_has_a_capital_too():
+    from app.insight_text import view
+    entries, told = small(*[(d, "Metro", 25, "local_travel") for d in (5, 8, 11, 16)], *[(d, "uber", 280, "local_travel") for d in (1, 7, 12, 18)])
+    assert view(verify(told("instead", ("Metro", "uber"), "uber"), entries, [], TODAY), "en-IN")["fact"].startswith("Uber costs you")
+
+
+@pytest.mark.parametrize("language,action", [
+    ("hi-IN", "Swiggy और Uber एक साथ कम मंगवाएं।"), ("en-IN", "Cut down on Uber and Swiggy."), ("en-IN", "Have a little less of both."),
+    ("en-IN", "Order less Swiggy, Uber this week."), ("te-IN", "Uber మరియు Swiggy రెండూ ఒకేసారి తగ్గించుకోండి."),
+    ("kn-IN", "ಸ್ವಿಗ್ಗಿ ಮತ್ತು ಉಬರ್ ಎರಡನ್ನೂ ಒಂದೇ ದಿನ ಬಳಸಬೇಡಿ.")])
+def test_less_of_both_is_not_what_the_saving_says(language, action):
+    assert fault(action, verify(claim(), BOOK, FINDINGS, TODAY), BOOK, TODAY, language) == "less of both"
+
+
+@pytest.mark.parametrize("action", ["Try skipping Swiggy when you take an Uber.", "Skip Swiggy and eat at home before the Uber."])
+def test_naming_both_is_fine_when_only_one_goes(action):
+    assert fault(action, verify(claim(), BOOK, FINDINGS, TODAY), BOOK, TODAY, "en-IN") is None
+
+
+def test_the_check_is_asked_about_both_and_two_services_may_be_named(app):
+    assert fault("Keep Netflix or Hotstar, not both.", verify(OVERLAP, BOOK, FINDINGS, TODAY), BOOK, TODAY, "en-IN") is None
+    client, fake = app(claim())
+    read(client)
+    assert "both" in fake.stepped[0][1]["harm_0"]

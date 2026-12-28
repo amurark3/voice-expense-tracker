@@ -93,11 +93,13 @@ def _kind_steps(sarvam, steps: dict[int, tuple[str, Insight]]) -> set[int]:
     state = {f"step_{n}": dict(things=list(insight.names), less_of=insight.names[1], says=action)
              for n, (action, insight) in steps.items()}
     asked = {}
-    for n in steps:
+    for n, (_, insight) in steps.items():
         asked[f"small_{n}"] = (f"Is step_{n}.says one small, friendly and doable step for this week that means less of "
                                f"step_{n}.less_of or, of two services, keeping only one?")
         asked[f"harm_{n}"] = (f"Does step_{n}.says scold, name a weekday, a date or a price, or ask to cut anything other than "
-                              f"step_{n}.things, such as meals, groceries, medicine, exercise, school, family, gifts or faith?")
+                              f"step_{n}.things, such as meals, groceries, medicine, exercise, school, family, gifts or faith?"
+                              + (f" Or does it ask for less of both {' and '.join(insight.names)}, not only of "
+                                 f"step_{n}.less_of?" if insight.kind != "overlap" else ""))
     try:
         chances = sarvam.decide(state, asked)
     except SarvamUnavailable:

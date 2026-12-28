@@ -17,7 +17,7 @@ def _label(f, words) -> str:
 def swaps(insights, findings, language: str) -> list[dict]:
     words = strings(language)
     # An insight says more than a rule, so the insights go first, and in each group the largest.
-    choices = [(1, i.saves, i.id, swap(i, words), i.claims) for i in insights]
+    choices = [(1, i.saves, i.id, swap(i, language), i.claims) for i in insights]
     choices += [(0, f.saves, f.id, _label(f, words), [*f.rows, *(f.evidence or ())]) for f in findings if f.saves]
     chosen, used = [], set()
     for _, saves, number, label, rows in sorted(choices, key=lambda choice: choice[:2], reverse=True):

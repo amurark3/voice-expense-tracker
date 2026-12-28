@@ -11,6 +11,7 @@ from app.habit_sums import group, groups, label, median
 from app.wording import plain, untagged
 
 KINDS = ("together", "overlap", "instead", "time")
+TELLING = ("together", "instead", "overlap", "time")  # the most specific first
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 WEEKEND = "weekend"
 WINDOW = 28
@@ -208,26 +209,34 @@ def _checked(kind, other, target, fewer, when, findings) -> Insight:
     return insight
 
 
-def _alike(one: Insight, other: Insight) -> bool:
-    """Tea on cab days and cabs on tea days are the same news."""
-    return (one.kind, one.when, set(one.names)) == (other.kind, other.when, set(other.names))
+def _repeats(insight: Insight, kept: list[Insight]) -> str | None:
+    """Why it adds nothing to those already kept, or None."""
+    for other in kept:
+        if insight.kind == other.kind and set(insight.names) == set(other.names) and insight.when == other.when:
+            return "said twice"  # tea on cab days and cabs on tea days are the same news
+        if {e.id for e in insight.target} & {e.id for e in other.target}:
+            return "the same thing twice"
+        if insight.kind == "time" and other.kind == "together" and insight.days == other.days:
+            return "the days of a pair"
+    return None
 
 
 def verified(claims, entries, findings, today) -> tuple[list[tuple[dict, Insight]], list[tuple[dict, str]]]:
-    """What holds, at most three and each once, and what was turned down with the reason."""
-    kept, refused = [], []
-    for claim in claims:
+    """What holds and is new, at most three in the order given, and what was turned down with the reason."""
+    true, kept, refused = [], [], []
+    for place, claim in enumerate(claims):
         try:
-            insight = verify(claim, entries, findings, today)
-            if any(_alike(insight, other) for _, other in kept):
-                raise Rejected("said twice")
-            if len(kept) == MOST:
-                raise Rejected("too many")
+            true.append((place, claim, verify(claim, entries, findings, today)))
         except Rejected as error:
             refused.append((claim, str(error)))
+    # Of two about the same thing, the one that says more stays.
+    for place, claim, insight in sorted(true, key=lambda found: TELLING.index(found[2].kind)):
+        why = _repeats(insight, [other for *_, other in kept]) or ("too many" if len(kept) == MOST else None)
+        if why:
+            refused.append((claim, why))
         else:
-            kept.append((claim, insight))
-    return kept, refused
+            kept.append((place, claim, insight))
+    return [(claim, insight) for _, claim, insight in sorted(kept, key=lambda found: found[0])], refused
 
 
 def possible(entries, findings, today) -> bool:

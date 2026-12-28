@@ -7,6 +7,9 @@ from app.habit_private import private
 from app.habit_text import cash, figure
 from app.i18n import strings
 from app.insight_rules import DAYS, WEEKEND, Insight, recent
+from app.names import find_name
+from app.plain_words import AND_WORDS
+from app.speech import in_order
 from app.wording import has_words, plain, untagged
 
 MOST_WORDS, MOST_LETTERS = 20, 160
@@ -19,6 +22,9 @@ _SCOLDING = re.compile(r"\b(?:wast\w*|should|must|lazy|greedy|careless|bad|guilt
                        "फिजूल|फिज़ूल|फ़िज़ूल|बर्बाद|बरबाद|आलसी|लालच|वायफळ|उधळ|অপচয়|বাজে|வீண்|వృథా|దుబారా|વેડફ|ફિજૂલ|ದುಂದು|ವ್ಯರ್ಥ|"
                        "പാഴ|ധൂർത്ത|ਫ਼ਜ਼ੂਲ|ਫਜ਼ੂਲ|ਬਰਬਾਦ|ଅପଚୟ", re.I)
 _HEALTHY = re.compile(r"\b(?:gym|yoga|exercise|workout|meals?|milk|vegetables|sabzi|doodh)\b|जिम|व्यायाम|कसरत|दूध|सब्ज़ी|सब्जी|ஜிம்|జిమ్", re.I)
+
+_BOTH = re.compile(plain(r"\bboth\b|दोनों|दोन्ही|দুটোই|দুটোকে|দুটোর|দুটিই|উভয়|இரண்டும்|இரண்டையும்|இரண்டுக்கும்|రెండూ|రెండిం|બંને|બન્ને|"
+                   "ಎರಡೂ|ಎರಡನ್ನೂ|ಎರಡಕ್ಕೂ|രണ്ടും|രണ്ടിനും|ਦੋਵੇਂ|ਦੋਵਾਂ|ਦੋਨੋਂ|ଦୁଇଟିଯାକ|ଉଭୟ"))
 
 
 def _when(insight: Insight, words) -> str:
@@ -33,6 +39,12 @@ def _gaps(insight: Insight, words) -> dict[str, str]:
                 all=figure(words, insight.counts[1]), low=cash(words, insight.prices[0]//100*100), high=cash(words, insight.prices[1]//100*100))
 
 
+def _begun(text: str, language: str) -> str:
+    """An English sentence that starts with a name typed as "bus" gets its capital. "eBus" keeps its own."""
+    first = text.partition(" ")[0]
+    return text[:1].upper() + text[1:] if language == ENGLISH and first.islower() else text
+
+
 def swap_label(fewer: int, name: str, words) -> str:
     """The same number that the saving is worked out from, by the week where it divides."""
     key, n = ("week", fewer//4) if fewer % 4 == 0 else ("four", fewer)
@@ -41,10 +53,11 @@ def swap_label(fewer: int, name: str, words) -> str:
     return words["insight_swap_"+key].format(n=figure(words, n), name=name)
 
 
-def swap(insight: Insight, words) -> str:
+def swap(insight: Insight, language: str) -> str:
+    words = strings(language)
     if insight.kind in ("overlap", "instead"):
         one = "_one" if insight.kind == "instead" and insight.fewer == 1 else ""
-        return words[f"insight_swap_{insight.kind}{one}"].format(**_gaps(insight, words))
+        return _begun(words[f"insight_swap_{insight.kind}{one}"].format(**_gaps(insight, words)), language)
     return swap_label(insight.fewer, insight.names[1], words)
 
 
@@ -52,10 +65,10 @@ def view(insight: Insight, language: str, rule: str | None = None) -> dict:
     """rule: the finding of the rules whose week-long try fits this too."""
     words = strings(language)
     gaps = _gaps(insight, words)
-    said = {part: words[f"insight_{part}_{insight.kind}"].format(**gaps) for part in ("title", "fact", "do")}
+    said = {part: _begun(words[f"insight_{part}_{insight.kind}"].format(**gaps), language) for part in ("title", "fact", "do")}
     rows = sorted(insight.rows, key=lambda e: (e.day, e.id))
     return dict(id=insight.id, kind=insight.kind, title=said["title"], fact=said["fact"], action=insight.action or said["do"],
-                swap=swap(insight, words), saves=insight.saves/100, yearly=insight.saves*12/100, finding=rule,
+                swap=swap(insight, language), saves=insight.saves/100, yearly=insight.saves*12/100, finding=rule,
                 entries=[dict(date=str(e.day), item=e.item, amount=e.amount_paise/100) for e in rows],
                 days=[str(day) for day in insight.days])
 
@@ -78,6 +91,24 @@ def _foreign(text: str, language: str) -> bool:
     return not letters or not all(map(own.match, letters)) or language != ENGLISH and bool(LATIN_WORD.search(text))
 
 
+def _less_of_both(text: str, insight: Insight) -> bool:
+    """Whether both things are to go, joined by "and" or a word for "both". The saving is only about one of them."""
+    if insight.kind not in ("together", "instead"):
+        return False
+    if _BOTH.search(plain(text)):
+        return True
+    words = in_order(text)
+    spans = []
+    for name in insight.names:
+        found = find_name(name, text).split()
+        start = next((n for n in range(len(words)) if found and words[n:n+len(found)] == found), None)
+        if start is None:
+            return False
+        spans.append((start, start+len(found)))
+    (_, end), (start, _) = sorted(spans)
+    return set(words[end:start]) <= AND_WORDS
+
+
 def fault(action, insight: Insight, entries, today, language: str) -> str | None:
     """Why the sentence of the model cannot be shown, or None."""
     if not isinstance(action, str) or not action.strip():
@@ -87,6 +118,8 @@ def fault(action, insight: Insight, entries, today, language: str) -> str | None
         return "too long"
     if _odd_signs(text) or untagged(text) != text or any(unicodedata.category(c)[0] == "C" and c not in "\u200c\u200d" for c in text):
         return "markup"
+    if _less_of_both(text, insight):
+        return "less of both"
     others = {untagged(e.item) for e in recent(entries, today)} - {untagged(e.item) for e in (*insight.rows, *insight.target)}
     if any(name and has_words(text, name) for name in others):
         return "names something else"
