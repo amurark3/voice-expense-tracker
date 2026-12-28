@@ -1,0 +1,63 @@
+/* The look: cream rag paper, and cards in four dyes that stand a little above it. Loaded last. */
+body, .book, .picker { background: var(--page) radial-gradient(rgb(155 138 112 / .2) 1px, transparent 1px) 0 0 / 18px 18px; }
+.book, .picker { background-attachment: local; }
+
+/* What was the red cloth is paper now. Its words turn dark with it, and a red seam closes it. */
+.cover { --thread: var(--ink); --thread-soft: var(--ink-soft); background: transparent; color: var(--ink); padding-bottom: var(--s5); }
+.cover::after { inset: auto var(--edge) 4px; background: repeating-linear-gradient(90deg, var(--accent-text) 0 7px, transparent 7px 12px); }
+.cover :focus-visible { outline-color: var(--ink); }
+.cover :is(h1, h2, .total) { letter-spacing: -.03em; }
+#masthead { background: var(--page); color: var(--ink); }
+#masthead :focus-visible { outline-color: var(--ink); }
+@media (prefers-color-scheme: light) {
+  :is(#masthead, .picker) .lettering { content: url("/static/lettering-ink.svg"); }
+}
+
+/* Buttons are round. Yellow means go. */
+.button { border-radius: 999px; min-height: 48px; padding-inline: 20px; font-weight: 700; background: var(--page-raised); border-color: var(--ink); }
+.button.primary, .home-main { border-color: var(--navy); background: var(--haldi); color: var(--on-haldi); box-shadow: 0 4px 0 var(--navy); }
+.button.primary:active, .home-main:active { background: var(--haldi-pressed); transform: translateY(3px); box-shadow: 0 1px 0 var(--navy); }
+.button.primary:disabled { box-shadow: none; }
+.button.on-cover { color: var(--ink); }
+.icon-button { border-radius: 50%; }
+@media (hover: hover) {
+  .button.primary:hover, .home-main:hover { background: var(--haldi-pressed); }
+  .button.on-cover:hover { background: var(--press); }
+}
+
+/* The menu and the mic box stand beside the book, in navy. */
+.menu, .book::before, .book:not([data-view="chat"]) .spine { background: var(--navy); }
+.menu { color: #cdd0e0; }
+.menu-entry { border-radius: 12px; font-weight: 500; }
+.menu-entry[aria-current], .book:not([data-view="chat"]) .menu-entry[aria-current] { background: var(--haldi); color: var(--on-haldi); outline: 0; box-shadow: none; }
+#menu-language { background: var(--navy); }
+.menu :focus-visible { outline-color: #fff; }
+
+/* On a phone the mic lies in a navy bar that floats over the page. */
+.dock { background: var(--navy); color: var(--on-navy); border-color: var(--navy-raised); }
+.dock :is(.side-button, .hint) { color: var(--on-navy-soft); }
+.dock .mic-time { color: var(--haldi); }
+.dock .side-button:active { background: var(--navy-raised); }
+.dock :focus-visible { outline-color: #fff; }
+.dock .slip { background: var(--page-raised); color: var(--ink); }
+.dock .slip :focus-visible { outline-color: var(--ink); }
+.book:not([data-view="chat"]) .dock:not([hidden]) { border: 1.5px solid var(--navy-raised); }
+@media (max-width: 899px) {
+  .book:not([data-view="chat"]) .dock { width: calc(100% - 20px - var(--safe-left) - var(--safe-right)); max-width: 34rem; bottom: calc(10px + env(safe-area-inset-bottom)); padding-bottom: var(--s2); border-radius: 26px; box-shadow: 0 12px 30px rgb(20 23 43 / .28); }
+}
+@media (min-width: 900px) {
+  .book:not([data-view="chat"]) .dock { background: var(--navy-raised); border-radius: 20px; }
+}
+
+/* One kind of card for every page. */
+:is(.habit-card, .month-card, .goal-card, .home-picture, .home-place, .home-soon) { border: 1.5px solid var(--edge-line); border-radius: var(--card); background: var(--page-raised); box-shadow: var(--lift); }
+:is(.habit-card, .month-card, .goal-card) > :is(h2, h3) { letter-spacing: -.015em; }
+
+/* Forms rise from below as a sheet of the same paper. */
+.sheet { border-top: 6px solid var(--haldi); border-radius: 24px 24px 0 0; background: var(--page); }
+.sheet :is(input:not([type="checkbox"], [type="radio"], .calendar), select, textarea) { border-color: var(--edge-line); border-radius: 14px; background: var(--page-raised); }
+.sheet [aria-invalid="true"] { border-color: var(--accent-text) !important; background: var(--haldi-tint) !important; }
+.sheet-head .icon-button { background: var(--press); }
+.day-choice { border-radius: 999px !important; border-color: var(--edge-line) !important; }
+.day-choice[aria-pressed="true"] { background: var(--navy) !important; color: var(--haldi) !important; }
+@media (min-width: 760px) { .sheet { border-radius: 24px; } }
