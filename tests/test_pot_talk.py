@@ -5,6 +5,7 @@ from datetime import timedelta
 import pytest
 
 from app.i18n import LANGUAGES
+from app.pot_talk import follow
 from app.pots import PotChange
 from app.recording import open_question
 from app.store import Gone
@@ -327,3 +328,21 @@ def test_the_full_name_for_the_part_they_said(store, mine, say):
     assert say(confirmed(proposal("put", name="Goa trip", amount=475)), "Goa mein 475 daal do").kind == "saved"
     seed(store, mine, name="Goa wedding", saved=0)
     assert say(confirmed(proposal("put", name="Goa trip", amount=475)), "Goa mein 475 daal do", "2").question
+
+
+@pytest.mark.parametrize("text", ["chai 40", "no, chai 40"])
+def test_an_expense_said_instead_of_yes_is_saved_and_the_goal_stays(store, mine, say, text):
+    seed(store, mine)
+    goals = store.pots(mine, DAY)
+    assert say(confirmed(proposal("remove", name=goals[0].name)), f"remove the {goals[0].name} goal").kind == "ask"
+    result = say(FakeSarvam(replies=[done(CHAI)]), text, "b")
+    assert result.kind == "saved" and [e.item for e in store.entries(mine, DAY)] == ["chai"]
+    assert store.pots(mine, DAY) == goals
+
+
+@pytest.mark.parametrize("text,is_new", [
+    ("I want to save 2,000 this month", True), ("Where could I save something?", True), ("कॉफ़ी 50", True),
+    ("no", False), ("hmm", False), ("why?", False), ("yes?", False), ("not that one", False)])
+def test_only_a_plain_yes_deletes_and_only_a_new_request_is_read_anew(text, is_new):
+    step = follow({"ask": "confirm", "kind": "remove", "id": 1, "batch": 1, "fields": {}}, text, [], DAY, "en-IN")
+    assert (step is None) is is_new and not (step and step.change)

@@ -197,6 +197,14 @@ def agreed(text):
     return "?" not in text and not spoken_numbers([text]) and _is_yes(text, frozenset())
 
 
+def _something_new(text):
+    """An amount or a whole question answers no yes-or-no question of ours. It is read as a request of its own, and what
+    we asked about stays undone. "Yes 50" is a doubtful yes and nothing new."""
+    if _is_yes(re.sub(r"\d+", " ", text), frozenset()):
+        return False
+    return bool(spoken_numbers([text])) or "?" in text and len(text.split()) > 3
+
+
 def follow(pending, text, pots, today, language):
     """Only a bare answer to the exact outstanding question may complete a write without interpretation."""
     words = strings(language)
@@ -204,6 +212,8 @@ def follow(pending, text, pots, today, language):
         return PotStep(answer=words["goal_never_mind"])
     ask = pending["ask"]
     if ask in ("confirm", "date"):
+        if _something_new(text):
+            return None
         if not agreed(text):
             return PotStep(answer=words["goal_never_mind"])
         return _finish(pending, pots, today, language, confirmed=True)
