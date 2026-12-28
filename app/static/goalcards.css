@@ -1,45 +1,56 @@
-/* The first page of the goals. Every goal has a card of the same kind, and adding one is the biggest button there is. */
-.goal-cover { display: grid; gap: 14px; }
-.goal-cover p { font-size: 1.0625rem; }
-.goal-cover .goal-yours { font-size: var(--text-l); font-weight: 700; }
-#goals .goal-sum { font-size: clamp(2rem, 11cqi, 2.75rem); font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
-.button.goal-add { min-height: 54px; background: var(--haldi); color: var(--on-haldi); font-size: var(--text-l); font-weight: 800; }
-.goal-cover .goal-add { width: 100%; outline-color: var(--thread); }
-.goal-paper { padding-top: 18px; padding-bottom: 20px; }
-.goal-cards { display: grid; gap: 16px; }
-.goal-card {
-  min-width: 0;
-  padding: 16px;
-  border: 1px solid var(--fold);
-  border-left: 5px solid var(--haldi);
-  border-radius: 8px;
-  background: var(--page-raised);
-  cursor: pointer;
-  container-type: inline-size;
-}
-.goal-card.reached { border-left-color: #348357; }
-.goal-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; flex: 1 1 10rem; min-width: 0; min-height: 52px; padding: 0; border: 0; background: transparent; color: inherit; text-align: start; }
-.goal-head .jar { width: 52px; }
-.goal-head .pot-name { display: inline; font-size: 1.25rem; font-weight: 700; line-height: 1.3; }
+/* The first page of the goals: cards of one kind, the first of them yellow. */
+.goal-paper { display: grid; gap: 20px; padding-bottom: 20px; }
+.goal-cards, .pot-starts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 20px; }
+.card { min-width: 0; padding: 18px; color: var(--ink); container-type: inline-size; }
+.pot-starts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.goal-card { display: flex; flex-direction: column; min-width: 0; padding: 18px; color: var(--ink); container-type: inline-size; cursor: pointer; }
+.goal-card.reached { border-color: var(--mint) !important; }
+.goal-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; flex: 1 1 8rem; min-width: 0; min-height: 58px; padding: 0; border: 0; background: transparent; color: inherit; text-align: start; }
+.goal-head .jar { width: 50px; }
+.goal-head .pot-name { display: inline; font-size: 1.1875rem; font-weight: 750; line-height: 1.3; }
 .goal-head small { display: block; color: var(--ink-soft); font-size: .9375rem; }
-.goal-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.goal-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 .goal-tools { display: flex; flex: none; }
-.goal-card .goal-tools { margin: -8px -10px 0 0; }
+.goal-card .goal-tools { margin: 0 -14px 0 -4px; }
+.goal-card .goal-tools .icon-button + .icon-button { margin-left: -4px; }
 .goal-card .goal-tools .icon-button { width: 44px; height: 44px; }
-/* On a goal's own page they stand beside its name, and below it where that leaves the name no room. */
-.cover .goal-top { flex-wrap: wrap; gap: 10px 16px; }
-.cover .goal-top > :first-child { flex: 1 1 8rem; max-width: 100%; overflow-wrap: break-word; }
-.cover .goal-tools { flex-wrap: wrap; gap: 6px; max-width: 100%; }
-.cover .goal-tools .button { min-width: 44px; min-height: 44px; padding-inline: 9px; gap: 5px; font-size: var(--text-s); }
-.cover .goal-tools .icon { width: 1.25rem; height: 1.25rem; }
-.goal-measure { display: flex; align-items: center; gap: 12px; margin: 10px 0 4px; }
-.goal-measure .goal-bar { flex: 1; margin: 0; }
-.goal-percent { font-size: 1.375rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-.goal-bar { height: 14px; margin: 12px 0 6px; border-radius: 0 4px 4px 0; background: var(--fold); overflow: hidden; }
-.goal-bar i { display: block; width: var(--part); height: 100%; border-radius: 0 4px 4px 0; background: var(--haldi); }
+.cover .goal-tools { flex-wrap: wrap; gap: 10px; }
+.cover .goal-tools .button { min-width: 44px; min-height: 44px; padding-inline: 15px; font-size: .9375rem; }
+.goal-bar { height: 12px; margin: 14px 0 6px; border-radius: 99px; background: var(--press); overflow: hidden; }
+.goal-bar i { display: block; width: var(--part); height: 100%; border-radius: 99px; background: var(--haldi); }
+.sun .goal-bar i { background: #14172b; }
 .goal-amounts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; font-variant-numeric: tabular-nums; }
 .goal-amounts span, .goal-need { color: var(--ink-soft); }
-.goal-need { margin-top: 6px; font-size: .9375rem; }
+.goal-need, .goal-habit { margin: 10px 0 0; font-size: .9375rem; }
+.goal-habit { width: 100%; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--ink-soft); text-align: start; }
+/* The buttons of all cards in a row stand on one line. */
+.goal-card .pot-actions { margin-top: auto; padding-top: 16px; }
+.goal-card .button { width: 100%; }
+.sun .button.on-sun { background: #fffdf8; }
+.goal-start { flex-direction: row; align-items: center; gap: 14px; text-align: start; }
+.goal-start .jar { width: 58px; }
+.goal-start strong { font-size: 1.125rem; }
+.goal-buying { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 20px; }
+.goal-buying > div { flex: 1 1 16rem; min-width: 0; }
+.goal-buying p { color: var(--ink-soft); }
+
+/* One goal. */
+.goal-inside-top { display: flex; align-items: center; gap: 16px; }
+.goal-inside-top > :last-child { flex: 1; min-width: 0; }
+.goal-inside-top .jar { width: min(34%, 150px); }
+.goal-inside-top .pot-sum { font-size: clamp(1.875rem, 11cqi, 2.875rem); font-weight: 800; }
+.goal-inside-top p { color: var(--ink-soft); font-size: 1.0625rem; }
+.goal-inside .pot-actions { margin-top: 18px; }
+.goal-inside .pot-actions .button { flex: 0 1 auto; }
+.goal-inside .goal-text { margin-top: 10px; }
+.goal-row { display: flex; align-items: center; gap: 4px 12px; width: 100%; min-height: 60px; padding: 9px 0; border: 0; border-bottom: 1px solid var(--fold); background: transparent; color: inherit; text-align: start; }
+.goal-row > :first-child { flex: 1 1 7rem; min-width: 0; }
+.goal-row :is(strong, small) { display: block; }
+.goal-row .amount { max-width: 60%; white-space: normal; }
+.goal-row small { color: var(--ink-soft); font-size: .875rem; }
+.goal-row:last-child { border: 0; }
+.pot-moves + .pot-note { border-top: 1px solid var(--fold); padding-top: 12px; }
+.navy > p { color: var(--ink-soft); }
 .goal-path { margin-top: 14px; }
 .goal-path svg { display: block; width: 100%; height: auto; fill: none; }
 .goal-path .floor { stroke: var(--fold); stroke-width: 1.5; }
@@ -47,32 +58,14 @@
 .goal-path .habit-less strong { white-space: nowrap; }
 .habit-now span::before { content: ""; display: inline-block; width: 1.5em; margin-right: 6px; vertical-align: middle; border-top: 4px solid var(--ink-soft); opacity: .6; }
 .habit-ends { color: var(--ink-soft); font-size: var(--text-s); }
-.goal-habit { display: block; width: 100%; min-height: 48px; border: 0; color: inherit; text-align: start; }
-.goal-habit strong { display: block; }
 .goal-delete { color: var(--accent-text); border-color: var(--accent-text); }
-.goal-more { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
-.goal-more .button { flex: 1 1 100%; }
-@container (max-width: 18rem) {
-  .goal-head { gap: 8px; }
-  .goal-head .jar { width: 38px; }
-}
 @container (max-width: 15rem) {
   .goal-head { grid-template-columns: minmax(0, 1fr); }
   .goal-top { flex-wrap: wrap-reverse; }
+  .goal-row { flex-wrap: wrap; }
 }
 @media (hover: hover) {
-  .goal-card:hover { border-color: var(--ink-soft); border-left-color: var(--haldi); }
+  .goal-card:not(.sun):hover { border-color: var(--ink-soft); }
+  button.goal-row:hover { background: var(--press); }
 }
-@media (min-width: 760px) and (min-height: 480px) {
-  .goal-cover { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-  .goal-cover .goal-add { width: auto; padding-inline: 28px; }
-  .goal-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); align-items: start; }
-  .goal-more .button { flex: 0 1 auto; }
-  #goals-more { display: none; }
-}
-/* One goal has the page to itself: the picture stands beside its figures. */
-@container (min-width: 40rem) {
-  .goal-card.with-path:only-child { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; align-items: start; }
-  .goal-card.with-path:only-child .goal-help { grid-area: 1 / 2 / span 2; }
-  .goal-card .pot-actions { max-width: 24rem; }
-}
+@media (min-width: 760px) and (min-height: 480px) { .goal-card, .card { padding: 22px; } }

@@ -3,7 +3,8 @@ import { send, undoBatch } from './api.js';
 import { byId, el, newId } from './dom.js';
 import { goalForms } from './goalforms.js';
 import { overview } from './goalcards.js';
-import { action, detail } from './goalpage.js';
+import { detail } from './goaldetail.js';
+import { action } from './goalpage.js';
 import { fill, t } from './i18n.js';
 import { waitAt } from './loader.js';
 import { addView, goHome, landing, onView, openWeek, takeStep, turnTo, view } from './views.js';
@@ -28,7 +29,7 @@ class GoalBook {
   constructor({ refresh, saved, buy, habit, showPicker }) {
     Object.assign(this, { refresh, saved, showPicker });
     const forms = goalForms({ showPicker, write: this.write, read: this.getDetail, report: this.report, today: () => this.week.today });
-    this.jobs = { ...forms, buy, habit, week: openWeek, select: this.select, open: this.open, first: this.first, undo: this.undo };
+    this.jobs = { ...forms, buy, habit: at => habit(Number.isInteger(at) ? at : 0), week: openWeek, select: this.select, open: this.open, first: this.first, undo: this.undo };
     addView('goals', { isState: s => this.week?.goals && s?.view === 'goals', show: () => turnTo('goals') });
     addView('pot', { isState: state => this.week?.goals && state?.pot != null, show: this.show });
     onView(this.drawPage);
@@ -62,7 +63,7 @@ class GoalBook {
     try {
       const full = await this.getDetail(goal);
       if (mine !== this.generation || full.id !== goal.id) return;
-      this.render(detail(full, this.week.goals.first, this.week.today, this.jobs));
+      this.render(detail(full, this.week, this.jobs));
     } catch (error) {
       if (mine !== this.generation) return;
       if (error.code === 'no_visitor') return this.showPicker();

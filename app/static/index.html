@@ -322,28 +322,34 @@
       <button type="button" class="icon-button" data-close data-icon="close" data-i18n-label="close"></button>
     </div>
     <p class="unseen" role="status" data-news></p>
+    <h3 id="buy-summary" tabindex="-1" aria-describedby="buy-answer" hidden></h3>
     <form id="buy-form" novalidate>
-      <label for="buy-price" data-i18n="goal_ask_price"></label>
-      <div class="rupee"><input id="buy-price" type="text" inputmode="decimal" maxlength="14" autocomplete="off" enterkeyhint="next" required autofocus aria-describedby="buy-error"></div>
       <label for="buy-thing" data-i18n="buy_thing"></label>
-      <input id="buy-thing" type="text" maxlength="60" autocomplete="off" enterkeyhint="done">
+      <input id="buy-thing" type="text" maxlength="60" autocomplete="off" enterkeyhint="next">
+      <div class="buy-price">
+        <label for="buy-price" data-i18n="buy_price"></label>
+        <div class="rupee"><input id="buy-price" type="text" inputmode="decimal" maxlength="14" autocomplete="off" enterkeyhint="done" required autofocus aria-describedby="buy-error"></div>
+      </div>
+      <input id="buy-slide" class="slide" type="range" min="0" autocomplete="off" aria-label="" data-i18n-label="buy_price">
+      <p class="buy-ends" aria-hidden="true"><span>₹0</span><span id="buy-top"></span></p>
       <p id="buy-error" class="form-error" role="alert"></p>
       <button type="submit" id="buy-check" class="button primary wide" data-i18n="buy_check"></button>
     </form>
     <section id="buy-result" hidden>
-      <h3 id="buy-summary" tabindex="-1" aria-describedby="buy-answer"></h3>
-      <div id="buy-goal" hidden><p id="buy-impact"></p>
-        <div id="buy-dates"><div><small id="buy-from-label"></small><strong id="buy-from"></strong></div><span aria-hidden="true">⟶</span><div><small data-i18n="buy_after"></small><strong id="buy-to"></strong></div></div>
+      <div id="buy-card" class="card">
+        <p id="buy-impact"></p>
+        <div class="buy-spoken">
+          <p id="buy-answer"></p>
+          <button type="button" id="buy-play" class="icon-button" hidden></button>
+        </div>
       </div>
-      <div class="buy-spoken">
-        <p id="buy-answer"></p>
-        <button type="button" id="buy-play" class="icon-button" hidden></button>
-      </div>
-      <button type="button" id="buy-another" class="button primary wide" data-i18n="buy_another"></button>
+      <div id="buy-dates" class="card"><div><small id="buy-from-label"></small><strong id="buy-from"></strong></div><span data-icon="arrow" aria-hidden="true"></span><div><small data-i18n="buy_after"></small><strong id="buy-to"></strong></div></div>
       <div class="buy-actions">
-        <button type="button" id="buy-later" class="button" data-i18n="buy_later"></button>
+        <button type="button" id="buy-later" class="button primary" data-i18n="buy_later"></button>
         <button type="button" id="buy-bought" class="button" data-i18n="buy_bought" aria-haspopup="dialog"></button>
       </div>
+      <button type="button" id="buy-another" class="pot-link" data-i18n="buy_another"></button>
+      <p class="buy-note" data-i18n="buy_note"></p>
     </section>
   </dialog>
   <dialog id="named-sheet" class="sheet" aria-labelledby="named-title">

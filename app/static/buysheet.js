@@ -1,6 +1,7 @@
 // A price never becomes an expense here. Only the ordinary form knows how to save it.
 import { send } from './api.js';
-import { readOut, stopVoice, unlock } from './buyvoice.js';
+import { createSlide } from './buyslide.js';
+import { offer, readOut, stopVoice, unlock } from './buyvoice.js';
 import { byId } from './dom.js';
 import { dateName, grouped, readAmount, rupees } from './format.js';
 import { nudge } from './habit_nudge.js';
@@ -8,64 +9,65 @@ import { fill, t } from './i18n.js';
 import { waitAt } from './loader.js';
 import { closeSheet, openSheet } from './sheets.js';
 
+const REST = 350; // ms without a move before the next check
 const part = (name) => byId(`buy-${name}`);
 
-function impact(goal) {
-  const { name, days, share } = goal;
-  // The day of a trip or a wedding stays. What changes is the money: more a month, or some of it missing.
-  if (goal.fixed && goal.by) {
-    const said = value => rupees(value).slice(1); // written to be read aloud, so without the sign
-    const date = dateName(goal.by);
-    if (goal.more_a_month) return fill('pots_extra', { date, amount: said(goal.more_a_month) });
-    if (goal.short) return fill('pots_short', { date, amount: said(goal.short) });
+const percent = share => new Intl.NumberFormat('en-IN', { style: 'percent', maximumFractionDigits: 2 }).format(share / 100);
+
+/** What it does to the goal, in one line, and the colour of it. The day of a trip or a wedding stays: there the money is short. */
+function impact({ name, days, share, fixed, by, short }) {
+  if (fixed && by && short != null) {
+    return short > 0 ? ['red-card', fill('buy_short', { name, amount: rupees(short) })] : ['mint-card', fill('buy_on_time', { name })];
   }
-  if (days != null) return fill(days === 1 ? 'goals_one_cost' : 'goals_cost', { count: days, name });
-  if (share != null) return fill('goals_share', { share: new Intl.NumberFormat('en-IN',
-    { style: 'percent', maximumFractionDigits: 2 }).format(share / 100), name });
-  return '';
+  if (days != null) return ['red-card', fill(days === 1 ? 'goals_one_cost' : 'goals_cost', { count: days, name })];
+  return ['', share != null ? fill('goals_share', { share: percent(share), name }) : ''];
 }
 
 function comparison(goal) {
-  part('result').dataset.named = String(Boolean(goal));
-  part('goal').hidden = !goal;
-  part('later').textContent = goal ? fill('goals_wait', { name: goal.name }) : t('buy_later');
-  part('later').className = goal ? 'button primary wide' : 'button';
-  part('another').textContent = t(goal ? 'goals_another' : 'buy_another');
-  part('another').className = goal ? 'button' : 'button primary wide';
-  part('summary').setAttribute('aria-describedby', goal ? 'buy-impact buy-dates' : 'buy-answer');
-  // Keep keyboard and reading order identical to the visual order.
-  if (goal) {
-    part('another').before(part('later'));
-  } else {
-    part('bought').before(part('later'));
-    return;
-  }
-  part('impact').textContent = impact(goal);
-  part('impact').hidden = !part('impact').textContent;
-  part('dates').hidden = !(goal.from && goal.to);
-  part('from-label').textContent = goal.name + ' · ' + t('buy_now');
-  part('from').textContent = goal.from ? dateName(goal.from) : '';
-  part('to').textContent = goal.to ? dateName(goal.to) : '';
+  const [colour, text] = goal ? impact(goal) : ['', ''];
+  const isSafe = colour === 'mint-card';
+  part('card').className = `card ${colour}`.trim();
+  part('impact').textContent = text;
+  part('impact').hidden = !text;
+  part('later').textContent = goal && !isSafe ? fill('goals_wait', { name: goal.name }) : t('buy_later');
+  // The yellow button is what the answer speaks for.
+  part('later').className = isSafe ? 'button' : 'button primary';
+  part('bought').className = isSafe ? 'button primary' : 'button';
+  part('summary').setAttribute('aria-describedby', goal ? 'buy-impact buy-answer' : 'buy-answer');
+  part('dates').hidden = !(goal?.from && goal.to);
+  part('from-label').textContent = goal ? goal.name + ' · ' + t('buy_now') : '';
+  part('from').textContent = goal?.from ? dateName(goal.from) : '';
+  part('to').textContent = goal?.to ? dateName(goal.to) : '';
 }
 
-function compare({ price, text, goal }, thing) {
+const name = (thing, price) => [thing, rupees(price)].filter(Boolean).join(' · ');
+
+/** The words make room for the answer. The slider stays, so that another price is one move away. */
+function arrange(isDone) {
+  part('form').dataset.done = String(isDone);
+  part('summary').hidden = !isDone;
+  part('result').hidden = !isDone;
+  part('result').setAttribute('aria-busy', 'false');
+}
+
+function compare({ price, text, goal }, thing, isMoved) {
   comparison(goal);
-  part('summary').textContent = [thing, rupees(price)].filter(Boolean).join(' · ');
+  part('summary').textContent = name(thing, price);
   // The server includes advice only when it belongs here.
   part('answer').textContent = text;
-  part('form').hidden = true;
-  part('result').hidden = false;
-  part('summary').focus();
+  arrange(true);
+  part('card').setAttribute('aria-live', isMoved ? 'polite' : 'off');
+  if (!isMoved) part('summary').focus();
 }
 
 function inputs(error = '') {
-  part('result').hidden = true;
-  part('form').hidden = false;
+  arrange(false);
   part('error').textContent = error ? t(error) : '';
   part('price').setAttribute('aria-invalid', String(error === 'goal_ask_price'));
 }
 
 function cancel(state) {
+  clearTimeout(state.timer);
   state.pending?.end();
   state.pending = null;
   state.shown = null;
@@ -89,6 +91,7 @@ function open(state) {
   state.spoken = null;
   part('price').value = '';
   part('thing').value = '';
+  state.slide.follow();
   inputs();
   openSheet('buy-sheet');
 }
@@ -98,16 +101,32 @@ function submit(state, event) {
   if (state.pending) return;
   const price = readAmount(part('price').value);
   if (!price) return retry(state, 'goal_ask_price');
-  const thing = part('thing').value.trim();
   if (state.spoken) state.spoken.nudge = null;
   unlock();
   inputs();
-  const order = thing ? { amount: price, thing } : { amount: price };
-  if (state.spoken?.thing === thing && state.spoken?.category) order.category = state.spoken.category;
-  check(state, order);
+  check(state, orderFor(state, price));
 }
 
-function present(state, order, answer, buying) {
+function orderFor(state, price) {
+  const thing = part('thing').value.trim();
+  const order = thing ? { amount: price, thing } : { amount: price };
+  if (state.spoken?.thing === thing && state.spoken?.category) order.category = state.spoken.category;
+  return order;
+}
+
+/** Another word or price. While an answer is shown the slider asks again by itself, once it has come to rest. */
+function edited(state) {
+  const isShown = !part('result').hidden;
+  cancel(state);
+  const price = readAmount(part('price').value);
+  if (!isShown || !price) return inputs();
+  const order = orderFor(state, price);
+  part('summary').textContent = name(order.thing, price);
+  part('result').setAttribute('aria-busy', 'true');
+  state.timer = setTimeout(() => check(state, order, { isMoved: true }), REST);
+}
+
+function present(state, order, answer, { buying, isMoved }) {
   const impact = JSON.stringify(answer.goal ?? null);
   if (buying && answer.id === state.shown?.id && impact === state.shown.impact) {
     close(state);
@@ -115,15 +134,16 @@ function present(state, order, answer, buying) {
     return;
   }
   state.shown = { order, id: answer.id, impact };
-  compare(answer, order.thing);
+  compare(answer, order.thing, isMoved);
   document.querySelector('#buy-result .habit-nudge')?.remove();
   const hint = nudge(answer.nudge ?? state.spoken?.nudge, 'habit-buy-mute');
-  if (hint) part('answer').closest('.buy-spoken').after(hint);
-  readOut(order, answer, () => update(state, order));
+  if (hint) part('answer').closest('.card').after(hint);
+  // A price that was only slid past is not read out by itself.
+  (isMoved ? offer : readOut)(order, answer, () => update(state, order));
 }
 
-async function check(state, order, buying = false) {
-  const pending = { order, end: waitAt(part(buying ? 'bought' : 'check')) };
+async function check(state, order, how = {}) {
+  const pending = { order, end: how.isMoved ? () => {} : waitAt(part(how.buying ? 'bought' : 'check')) };
   state.pending = pending;
   const current = () => state.pending === pending && part('sheet').open;
   try {
@@ -135,7 +155,7 @@ async function check(state, order, buying = false) {
       inputs();
       await state.refresh();
       if (current()) retry(state, 'savings_failed');
-    } else present(state, order, answer, buying);
+    } else present(state, order, answer, how);
   } catch (error) {
     if (!current()) return;
     if (error.code === 'no_visitor') {
@@ -167,15 +187,15 @@ function redraw(state, week) {
 }
 
 export function createBuySheet({ refresh, onBought }) {
-  const state = { refresh, onBought };
+  const state = { refresh, onBought, slide: createSlide(part('slide'), part('price'), part('top')) };
   const tap = (name, job) => part(name).addEventListener('click', job);
   tap('another', () => retry(state));
   tap('later', () => close(state));
   tap('bought', () => {
-    if (state.shown && !state.pending) check(state, state.shown.order, true);
+    if (state.shown && !state.pending) check(state, state.shown.order, { buying: true });
   });
   part('form').addEventListener('submit', (event) => submit(state, event));
-  part('form').addEventListener('input', () => { cancel(state); inputs(); });
+  part('form').addEventListener('input', () => edited(state));
   part('sheet').addEventListener('close', () => { if (!part('sheet').open) cancel(state); });
   function ask(order) {
     if (part('sheet').open || document.querySelector('dialog[open]')) return false;
@@ -183,6 +203,7 @@ export function createBuySheet({ refresh, onBought }) {
     state.spoken = order;
     part('price').value = grouped(order.amount);
     part('thing').value = order.thing ?? '';
+    state.slide.follow();
     const { nudge: hint, ...purchase } = order;
     check(state, purchase);
     return true;

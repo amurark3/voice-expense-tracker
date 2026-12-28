@@ -50,14 +50,83 @@ body, .book, .picker { background: var(--page) radial-gradient(rgb(155 138 112 /
 }
 
 /* One kind of card for every page. */
-:is(.habit-card, .month-card, .goal-card, .home-picture, .home-place, .home-soon) { border: 1.5px solid var(--edge-line); border-radius: var(--card); background: var(--page-raised); box-shadow: var(--lift); }
+:is(.habit-card, .month-card, .goal-card, .card, .home-picture, .home-place, .home-soon) { border: 1.5px solid var(--edge-line); border-radius: var(--card); background: var(--page-raised); box-shadow: var(--lift); }
 :is(.habit-card, .month-card, .goal-card) > :is(h2, h3) { letter-spacing: -.015em; }
 
 /* Forms rise from below as a sheet of the same paper. */
 .sheet { border-top: 6px solid var(--haldi); border-radius: 24px 24px 0 0; background: var(--page); }
-.sheet :is(input:not([type="checkbox"], [type="radio"], .calendar), select, textarea) { border-color: var(--edge-line); border-radius: 14px; background: var(--page-raised); }
+.sheet :is(input:not([type="checkbox"], [type="radio"], [type="range"], .calendar), select, textarea) { border-color: var(--edge-line); border-radius: 14px; background: var(--page-raised); }
 .sheet [aria-invalid="true"] { border-color: var(--accent-text) !important; background: var(--haldi-tint) !important; }
+.sheet-head h2 { font-size: 1.375rem; font-weight: 750; letter-spacing: -.01em; }
+.sheet-head { margin-right: -4px; }
 .sheet-head .icon-button { background: var(--press); }
 .day-choice { border-radius: 999px !important; border-color: var(--edge-line) !important; }
 .day-choice[aria-pressed="true"] { background: var(--navy) !important; color: var(--haldi) !important; }
 @media (min-width: 760px) { .sheet { border-radius: 24px; } }
+
+/* The same card in navy, for what is live, and in yellow, for the goal. What stands inside takes its colours from it. */
+.navy { --ink: var(--on-navy); --ink-soft: var(--on-navy-soft); --accent-text: var(--haldi); --fold: #3f456f; --press: var(--navy-raised); color: var(--ink); }
+.sun { --ink: #14172b; --ink-soft: #4a3c08; --accent-text: #14172b; --fold: rgb(20 23 43 / .3); --press: rgb(20 23 43 / .18); --page-raised: #fffdf8; color: var(--ink); }
+.red-card { --ink: #fff; --ink-soft: #fbd9db; --accent-text: #fff; color: var(--ink); }
+.mint-card { --ink-soft: var(--ink); --accent-text: var(--mint); }
+:is(.habit-card, .month-card, .goal-card, .card).navy { border-color: var(--navy-raised); background: var(--navy); box-shadow: none; }
+:is(.habit-card, .month-card, .goal-card, .card).sun { border-color: #14172b; background: var(--haldi); box-shadow: 0 5px 0 #14172b; }
+.card.red-card { border-color: var(--cloth-pressed); background: var(--cloth); box-shadow: 0 5px 0 var(--cloth-pressed); }
+.card.mint-card { border-color: var(--mint); background: var(--mint-tint); }
+.navy .button:not(.primary) { border-color: #6d739a; background: transparent; color: var(--ink); }
+.sun .button:not(.dark) { border-color: #14172b; background: transparent; color: #14172b; box-shadow: none; }
+.button.dark { border-color: #14172b; background: #14172b; color: #f6c026; }
+.sun :focus-visible { outline-color: #14172b; }
+.navy :focus-visible, .red-card :focus-visible { outline-color: #fff; }
+@media (hover: hover) {
+  .navy .button:not(.primary):hover { background: var(--navy-raised); }
+  .sun .button:not(.dark):hover { background: rgb(20 23 43 / .1); }
+  .button.dark:hover { background: #2c3158; }
+}
+
+/* A small label on top of a card. */
+.tag { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px; padding: 4px 11px; border-radius: 14px; background: var(--haldi-tint); color: var(--tag-ink); font-size: .84375rem; font-weight: 700; line-height: 1.4; }
+.tag .icon { width: 15px; height: 15px; }
+.sun .tag { background: #14172b; color: #f6c026; }
+.big { font-size: clamp(1.75rem, 9cqi, 2.125rem); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; line-height: 1.15; }
+.card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
+
+/* What a page is about: a red line, the largest words on it, one sentence, and at the side the one thing to do. */
+.over { color: var(--accent-text) !important; font-size: .9375rem !important; font-weight: 700; }
+.cover.with-side { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 20px; }
+.cover-words { flex: 1 1 20rem; min-width: 0; max-width: 100%; }
+.with-side > .button { flex: none; max-width: 100%; }
+
+/* The day that was chosen in a calendar. */
+.day-line-card { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 66px; margin-top: 14px; padding: 11px 16px; border-radius: 16px; background: var(--navy); color: #fff; }
+.day-line-card > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.day-line-card :is(strong, small) { display: block; }
+.day-line-card strong { color: #f6c026; }
+.day-line-card small { color: var(--on-navy-soft); font-size: .84375rem; }
+.day-line-card .amount { flex: none; font-weight: 700; }
+
+/* A voice, drawn. */
+.wave { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 28px; }
+.wave i { width: 5px; height: 10px; border-radius: 3px; background: #f6c026; }
+.wave i:nth-child(2) { height: 22px; } .wave i:nth-child(3) { height: 14px; } .wave i:nth-child(4) { height: 28px; }
+.wave i:nth-child(5) { height: 18px; } .wave i:nth-child(6) { height: 24px; }
+
+/* Two columns of cards on a wide page, one below the other on a phone. */
+.board { display: grid; gap: 20px; }
+.stack { display: grid; gap: 20px; align-content: start; min-width: 0; }
+.stack:empty { display: none; }
+@media (min-width: 760px) and (min-height: 480px) {
+  .board { grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); }
+  .board > :only-child, .board > :first-child:has(+ :empty:last-child) { grid-column: 1 / -1; }
+}
+/* More air at the sides of a desk. */
+@media (min-width: 1100px) { :is(#habits, #goals, #pay, #cover, #weeks, #month) { --edge: 34px; } }
+
+/* The words at the top of every page. */
+:is(#habits, #goals, #pay) .cover h2 { font-size: clamp(1.875rem, 9.2cqi, 2.75rem); font-weight: 800; line-height: 1.14; overflow-wrap: anywhere; text-wrap: balance; }
+:is(#habits, #goals, #pay) .cover { padding-block: 10px 24px; }
+:is(#habits, #goals, #pay) .cover p { margin: 4px 0 0; color: var(--ink-soft); }
+:is(#habits, #goals, #pay):not(:lang(en)) .cover h2 { font-size: clamp(1.75rem, 8.4cqi, 2.5rem); line-height: calc(var(--leading) * .88); letter-spacing: 0; }
+@media (min-width: 900px) { :is(#habits, #goals, #pay) .cover { padding-block: 26px 24px; } }
+:is(#goals, #pay) h3, .month-card h3 { font-size: 1.25rem; line-height: 1.35; font-weight: 750; }
+#goals .pot-link.over { padding: 0; }

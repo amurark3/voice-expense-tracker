@@ -1,10 +1,9 @@
 /* The front of the book and the paper inside. The cards of the first page are in goalcards.css. */
 #goals, #named-sheet { overflow-wrap: anywhere; }
-#goals { padding-bottom: var(--dock); min-width: 0; }
+#goals { padding-bottom: calc(var(--dock) + var(--s5)); min-width: 0; }
 #goals:focus { outline: none; }
 [data-view="goals"] .hint { display: none; }
-#goals .cover { padding-block: 16px 26px; }
-.pot-paper { padding: 14px var(--edge) 0; container-type: inline-size; }
+.pot-paper { padding: 20px var(--edge) 0; container-type: inline-size; }
 .pot-pair, .pot-row, .pot-ledger { display: flex; align-items: center; gap: 13px; }
 .pot-pair { gap: 16px; }
 .pot-pair > *, .pot-row > *, .pot-ledger > * { min-width: 0; }
@@ -21,7 +20,7 @@
 }
 .pot-row { width: 100%; }
 .pot-name { white-space: pre-wrap; }
-.pot-pair .pot-name, #goals h2 {
+.pot-pair .pot-name {
   display: block;
   font-size: 1.8125rem;
   letter-spacing: -.01em;
@@ -37,9 +36,10 @@
   font-weight: 750;
   letter-spacing: -.025em;
 }
-#goals-back { color: var(--thread-soft); }
+#goals-back, #habit-back.pot-link { display: block; margin-block: -10px -4px; }
 .jar { display: block; flex: none; width: min(38%,132px); color: var(--ink); --clay: var(--page-raised); overflow: visible; }
 .jar .level { transform: translateY(var(--fill)); }
+.sun .jar { --haldi: #e89a0c; }
 .jar circle { opacity: 0; }
 .jar .level g { stroke: var(--on-haldi); }
 .pot-row .jar { width: 46px; }
@@ -52,14 +52,11 @@
 .pot-tip { background: var(--haldi-tint); border-radius: var(--radius); padding: 12px 14px; margin: 12px 0 4px; }
 .pot-link { color: var(--accent-text); font-weight: 650; }
 .pot-paper > .pot-link { display: block; }
-.pot-paper h3 { margin-top: 16px; font-size: var(--text-m); }
 .pot-actions, .pot-tools { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .pot-actions .button { flex: 1 1 7rem; min-width: 0; }
 .pot-tools { justify-content: space-between; }
 .pot-tools .pot-link, .pot-moves .pot-link { font-size: var(--text-s); }
 .pot-note { margin-top: 12px; color: var(--ink-soft); font-size: var(--text-s); }
-.pot-moves li { padding-block: 2px; min-height: 46px; }
-.pot-moves strong + strong { margin-left: auto; }
 .pot-answer { margin-block: 16px; font-size: 1.125rem; }
 .reward { font-size: var(--text-l); font-weight: 700; }
 #named-sheet { container-type: inline-size; }
@@ -100,7 +97,6 @@
 @media (min-width: 900px) {
   #goals { grid-area: 1 / 2 / -1 / -1; padding-bottom: 0; align-self: start; }
   #goals .pot-paper { padding-bottom: 24px; }
-  #goals .pot-progress { max-width: 38rem; }
 }
 .pot-link { min-width: 44px; }
 #pot-error, #pot-retry { grid-column: 1 / -1; margin: 16px var(--edge); align-self: start; }
@@ -110,11 +106,6 @@
 #named-sheet:has(#named-edit) #named-title { color: var(--ink-soft); font-weight: 400; font-size: 1rem; }
 #named-sheet:has(.reward) #named-title { font-size: var(--text-xl); }
 #named-sheet .pot-answer strong { white-space: pre-wrap; }
-#goals .pot-row > span:first-of-type { flex: 1; }
-#goals .pot-row > span + span { flex-shrink: 0; max-width: 47%; }
-@container (max-width: 16rem) {
-  #goals .pot-row > span + span { max-width: 100%; }
-}
 #settings-sheet { container-type: inline-size; }
 @container (max-width: 26rem) {
   #settings-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }

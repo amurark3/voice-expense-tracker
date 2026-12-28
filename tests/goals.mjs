@@ -54,7 +54,7 @@ globalThis.request=async (path,opt)=>{
 };
 globalThis.undo=async id=>{undone=id;if(fail)throw {code:'undo_conflict'}};
 let price=false,habit=false;
-const goals=createGoals({refresh:async()=>{goals.draw(week);return true},saved(){},buy:()=>price=true,habit:()=>habit=true,showPicker(){}});
+const goals=createGoals({refresh:async()=>{goals.draw(week);return true},saved(){},buy:()=>price=true,habit:at=>habit=at,showPicker(){}});
 connectViews(); goals.draw(week);
 assert.equal(view(),'week');assert(get('menu-goals').hidden);
 week.goals=data;goals.draw(week);
@@ -74,21 +74,25 @@ assert.equal(writes.length,2);assert.equal(writes[0][2].request_id,writes[1][2].
 assert.equal(writes[1][2].saved,18500);assert.equal(writes[1][2].name,goa.name);
 data.goals=[{...goa,id:7,name:'Phone',by:null},goa];data.first=3;data.tip={text:'Three fewer'};goals.draw(week);
 assert(page.text.indexOf('Goa <img>')<page.text.indexOf('Phone'));
-assert.match(page.text,/₹37,000 saved/);assert.match(page.text,/for 2 things that add up to ₹1,00,000/);assert.match(page.text,/37%/);assert.match(page.text,/95 days left/);
-assert(!page.text.includes('Spent today'));assert(page.contains(get('goals-new'))&&page.contains(get('goals-more')));
+assert.match(page.text,/₹37,000 saved/);assert.match(page.text,/for 2 things that add up to ₹1,00,000/);assert.match(page.text,/95 days left/);
+assert(!page.text.includes('Spent today'));assert(page.contains(get('goals-new')));
+assert.equal(page.all.filter(n=>/goal-card sun/.test(n.class)).length,1);
 assert(!page.all.some(n=>n.tag==='img'));
 await click('goals-buy');assert(price);
-// The first goal also shows the way to its date, and the habit that shortens it. Without true figures neither.
-const best={id:'f',kind:'often',saves:1500,title:'Swiggy, 10 times',text:'Skip 5.'};
+// The first goal also tells which habit shortens its way. Its own page draws that way. Without true figures neither.
+const best={id:'f',kind:'often',saves:1500,name:'Swiggy',title:'Swiggy, 10 times',text:'Skip 5.'};
 const way={from:week.today,to:'2027-03-31',target:50000,now:[18500,32000],with:[18500,36800],gain:4800};
 week.habits={goal:{id:3},findings:[best],path:way};goals.draw(week);goals.open();
-for(const word of ['At this pace₹32,000','With this change₹36,800','Swiggy, 10 times'])assert(page.text.includes(word),word);
-assert.equal(page.text.split('At this pace').length,2);await click('goal-habit');assert(habit);
+assert.match(page.text,/With the saving on Swiggy: 12 days sooner/);assert.equal(page.text.split('With the saving on').length,2);
+await click('goal-habit');assert.equal(habit,0);await click('pot-3');
+for(const word of ['Will it be ready in time?','At this pace₹32,000','With this change₹36,800','What would help','Swiggy12 days sooner','About ₹1,500 a month'])assert(page.text.includes(word),word);
+await click('goal-help-0');assert.equal(habit,0);
 assert.match(page.text,/Needs about ₹10,000 a month/);
 // Without a known pace: what it takes, and what the habit alone would bring. Without a date: when that would be enough.
-week.habits={...week.habits,findings:[{...best,name:'Swiggy'}],path:null};goals.draw(week);assert(!page.text.includes('At this pace'));
-assert.match(page.text,/With the saving on Swiggy₹23,250/);assert.match(page.text,/Ready in about 21 months/);
-week.habits={...week.habits,findings:[]};goals.draw(week);assert(!page.text.includes('Swiggy'));assert.match(page.text,/Needs about/);
+week.habits={...week.habits,findings:[{...best,name:'Swiggy'}],path:null};goals.draw(week);await wait();assert(!page.text.includes('At this pace'));
+assert.match(page.text,/With the saving on Swiggy₹23,250/);await click('goals-back');await click('pot-7');assert(!page.text.includes('What would help'));goals.open();
+await click('pot-3');week.habits={...week.habits,findings:[]};goals.draw(week);await wait();assert(!page.text.includes('Swiggy'));assert.match(page.text,/Needs about/);goals.open();
+assert.match(page.text,/₹31,500 to go/);
 assert.equal(get('edit-7')['aria-label'],'Edit: Phone');assert.equal(get('delete-7')['aria-label'],'Delete: Phone');
 await click('delete-7');assert(sheet.open);assert.match(content.text,/Delete this goal/);sheet.close();
 await click('edit-7');assert.equal(get('named-name').value,'Phone');sheet.close();

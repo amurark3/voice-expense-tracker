@@ -5,7 +5,7 @@ import shutil
 import pytest
 
 from app.i18n import LANGUAGES, placeholders, strings
-from tests.test_page import html, script_text
+from tests.test_page import STATIC, html, script_text
 from tests.test_page_parts import ENTRY_AROUND, run
 
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="Node is not installed")
@@ -35,11 +35,12 @@ def test_opening_a_purchase_only_fills_a_new_editable_form(tmp_path):
 
 
 DOM = """const fields = {};
-  export const byId = (id) => (fields[id] ??= { value: '', dataset: {}, select() {}, before() {}, after() {}, append() {}, textContent: '', on: {},
+  export const byId = (id) => (fields[id] ??= { value: '', dataset: {}, style: { setProperty() {} }, select() {}, before() {}, after() {}, append() {}, textContent: '', on: {},
     setAttribute(name, value) { this[name] = value; }, focus() { globalThis.focused = id; }, addEventListener(name, job) { this.on[name] = job; } });
   export const newId = () => 'id';"""
 AROUND = {
     "dom.js": DOM,
+    "buyslide.js": (STATIC / "buyslide.js").read_text(encoding="utf-8"),
     "format.js": "export const dateName = (day) => day, grouped = String, readAmount = (text) => Number(text) || null, rupees = (amount) => `₹${amount}`;",
     "i18n.js": "export const t = (key) => key; export const fill = (key, gaps) => `${key} ${JSON.stringify(gaps)}`;",
     "sheets.js": """import { byId } from './dom.js';
@@ -49,7 +50,7 @@ AROUND = {
       calls.push({path, ...options, resolve, reject});
     });""",
     "loader.js": "export const waitAt = () => () => {};",
-    "buyvoice.js": """export const stopVoice = () => {}, unlock = () => {};
+    "buyvoice.js": """export const stopVoice = () => {}, unlock = () => {}, offer = (order, answer) => { globalThis.offered = answer.id; };
       export const readOut = (order, answer, stale) => voices.push({order, answer, stale});""",
 }
 
@@ -66,7 +67,7 @@ SETUP = """
   const cheap = { ...answer, id:'b', price:300, text:'60 left' };
   const click = (name) => partOf(name).on.click();
   const type = (value, thing='') => {
-    partOf('price').value = value; partOf('thing').value = thing;
+    partOf('price').value = value; partOf('thing').value = thing; partOf('price').on.input();
     partOf('form').on.input();
   };
   const check = () => partOf('form').on.submit({ preventDefault() {} });
@@ -273,3 +274,44 @@ def test_price_nudge_follows_the_answer_and_stays_out_of_the_order(tmp_path):
       report([shown,calls[1].json,voices[1].order,drafts]);
     """) == [['Keep it for Goa', 'One fewer tea'], {'amount': 300, 'thing': 'Tea'},
              {'amount': 300, 'thing': 'Tea'}, []]
+
+
+SLIDE = """
+  const slide = (value) => { partOf('slide').value = String(value); partOf('slide').on.input(); partOf('form').on.input(); };
+  const rest = () => new Promise((resolve) => setTimeout(resolve, 380));
+"""
+
+
+def test_the_slider_and_the_typed_price_stay_in_step(tmp_path):
+    assert sheet(tmp_path, SLIDE + """
+      const seen = () => [partOf('price').value, partOf('slide').value, partOf('slide').max, partOf('top').textContent];
+      const steps = [seen()];
+      type('4000'); steps.push(seen());
+      slide(6500); steps.push(seen());
+      type('60000'); steps.push(seen());
+      slide(0); steps.push(seen());
+      report([steps, calls.length]);
+    """) == [[["", "0", "10000", "₹10000"], ["4000", "4000", "10000", "₹10000"], ["6500", "6500", "10000", "₹10000"],
+              ["60000", "60000", "100000", "₹100000"], ["", "0", "100000", "₹100000"]], 0]
+
+
+def test_sliding_after_an_answer_checks_again_once_and_silently(tmp_path):
+    assert sheet(tmp_path, SLIDE + """
+      type('4000','headphones'); check(); await reply(0, answer);
+      slide(3000); slide(2000); slide(300);
+      const waiting = [calls.length, partOf('result').hidden, read('summary'), partOf('result')['aria-busy']];
+      click('bought');
+      await rest(); await reply(1, cheap);
+      report([waiting, calls.map(c=>c.json), read('answer'), voices.length, offered, partOf('result')['aria-busy'], drafts]);
+    """) == [[1, False, "headphones · ₹300", "true"],
+             [{"amount": 4000, "thing": "headphones"}, {"amount": 300, "thing": "headphones"}], "60 left", 1, "b", "false", []]
+
+
+@pytest.mark.parametrize("short, shown", [(4000, ["card red-card", 'buy_short {"name":"Goa","amount":"₹4000"}', "button primary", "button"]),
+                                          (0, ["card mint-card", 'buy_on_time {"name":"Goa"}', "button", "button primary"])])
+def test_the_colour_of_the_answer_says_whether_the_goal_stays_on_time(tmp_path, short, shown):
+    assert sheet(tmp_path, """
+      type('4000'); check();
+      await reply(0, {...answer, goal: {id:3, name:'Goa', fixed:true, by:'2027-03-31', days:null, short:SHORT, share:null}});
+      report([partOf('card').className, read('impact'), partOf('later').className, partOf('bought').className]);
+    """.replace("SHORT", str(short))) == shown

@@ -23,16 +23,14 @@ const mark = (style, fraction) => {
   return node;
 };
 const pair = (label, amount) => box('habit-pair', el('span', {}, label), bold(rupees(amount)));
-const weekday = (date, width = 'long') => new Intl.DateTimeFormat(htmlLang(language()),
+export const weekday = (date, width = 'long') => new Intl.DateTimeFormat(htmlLang(language()),
   { timeZone: 'UTC', weekday: width }).format(new Date(date));
 
 function bars(values, labels) {
   const peak = Math.max(...values);
   const wide = values.some(n => rupees(n).length > 7) || labels;
   return el('ol', { class: 'habit-bars' + (wide ? ' across' : '') }, ...values.map((amount, i) =>
-    el('li', {}, labels ? el('span', {}, labels[i]) : el('span', {},
-      el('span', { class: 'unseen' }, words('week', { n: digits(i + 1) })),
-      el('span', { 'aria-hidden': 'true' }, digits(i + 1))), mark('habit-bar', amount / peak),
+    el('li', {}, el('span', {}, labels ? labels[i] : words('week', { n: digits(i + 1) })), mark('habit-bar', amount / peak),
       bold(rupees(amount)))));
 }
 
@@ -52,25 +50,13 @@ export function categories(rows) {
   const drawn = free.length ? free : rows;
   const peak = Math.max(...drawn.map(row => row.amount));
   return el('ul', { class: 'habit-categories' }, ...drawn.map(({ category, amount, keep }) => {
-    const whole = mark('habit-whole', amount / peak);
-    whole.append(mark('habit-keep', keep / amount));
-    return el('li', {}, pair(categoryNode('span', category), amount), whole,
+    const spent = mark('habit-amount', amount / peak);
+    spent.append(mark('habit-keep', keep / amount));
+    return el('li', {}, pair(categoryNode('span', category), amount), el('span', { class: 'habit-whole', 'aria-hidden': 'true' }, spent),
       keep >= 5 ? el('small', {}, words('keep', { amount: estimate(keep) })) : null);
   }), ...rows.filter(row => !drawn.includes(row)).map(({ category, amount }) =>
-    el('li', { class: 'habit-fixed' }, pair(categoryNode('span', category), amount))));
-}
-
-export function calendar({ grid, grid_from: first, weekday: day }) {
-  const peak = Math.max(...grid);
-  const labels = grid.slice(0, 7).map((_, i) =>
-    el('span', { 'aria-hidden': 'true' }, weekday(shiftDay(first, i), 'narrow')));
-  const days = grid.map((amount, i) => {
-    const date = shiftDay(first, i);
-    const detail = [weekday(date), dateName(date), rupees(amount)].join(' · ');
-    return el('div', { title: detail }, mark('habit-cell', amount / peak), el('span', { class: 'unseen' }, detail));
-  });
-  return box('habit-card', el('h3', {}, day ? words('costly', { day: weekday(shiftDay('2024-01-01', day - 1)) }) : t('by_day')),
-    box('habit-grid', ...labels, ...days), el('small', {}, words('grid')));
+    el('li', { class: 'habit-fixed' }, pair(categoryNode('span', category), amount),
+      free.length ? el('small', {}, words('alone')) : null)));
 }
 
 const signs = { clear: '✓', bought: '×', empty: '·', ahead: '–' };
@@ -81,7 +67,7 @@ export function tryChart(trial) {
     el('b', { class: 'habit-dot ' + state, 'aria-hidden': 'true' }, signs[state])));
   const legend = [...new Set(trial.days.map(d => d.state))].map(state =>
     el('span', {}, signs[state], ' ', words(state)));
-  return box('habit-track', trial.state !== 'running' || trial.finding.startsWith('day-') ? null : bold(words('count', { n: digits(trial.count) })), el('ol', { class: 'habit-grid' }, ...days),
+  return box('habit-track', trial.state !== 'running' || trial.finding.startsWith('day-') ? null : bold(words('count', { n: digits(trial.count) })), el('ol', { class: 'habit-week' }, ...days),
     el('small', { 'aria-hidden': 'true' }, ...legend));
 }
 
@@ -107,6 +93,6 @@ export function projection({ path, goal, findings }, finding) {
   const after = finding === findings[0] ? path.with[1] :
     Math.min(path.target, (Math.round(path.now[1] * 100) + Math.round(gain * 100)) / 100);
   const plot = pathPlot(path, gain, after);
-  return plot && box('habit-card habit-path',
+  return plot && box('habit-card navy habit-path',
     el('h3', {}, words('gain', { name: goal.name, amount: estimate(gain), date: dateName(path.to) })), pair(goal.name, path.target), ...plot.slice(1));
 }
