@@ -15,6 +15,18 @@
 /* Seven names in the longest scripts, on the narrowest phones. */
 @container (max-width: 21rem) { .week-dates { display: none; } .week-name { font-size: 0.6875rem; } .week-amount { font-size: 0.6875rem; } }
 
+.weeks { padding: var(--s4) var(--edge) 0; }
+.weeks:empty { display: none; }
+.week-rows { display: grid; gap: var(--s3); margin: var(--s3) 0 0; padding: 0; list-style: none; }
+.week-rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
+.week-rows .amount { font-weight: 700; }
+.week-row-bar { grid-column: 1 / -1; height: 14px; margin-top: var(--s1); width: calc(var(--part) * 100%); border-radius: 0 4px 4px 0; background: var(--then); }
+.week-rows b { display: inline-block; font-weight: 700; }
+.week-rows b::first-letter { text-transform: uppercase; }
+.week-rows small { display: inline-block; margin-right: var(--s1); color: var(--ink-soft); font-size: var(--text-s); }
+.week-rows [aria-current] small { color: var(--ink); }
+.week-rows [aria-current] .week-row-bar { background: var(--now); }
+
 .week-none { padding: var(--s4) var(--edge); color: var(--ink-soft); }
 .last-week { position: relative; margin-top: var(--s4); border-top: 1px solid var(--fold); }
 .last-week summary { display: grid; grid-template-columns: minmax(0, 1fr) var(--amounts); align-items: center; min-height: 60px; list-style: none; cursor: pointer; }
@@ -36,10 +48,17 @@
   #cover > .total-line { flex-direction: column; align-items: flex-start; }
   #cover > .week-days { --plot: 6rem; grid-area: 1 / 2 / span 2; align-self: end; margin-top: 0; }
   .week-amount { font-size: 0.875rem; }
-  /* On a very wide screen an amount stays near its name. */
+  /* The entries on the left, and the weeks beside them on the right. */
+  .book[data-view="week"] { --left: minmax(0, 1fr); --right: minmax(0, 1fr); }
+  .book:has(#weeks:not(:empty)) #pages { grid-column-end: -2; }
+  #weeks { grid-area: 3 / 2; align-self: start; padding-block: var(--s5); }
   #pages { max-width: 60rem; }
 }
+@media (min-width: 900px) and (min-height: 480px) {
+  #weeks { grid-area: 2 / 3; }
+}
 @media (forced-colors: active) {
+  .week-row-bar { background: CanvasText !important; forced-color-adjust: none; }
   .week-bar { background: CanvasText; forced-color-adjust: none; }
   .week-day.now .week-bar { background: Highlight; }
 }

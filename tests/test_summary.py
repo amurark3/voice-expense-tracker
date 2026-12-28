@@ -34,7 +34,7 @@ def test_empty_week_has_no_facts():
 def test_summary_states_every_figure():
     facts = week_facts(ENTRIES, TODAY)
     assert write_summary(facts, "en-IN") == (
-        "This week you spent 1240 rupees. That is 340 rupees more than this time last week. "
+        "This week you spent 1240 rupees. 340 rupees more than this time last week. "
         "The most went on Petrol and diesel, 1120 rupees. "
         "Chai came up 3 times, 120 rupees in all. One less next week saves about 40 rupees.")
 

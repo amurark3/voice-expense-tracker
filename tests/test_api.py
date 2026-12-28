@@ -128,7 +128,7 @@ def test_reply_shapes(make):
     client = make(FakeSarvam(replies=[done(dict(CHAI, amount=40.5), lookup=TODAY)], heard="chai 40.5"))
     today = today_india().isoformat()
     assert client.get("/api/week").json() == {"success": True, "error": None, "data": {
-        "language": None, "today": today, "total": 0, "categories": [], "entries": [], "customs": [],
+        "language": None, "today": today, "total": 0, "categories": [], "weeks": [], "before": 0, "entries": [], "customs": [],
         "question": None, "goals": None, "names": {"language": None, "shown": {}},
         "sign_in": False, "signed_in": False}}
     join(client)

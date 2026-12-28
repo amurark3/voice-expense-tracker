@@ -42,6 +42,22 @@ def _by_category(entries: list[Entry]) -> list[dict]:
     return [{"category": c, "amount": sums[c] / 100} for c in sorted(sums, key=lambda c: (-sums[c], c))]
 
 
+def weeks_view(entries: list[Entry], today: date) -> dict:
+    """The weeks of this month from Monday to Sunday, and at least the last one. Those before the first entry are left out.
+    "number" counts them in this month, and is 0 for the last week of the month before.
+    "before" is what last week had come to by the same weekday, since a Monday cannot stand against seven days."""
+    monday, week = week_start(today), timedelta(7)
+    first = week_start(today.replace(day=1))
+    start, found = min(first, monday - week), []
+    while start <= monday:
+        amount = sum(e.amount_paise for e in entries if start <= e.day < start + week)
+        if found or amount:
+            found.append({"number": (start - first).days // 7 + 1, "start": start.isoformat(), "amount": amount / 100})
+        start += week
+    before = sum(e.amount_paise for e in entries if monday - week <= e.day <= today - week)
+    return {"weeks": found, "before": before / 100}
+
+
 def week_view(store, list_id: int | None, language: str | None, question: str | None, today: date) -> tuple:
     monday = week_start(today)
     known = list_id is not None
@@ -56,5 +72,6 @@ def week_view(store, list_id: int | None, language: str | None, question: str | 
     return pots, [e for e in recent if (today-e.day).days < 30], {**habits, "language": language, "today": today.isoformat(),
             **({"last_expense": store.last_day(list_id, today)} if away else {}),
             "total": sum(e.amount_paise for e in week) / 100, "categories": _by_category(week),
+            **weeks_view(recent, today),
             "entries": [entry_view(e) for e in entries],
             "customs": customs, "question": question, "names": names_view(language, names)}

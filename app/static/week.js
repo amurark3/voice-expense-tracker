@@ -1,12 +1,12 @@
 // This week: its seven days on the cover, and its entries on the pages. Last week waits folded below them.
 import { byId, el, icon } from './dom.js';
 import { dateName, dayName, paiseAmount, rupees } from './format.js';
-import { language, t } from './i18n.js';
+import { fill, language, t } from './i18n.js';
 import { categoryNode, nameNode } from './labels.js';
 import { htmlLang } from './languages.js';
 import { teachFrom } from './lessons.js';
 import { askForNames } from './names.js';
-import { weekOf } from './sums.js';
+import { shiftDay, weekOf } from './sums.js';
 
 export const LONG_AMOUNT = 9; // characters that need the wider amount column
 let touched = new Set();
@@ -33,11 +33,43 @@ function dayBar({ date, amount, part, future }, today) {
     el('span', { class: 'week-name', 'aria-hidden': 'true' }, weekday(date, 'short')));
 }
 
+/** "7 – 13 December", or both months where a week crosses into the next. */
+function weekName(monday) {
+  const sunday = shiftDay(monday, 6);
+  if (monday.slice(0, 7) !== sunday.slice(0, 7)) return `${dateName(monday)} – ${dateName(sunday)}`;
+  const [, month, last] = sunday.split('-').map(Number);
+  return fill('date_short', { day: `${Number(monday.slice(8))} – ${last}`, month: t(`month_${month}`) });
+}
+
+/** This week against the same days of the last one. */
+function againstLast({ total, before }) {
+  if (!before) return null;
+  const change = Math.round((total - before) * 100) / 100;
+  const key = change > 0 ? 'summary_more' : change < 0 ? 'summary_less' : 'summary_same';
+  return el('p', { class: 'chart-note' }, fill(key, { amount: rupees(Math.abs(change)).slice(1) }));
+}
+
+/** The weeks of this month under each other. One alone has nothing to stand against. */
+function drawWeeks(week) {
+  const weeks = week.weeks ?? [];
+  const most = Math.max(...weeks.map(({ amount }) => amount), 1);
+  byId('weeks').replaceChildren(...(weeks.length < 2 ? [] : [el('div', { class: 'month-card' },
+    el('h3', {}, t('weeks_title')), againstLast(week),
+    el('ol', { class: 'week-rows' }, ...weeks.map(({ number, start, amount }, index) => {
+      const isNow = index === weeks.length - 1;
+      const bar = el('i', { class: 'week-row-bar', 'aria-hidden': 'true' });
+      bar.style.setProperty('--part', amount / most);
+      return el('li', { 'aria-current': isNow && 'date' },
+        el('span', { class: 'split-name' }, el('b', {}, number ? fill('hpage_week', { n: number }) : t('period_last_week')), ' ',
+          el('small', {}, isNow ? t('this_week') : weekName(start))), el('span', { class: 'amount' }, rupees(amount)), bar);
+    })))]));
+}
+
 function drawCover(week, days) {
   const total = byId('total');
   total.textContent = rupees(week.total);
   total.style.setProperty('--digits', total.textContent.length);
-  byId('week-dates').textContent = `${dateName(days[0].date)} – ${dateName(days.at(-1).date)}`;
+  byId('week-dates').textContent = weekName(days[0].date);
   byId('week-days').replaceChildren(...days.map((one) => dayBar(one, week.today)));
   byId('hear').hidden = week.categories.length === 0;
 }
@@ -104,6 +136,7 @@ function lastWeek(entries, today, onOpen) {
 export function drawWeek(week, onOpen) {
   const { days, thisWeek, lastWeek: before } = weekOf(week.entries, week.today);
   drawCover(week, days);
+  drawWeeks(week);
   const pages = byId('pages');
   const focused = pages.contains(document.activeElement) ? document.activeElement.dataset.entry : null;
   const isFilled = thisWeek.length + before.length > 0;

@@ -19,7 +19,7 @@ export const onView = (job) => { watchers.push(job); };
 const nameOf = (state) => [...views].find(([, { isState }]) => isState(state))?.[0];
 
 function arrange() {
-  for (const part of ['cover', 'pages']) byId(part).hidden = now !== 'week';
+  for (const part of ['cover', 'weeks', 'pages']) byId(part).hidden = now !== 'week';
   markMenu(now === 'pot' ? 'goals' : now === 'habit' ? 'habits' : now);
   watchers.forEach((job) => job(now));
 }
