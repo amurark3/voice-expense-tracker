@@ -92,13 +92,13 @@ def test_a_list_that_was_cut_is_noticed():
 @needs_node
 def test_the_earliest_day_outside_the_main_list():
     dates = ["2026-12-11", "2026-12-10", "2026-12-24"]
-    assert js("[sums.beyondList(dates, '2026-12-25'), sums.beyondList(['2026-12-11'], '2026-12-25')]",
+    assert js("[sums.beyondList(dates, '2026-12-25'), sums.beyondList(['2026-12-14'], '2026-12-25')]",
               dates=dates) == ["2026-12-10", None]
 
 
-def test_the_page_knows_how_far_back_the_main_list_goes():
-    days = re.search(r"LIST_DAYS = (\d+);", SUMS.read_text(encoding="utf-8"))
-    assert int(days.group(1)) == REACH.days
+def test_the_server_sends_all_of_last_week_on_any_day():
+    """On a Sunday, the last day of a week, the Monday of the week before is 13 days back."""
+    assert REACH.days >= 13
 
 
 PAGE = ("chart.js", "month.js", "monthbars.js", "monthline.js", "monthpage.js", "format.js")

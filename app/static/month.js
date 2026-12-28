@@ -1,5 +1,4 @@
 // The month view: which month is there and what is chosen in it.
-// On a wide screen the month also lies open beside the week, without a step to go back from.
 import { getMonth, getWeek } from './api.js';
 import { byId } from './dom.js';
 import { dayName } from './format.js';
@@ -18,7 +17,6 @@ const isMonth = (value) => /^\d{4}-\d{2}$/.test(value ?? '');
  * serverDay() is the same, but null until the server has said it. */
 export function createMonth({ drawMoney, openForm, openEntry, onNoVisitor, today, serverDay }) {
   const wide = window.matchMedia('(min-width: 760px) and (min-height: 480px)'); // the same width as in desk.css
-  let hasBook = false; // whether there is a list to show a month of
   let found = null; // what is drawn
   let wanted = null; // { month, day } asked for last, until it is there
   let chosen = NOTHING;
@@ -26,11 +24,10 @@ export function createMonth({ drawMoney, openForm, openEntry, onNoVisitor, today
   let endWait = null;
 
   const page = createMonthPage({
-    drawMoney, isRoomy: () => wide.matches, choose, openMonth: (month) => load(month, null, { isTold: true }), add: openForm, openEntry, retry: () => load(wanted.month, wanted.day, { again: true }),
+    drawMoney, isRoomy: () => wide.matches, choose, openMonth: (month) => load(month, null), add: openForm, openEntry, retry: () => load(wanted.month, wanted.day, { again: true }),
     showAll: (all) => { chosen = { ...chosen, all }; page.draw(found, chosen); },
   });
   const isOpen = () => view() === 'month';
-  const isShown = () => isOpen() || (hasBook && wide.matches && view() === 'week');
 
   /** A day or a category, never both. */
   function choose({ day = null, category = null }) {
@@ -56,9 +53,8 @@ export function createMonth({ drawMoney, openForm, openEntry, onNoVisitor, today
   /**
    * Only the newest reply counts. The month on the page stays until the next one is there.
    * month: null for the current one, while only the server knows which that is. tapped: the button that asked for it.
-   * isTold: whether screen readers hear of the new month beside the week as well.
    */
-  async function load(month, day = null, { tapped = null, again = false, isTold = Boolean(tapped) } = {}) {
+  async function load(month, day = null, { tapped = null, again = false } = {}) {
     asked += 1;
     const mine = asked;
     const isNoted = !found || again;
@@ -80,12 +76,12 @@ export function createMonth({ drawMoney, openForm, openEntry, onNoVisitor, today
     if (mine !== asked) return;
     waitOver();
     page.setTurning(false);
-    if (!isShown()) return;
-    if (latest) take(latest, day, isOpen() || isTold);
+    if (!isOpen()) return;
+    if (latest) take(latest, day);
     else failed(code);
   }
 
-  function take(latest, day, isTold) {
+  function take(latest, day) {
     learnNames(latest.names);
     const isSame = latest.month === found?.month;
     const kept = isSame ? chosen : NOTHING;
@@ -93,9 +89,9 @@ export function createMonth({ drawMoney, openForm, openEntry, onNoVisitor, today
     chosen = { ...kept, category: stillThere ? kept.category : null, ...(day ? { day, category: null } : {}) };
     found = latest;
     wanted = { month: latest.month, day: null };
-    if (isOpen() && !isSame) window.history.replaceState({ month: latest.month }, '');
+    if (!isSame) window.history.replaceState({ month: latest.month }, '');
     page.setNote(null);
-    page.draw(found, chosen, isTold);
+    page.draw(found, chosen, true);
   }
 
   function failed(code) {
@@ -110,10 +106,8 @@ export function createMonth({ drawMoney, openForm, openEntry, onNoVisitor, today
 
   function show(month, day = null, tapped = null) {
     if (!isOpen()) {
-      if (!isShown() || !found || month !== found.month) {
-        forget();
-        page.drawWaiting(month);
-      }
+      forget();
+      page.drawWaiting(month);
       turnTo('month');
       window.scrollTo(0, 0);
       byId('month-name').focus({ preventScroll: true });
@@ -136,14 +130,11 @@ export function createMonth({ drawMoney, openForm, openEntry, onNoVisitor, today
   function leave() {
     drop();
     forget();
-    hasBook = false;
   }
 
   /** The list is there, or may have changed. */
   function refresh() {
-    hasBook = true;
-    byId('month').hidden = !isShown();
-    if (isShown()) load(wanted?.month ?? thisMonth(), wanted?.day);
+    if (isOpen()) load(wanted?.month ?? thisMonth(), wanted?.day);
   }
 
   /** For the slip: where a change went, when nothing on the screen shows it. */
@@ -162,18 +153,16 @@ export function createMonth({ drawMoney, openForm, openEntry, onNoVisitor, today
 
   addView('month', { isState: (state) => isMonth(state?.month), show: ({ month }) => show(month) });
   onView((name) => {
-    byId('month').hidden = !isShown();
-    if (!isShown()) drop();
-    // Beside the week again, it may have missed something.
-    else if (name === 'week' && hasBook) refresh();
+    byId('month').hidden = name !== 'month';
+    if (name !== 'month') drop();
   });
-  wide.addEventListener('change', () => { if (hasBook) refresh(); });
+  wide.addEventListener('change', refresh);
   byId('month-before').addEventListener('click', () => step(-1, byId('month-before')));
   byId('month-after').addEventListener('click', () => step(1, byId('month-after')));
 
   return {
     open: () => openMonth(), openAt: (day) => openMonth(monthOf(day), day), leave, refresh, whereItWent, focusEntry: page.focusEntry,
-    isOpen, day: () => (isShown() ? chosen.day : null),
-    redraw: () => { if (isShown() && found) page.draw(found, chosen, false); },
+    isOpen, day: () => (isOpen() ? chosen.day : null),
+    redraw: () => { if (isOpen() && found) page.draw(found, chosen, false); },
   };
 }

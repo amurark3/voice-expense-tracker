@@ -1,35 +1,21 @@
-/* Wider than a phone: the same book, opened flat. The week lies on the left page and the month on the right. */
-/* The size at which month.js shows the month beside the week. */
+/* Wider than a phone: the same book, opened flat. Every view has the whole width to itself. */
 @media (min-width: 760px) and (min-height: 480px) {
   :root { --column: 95rem; --edge: 20px; --left: minmax(0, 11fr); --right: minmax(0, 13fr); }
   .book { display: grid; grid-template: auto auto 1fr / var(--left) var(--right); }
   .views, #month { display: contents; }
-  #cover { grid-area: 2 / 1; }
-  #pages { grid-area: 3 / 1; }
-  .month-cover { grid-area: 2 / 2; }
-  .month-pages { grid-area: 3 / 2; }
+  #cover, .month-cover { grid-area: 2 / 1 / auto / -1; }
+  #pages, .month-pages { grid-area: 3 / 1 / auto / -1; }
   .cover { padding-top: var(--s4); }
-  /* The fold between the two pages. */
-  .month-cover { border-left: 1px solid var(--cloth-pressed); }
-  .month-pages { border-left: 1px solid var(--fold); }
   .month-cover .total { margin-top: 0; }
   .cover-name { display: none; }
   .week-label { position: static; width: auto; height: auto; clip-path: none; }
-  /* As tall as the month's cover beside it, and filled. */
-  #cover { display: flex; flex-direction: column; }
-  .categories { flex: 1; grid-auto-rows: minmax(1.75rem, 1fr); font-size: var(--text-m); }
-  .categories li:nth-child(n + 4) { display: grid; }
-  /* The week beside it lists the same expenses, so here they wait until something is chosen. */
-  .book[data-view="week"] #month-list.whole { display: none; }
 
-  /* The month by itself takes both pages: the charts two by two, then the expenses on the left and the money on the right. */
+  /* The month: the charts two by two, then the expenses on the left and the money on the right. */
   .book[data-view="month"] { --left: minmax(0, 1fr); --right: minmax(0, 1fr); }
-  .book[data-view="month"] .month-cover { grid-column: 1 / -1; padding-bottom: var(--s6); border-left: 0; }
+  .book[data-view="month"] .month-cover { padding-bottom: var(--s6); }
   .book[data-view="month"] .month-pages {
-    grid-column: 1 / -1;
     display: grid;
     grid-template: auto auto 1fr / minmax(0, 1fr) minmax(0, 1fr);
-    border-left: 0;
   }
   .book[data-view="month"] :is(#month-status, .month-charts) { grid-column: 1 / -1; }
   .book[data-view="month"] .month-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -92,11 +78,8 @@
     z-index: 1;
     box-shadow: 0 0 0 3px var(--cloth-pressed);
   }
-  #cover { grid-area: 1 / 2; }
-  #pages { grid-area: 2 / 2; }
-  .month-cover { grid-area: 1 / 3; }
-  .month-pages { grid-area: 2 / 3; }
-  .book[data-view="month"] :is(.month-cover, .month-pages) { grid-column: 2 / -1; }
+  #cover, .month-cover { grid-area: 1 / 2 / auto / -1; }
+  #pages, .month-pages { grid-area: 2 / 2 / auto / -1; }
   .pages, .month-pages { padding-bottom: var(--s6); }
   .dock {
     --edge: 12px;

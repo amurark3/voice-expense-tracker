@@ -1,15 +1,17 @@
-// The cover (this week) and the pages (every entry of the last two weeks).
+// This week: its seven days on the cover, and its entries on the pages. Last week waits folded below them.
 import { byId, el, icon } from './dom.js';
-import { dayName, rupees } from './format.js';
-import { t } from './i18n.js';
+import { dateName, dayName, paiseAmount, rupees } from './format.js';
+import { language, t } from './i18n.js';
 import { categoryNode, nameNode } from './labels.js';
+import { htmlLang } from './languages.js';
 import { teachFrom } from './lessons.js';
 import { askForNames } from './names.js';
+import { weekOf } from './sums.js';
 
-const TOP = 5; // a phone has room for three of them, see style.css
 export const LONG_AMOUNT = 9; // characters that need the wider amount column
 let touched = new Set();
 let reveal = false; // the touched entries still have to be brought into view
+let isLastOpen = false; // whether last week has been unfolded
 
 /** Marks the entries the last change touched, in the list as well as on the slip. */
 export function markTouched(ids) {
@@ -17,20 +19,26 @@ export function markTouched(ids) {
   reveal = ids.length > 0;
 }
 
-function share(part) {
-  const line = el('span', { class: 'share', 'aria-hidden': 'true' });
-  line.style.width = `${Math.max(6, part * 100)}%`;
-  return line;
+const weekday = (date, width) => new Intl.DateTimeFormat(htmlLang(language()), { timeZone: 'UTC', weekday: width }).format(new Date(date));
+
+/** A bar for each day from Monday to Sunday, with the amount above it. */
+function dayBar({ date, amount, part, future }, today) {
+  const bar = el('i', { class: 'week-bar' });
+  bar.style.setProperty('--part', part);
+  return el('li', { class: `week-day${date === today ? ' now' : ''}${future ? ' future' : ''}` },
+    el('span', { class: 'unseen' }, `${weekday(date, 'long')}, ${paiseAmount(amount)}`),
+    el('span', { class: 'week-plot', 'aria-hidden': 'true' },
+      // Whole rupees without the sign: seven amounts share the width of a phone. The list below has them exactly.
+      amount ? el('span', { class: 'week-amount' }, rupees(Math.round(amount / 100)).slice(1)) : null, bar),
+    el('span', { class: 'week-name', 'aria-hidden': 'true' }, weekday(date, 'short')));
 }
 
-function drawCover(week) {
+function drawCover(week, days) {
   const total = byId('total');
   total.textContent = rupees(week.total);
   total.style.setProperty('--digits', total.textContent.length);
-  const top = week.categories.slice(0, TOP);
-  byId('categories').replaceChildren(...top.map(({ category, amount }) => el('li', {},
-    categoryNode('span', category), share(amount / top[0].amount),
-    el('span', { class: 'amount' }, rupees(amount)))));
+  byId('week-dates').textContent = `${dateName(days[0].date)} – ${dateName(days.at(-1).date)}`;
+  byId('week-days').replaceChildren(...days.map((one) => dayBar(one, week.today)));
   byId('hear').hidden = week.categories.length === 0;
 }
 
@@ -78,14 +86,31 @@ function empty() {
     el('blockquote', {}, `“${t('first_example')}”`), el('p', {}, t('empty_list')));
 }
 
+const daysOf = (entries, today, onOpen) => [...new Set(entries.map((entry) => entry.date))]
+  .map((date) => day(date, entries.filter((entry) => entry.date === date), today, onOpen));
+
+/** Folded, so that the page is about this week. It opens by itself when a change went there. */
+function lastWeek(entries, today, onOpen) {
+  if (reveal && entries.some(({ id }) => touched.has(id))) isLastOpen = true;
+  const node = el('details', { class: 'last-week' },
+    el('summary', {}, el('span', { class: 'last-name' }, icon('right'), el('span', {}, t('period_last_week'))),
+      el('span', { class: 'amount' }, rupees(sumOf(entries)))),
+    ...daysOf(entries, today, onOpen));
+  node.open = isLastOpen;
+  node.addEventListener('toggle', () => { isLastOpen = node.open; });
+  return node;
+}
+
 export function drawWeek(week, onOpen) {
-  drawCover(week);
+  const { days, thisWeek, lastWeek: before } = weekOf(week.entries, week.today);
+  drawCover(week, days);
   const pages = byId('pages');
   const focused = pages.contains(document.activeElement) ? document.activeElement.dataset.entry : null;
-  const dates = [...new Set(week.entries.map((entry) => entry.date))];
-  pages.classList.toggle('filled', dates.length > 0);
-  pages.replaceChildren(...(dates.length ? dates.map((date) =>
-    day(date, week.entries.filter((entry) => entry.date === date), week.today, onOpen)) : [empty()]));
+  const isFilled = thisWeek.length + before.length > 0;
+  pages.classList.toggle('filled', isFilled);
+  pages.replaceChildren(...(isFilled ? [
+    ...(thisWeek.length ? daysOf(thisWeek, week.today, onOpen) : [el('p', { class: 'week-none' }, t('week_empty'))]),
+    ...(before.length ? [lastWeek(before, week.today, onOpen)] : [])] : [empty()]));
   const amounts = [...pages.querySelectorAll('.amount')];
   pages.classList.toggle('wide', amounts.some((amount) => amount.textContent.length > LONG_AMOUNT));
   if (focused) focusEntry(focused);

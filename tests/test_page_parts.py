@@ -126,17 +126,6 @@ def test_from_the_month_to_the_savings_one_back_still_leads_to_the_week(tmp_path
     """) == [["pushState", "replaceState", "back"], ["savings", True, True], "week"]
 
 
-def test_the_month_beside_the_week_is_brought_up_to_date_after_the_savings(tmp_path):
-    assert month_page(tmp_path, """
-      month.refresh(); await settle();
-      takeStep({ view: 'savings' }); turnTo('savings');
-      month.refresh(); await settle();
-      const hidden = [asked.length, byId('month').hidden];
-      window.on.popstate({ state: null }); await settle();
-      report([hidden, asked.length, byId('month').hidden]);
-    """, wide=True) == [[1, True], 2, False]
-
-
 def test_on_a_phone_the_month_is_asked_for_only_when_opened(tmp_path):
     assert month_page(tmp_path, """
       month.refresh();
@@ -148,12 +137,13 @@ def test_on_a_phone_the_month_is_asked_for_only_when_opened(tmp_path):
     """) == [[0, True], ["2026-12"], False, True, {"begun": 1, "ended": 1}]
 
 
-def test_on_a_wide_screen_the_month_lies_beside_the_week(tmp_path):
+def test_on_a_wide_screen_the_week_stands_alone_too(tmp_path):
+    """A month beside it could be turned to September while the week stayed today."""
     assert month_page(tmp_path, """
       month.refresh();
       await settle();
       report([asked, byId('month').hidden, byId('pages').hidden, marked, steps]);
-    """, wide=True) == [["2026-12"], False, False, "week", []]
+    """, wide=True) == [[], True, False, "week", []]
 
 
 ENTRY_AROUND = {

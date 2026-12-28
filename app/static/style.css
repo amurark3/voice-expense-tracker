@@ -121,18 +121,6 @@ button { cursor: pointer; touch-action: manipulation; }
   letter-spacing: -0.02em;
   line-height: 1.15;
 }
-.categories { display: grid; gap: var(--s1); margin-top: var(--s2); }
-.categories li {
-  display: grid;
-  grid-template-columns: minmax(0, 9.5rem) minmax(24px, 1fr) auto;
-  align-items: center;
-  gap: var(--s3);
-  font-size: var(--text-s);
-}
-.categories .amount { font-weight: 600; }
-.categories li:nth-child(n + 4) { display: none; }
-/* A line of stitches as long as the share of the biggest category. */
-.share { height: 3px; background: repeating-linear-gradient(90deg, var(--thread) 0 7px, transparent 7px 12px); }
 .week-line .button { flex: none; max-width: 72%; min-height: 44px; padding-inline: var(--s3); font-size: var(--text-s); }
 
 /* The pages: no ruled lines, one fold that makes the amount column, as in a bahi. */
@@ -339,8 +327,6 @@ button { cursor: pointer; touch-action: manipulation; }
 
 /* Very large text on a phone. */
 @media (max-width: 19em) {
-  .share { display: none; }
-  .categories li { grid-template-columns: minmax(0, 1fr) auto; }
   .languages { grid-template-columns: 1fr; }
   .languages li:not(:nth-child(3n)) { border-right: 0; }
 }

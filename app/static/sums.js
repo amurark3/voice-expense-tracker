@@ -1,6 +1,5 @@
 // The calculations behind the month view. No page and no words, so that they can be tested alone.
 const DAY = 24 * 60 * 60 * 1000;
-const LIST_DAYS = 14; // how far back the main list goes
 const WEEK = 7;
 export const LEVELS = 4;
 const OUTSTANDING = 3; // times a usual day
@@ -10,6 +9,23 @@ const paise = (amount) => Math.round(amount * 100);
 const isoDay = (moment) => new Date(moment).toISOString().slice(0, 10);
 
 export const shiftDay = (day, by) => isoDay(Date.parse(day) + by * DAY);
+
+/** The Monday a day's week begins with, as the server counts it. */
+export const mondayOf = (day) => shiftDay(day, -((new Date(day).getUTCDay() + 6) % WEEK));
+
+/** The seven days of this week with what each came to in paise, and the entries of this week and of the one before. */
+export function weekOf(entries, today) {
+  const monday = mondayOf(today);
+  const thisWeek = entries.filter(({ date }) => date >= monday);
+  const lastWeek = entries.filter(({ date }) => date < monday && date >= shiftDay(monday, -WEEK));
+  const days = Array.from({ length: WEEK }, (_, index) => {
+    const date = shiftDay(monday, index);
+    const amount = thisWeek.filter((entry) => entry.date === date).reduce((sum, entry) => sum + paise(entry.amount), 0);
+    return { date, amount, future: date > today };
+  });
+  const most = Math.max(...days.map(({ amount }) => amount), 1);
+  return { days: days.map((day) => ({ ...day, part: day.amount / most })), thisWeek, lastWeek };
+}
 
 export function shiftMonth(month, by) {
   const first = new Date(Date.parse(`${month}-01`));
@@ -68,8 +84,8 @@ export const weekStart = (month) => new Date(`${month}-01`).getUTCDay();
 /** Whether the entries at hand are fewer than those behind the amount. */
 export const isCut = (entries, amount) => entries.reduce((sum, entry) => sum + paise(entry.amount), 0) < paise(amount);
 
-/** The earliest of the days, when the main list does not reach back to it. */
+/** The earliest of the days, when the list of this week and the last does not reach back to it. */
 export function beyondList(dates, today) {
   const [earliest] = [...dates].sort();
-  return earliest < shiftDay(today, -LIST_DAYS) ? earliest : null;
+  return earliest < shiftDay(mondayOf(today), -WEEK) ? earliest : null;
 }

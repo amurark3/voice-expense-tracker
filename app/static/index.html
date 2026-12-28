@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/dock.css">
   <link rel="stylesheet" href="/static/sheets.css">
+  <link rel="stylesheet" href="/static/week.css">
   <link rel="stylesheet" href="/static/month.css">
   <link rel="stylesheet" href="/static/month_charts.css">
   <link rel="stylesheet" href="/static/menu.css">
@@ -178,7 +179,7 @@
       <header id="cover" class="cover">
         <div class="week-line">
           <img class="lettering cover-name" src="/static/lettering.svg" alt="" width="910" height="333">
-          <h2 class="week-label" data-i18n="this_week"></h2>
+          <h2 class="week-label"><span data-i18n="this_week"></span> <span id="week-dates" class="week-dates"></span></h2>
           <button type="button" id="hear" class="button on-cover" data-icon="play" hidden><span data-i18n="hear_week"></span></button>
         </div>
         <div class="total-line">
@@ -188,7 +189,7 @@
             <span class="sign-words"><span id="sign-amount" class="sign-amount"></span> <span id="sign-label"></span></span>
           </button>
         </div>
-        <ul id="categories" class="categories"></ul>
+        <ul id="week-days" class="week-days"></ul>
       </header>
       <div id="pages" class="pages"></div>
       <div id="month" hidden>

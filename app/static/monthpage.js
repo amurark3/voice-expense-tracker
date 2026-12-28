@@ -169,7 +169,6 @@ export function createMonthPage(actions) {
         inPage(name).hidden = !nodes.length;
         inPage(name).replaceChildren(...nodes);
       }
-      inPage('list').classList.toggle('whole', !chosen.category);
       widen();
     });
     if (isTold) tell(found, chosen, isNewMonth);
