@@ -88,7 +88,7 @@ def test_calendar_names_are_not_substrings_of_other_words():
     from app.income_talk import _month
     from app.wording import plain
     from app.i18n import LANGUAGES
-    suffixes = ("में", "মাসে", "மாதம்", "లో", "मध्ये", "માં", "ತಿಂಗಳಲ್ಲಿ", "മാസം", "ਵਿੱਚ", "ରେ", "in")
+    suffixes = ("में", "মাসে", "மாதம்", "లో", "मध्ये", "માં", "ತಿಂಗಳಲ್ಲಿ", "മാസം", "ਵਿੱਚ", "ରେ", "in", "mein")
     for lang, suffix in zip(LANGUAGES, suffixes, strict=True):
         for m in range(1, 13):
             text = strings(lang)[f"month_{m}"] + " " + suffix

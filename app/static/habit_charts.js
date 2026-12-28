@@ -3,7 +3,7 @@ import { byId, el } from './dom.js';
 import { dateName as dateLabel, rupees as currency } from './format.js';
 import { categoryNode } from './labels.js';
 import { fill, language, t } from './i18n.js';
-import { htmlLang } from './languages.js';
+import { datesLang } from './languages.js';
 import { shiftDay } from './sums.js';
 
 export const digits = value => {
@@ -23,7 +23,7 @@ const mark = (style, fraction) => {
   return node;
 };
 const pair = (label, amount) => box('habit-pair', el('span', {}, label), bold(rupees(amount)));
-const weekday = (date, width = 'long') => new Intl.DateTimeFormat(htmlLang(language()),
+const weekday = (date, width = 'long') => new Intl.DateTimeFormat(datesLang(language()),
   { timeZone: 'UTC', weekday: width }).format(new Date(date));
 
 function bars(values, labels) {

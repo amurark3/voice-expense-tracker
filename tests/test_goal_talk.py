@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from app.i18n import LANGUAGES, placeholders, strings
+from app.i18n import LANGUAGES, LATIN_LETTERS, placeholders, strings
 from app.recording import handle, open_question, speakable
 from app.rules import INDIA, Action
 from tests.fakes import CHAI, FakeSarvam, ask, done, looking, wish
@@ -15,7 +15,7 @@ DAY = NOW.date()
 PLANNED = {"planned": 1}
 SHOES = dict(item="shoes", category="clothes_shopping")
 # "I want to save 2,000 this month", in each language.
-SAVE = {"en-IN": "I want to save 2,000 this month", "hi-IN": "इस महीने 2000 बचाने हैं", "bn-IN": "এ মাসে 2000 টাকা জমাতে চাই",
+SAVE = {"en-IN": "I want to save 2,000 this month", "hi-Latn-IN": "is mahine 2000 bachane hain", "hi-IN": "इस महीने 2000 बचाने हैं", "bn-IN": "এ মাসে 2000 টাকা জমাতে চাই",
         "ta-IN": "இந்த மாசம் 2000 சேமிக்கணும்", "te-IN": "ఈ నెల 2000 దాచాలి", "mr-IN": "या महिन्यात 2000 वाचवायचे आहेत",
         "gu-IN": "આ મહિને 2000 બચાવવા છે", "kn-IN": "ಈ ತಿಂಗಳು 2000 ಉಳಿಸಬೇಕು", "ml-IN": "ഈ മാസം 2000 ലാഭിക്കണം",
         "pa-IN": "ਇਸ ਮਹੀਨੇ 2000 ਬਚਾਉਣੇ ਹਨ", "od-IN": "ଏହି ମାସ 2000 ସଞ୍ଚିବି"}
@@ -184,7 +184,7 @@ def test_every_language_has_the_same_gaps_and_no_english(language):
     for key in [key for key in english if key.startswith("goal_")]:
         assert sorted(placeholders(words[key])) == sorted(placeholders(english[key])), key
         bare = words[key].format(**{name: "" for name in placeholders(words[key])})
-        assert language == "en-IN" or not any("a" <= char.lower() <= "z" for char in bare), key
+        assert language in LATIN_LETTERS or not any("a" <= char.lower() <= "z" for char in bare), key
 
 
 def test_asking_where_to_save_is_told_apart_from_how_much_is_left():

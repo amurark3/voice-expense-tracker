@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from app.i18n import LANGUAGES
+from app.i18n import LANGUAGES, LATIN_LETTERS
 from tests.test_goal_check import NOW, build  # noqa: F401
 from tests.test_habits import URL, cover, expense, report, seed
 from tests.test_habit_tries import read, later
@@ -51,5 +51,5 @@ def test_sample_chart_names_in_each_script(make):
     for lang in LANGUAGES:
         result = data(c.get(URL+"/example", params={"language": lang}))
         assert result["path"] and result["path"]["gain"] == result["findings"][0]["path_gain"]
-        if lang != "en-IN":
+        if lang not in LATIN_LETTERS:
             assert all(not f["name"].isascii() for f in result["findings"])

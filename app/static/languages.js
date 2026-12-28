@@ -6,6 +6,10 @@ export const LANGUAGES = [
     trouble: 'पेज नहीं खुल पाया। थोड़ी देर में फिर कोशिश करें।',
   },
   {
+    code: 'hi-Latn-IN', name: 'Hinglish', tagline: 'Bolo, hum likh lenge',
+    trouble: 'Page nahi khul paya. Thodi der baad phir try karein.',
+  },
+  {
     code: 'en-IN', name: 'English', tagline: 'Say it, and it\'s written',
     trouble: 'This page didn\'t load. Please try again after some time.',
   },
@@ -49,3 +53,5 @@ export const LANGUAGES = [
 
 /** The standard code for Odia is "or", which browsers need to pick the right letters. */
 export const htmlLang = (code) => (code === 'od-IN' ? 'or-IN' : code);
+/** For names of days and money. Hinglish says those in English, as its own words do. */
+export const datesLang = (code) => (code === 'hi-Latn-IN' ? 'en-IN' : htmlLang(code));

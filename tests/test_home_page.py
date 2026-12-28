@@ -39,7 +39,7 @@ def test_nothing_is_hidden_from_someone_who_wants_no_motion():
 
 def test_the_sentence_at_the_top_uses_the_words_of_each_language():
     script = (STATIC / "home_pictures.js").read_text()
-    said = re.findall(r"'(\w\w-IN)': \['([^']+)', '([^']+)'\]", script)
+    said = re.findall(r"'(\w\w(?:-Latn)?-IN)': \['([^']+)', '([^']+)'\]", script)
     assert {code: names for code, *names in said} == {code: [words(code)["home_chai"], words(code)["home_auto"]] for code in LANGUAGES}
 
 

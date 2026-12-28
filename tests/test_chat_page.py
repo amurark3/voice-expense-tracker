@@ -4,7 +4,7 @@ import shutil
 
 import pytest
 
-from app.i18n import LANGUAGES, strings
+from app.i18n import LANGUAGES, LATIN_LETTERS, strings
 from tests.test_page import STATIC, html
 from tests.test_page_parts import run
 
@@ -16,7 +16,7 @@ def test_chat_is_a_view_with_its_own_language():
         keys = {key for key in words if key.startswith("chat_")}
         assert keys == {key for key in strings("en-IN") if key.startswith("chat_")}
         assert len({words[f"chat_{name}"] for name in ("add", "correct", "where", "save", "buy")}) == 5
-        if code != "en-IN":
+        if code not in LATIN_LETTERS:
             assert not any(re.search("[a-zA-Z]", words[key]) for key in keys)
 
 

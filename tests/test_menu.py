@@ -3,7 +3,7 @@ import re
 
 import pytest
 
-from app.i18n import LANGUAGES, strings
+from app.i18n import LANGUAGES, LATIN_LETTERS, strings
 from tests.test_page import STATIC, html, script_text
 from tests.test_page_parts import run
 
@@ -35,7 +35,7 @@ def test_words_of_the_menu_and_of_clear_filter_are_short(code):
 def test_clear_filter_is_written_in_the_script_of_each_language():
     texts = {code: strings(code)["clear_filter"] for code in LANGUAGES}
     assert len(set(texts.values())) == len(LANGUAGES)
-    assert all(not re.search("[A-Za-z]", text) for code, text in texts.items() if code != "en-IN")
+    assert all(not re.search("[A-Za-z]", text) for code, text in texts.items() if code not in LATIN_LETTERS)
 
 
 def test_the_scripts_and_the_styles_change_at_the_same_width():

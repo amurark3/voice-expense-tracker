@@ -15,6 +15,9 @@ where can i save|how do i save more|what are my habits|what are my spending habi
 how can i save money|how can i save more money|where can i cut back|where can i save money|show my habits
 how do i save more money|how do i save money|how to save more|show me my spending habits|my spending habits
 main kahan bachat kar sakta hoon|paise kaise bachau|aur paise kaise bachau|meri aadatein kya hain
+main kahan bachat kar sakti hoon|main kahan bachat karoon|main kahan bacha sakta hoon|main kahan bacha sakti hoon
+kahan bachat ho sakti hai|kahan bachat karoon|paise kaise bachaun|aur bachat kaise karoon|meri habits kya hain
+कहाँ बचत हो सकती है|मेरी हैबिट्स क्या हैं
 मैं कहाँ बचत कर सकता हूँ|मैं कहां बचत कर सकता हूं|मैं कहाँ बचत कर सकती हूँ|कहाँ बचत करूँ|पैसे कैसे बचाऊँ
 मैं और पैसे कैसे बचाऊँ|और बचत कैसे करूँ|मेरी आदतें क्या हैं|मेरी खर्च करने की आदतें क्या हैं|मैं और पैसे कैसे बचाऊं
 কীভাবে আরও টাকা বাঁচাব|কোথায় টাকা বাঁচাতে পারি|আমার খরচের অভ্যাস কেমন|আমার অভ্যাস কী|আরও কীভাবে সঞ্চয় করব
@@ -29,7 +32,7 @@ main kahan bachat kar sakta hoon|paise kaise bachau|aur paise kaise bachau|meri 
 """
 _BEGIN = """
 i'll try it|ill try it|i will try it|let's try it|let us try it|start the try|i'll give it a try
-main koshish karunga|main koshish karungi|मैं कोशिश करूँगा|मैं कोशिश करूंगा|मैं कोशिश करूँगी|मैं कोशिश करूंगी
+main koshish karunga|main koshish karungi|main try karunga|main try karungi|try karte hain|chaliye try karte hain|मैं कोशिश करूँगा|मैं कोशिश करूंगा|मैं कोशिश करूँगी|मैं कोशिश करूंगी
 मैं आज़माऊँगा|कोशिश करता हूँ|कोशिश करती हूँ|चलिए कोशिश करते हैं|कोशिश शुरू करो
 চেষ্টা করব|আমি চেষ্টা করব|চেষ্টা করে দেখব|முயற்சி செய்கிறேன்|முயற்சி செய்து பார்க்கிறேன்|செய்து பார்க்கிறேன்
 ప్రయత్నిస్తాను|నేను ప్రయత్నిస్తాను|చేసి చూస్తాను|मी प्रयत्न करेन|करून पाहतो|करून पाहते|હું પ્રયત્ન કરીશ|કરી જોઈશ
@@ -38,13 +41,13 @@ main koshish karunga|main koshish karungi|मैं कोशिश करूँ
 """
 _STATUS = """
 how is my try going|how's my try going|how is the try going|how am i doing on my try|my try status
-meri koshish kaisi chal rahi hai|मेरी कोशिश कैसी चल रही है|कोशिश कैसी चल रही है|আমার চেষ্টা কেমন চলছে
+meri koshish kaisi chal rahi hai|mera try kaisa chal raha hai|मेरी कोशिश कैसी चल रही है|कोशिश कैसी चल रही है|আমার চেষ্টা কেমন চলছে
 என் முயற்சி எப்படி போகிறது|என் முயற்சி எப்படி இருக்கிறது|నా ప్రయత్నం ఎలా సాగుతోంది|నా ప్రయత్నం ఎలా ఉంది
 माझा प्रयत्न कसा चाललाय|माझा प्रयत्न कसा चालला आहे|મારો પ્રયત્ન કેવો ચાલે છે|ನನ್ನ ಪ್ರಯತ್ನ ಹೇಗೆ ಸಾಗಿದೆ
 എന്റെ ശ്രമം എങ്ങനെ പോകുന്നു|ਮੇਰੀ ਕੋਸ਼ਿਸ਼ ਕਿਵੇਂ ਚੱਲ ਰਹੀ ਹੈ|ମୋ ଚେଷ୍ଟା କେମିତି ଚାଲିଛି
 """
 _STOP = """
-stop the try|stop my try|cancel the try|end the try|koshish band karo|कोशिश बंद करो|कोशिश रोक दो|मेरी कोशिश रोक दो
+stop the try|stop my try|cancel the try|end the try|koshish band karo|try band karo|yeh try rok do|कोशिश बंद करो|कोशिश रोक दो|मेरी कोशिश रोक दो
 চেষ্টা বন্ধ করো|চেষ্টা থামাও|முயற்சியை நிறுத்து|முயற்சியை நிறுத்துங்கள்|ప్రయత్నం ఆపు|ప్రయత్నం ఆపండి
 प्रयत्न थांबवा|प्रयत्न थांबव|પ્રયત્ન બંધ કરો|ಪ್ರಯತ್ನ ನಿಲ್ಲಿಸು|ಪ್ರಯತ್ನ ನಿಲ್ಲಿಸಿ|ശ്രമം നിർത്തൂ|ശ്രമം നിർത്തുക
 ਕੋਸ਼ਿਸ਼ ਬੰਦ ਕਰੋ|ਕੋਸ਼ਿਸ਼ ਰੋਕੋ|ଚେଷ୍ଟା ବନ୍ଦ କର|ଚେଷ୍ଟା ବନ୍ଦ କରନ୍ତୁ
@@ -69,7 +72,7 @@ _MONEY = MONEY_WORDS
 
 
 _LATER = {plain(s) for s in (
-    "no", "nothing yet", "not now", "अभी नहीं", "अभी कुछ नहीं", "এখনও কিছু না",
+    "no", "nothing yet", "not now", "abhi nahi", "abhi kuch nahi", "अभी नहीं", "अभी कुछ नहीं", "এখনও কিছু না",
     "இப்போதைக்கு எதுவும் இல்லை", "ఇప్పటికి ఏమీ లేదు", "अजून काही नाही", "હજી કંઈ નહીં",
     "ಸದ್ಯ ಏನೂ ಇಲ್ಲ", "ഇപ്പോൾ ഒന്നുമില്ല", "ਹਾਲੇ ਕੁਝ ਨਹੀਂ", "ଏବେ କିଛି ନାହିଁ")}
 _LATER.update(_clean(strings(code)["habits_keep_now"]) for code in LANGUAGES)
@@ -81,6 +84,7 @@ SMALLEST_GOAL = 1000_00  # paise. "Mobile 299" is more likely a recharge than so
 
 # Whole answers to "a goal, or something you spent?". The other answer needs a category, so the model reads it.
 _A_GOAL = {_clean(phrase) for phrase in """goal|a goal|it's a goal|it is a goal|a goal to save for|to save for|saving
+goal hai|yeh goal hai|savings goal|bachat|bachat ke liye|bachat ka goal
 लक्ष्य|लक्ष्य है|बचत का लक्ष्य|बचत का लक्ष्य है|यह लक्ष्य है|बचत|লক্ষ্য|জমানোর লক্ষ্য|এটা লক্ষ্য|இலக்கு|சேமிக்க வேண்டிய இலக்கு|இது இலக்கு
 లక్ష్యం|దాచుకోవాల్సిన లక్ష్యం|ఇది లక్ష్యం|ध्येय|ध्येय आहे|बचतीचं ध्येय|बचतीचं ध्येय आहे|લક્ષ્ય|લક્ષ્ય છે|બચતનું લક્ષ્ય|ಗುರಿ|ಉಳಿತಾಯದ ಗುರಿ|ಇದು ಗುರಿ
 ലക്ഷ്യം|ലക്ഷ്യമാണ്|പണം മാറ്റിവയ്ക്കാനുള്ള ലക്ഷ്യം|ਟੀਚਾ|ਟੀਚਾ ਹੈ|ਬੱਚਤ ਦਾ ਟੀਚਾ|ଲକ୍ଷ୍ୟ|ସଞ୍ଚୟର ଲକ୍ଷ୍ୟ""".replace("\n", "|").split("|")}
@@ -128,8 +132,8 @@ def intent(text, talk):
 
 # Names alone and amounts alone are never permission. Require a complete answer to the purpose question.
 _NAMES = {
-    "phone": """phone|new phone|mobile|mobile phone|फोन|फ़ोन|नया फोन|मोबाइल|ফোন|নতুন ফোন|மொபைல்|போன்|புதிய போன்|ఫోన్|కొత్త ఫోన్|नवीन फोन|ફોન|નવો ફોન|ಫೋನ್|ಹೊಸ ಫೋನ್|ഫോൺ|പുതിയ ഫോൺ|ਫੋਨ|ਨਵਾਂ ਫੋਨ|ଫୋନ|ନୂଆ ଫୋନ""",
-    "trip": "trip|goa trip|holiday|सैर|यात्रा|गोवा|ভ্রমণ|பயணம்|ప్రయాణం|सहल|પ્રવાસ|ಪ್ರವಾಸ|യാത്ര|ਸਫ਼ਰ|ଯାତ୍ରା"
+    "phone": """phone|new phone|mobile|mobile phone|naya phone|फोन|फ़ोन|नया फोन|मोबाइल|ফোন|নতুন ফোন|மொபைல்|போன்|புதிய போன்|ఫోన్|కొత్త ఫోన్|नवीन फोन|ફોન|નવો ફોન|ಫೋನ್|ಹೊಸ ಫೋನ್|ഫോൺ|പുതിയ ഫോൺ|ਫੋਨ|ਨਵਾਂ ਫੋਨ|ଫୋନ|ନୂଆ ଫୋନ""",
+    "trip": "trip|goa trip|holiday|ghoomna|ghoomne jana|सैर|यात्रा|गोवा|ভ্রমণ|பயணம்|ప్రయాణం|सहल|પ્રવાસ|ಪ್ರವಾಸ|യാത്ര|ਸਫ਼ਰ|ଯାତ୍ରା"
             "|घूमने जाना|ફરવા જવું|ਘੁੰਮਣ ਜਾਣਾ|বেড়াতে যাওয়া|ବୁଲିବାକୁ ଯିବା",
     "emergency": "emergencies|emergency|आपातकाल|मुसीबत|জরুরি প্রয়োজন|அவசரம்|అత్యవసరం|अडचण|કટોકટી|ತುರ್ತು|അടിയന്തരാവശ്യം|ਐਮਰਜੈਂਸੀ|ଜରୁରୀ କାମ"
                  "|अचानक ज़रूरत के लिए|अचानक अडचण आल्यास|અચાનક જરૂર પડે ત્યારે|ਅਚਾਨਕ ਲੋੜ ਲਈ|ହଠାତ୍ ଦରକାର ପାଇଁ|ತುರ್ತು ಅಗತ್ಯಕ್ಕೆ",
@@ -156,8 +160,8 @@ def purpose(text):
 
 
 _INCOME = [KINDS[kind] for kind in ("salary", "interest", "other")]
-_FOR = re.compile(r"^(?:for|to save for)\s+|\s+(?:के लिए|के लिये|এর জন্য|জন্য|కోసం|માટે|ਲਈ|ਵਾਸਤੇ|ପାଇଁ|साठी)$", re.I)
-_RUPEES = re.compile(r"\s*(?:rupees?|rs\.?|inr|रुपये|रुपए|रुपया|रूपये|টাকা|ரூபாய்|రూపాయలు|రూపాయల|રૂપિયા|ರೂಪಾಯಿ|രൂപ|ਰੁਪਏ|ଟଙ୍କା)$", re.I)
+_FOR = re.compile(r"^(?:for|to save for)\s+|\s+(?:ke liye|के लिए|के लिये|এর জন্য|জন্য|కోసం|માટે|ਲਈ|ਵਾਸਤੇ|ପାଇଁ|साठी)$", re.I)
+_RUPEES = re.compile(r"\s*(?:rupees?|rupaye|rs\.?|inr|रुपये|रुपए|रुपया|रूपये|টাকা|ரூபாய்|రూపాయలు|రూపాయల|રૂપિયા|ರೂಪಾಯಿ|രൂപ|ਰੁਪਏ|ଟଙ୍କା)$", re.I)
 
 
 def large(text):

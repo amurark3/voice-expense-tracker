@@ -3,7 +3,7 @@ import { byId, el, icon } from './dom.js';
 import { dateName, dayName, paiseAmount, rupees } from './format.js';
 import { fill, language, t } from './i18n.js';
 import { categoryNode, nameNode } from './labels.js';
-import { htmlLang } from './languages.js';
+import { datesLang } from './languages.js';
 import { teachFrom } from './lessons.js';
 import { askForNames } from './names.js';
 import { shiftDay, weekOf } from './sums.js';
@@ -19,7 +19,7 @@ export function markTouched(ids) {
   reveal = ids.length > 0;
 }
 
-const weekday = (date, width) => new Intl.DateTimeFormat(htmlLang(language()), { timeZone: 'UTC', weekday: width }).format(new Date(date));
+const weekday = (date, width) => new Intl.DateTimeFormat(datesLang(language()), { timeZone: 'UTC', weekday: width }).format(new Date(date));
 
 /** A bar for each day from Monday to Sunday, with the amount above it. */
 function dayBar({ date, amount, part, future }, today) {

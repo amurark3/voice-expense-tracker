@@ -7,6 +7,7 @@ from collections.abc import Callable
 
 import httpx
 
+from app.i18n import spoken
 from app.metered import CallsUsedUp
 from app.rules import today_india
 from app.sarvam import SarvamUnavailable
@@ -24,7 +25,8 @@ VOICES = {
     "hi-IN": "shubh_hi_stories_dramatic", "bn-IN": "arnab_bn_conversation", "ta-IN": "gokul_ta_narration",
     "te-IN": "tarun_te_narration", "mr-IN": "mukul_mr_stories", "gu-IN": "bhavik_gu_conversation",
     "kn-IN": "chetan_kn_conversation", "ml-IN": "gokul_ta_narration", "pa-IN": "anand_pa_conversation",
-    "od-IN": "arnab_bn_conversation", "en-IN": "girish_en_documentary"}
+    "od-IN": "arnab_bn_conversation", "en-IN": "girish_en_documentary",
+    "hi-Latn-IN": "shubh_hi_stories_dramatic"}
 
 log = logging.getLogger("expenses")
 
@@ -73,7 +75,7 @@ class Performer:
 
     def _convert(self, text: str, language: str) -> bytes:
         reply = self._client.text_to_speech.convert(
-            text=text, language_code=language, model=self._model, speaker=VOICES[language],
+            text=text, language_code=spoken(language), model=self._model, speaker=VOICES[language],
             output_audio_codec="mp3", request_options={"timeout_in_seconds": SECONDS, "max_retries": 0})
         audio = base64.b64decode(reply.audios[0])
         if not audio:

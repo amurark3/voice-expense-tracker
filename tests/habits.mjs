@@ -131,7 +131,7 @@ drawTurns(chat,[{id:1,day:'2026-12-26',changes:[],habit:finding,try:attempt}], '
 assert.match(chat.text,/₹610/);assert.match(chat.text,/One Swiggy/);
 drawTurns(chat,[{id:1,day:'2026-12-26',changes:[],answer:finding.title+'. '+finding.text,habit:finding}], '2026-12-26', {});
 assert.equal(chat.text.split(finding.title).length,2);
-for(const lang of ['en-IN','hi-IN','bn-IN','mr-IN','gu-IN','kn-IN','te-IN','pa-IN','ta-IN','ml-IN','od-IN']){
+for(const lang of ['en-IN','hi-IN','bn-IN','mr-IN','gu-IN','kn-IN','te-IN','pa-IN','ta-IN','ml-IN','od-IN','hi-Latn-IN']){
   locale(lang);draw(book);await click('finding-0');assert(!page.text.includes('hpage_'));goHome();
 }
 

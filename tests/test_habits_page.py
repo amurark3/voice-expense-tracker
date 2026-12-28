@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from app.i18n import LANGUAGES, placeholders
+from app.i18n import LANGUAGES, LATIN_LETTERS, placeholders
 from tests.test_page import html, words
 
 
@@ -18,7 +18,7 @@ def test_habits_first_and_localised():
         for key, text in english.items():
             assert local[key].strip()
             assert sorted(placeholders(text)) == sorted(placeholders(local[key]))
-            if lang != 'en-IN':
+            if lang not in LATIN_LETTERS:
                 assert not re.search('[a-zA-Z]', re.sub(r'{\w+}', '', local[key]))
 
 

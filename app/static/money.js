@@ -3,6 +3,7 @@ import { byId, el, newId } from './dom.js';
 import { categoryNode } from './labels.js';
 import { dayName } from './format.js';
 import { language, t } from './i18n.js';
+import { datesLang } from './languages.js';
 import { answerFields, billFields, field, kinds, label, paise } from './money_fields.js';
 import { outstanding, price } from './money_words.js';
 import { closeSheet, openSheet } from './sheets.js';
@@ -28,7 +29,7 @@ function quiet(id, key, run) {
 }
 
 function figure(amount) {
-  const spoken = new Intl.NumberFormat(language() === 'od-IN' ? 'or-IN' : language(), {
+  const spoken = new Intl.NumberFormat(datesLang(language()), {
     style: 'currency', currency: 'INR', currencyDisplay: 'name', minimumFractionDigits: 0, maximumFractionDigits: 2,
   }).format(Math.abs(amount) / 100);
   return el('strong', {}, el('span', { 'aria-hidden': 'true' }, price(amount)), el('span', { class: 'unseen' }, spoken));

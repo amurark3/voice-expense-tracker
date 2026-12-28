@@ -10,7 +10,7 @@ export const KEPT = 315; // a week
 export const YEAR = KEPT * 52;
 const FOUR_WEEKS = 13; // a year holds this many
 // "Tea" and "Auto" as each language says them: only the words of the chosen language are loaded.
-const SAID = { 'hi-IN': ['चाय', 'ऑटो'], 'en-IN': ['Tea', 'Auto'], 'bn-IN': ['চা', 'অটো'], 'mr-IN': ['चहा', 'रिक्षा'], 'te-IN': ['టీ', 'ఆటో'],
+const SAID = { 'hi-IN': ['चाय', 'ऑटो'], 'en-IN': ['Tea', 'Auto'], 'hi-Latn-IN': ['Chai', 'Auto'], 'bn-IN': ['চা', 'অটো'], 'mr-IN': ['चहा', 'रिक्षा'], 'te-IN': ['టీ', 'ఆటో'],
   'ta-IN': ['டீ', 'ஆட்டோ'], 'gu-IN': ['ચા', 'રિક્ષા'], 'kn-IN': ['ಚಹಾ', 'ಆಟೋ'], 'ml-IN': ['ചായ', 'ഓട്ടോ'], 'pa-IN': ['ਚਾਹ', 'ਆਟੋ'], 'od-IN': ['ଚା', 'ଅଟୋ'] };
 // Where a month's money goes: name, amount, how thick its stream is, and where the stream leaves and arrives.
 const STREAMS = [['cat_rent_society', 9000, 37, 44.9, 12.5], ['cat_groceries', 2900, 12, 55.8, 37.5],

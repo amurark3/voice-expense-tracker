@@ -57,7 +57,7 @@ goal saving savings bachat बचत* সঞ্চয়* சேமிப்ப*
 """
 # Said alone in answer to our question.
 NEVER_MIND = """
-never_mind nevermind no nope leave_it forget_it cancel not_now no_need rehne_do rahne_do rehne_dijiye rehne_de chhodo chodo jaane_do
+never_mind nevermind no nope leave_it forget_it cancel not_now no_need rehne_do rahne_do rehne_dijiye rehne_de rehne_dein chhod_do chhodo chodo jaane_do
 nahi nahin abhi_nahi
 रहने_दो रहने_दीजिए रहने_दें छोड़ो छोड़िए छोड़_दो जाने_दो नहीं अभी_नहीं থাক না বাদ_দিন বাদ_দাও এখন_না এখন_থাক
 வேண்டாம் வேணாம் விடுங்க விடு இல்ல இப்ப_வேண்டாம் వద్దు వదిలేయండి వదిలేయ్ లేదు ఇప్పుడు_వద్దు राहू_द्या राहू_दे नको सोडा जाऊ_द्या नाही

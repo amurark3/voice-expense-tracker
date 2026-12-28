@@ -86,4 +86,4 @@ def test_welcome_shows_a_spending_choice_before_confirmation(tmp_path):
     """)
     for column in zip(*examples):
         assert all(column) and len(set(column)) == len(LANGUAGES)
-    assert "spend" in examples[1][1] and "keep" in examples[1][1]
+    assert "spend" in examples[2][1] and "keep" in examples[2][1]

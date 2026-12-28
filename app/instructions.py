@@ -4,6 +4,7 @@ from datetime import date, timedelta
 
 from app.income_words import RULES as INCOME_RULES, KINDS as INCOME_KINDS
 from app.goal_words import GOAL_FIRST, GOAL_RULES
+from app.i18n import HINGLISH, own_letters
 from app.pot_words import POT_RULES, KINDS as POT_KINDS
 from app.rules import CATEGORIES, week_start
 from app.speech import entry_line, shown_as
@@ -12,7 +13,7 @@ from app.store import Entry
 LANGUAGE_NAMES = {
     "hi-IN": "Hindi", "bn-IN": "Bengali", "ta-IN": "Tamil", "te-IN": "Telugu", "mr-IN": "Marathi",
     "gu-IN": "Gujarati", "kn-IN": "Kannada", "ml-IN": "Malayalam", "pa-IN": "Punjabi",
-    "od-IN": "Odia", "en-IN": "English"}
+    "od-IN": "Odia", "en-IN": "English", HINGLISH: "Hinglish"}
 
 
 def _nullable(kind: str) -> dict:
@@ -146,7 +147,7 @@ When to ask:
 - Ask when a change or delete matches two or more recent entries and the person gave no day or amount
   that picks one of them. Do not choose for them and do not act on all of them.
 - Never ask to confirm something clear. Never ask when only one entry matches.
-- Ask one short question in {language}, in its own script, in everyday words.
+- Ask one short question in {language}, {letters}, in everyday words.
   Write only the question itself: no translation, no note and nothing after the question mark.
 - Describe entries by item, day or amount. Never by id.
 - Name a day as today, yesterday or the weekday. Never write a date in figures in a question.
@@ -185,7 +186,7 @@ def instructions(language: str, entries: list[Entry], customs: list[str], today:
                  shown: dict[str, str], pots=()) -> str:
     own = [{"name": name, **shown_as(name, shown)} if shown_as(name, shown) else name for name in customs]
     return INSTRUCTIONS.format(
-        language=LANGUAGE_NAMES.get(language, language),
+        language=LANGUAGE_NAMES.get(language, language), letters=own_letters(language),
         today=today.isoformat(), weekday=today.strftime("%A"), ranges=_ranges(today),
         categories="\n".join(f"- {key}: {about}" for key, about in CATEGORIES.items()),
         customs=json.dumps(own, ensure_ascii=False), goal_first=INCOME_RULES + GOAL_FIRST,

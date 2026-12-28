@@ -3,7 +3,7 @@ import re
 import pytest
 
 from app.habits import example
-from app.i18n import LANGUAGES, placeholders, strings
+from app.i18n import LANGUAGES, LATIN_LETTERS, placeholders, strings
 from tests.test_habits import cover, expense, report, seed
 from tests.test_goal_check import build  # noqa: F401
 from tests.test_pots import data
@@ -16,7 +16,7 @@ def test_example_story_and_every_phrase(code):
     for key, text in strings("en-IN").items():
         if key.startswith(("habits_", "hpage_")):
             assert sorted(placeholders(text)) == sorted(placeholders(local[key]))
-            if code != "en-IN":
+            if code not in LATIN_LETTERS:
                 assert not re.search("[a-zA-Z]", re.sub(r"{\w+}", "", local[key]))
     book = example(code)
     fs = book["findings"]

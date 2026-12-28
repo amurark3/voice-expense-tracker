@@ -7,6 +7,8 @@ from dataclasses import dataclass
 import httpx
 from sarvamai import SarvamAI
 
+from app.i18n import spoken
+
 TIMEOUT_SECONDS = 20
 LISTEN_SECONDS = 20
 SPEAK_SECONDS = 15
@@ -63,12 +65,12 @@ class Sarvam:
         if mime not in AUDIO_TYPES:
             raise ValueError("unsupported audio type")
         # English speakers in India often mix languages, so let Sarvam detect it.
-        spoken = "unknown" if language == "en-IN" else language
+        heard_as = "unknown" if language == "en-IN" else spoken(language)
 
         def call() -> Heard:
             reply = self.client.speech_to_text.transcribe(
                 file=(f"audio.{AUDIO_TYPES[mime]}", audio, mime),
-                model=LISTEN_MODEL, mode="codemix", language_code=spoken,
+                model=LISTEN_MODEL, mode="codemix", language_code=heard_as,
                 request_options=_once(LISTEN_SECONDS))
             return Heard((reply.transcript or "").strip(), reply.language_code or language)
 
@@ -105,7 +107,7 @@ class Sarvam:
     def speak(self, text: str, language: str) -> bytes:
         def call() -> bytes:
             reply = self.client.text_to_speech.convert(
-                text=text, language_code=language, model=VOICE_MODEL,
+                text=text, language_code=spoken(language), model=VOICE_MODEL,
                 speaker=SPEAKER, output_audio_codec="mp3", request_options=_once(SPEAK_SECONDS))
             return base64.b64decode(reply.audios[0])
 

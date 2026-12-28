@@ -17,6 +17,13 @@ const greetings = {
     action: 'शुरू करें', picker: 'अपनी भाषा चुनें', confirm: 'हिन्दी में आगे बढ़ें',
     hint: 'एक भाषा चुनें और आगे बढ़ें। बाद में इसे बदल सकते हैं।',
   },
+  'hi-Latn-IN': {
+    title: 'Kahan bachat ho sakti hai?',
+    detail: 'Main aapke kharche dekhkar bataunga ki apni pasand ki cheezon ke liye kitna bacha sakte hain.',
+    example: ['Main kahan bachat karoon?', 'Hafte mein do orders', 'Sirf ek order', 'Trip ke liye bachenge'],
+    action: 'Shuru karein', picker: 'Apni language chunein', confirm: 'Hinglish mein aage badhein',
+    hint: 'Ek language chunein aur aage badhein. Baad mein badal sakte hain.',
+  },
   'bn-IN': {
     title: 'কোথায় টাকা বাঁচবে?',
     detail: 'আপনার খরচ দেখে বলব, যা চান তার জন্য কতটা সরিয়ে রাখতে পারেন।',
@@ -82,10 +89,11 @@ const greetings = {
   },
 };
 
-// A browser preference is a suggestion. Nothing is saved until the visitor confirms.
+// A browser preference is a suggestion. Plain Hindi (hi) means the Devanagari page, hi-Latn means Hinglish. Nothing is saved until the visitor confirms.
 export function prepareWelcome(onConfirm) {
-  const offered = new Map(LANGUAGES.map(({ code }) => [htmlLang(code).split('-')[0], code]));
-  const suggested = navigator.languages.map((tag) => offered.get(tag.split('-')[0])).find(Boolean) ?? 'en-IN';
+  const offered = new Map(LANGUAGES.filter(({ code }) => code !== 'hi-Latn-IN').map(({ code }) => [htmlLang(code).split('-')[0], code]));
+  const match = (tag) => (tag.startsWith('hi-Latn') ? 'hi-Latn-IN' : offered.get(tag.split('-')[0]));
+  const suggested = navigator.languages.map(match).find(Boolean) ?? 'en-IN';
   const { title, detail, action } = greetings[suggested];
   byId('picker').lang = htmlLang(suggested);
   byId('welcome-title').textContent = title;

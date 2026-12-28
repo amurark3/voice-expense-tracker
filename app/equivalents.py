@@ -8,6 +8,7 @@ from collections import Counter
 from collections.abc import Callable
 
 from app.errors import ApiError
+from app.i18n import HINGLISH, LATIN_LETTERS
 from app.instructions import LANGUAGE_NAMES
 from app.metered import CallsUsedUp, Metered
 from app.rules import MAX_ITEM
@@ -27,7 +28,8 @@ SCRIPTS = {
     "bn-IN": ("Bengali", "\u0980-\u09ff"), "pa-IN": ("Gurmukhi", "\u0a00-\u0a7f"),
     "gu-IN": ("Gujarati", "\u0a80-\u0aff"), "od-IN": ("Odia", "\u0b00-\u0b7f"),
     "ta-IN": ("Tamil", "\u0b80-\u0bff"), "te-IN": ("Telugu", "\u0c00-\u0c7f"),
-    "kn-IN": ("Kannada", "\u0c80-\u0cff"), "ml-IN": ("Malayalam", "\u0d00-\u0d7f"), ENGLISH: ("Latin", "")}
+    "kn-IN": ("Kannada", "\u0c80-\u0cff"), "ml-IN": ("Malayalam", "\u0d00-\u0d7f"), ENGLISH: ("Latin", ""),
+    HINGLISH: ("Latin", "")}
 LATIN = "A-Za-z\u00c0-\u024f"
 LATIN_WORD = re.compile(f"[{LATIN}]+")
 LONGEST_SHORT_FORM = 5  # letters, as in IRCTC
@@ -59,6 +61,11 @@ Reply in JSON with the same numbers as keys and the new names as values."""
 ENGLISH_RULES = """- Write every name in Latin letters, brands and people too: "स्विगी" is "Swiggy". Start with a capital letter.
 - "rashan" is "Groceries", "chai nashta" is "Tea and snacks", "bahi khata" is "Ledger", "bijli ka bill" is
   "Electricity bill", "3 litre tel" is "3 litres of oil"."""
+HINGLISH_RULES = """- Hinglish is Hindi as people in Indian cities type it on their phones: Hindi words by their sound in Latin letters,
+  with the English words they use every day. Write every name in Latin letters, brands and people too, and never in
+  Devanagari. Start with a capital letter.
+- "चाय" is "Chai", "दूध" is "Doodh", "स्विगी" is "Swiggy", "vegetables" is "Sabzi", "बिजली का बिल" is "Bijli ka bill".
+- An English word that people say anyway stays: "recharge", "movie ticket", "shoes"."""
 OTHER_RULES = """- An English word is right only where people really say it: "beer" is बीयर in Hindi, but "milk" is दूध.
 - Write every word in {script} letters, also brands, shops, people and films, by their sound: "Swiggy" is स्विगी in
   Hindi and ஸ்விக்கி in Tamil. Only a short form in capitals, such as EMI or 4G, may stay as it is.
@@ -70,7 +77,7 @@ OTHER_RULES = """- An English word is right only where people really say it: "be
 
 def _order(language: str) -> str:
     names = {"language": LANGUAGE_NAMES[language], "script": SCRIPTS[language][0]}
-    rules = ENGLISH_RULES if language == ENGLISH else OTHER_RULES
+    rules = {ENGLISH: ENGLISH_RULES, HINGLISH: HINGLISH_RULES}.get(language, OTHER_RULES)
     return INSTRUCTIONS.format(rules=rules.format(**names), **names)
 
 
@@ -104,7 +111,7 @@ def _adds_or_loses(name: str, text: str) -> bool:
 def _has_foreign_words(name: str, text: str, language: str) -> bool:
     """Whether a page in another script would get Latin words, besides short forms such as EMI that the name has too."""
     said = {word.casefold() for word in LATIN_WORD.findall(name)}
-    return language != ENGLISH and not all(
+    return language not in LATIN_LETTERS and not all(
         word.isupper() and len(word) <= LONGEST_SHORT_FORM and word.casefold() in said for word in LATIN_WORD.findall(text))
 
 

@@ -1,0 +1,104 @@
+{
+  "figure": "Munim ji",
+  "waiting": [
+    "Munim ji khata khol rahe hain",
+    "Chashma laga rahe hain",
+    "Panne par ungli chala rahe hain"
+  ],
+  "greeting": [
+    "<happy>Aaiye, aaiye, baithiye!</happy> Aapke Munim ji ne khata khol liya hai.",
+    "<happy>Arre wah, aap! [LAUGH]</happy> Aapka hi hisaab jod raha tha.",
+    "<happy>Namaste, namaste!</happy> Zara chashma laga loon... haan, yeh raha aapka panna."
+  ],
+  "greeting_gentle": [
+    "Aaiye, Munim ji ke paas baithiye. Hisaab milkar dekhte hain.",
+    "Namaste. Aaram se baithiye, khata main sambhaal leta hoon."
+  ],
+  "total": [
+    "Is hafte kul {total} rupaye kharch hue.",
+    "To is hafte ka total... {total} rupaye."
+  ],
+  "compare_less": [
+    "<happy>Pichle hafte isi din tak se {amount} rupaye kam! [LAUGH] Mere pen ko bhi chhutti mili.</happy>",
+    "<happy>Shabash! Pichle hafte isi din tak se {amount} rupaye kam.</happy>",
+    "<happy>Wah bhai wah! [LAUGH] Pichle hafte isi din tak se {amount} rupaye kam.</happy> Dil khush ho gaya."
+  ],
+  "compare_less_repeat": [
+    "<happy>Shabash! Pichle hafte isi din tak se {amount} rupaye kam.</happy> Phir bhi {item}, {count} baar!",
+    "<happy>Pichle hafte isi din tak se {amount} rupaye kam! [LAUGH]</happy> Par iski chhutti nahi hui: {item}, {count} baar."
+  ],
+  "compare_less_top": [
+    "<happy>Shabash! Pichle hafte isi din tak se {amount} rupaye kam.</happy> Sabse zyada yahan gaya: {category}.",
+    "<happy>Pichle hafte isi din tak se {amount} rupaye kam! [LAUGH]</happy> Panne par sabse upar: {category}."
+  ],
+  "compare_more": [
+    "[SIGH] Pichle hafte isi din tak se {amount} rupaye zyada. Koi baat nahi, khate ka dil bada hai.",
+    "Pichle hafte isi din tak se {amount} rupaye zyada. Ab zara sambhal kar chalenge, aap aur main."
+  ],
+  "compare_more_repeat": [
+    "Pichle hafte isi din tak se {amount} rupaye zyada. Panne par {item}, {count} baar. Chhoti khushiyan bhi zaroori hain.",
+    "Pichle hafte isi din tak se {amount} rupaye zyada. Panne par {item}, {count} baar. Mann khush rahe, woh bhi kamai hai."
+  ],
+  "compare_more_top": [
+    "Pichle hafte isi din tak se {amount} rupaye zyada. Panne par sabse upar: {category}. Koi baat nahi, ho jata hai.",
+    "Pichle hafte isi din tak se {amount} rupaye zyada. Panne par sabse upar: {category}. Zindagi hai, chalta rehta hai."
+  ],
+  "compare_same": [
+    "<happy>Pichle hafte bhi is din tak lagbhag itna hi tha.</happy> Hisaab ghadi ki tarah chal raha hai.",
+    "Pichle hafte bhi is din tak lagbhag yahi total tha. Aisa seedha hisaab mujhe pasand hai."
+  ],
+  "compare_first": [
+    "<happy>Naya khata, naya panna!</happy> Shubh shuruaat ho gayi.",
+    "<happy>Khaali panne par pehli ink!</happy> Compare agle hafte karenge.",
+    "Pichle hafte is din tak ka panna khaali hai. Ab se aap boliye, main likhunga."
+  ],
+  "compare_tiny": [
+    "<happy>Kitna halka-phulka panna!</happy> Abhi to ink bhi nahi sookhi.",
+    "<happy>Abhi to pen ne bas angdai li hai.</happy> Chhota hisaab, Munim ji jawaan!",
+    "<happy>Chai thandi hone se pehle hi hisaab poora! [LAUGH]</happy>"
+  ],
+  "compare_less_gentle": [
+    "Pichle hafte isi din tak se {amount} rupaye kam.",
+    "Pichle hafte isi din tak se {amount} rupaye kam. Sab dhyan se likh liya hai."
+  ],
+  "compare_more_gentle": [
+    "Pichle hafte isi din tak se {amount} rupaye zyada. Koi-koi hafta aisa bhi hota hai, mann chhota mat kijiye.",
+    "Pichle hafte isi din tak se {amount} rupaye zyada. Jo zaroori tha, woh zaroori tha."
+  ],
+  "compare_same_gentle": [
+    "Pichle hafte bhi is din tak lagbhag itna hi tha.",
+    "Pichle hafte bhi is din tak lagbhag yahi total tha."
+  ],
+  "compare_first_gentle": [
+    "Pichle hafte is din tak kuch likha nahi hai.",
+    "Pichle hafte is din tak ka panna khaali hai. Ab se aap boliye, main likhunga."
+  ],
+  "compare_tiny_gentle": [
+    "Sab dhyan se likh liya hai.",
+    "Sab khate mein likha hai."
+  ],
+  "notice_repeat": [
+    "<sad>[SIGH] Aur phir... {item}, {count} baar.</sad> Agle hafte bas ek baar kam, aur kareeb {amount} rupaye aapki jeb mein.",
+    "Ek naam padhkar hansi aa gayi: {item}. {count} baar! [LAUGH] Isi ke {total} rupaye ho gaye.",
+    "[SIGH] Panna paltoon to {item}. Phir paltoon, phir wahi! {count} baar, kul {total} rupaye."
+  ],
+  "notice_top": [
+    "Sabse zyada yahan gaya: {category}, {amount} rupaye.",
+    "Khate ka sabse bada amount: {category}, {amount} rupaye."
+  ],
+  "notice_all": [
+    "Saara kharcha ek hi jagah gaya: {category}.",
+    "Panne par ek hi naam hai: {category}."
+  ],
+  "closing": [
+    "<whisper>Aur ghabraiye mat, khate ki baat aapke-mere beech rahegi.</whisper>",
+    "<happy>Ab Munim ji ko ek chai pilaiye! [LAUGH]</happy> Aur haan, woh bhi likhwa dijiye.",
+    "<happy>Phir aaiyega!</happy> Khata khula rakhunga.",
+    "Thoda-thoda bachate rahiye. Boond-boond se ghada bharta hai."
+  ],
+  "closing_gentle": [
+    "Jab bhi mann kare aa jaiye, main yahin baitha hoon.",
+    "Aaram se rahiye. Agle hafte naya panna kholenge.",
+    "Apna aur apnon ka khayal rakhiye."
+  ]
+}

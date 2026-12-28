@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from app.i18n import LANGUAGES, strings
+from app.i18n import HINGLISH, LANGUAGES, strings
 from app.recording import REACH
 from tests.test_page import STATIC, words
 
@@ -118,7 +118,7 @@ def test_the_month_in_every_language(code):
     english, own = strings("en-IN"), strings(code)
     for key in (key for key in english if key.startswith("mpage_")):
         assert sorted(re.findall(r"{\w+}", own[key])) == sorted(re.findall(r"{\w+}", english[key])), key
-        assert code == "en-IN" or own[key] != english[key], key
+        assert code == "en-IN" or code == HINGLISH and key in ("mpage_months_short", "mpage_weekdays") or own[key] != english[key], key
     assert (len(own["mpage_months_short"].split(" ")), len(own["mpage_weekdays"].split(" "))) == (12, 7)
 
 

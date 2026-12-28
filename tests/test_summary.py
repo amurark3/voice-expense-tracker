@@ -82,7 +82,7 @@ def test_longest_summary_fits(language):
 
 def test_every_language_is_complete():
     english = strings("en-IN")
-    assert len(LANGUAGES) == 11
+    assert len(LANGUAGES) == 12
     for code in LANGUAGES:
         found = strings(code)
         assert found.keys() == english.keys(), code
@@ -103,7 +103,7 @@ BUTTONS = """mic_ready mic_working mic_done mic_answer undo undone cancel play h
 change_language typed_open typed_send close sign_in_google sign_out retry""".split()
 SCRIPTS = {"hi-IN": "DEVANAGARI", "mr-IN": "DEVANAGARI", "bn-IN": "BENGALI", "ta-IN": "TAMIL", "te-IN": "TELUGU",
            "gu-IN": "GUJARATI", "kn-IN": "KANNADA", "ml-IN": "MALAYALAM", "pa-IN": "GURMUKHI", "od-IN": "ORIYA",
-           "en-IN": "LATIN"}
+           "en-IN": "LATIN", "hi-Latn-IN": "LATIN"}
 FAMILIAR = {"Bahi", "Khata", "Google", "UPI", "EMI", "OTT", "Wi", "Fi", "aA", "Pay", "PhonePe", "Paytm", "Chrome"}
 
 

@@ -2,6 +2,7 @@
 import re
 import unicodedata
 
+from app.i18n import HINGLISH, LATIN_LETTERS
 from app.letters import block_of
 from app.rules import InvalidAction
 from app.speech import Speech, shows_entry
@@ -54,8 +55,10 @@ def _translated(question: str, english: bool) -> bool:
 
 
 def _foreign(question: str, speech: Speech) -> bool:
-    """Whether it is in Latin letters for someone who does not use them."""
-    return (speech.language != ENGLISH and _mostly_latin(question)
+    """Whether it is in letters the person's page does not use. On a Hinglish page Hindi is in Latin letters too."""
+    if speech.language == HINGLISH:
+        return not _mostly_latin(question)
+    return (speech.language not in LATIN_LETTERS and _mostly_latin(question)
             and not _mostly_latin(" ".join(speech.texts)))
 
 
@@ -65,6 +68,7 @@ def clean_question(value, speech: Speech) -> str:
             or any(pattern.search(question) for pattern in (MARKUP, ENTRY_ID, ISO_DATE))
             or shows_entry(question, speech.entries) or not QUESTION_MARK.search(question) and len(question.split()) < 2):
         raise InvalidAction("bad question")
-    if _translated(question, speech.language == ENGLISH) or _foreign(question, speech):
-        raise InvalidAction("write only the question, in the person's own script, without a translation or a note")
+    if _translated(question, speech.language in LATIN_LETTERS) or _foreign(question, speech):
+        own = "Latin letters" if speech.language == HINGLISH else "the person's own script"
+        raise InvalidAction(f"write only the question, in {own}, without a translation or a note")
     return question

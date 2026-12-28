@@ -14,15 +14,18 @@ MOST_SECONDS = 25
 MOST_FOR_EXTREMES = 28  # with a very long name, paise and sums near a lakh
 # Letters a second, with DIGIT letters for each figure read out and SOUND for each laugh or sigh.
 SPEED = {"hi-IN": 12.8, "bn-IN": 9.3, "ta-IN": 12.8, "te-IN": 10.1, "mr-IN": 12.1, "gu-IN": 9.8,
-         "kn-IN": 11.2, "ml-IN": 9.7, "pa-IN": 11.8, "od-IN": 11.3, "en-IN": 10.8}
+         "kn-IN": 11.2, "ml-IN": 9.7, "pa-IN": 11.8, "od-IN": 11.3, "en-IN": 10.8,
+         "hi-Latn-IN": 13.4}  # the speed of Hindi, for the letters Hinglish needs more
 DIGIT, SOUND = 5, 10
 NAMES = {"hi-IN": "समोसा और कटिंग चाय", "bn-IN": "সিঙাড়া আর দুধ চা", "ta-IN": "மசால் தோசை, காபி",
          "te-IN": "మిర్చి బజ్జీ, టీ", "mr-IN": "वडापाव आणि चहा", "gu-IN": "ખમણ અને કટિંગ ચા",
          "kn-IN": "ಮಸಾಲೆ ದೋಸೆ, ಕಾಫಿ", "ml-IN": "പഴംപൊരി, ചായ", "pa-IN": "ਸਮੋਸਾ ਤੇ ਚਾਹ",
-         "od-IN": "ସିଙ୍ଗଡ଼ା ଆଉ ଚା", "en-IN": "samosa and cutting chai"}
+         "od-IN": "ସିଙ୍ଗଡ଼ା ଆଉ ଚା", "en-IN": "samosa and cutting chai",
+         "hi-Latn-IN": "Samosa aur cutting chai"}
 
 TREATS = {"hi-IN": "समोसा", "bn-IN": "সিঙাড়া", "ta-IN": "பஜ்ஜி", "te-IN": "మిర్చి బజ్జీ", "mr-IN": "वडापाव",
-          "gu-IN": "ખમણ", "kn-IN": "ಮಸಾಲೆ ದೋಸೆ", "ml-IN": "പഴംപൊരി", "pa-IN": "ਸਮੋਸਾ", "od-IN": "ସିଙ୍ଗଡ଼ା", "en-IN": "samosa"}
+          "gu-IN": "ખમણ", "kn-IN": "ಮಸಾಲೆ ದೋಸೆ", "ml-IN": "പഴംപൊരി", "pa-IN": "ਸਮੋਸਾ", "od-IN": "ସିଙ୍ଗଡ଼ା", "en-IN": "samosa",
+          "hi-Latn-IN": "Samosa"}
 
 
 def seconds(told, language):
