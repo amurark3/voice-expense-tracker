@@ -2,7 +2,7 @@
 import { addEntry, deleteEntry, editEntry } from './api.js';
 import { createDayChoices } from './daychoice.js';
 import { byId, el, newId } from './dom.js';
-import { CATEGORIES, readAmount } from './format.js';
+import { CATEGORIES, grouped, readAmount } from './format.js';
 import { t } from './i18n.js';
 import { categoryNode } from './labels.js';
 import { during } from './loader.js';
@@ -52,7 +52,7 @@ export function createEntrySheet({ onDone, onFailed }) {
     nameSheet();
     shownItem = entry ? shownName(entry.item) : (purchase.thing ?? '');
     field('item').value = shownItem;
-    field('amount').value = String(entry?.amount ?? purchase.amount ?? '');
+    field('amount').value = grouped(entry?.amount ?? purchase.amount ?? '');
     field('date').value = entry?.date ?? day;
     field('date').max = week.today;
     drawDayChoices(week.today);

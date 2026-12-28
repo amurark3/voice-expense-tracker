@@ -1,3 +1,4 @@
+import { writeAmounts } from './amounts.js';
 import { getWeek, setLanguage } from './api.js';
 import { connectBills } from './bill.js';
 import { bookForms } from './bookforms.js';
@@ -272,6 +273,7 @@ function connect() {
   byId('open-typed').addEventListener('click', () => openSheet('typed-sheet'));
   byId('open-add').addEventListener('click', openAdd);
   connectViews();
+  writeAmounts();
   connectMenu(drawer(), { habits: habits.home, pay: pay.open, week: openWeek, goals: goals.open, month: month.open, chat: chat.open, language: openLanguages });
   connectBills({ openAdd, onDone: onImport });
   connectStatements(habits.imported);

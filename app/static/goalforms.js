@@ -1,6 +1,6 @@
 // Each sheet owns its inputs and retry id. An old response cannot close a newer sheet.
 import { byId, el, newId } from './dom.js';
-import { dateName, readAmount, rupees } from './format.js';
+import { dateName, grouped, readAmount, rupees } from './format.js';
 import { action, days, line, pace, pot, progress, target } from './goalpage.js';
 import { fill, t } from './i18n.js';
 import { waitAt } from './loader.js';
@@ -17,7 +17,7 @@ const path = goal => '/goals/' + encodeURIComponent(goal.id);
 
 function input(key, title, initial = '', options = { inputmode: 'decimal' }) {
   const box = el('input', { id: 'named-' + key, autocomplete: 'off', 'aria-describedby': 'named-error', ...options });
-  box.value = String(initial ?? '');
+  box.value = options.inputmode === 'decimal' ? grouped(initial ?? '') : String(initial ?? '');
   return el('label', {}, t(title), box);
 }
 
@@ -109,7 +109,7 @@ function movement(goal, kind, save) {
   const label = putting ? 'goals_put' : 'goals_take';
   const quick = [100, 500, 1000].filter(n => putting || n <= goal.saved).map(n =>
     action('quick-' + n, 'button', () => {
-      field('amount').value = String(n);
+      field('amount').value = grouped(n);
       field('amount').removeAttribute('aria-invalid');
       field('error').textContent = '';
       field('amount').focus();

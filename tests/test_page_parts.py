@@ -153,7 +153,7 @@ ENTRY_AROUND = {
       export const byId = (id) => (fields[id] ??= { value: '', on: {}, setAttribute() {}, focus() {}, replaceChildren() {},
         addEventListener(name, job) { this.on[name] = job; } });
       export const el = () => ({}), newId = () => 'id';""",
-    "format.js": "export const CATEGORIES = [], readAmount = (text) => Number(text) || null;",
+    "format.js": "export const CATEGORIES = [], grouped = String, readAmount = (text) => Number(text) || null;",
     "loader.js": "export const during = (node, job) => job;",
     "labels.js": LABELS, "names.js": NAMES, "i18n.js": WORDS, "sheets.js": "export const closeSheet = () => {}, openSheet = () => {};",
 }

@@ -1,6 +1,6 @@
 // The same card nickname and answer are used for a typed payment and a bank row.
 import { el } from './dom.js';
-import { CATEGORIES, readAmount } from './format.js';
+import { CATEGORIES, grouped, readAmount } from './format.js';
 import { t } from './i18n.js';
 import { categoryNode } from './labels.js';
 
@@ -73,7 +73,7 @@ export function answerFields(id, draft, initial = '', change = false) {
 export function billFields(id, draft) {
   const bill = draft.bill ?? {};
   const { input, nodes } = nickname(id, draft.cards, bill.card);
-  const amount = field(id + '-amount', bill.amount ? String(bill.amount / 100) : '', 'text', { inputmode: 'decimal' });
+  const amount = field(id + '-amount', bill.amount ? grouped(bill.amount / 100) : '', 'text', { inputmode: 'decimal' });
   const date = field(id + '-date', bill.date, 'date', { max: draft.today });
   const due = field(id + '-due', bill.due, 'date', { required: false });
   nodes.push(label('money_total', amount), label('money_issue', date), label('money_due', due));

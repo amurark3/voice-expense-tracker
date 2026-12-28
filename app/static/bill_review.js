@@ -1,11 +1,11 @@
 import { byId, el } from './dom.js';
-import { CATEGORIES, readAmount, rupees } from './format.js';
+import { CATEGORIES, grouped, readAmount, rupees } from './format.js';
 import { fill, t } from './i18n.js';
 import { categoryNode } from './labels.js';
 import { askForNames } from './names.js';
 
 const at = name => byId('bill-' + name);
-const money = amount => amount ? String(amount / 100) : '';
+const money = amount => amount ? grouped(amount / 100) : '';
 const paise = name => Math.round(readAmount(at(name).value) * 100) || null;
 
 function field(name, label, value, check, attributes = {}) {

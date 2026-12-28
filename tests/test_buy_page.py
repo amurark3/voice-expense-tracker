@@ -40,7 +40,7 @@ DOM = """const fields = {};
   export const newId = () => 'id';"""
 AROUND = {
     "dom.js": DOM,
-    "format.js": "export const dateName = (day) => day, readAmount = (text) => Number(text) || null, rupees = (amount) => `₹${amount}`;",
+    "format.js": "export const dateName = (day) => day, grouped = String, readAmount = (text) => Number(text) || null, rupees = (amount) => `₹${amount}`;",
     "i18n.js": "export const t = (key) => key; export const fill = (key, gaps) => `${key} ${JSON.stringify(gaps)}`;",
     "sheets.js": """import { byId } from './dom.js';
       export const closeSheet = (id) => { byId(id).open = false; }, openSheet = (id) => { byId(id).open = true; };""",

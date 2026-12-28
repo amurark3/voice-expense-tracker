@@ -20,6 +20,17 @@ export function rupees(amount) {
 /** The same for the paise of the server. */
 export const paiseAmount = (paise) => rupees(paise / 100);
 
+/** A typed amount with its commas in the Indian places. Anything that is not an amount stays as it is. */
+export function grouped(text) {
+  const [, sign, digits, rest = ''] = String(text).match(/^(₹?\s*)([\p{Nd},]*\p{Nd}[\p{Nd},]*)(\.\p{Nd}*)?$/u) ?? [];
+  if (!digits) return String(text);
+  const all = [...digits.replaceAll(',', '')];
+  return sign + all.map((digit, i) => {
+    const after = all.length - 1 - i;
+    return digit + (after >= 3 && after % 2 ? ',' : '');
+  }).join('') + rest;
+}
+
 /** A typed amount as a number, or null. Takes 1,500 and the digits of every Indian script. */
 export function readAmount(text) {
   const plain = text.replace(/\p{Nd}/gu, (digit) => {

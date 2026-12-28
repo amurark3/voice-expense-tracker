@@ -1,5 +1,5 @@
 import { el, icon } from './dom.js';
-import { CATEGORIES, dayName, rupees } from './format.js';
+import { CATEGORIES, dayName, grouped, rupees } from './format.js';
 import { fill, t } from './i18n.js';
 import { answerFields, billFields, kinds, label, paise } from './money_fields.js';
 import { categoryNode } from './labels.js';
@@ -10,7 +10,7 @@ function control(row, key, type = 'text') {
   if (key === 'item') options.maxlength = 60;
   if (key === 'date') options.max = row.today;
   const input = el('input', options);
-  input.value = key === 'amount' ? (row.amount ? String(row.amount / 100) : '') : row[key];
+  input.value = key === 'amount' ? (row.amount ? grouped(row.amount / 100) : '') : row[key];
   row.fields[key] = input;
   return el('label', {}, t(`field_${key}`), input);
 }

@@ -2,7 +2,7 @@
 import { send } from './api.js';
 import { readOut, stopVoice, unlock } from './buyvoice.js';
 import { byId } from './dom.js';
-import { dateName, readAmount, rupees } from './format.js';
+import { dateName, grouped, readAmount, rupees } from './format.js';
 import { nudge } from './habit_nudge.js';
 import { fill, t } from './i18n.js';
 import { waitAt } from './loader.js';
@@ -181,7 +181,7 @@ export function createBuySheet({ refresh, onBought }) {
     if (part('sheet').open || document.querySelector('dialog[open]')) return false;
     open(state);
     state.spoken = order;
-    part('price').value = String(order.amount);
+    part('price').value = grouped(order.amount);
     part('thing').value = order.thing ?? '';
     const { nudge: hint, ...purchase } = order;
     check(state, purchase);
