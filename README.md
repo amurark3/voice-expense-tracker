@@ -1,18 +1,18 @@
 # Bahi Khata
 
-Bahi Khata finds the spending habit that could save you the most, suggests one small change for a week, and helps you put what you kept towards something you named, such as a trip to Goa. You talk to it in any of 12 languages. There is no login.
+Bahi Khata finds the spending habit that could save you the most, suggests one small change for a week, and helps you put what you kept towards something you named, such as a trip to Goa. You talk or type to it in any of 12 languages. There is no login.
 
-**[Try it](https://bahi-khata-voice.vercel.app)** · [First demo on YouTube](https://www.youtube.com/watch?v=uYnQXx8Ur-Y) (recorded before habits and goals were added)
+**[Try it](https://bahi-khata-voice.vercel.app)** · [First demo on YouTube](https://www.youtube.com/watch?v=uYnQXx8Ur-Y) (recorded before habits, goals and the new look were added) <!-- DEMO LINK: replace when the new film is on YouTube -->
 
 Built by Aditya Murarka for the **Save More Money** track of the Sarvam Year-End Hackathon.
 
-![Three screens: Swiggy rose from ₹260 to ₹990 a week, a week with at most one order, and ₹315 ready to go into the Goa trip](docs/images/habits.png)
+![Three phones with the Home page: its first screen with the words "Say what you spend. Save what you skip.", the live demo answering "Where can I save?" with ₹315 a week, and three small changes to tap](docs/images/home.png)
 
-*The real app with made-up expenses.*
+*All pictures show the real app with made-up expenses. The demo on Home plays by itself and uses made-up amounts.*
 
 ## From a habit to a goal
 
-1. **Fill the book.** Say what you spend, photograph a bill, or add a bank statement. The app needs at least 10 expenses on 7 different days, spread over two weeks, before it says anything about habits. Until then there is an example book to look at.
+1. **Fill the book.** Say what you spend, photograph a bill, or add a bank statement as PDF, Excel or CSV. The app needs at least 10 expenses on 7 different days, spread over two weeks, before it says anything about habits. Until then there is an example book to look at.
 2. **See the habit.** "Swiggy went from ₹260 to ₹990 a week. Skip 4 of those in four weeks and you could save about ₹1,350 a month."
 3. **Try one thing for a week.** For example, at most one order. Your expenses fill in the week by themselves.
 4. **Get a nudge when it matters**, such as when you ask "Can I buy this?" or add the third order of the week. There is at most one a day, only inside the app, and you can turn them off.
@@ -20,7 +20,29 @@ Built by Aditya Murarka for the **Save More Money** track of the Sarvam Year-End
 
 It looks only at things you can choose to do less of: eating out, snacks, shopping, app cabs, entertainment and subscriptions. It leaves rent, groceries, medicines, school fees, loans, gifts, faith and family support alone. Without a goal, it tells you what the saving comes to in a year.
 
+![Three phones: Swiggy rose from ₹260 to ₹990 a week, a week with at most one order, and ₹315 ready to go into the Goa trip](docs/images/habits.png)
+
 Goals are notes in your book. The app never holds or moves money.
+
+## Tips from AI, checked in code
+
+Rules in code find the larger habits. Gemma 4 then looks through the last four weeks for patterns the rules missed. It may propose four kinds:
+
+- two things bought on the same days, such as a cab and a food order
+- two paid services that do the same job, such as two video apps
+- a dearer thing where you already use a cheaper one, such as a cab and the metro
+- one thing bought mostly on one weekday or on the weekend
+
+The model only points at entries. Code checks each pattern against your book and works out the figures. Templates state the fact. The model may also suggest one small step. Code checks that sentence for amounts, days and other claims, and Prism checks that it is small and kind. If the sentence fails, our own words take its place. If the pattern does not hold, you never see it. At most three tips are shown.
+
+On the same page you can:
+
+- **Tap small changes** and see what they add up to in a month. No purchase is counted twice.
+- **Tap a day** on the four-week heatmap to see what was bought.
+
+![Three phones with the example book: three tips marked "Noticed by AI, checked in your book", two changes tapped that add up to about ₹1,190 a month, and a heatmap with 8 December chosen](docs/images/tips.png)
+
+*This is the example book. Its patterns were prepared by us and go through the same checks in code.*
 
 ## What you can say
 
@@ -36,11 +58,11 @@ Goals are notes in your book. The app never holds or moves money.
 | "Salary aa gayi 42,000" | Notes money that came in |
 | "How much did I spend on chai this month?" | Adds it up from your book |
 
-Bill photos, PDF, Excel or CSV statements, card bills paid in parts, a monthly view and typing are there too.
+"Can I buy this?" is also a button, with a slider to try other prices. Bill photos, card bills paid in parts, a weekly and a monthly view and typing are there too. Dates are typed and shown as DD/MM/YYYY in forms. Each page has its own address, such as `/habits`, `/goals` and `/month`, so you can bookmark it.
 
-![Asking in Hindi where to save, and asking whether to buy headphones for ₹4,000](docs/images/talk.png)
+![Two phones: asking in Hindi where to save, and asking whether to buy headphones for ₹4,000, with the price slider](docs/images/talk.png)
 
-Languages: Hindi, English, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi and Odia.
+Languages: Hindi, English, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia and Hinglish, which is everyday Hindi in Latin letters ("Aaj kitna kharch hua?").
 
 ## How it works
 
@@ -61,13 +83,13 @@ flowchart LR
 | Sarvam product | Its job here |
 | --- | --- |
 | Saaras v4 | Writes down speech, including mixed Hindi and English |
-| Token Factory, Gemma 4 | Turns a sentence into a proposed change, a question or a lookup, in a fixed JSON format. Also shows item names in the language of the page |
-| Sarvam Prism | Gives a probability for close yes or no questions, such as "is this the entry they mean?" or "did this money come in?" |
+| Token Factory, Gemma 4 | Turns a sentence into a proposed change, a question or a lookup, in a fixed JSON format. Also shows item names in the language of the page and proposes the tips |
+| Sarvam Prism | Gives a probability for close yes or no questions, such as "is this the entry they mean?" or "did this money come in?" Also checks the steps suggested in tips |
 | Sarvam 105B | Takes over when Gemma 4 is slow or fails, and sorts shops it does not know in PDF statements into categories |
 | Document AI | Reads bill photos and PDF statements |
 | Bulbul v4 | Speaks answers and questions |
 
-The usual habit questions, such as "Where can I save?", are recognised in code, so typing one makes no model call.
+The usual habit questions, such as "Where can I save?", are recognised in code, and the main answer comes from the rules. Gemma 4 may add one checked tip.
 
 The server is Python with FastAPI. The page is plain JavaScript with no framework. Data is in Postgres, or in a SQLite file on your own computer.
 
@@ -90,8 +112,9 @@ The server is Python with FastAPI. The page is plain JavaScript with no framewor
 ## Privacy
 
 - You are a guest. A random cookie opens your book, and the database stores only its hash. There is no email and no password. The code for optional sign-in is switched off on the live site.
-- Bill photos and statement files are not stored by the app. They go to Sarvam's Document AI to be read (CSV files are read by our own code). How long Sarvam keeps them is up to Sarvam.
+- Bill photos and statement files are not stored by the app. They go to Sarvam's Document AI to be read (Excel and CSV files are read by our own code). How long Sarvam keeps them is up to Sarvam.
 - Item names go to Gemma 4 on Sarvam so that the page can show them in your language.
+- For the tips, up to 150 purchases from the last four weeks go to Gemma 4 on Sarvam with their day and amount. Rent, groceries, health, faith and family are left out.
 - Recordings go to Sarvam to be written down and are not stored by the app. The text of your conversation stays in your book for up to 90 days, and you can clear it at any time.
 - The microphone is asked for only when you tap it.
 - The server's own request log is off. Error logs name the kind of error and the route, never what you said. Network addresses are kept only as hashes for the daily limits, and the key to them is deleted after a day or two.
@@ -101,22 +124,33 @@ The book lives with that cookie, so clearing your browser's data means losing ac
 
 ## Measured with the real models
 
-Made-up sentences in 11 languages, sent as text on 26 December 2026 to the version that went live that day (commit `dd0eb9c`):
+Made-up sentences and books, sent to the real Sarvam models. "Fitting question" means the app asked back where asking was reasonable.
 
-| Set | Right | Wrong save | The rest |
+**28 December 2026, with the code that is live now**
+
+| Set | Right | Fitting question | Wrong save |
 | --- | --- | --- | --- |
-| Expenses, corrections, questions | 305 of 388 | 1 | 78 asked back, 1 refused, 3 missed |
-| Named goals | 73 of 81 | 0 | 6 asked back, 2 got another reply |
-| Everyday expenses that sound like income | 41 of 43 | 0 | 2 asked back |
-| Money that came in | 43 of 66 | 0 | 23 asked back |
+| Typed expenses, corrections and questions | 415 of 478 | 33 | 0 |
+| The same kinds of sentences, spoken | 130 of 165 | 13 | 2 |
+| "Where can I save?" in free wording | 120 of 132 | not counted | 0 |
+| Named goals | 74 of 81 | not counted | 0 |
+| Hinglish sentences | 12 of 12 | 0 | 0 |
 
-- Of the 78 questions in the first set, 51 were about sentences that were already clear. Two earlier versions that day got 310 and 309 right, so 305 is not our best run.
-- The goal and income sentences were also used to improve the app. Expect new ones to do worse.
-- One made-up PDF statement with 20 rows: all 20 right.
-- Eleven bill and payment pictures, tested on an earlier version the same day: nine totals right, a failed and a pending payment refused as they should be, one wrong date marked for checking.
-- Amounts spoken in words, 27 December: 66 short recordings in 11 languages, read by Bulbul and written down by Saaras. All 66 amounts came back right, as digits.
-- Typed in words, amounts are the weak spot, for example 350 understood as 303.
-- Not measured yet: real voices, background noise, and habit questions in speech.
+- In the typed set, the app once said an entry was not there although it was.
+- The spoken set used one Sarvam voice, half of it with street noise. The two wrong saves were one misheard amount in noise and one mix-up of taxi and auto.
+- AI tips on 8 made-up books: 7 got checked tips. The eighth had no pattern.
+
+**Earlier versions**
+
+- 27 December: whole conversations, 293 of 293 right. Everyday expenses that sound like income, 41 of 43.
+- 27 December: 66 short recordings of amounts in 11 languages, read by Bulbul and written down by Saaras. All 66 amounts came back right.
+- 26 December: money that came in, 43 of 66 right. The other 23 were asked back.
+- 26 December: one made-up PDF statement with 20 rows, all right. Of eleven bill and payment pictures, nine totals were right and a failed and a pending payment were refused as they should be. One wrong date was marked for checking.
+
+**What these numbers do not show**
+
+- Many of these sentences also guided the fixes. Expect new ones to do worse.
+- One computer voice is easier to understand than real people. We have not measured real voices yet.
 
 ## Run it yourself
 
@@ -143,4 +177,4 @@ To use Postgres, set `DATABASE_URL` and leave out `EXPENSES_DB`. For Vercel, imp
 .venv/bin/python -m pytest -q
 ```
 
-The tests use a stand-in for Sarvam, so they need no key and use no credits. Page tests are skipped without Node, and database tests without a local Postgres.
+The tests use a stand-in for Sarvam, so they need no key and use no credits. On 28 December 2026, 5,191 tests that need no Postgres and 1,763 tests that run on Postgres passed. Page tests are skipped without Node, and database tests without a local Postgres.
