@@ -1,6 +1,7 @@
 import json
 
 from app.equivalents import OPENING
+from app.insights import OPENING as INSIGHTS
 from app.sarvam import Heard, SarvamUnavailable
 
 
@@ -66,14 +67,17 @@ class FakeSarvam:
     """Gives its replies in order, to ask() and decide() alike.
 
     decide() is unavailable when the next reply is one for ask(), so only tests about it need to prepare any.
+    Requests for insights are answered from insights: a list of claims, a text, or a function of the model. steps: whether
+    the check likes their sentences, or None when it is down.
     Requests for how names are shown are unavailable too, unless names holds them: a dict, or a function of the request.
     Chances from same() answer every check until the next ask().
     """
 
-    def __init__(self, heard="chai 40", replies=(), fail=False, names=None):
+    def __init__(self, heard="chai 40", replies=(), fail=False, names=None, insights=None, steps=True):
         self.heard, self.replies, self.fail = heard, list(replies), fail
         self.listened, self.asked, self.spoken, self.timeouts = [], [], [], []
         self.names, self.named = names, []
+        self.insights, self.looked, self.steps, self.stepped = insights, [], steps, []
         self.models, self.decided, self.chances = [], [], {}
 
     def _check(self):
@@ -95,11 +99,20 @@ class FakeSarvam:
         self._check()
         if messages and messages[0]["content"].startswith(OPENING):
             return self._names(json.loads(messages[1]["content"]), messages, model)
+        if messages and messages[0]["content"].startswith(INSIGHTS):
+            return self._insights(messages, timeout, model)
         self.asked.append(messages)
         self.timeouts.append(timeout)
         self.models.append(model)
         self.chances = {}
         return self._reply()
+
+    def _insights(self, messages, timeout, model):
+        self.looked.append((messages, timeout, model))
+        reply = self.insights(model) if callable(self.insights) else self.insights
+        if reply is None:
+            raise SarvamUnavailable("no insights prepared")
+        return reply if isinstance(reply, str) else json.dumps({"insights": reply})
 
     def _names(self, wanted, messages, model):
         self.named.append((list(wanted.values()), messages[0]["content"], model))
@@ -111,6 +124,11 @@ class FakeSarvam:
 
     def decide(self, state, questions):
         self._check()
+        if "small_0" in questions or "small_1" in questions:
+            self.stepped.append((state, questions))
+            if self.steps is None:
+                raise SarvamUnavailable("no check prepared")
+            return {key: float(key.startswith("small") == self.steps) for key in questions}
         self.decided.append((state, questions))
         if self.replies and (isinstance(self.replies[0], (dict, Exception)) or callable(self.replies[0])):
             reply = self._reply()

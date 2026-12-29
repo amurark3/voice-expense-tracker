@@ -1,4 +1,5 @@
 """One view for the week, the habits page and the worked example."""
+from dataclasses import dataclass
 from datetime import date, timedelta
 from fractions import Fraction
 from math import ceil
@@ -76,6 +77,16 @@ def so_far(entries, today, words):
     return words["habits_cost"].format(name=untagged(label(rows)), count=figure(words, len(rows)), total=cash(words, total(rows)))
 
 
+def days_detail(entries, today):
+    """What each of the last 28 days came to, with its three largest purchases, for the calendar."""
+    found = []
+    for age in range(27, -1, -1):
+        day = today-timedelta(age)
+        rows = sorted((e for e in entries if e.day == day), key=lambda e: (-e.amount_paise, e.id))
+        found.append(dict(date=str(day), total=total(rows)/100, top=[dict(item=e.item, amount=e.amount_paise/100) for e in rows[:3]]))
+    return found
+
+
 def page(entries, pots, today, language, tries=(), prefs=None):
     count, missing, found = analyse(entries, today)
     words = strings(language)
@@ -93,10 +104,19 @@ def page(entries, pots, today, language, tries=(), prefs=None):
     return {"ready": missing is None, "missing": missing, "expenses": count, "could_free": freed//100,
             "ask_goal": ask, "emergency": emergency, "goal": goal(pot, today, freed, pots), "findings": [finding(f, words, pot, today) for f in found],
             "so_far": so_far(entries, today, words) if missing else None,
+            "days_detail": days_detail(entries, today),
             **charts(entries, today, found, pot), **status, "nudge": nudge, "nudges": prefs["enabled"] if prefs else True}
 
 
-def example(language):
+@dataclass(frozen=True)
+class Book:
+    entries: list
+    pot: Pot
+    today: date
+    claims: list  # insights prepared for it, which are checked like any that a model gives
+
+
+def example_book(language):
     today = date(2026, 12, 26)
     trip, milk, coffee, swiggy, uber, vegetables = strings(language)["habits_sample"].split("/")
     pot = Pot(1, trip, "trip", 5000000, date(2027, 3, 31), None, today-timedelta(60),
@@ -120,4 +140,21 @@ def example(language):
             add(i*7+offset, snack, 6000, "chai_snacks")
     for age in (0, 7, 14, 28, 35, 42, 49):
         add(age, uber, 16000 if age < 28 else 24000, "local_travel")
-    return {**page(rows, [pot], today, language), "example": True}
+    metro, netflix, hotstar = strings(language)["insight_sample"].split("/")
+    for age in (3, 10, 17):
+        add(age, metro, 4000, "local_travel")
+    add(18, netflix, 64900, "entertainment")
+    add(12, hotstar, 29900, "entertainment")
+
+    def claim(kind, one, less, fewer):
+        shown = [e for e in rows if e.item in (one, less) and (today-e.day).days < 28]
+        skip = next(e.id for e in shown if e.item == less)
+        return dict(kind=kind, ids=[e.id for e in shown], skip=skip, fewer=fewer, when=None)
+
+    claims = [claim("together", uber, swiggy, 3), claim("overlap", netflix, hotstar, 1), claim("instead", metro, uber, 1)]
+    return Book(rows, pot, today, claims)
+
+
+def example(language):
+    book = example_book(language)
+    return {**page(book.entries, [book.pot], book.today, language), "example": True}
