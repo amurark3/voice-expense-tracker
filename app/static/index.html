@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#841720" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#651219" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#faf4e8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e101c" media="(prefers-color-scheme: dark)">
   <meta name="format-detection" content="telephone=no">
   <meta name="description" content="See where your money goes and what you could keep for the things you want.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Bahi Khata">
   <meta property="og:title" content="Bahi Khata: say what you spend, see what you could save">
-  <meta property="og:description" content="An expense book you talk to, in 11 languages. It finds the habit that costs you more and more, and helps you put that money towards a goal. No login.">
+  <meta property="og:description" content="An expense book you talk to, in 12 languages. It finds the habit that costs you more and more, and helps you put that money towards a goal. No login.">
   <meta property="og:url" content="https://bahi-khata-voice.vercel.app/">
   <meta property="og:image" content="https://bahi-khata-voice.vercel.app/static/preview.png">
   <meta property="og:image:width" content="1200">
@@ -43,8 +43,11 @@
   <link rel="stylesheet" href="/static/money.css">
   <link rel="stylesheet" href="/static/habits.css">
   <link rel="stylesheet" href="/static/pay.css">
+  <link rel="stylesheet" href="/static/home_card.css">
+  <link rel="stylesheet" href="/static/home_welcome.css">
   <link rel="stylesheet" href="/static/home.css">
   <link rel="stylesheet" href="/static/home_motion.css">
+  <link rel="stylesheet" href="/static/look.css">
   <script type="module" src="/static/app.js"></script>
 </head>
 <body>
@@ -87,32 +90,48 @@
   <template id="icon-ring"><svg class="icon ring" viewBox="0 0 24 24" aria-hidden="true"><circle class="ring-holes" cx="12" cy="12" r="9" pathLength="96" stroke-dasharray="7.5 4.5"/><circle class="ring-thread" cx="12" cy="12" r="9" pathLength="96" stroke-dasharray="7.5 4.5 7.5 4.5 7.5 64.5"/></svg></template>
   <p class="unseen" role="status" data-news></p>
   <div id="picker" class="picker">
-    <header class="cover picker-cover">
-      <h1><img class="lettering" src="/static/lettering.svg" alt="Bahi Khata" width="910" height="333"></h1>
-      <p class="spoken" data-icon="mic"><span id="welcome-ask"></span></p>
-      <ul class="written">
-        <li><span id="welcome-usual"></span><span class="amount">₹620</span></li>
-        <li><span id="welcome-less"></span><span class="amount">₹310</span></li>
-        <li class="example-total"><span id="welcome-keep"></span><span class="amount">₹310</span></li>
-      </ul>
-    </header>
+    <h1 class="picker-logo"><img class="lettering" src="/static/lettering.svg" alt="Bahi Khata" width="910" height="333"></h1>
     <main>
       <section id="welcome" class="welcome" hidden>
-        <h2 id="welcome-title"></h2>
-        <p id="welcome-detail"></p>
-        <button type="button" id="get-started" class="button primary" data-icon="right" aria-controls="choose-language">
-          <span id="welcome-action"></span>
-        </button>
-      </section>
-      <section id="choose-language" hidden>
-        <h2 id="picker-title" tabindex="-1" aria-describedby="picker-hint"></h2>
-        <p id="picker-hint"></p>
-        <fieldset id="picker-list" aria-labelledby="picker-title" aria-describedby="picker-hint"></fieldset>
-        <div class="confirm-language">
-          <p id="picker-error" class="picker-error" role="alert"></p>
-          <button type="button" id="confirm-language" class="button primary wide" data-icon="right">
-            <span id="confirm-label"></span>
+        <div class="welcome-words">
+          <h2 class="home-headline"><span id="welcome-title"></span> <span id="welcome-save" class="home-mark"></span></h2>
+          <p id="welcome-detail"></p>
+          <button type="button" id="get-started" class="button primary" data-icon="right" aria-controls="choose-language">
+            <span id="welcome-action"></span>
           </button>
+          <p id="welcome-note" class="welcome-note"></p>
+        </div>
+        <div class="home-navy welcome-example">
+          <p class="home-said"><span class="home-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="welcome-ask"></span></p>
+          <ul class="home-slip">
+            <li class="home-slip-head"><b id="welcome-book"></b><span id="welcome-often" class="home-stamp"></span></li>
+            <li><span id="welcome-usual"></span><b>₹620</b></li>
+            <li><span id="welcome-less"></span><b>₹310</b></li>
+            <li class="home-slip-total"><span id="welcome-keep"></span><b>₹310</b></li>
+          </ul>
+        </div>
+      </section>
+      <section id="choose-language" class="choose-language" hidden>
+        <div class="choose-words">
+          <h2 id="picker-title" tabindex="-1" aria-describedby="picker-hint"></h2>
+          <p id="picker-hint"></p>
+          <fieldset id="picker-list" aria-labelledby="picker-title" aria-describedby="picker-hint"></fieldset>
+          <div class="confirm-language">
+            <p id="picker-error" class="picker-error" role="alert"></p>
+            <button type="button" id="confirm-language" class="button primary" data-icon="right">
+              <span id="confirm-label"></span>
+            </button>
+          </div>
+        </div>
+        <div id="picker-example" class="home-navy picker-example" aria-hidden="true">
+          <p id="picker-name" class="picker-name"></p>
+          <p class="home-said"><span class="home-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="picker-said"></span></p>
+          <ul class="home-slip">
+            <li class="home-slip-head"><b id="picker-book"></b><span id="picker-wrote" class="home-stamp"></span></li>
+            <li><span id="picker-tea"></span><b>₹40</b></li>
+            <li><span id="picker-auto"></span><b>₹120</b></li>
+            <li class="home-slip-total"><span id="picker-today"></span><b>₹160</b></li>
+          </ul>
         </div>
       </section>
     </main>

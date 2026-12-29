@@ -19,29 +19,29 @@
     "To is hafte ka total... {total} rupaye."
   ],
   "compare_less": [
-    "<happy>Pichle hafte isi din tak se {amount} rupaye kam! [LAUGH] Mere pen ko bhi chhutti mili.</happy>",
-    "<happy>Shabash! Pichle hafte isi din tak se {amount} rupaye kam.</happy>",
-    "<happy>Wah bhai wah! [LAUGH] Pichle hafte isi din tak se {amount} rupaye kam.</happy> Dil khush ho gaya."
+    "<happy>Pichle hafte isi din tak ke mukable {amount} rupaye kam! [LAUGH] Mere pen ko bhi chhutti mili.</happy>",
+    "<happy>Shabash! Pichle hafte isi din tak ke mukable {amount} rupaye kam.</happy>",
+    "<happy>Wah bhai wah! [LAUGH] Pichle hafte isi din tak ke mukable {amount} rupaye kam.</happy> Dil khush ho gaya."
   ],
   "compare_less_repeat": [
-    "<happy>Shabash! Pichle hafte isi din tak se {amount} rupaye kam.</happy> Phir bhi {item}, {count} baar!",
-    "<happy>Pichle hafte isi din tak se {amount} rupaye kam! [LAUGH]</happy> Par iski chhutti nahi hui: {item}, {count} baar."
+    "<happy>Shabash! Pichle hafte isi din tak ke mukable {amount} rupaye kam.</happy> Phir bhi {item}, {count} baar!",
+    "<happy>Pichle hafte isi din tak ke mukable {amount} rupaye kam! [LAUGH]</happy> Par iski chhutti nahi hui: {item}, {count} baar."
   ],
   "compare_less_top": [
-    "<happy>Shabash! Pichle hafte isi din tak se {amount} rupaye kam.</happy> Sabse zyada yahan gaya: {category}.",
-    "<happy>Pichle hafte isi din tak se {amount} rupaye kam! [LAUGH]</happy> Panne par sabse upar: {category}."
+    "<happy>Shabash! Pichle hafte isi din tak ke mukable {amount} rupaye kam.</happy> Sabse zyada yahan gaya: {category}.",
+    "<happy>Pichle hafte isi din tak ke mukable {amount} rupaye kam! [LAUGH]</happy> Panne par sabse upar: {category}."
   ],
   "compare_more": [
-    "[SIGH] Pichle hafte isi din tak se {amount} rupaye zyada. Koi baat nahi, khate ka dil bada hai.",
-    "Pichle hafte isi din tak se {amount} rupaye zyada. Ab zara sambhal kar chalenge, aap aur main."
+    "[SIGH] Pichle hafte isi din tak ke mukable {amount} rupaye zyada. Koi baat nahi, khate ka dil bada hai.",
+    "Pichle hafte isi din tak ke mukable {amount} rupaye zyada. Ab zara sambhal kar chalenge, aap aur main."
   ],
   "compare_more_repeat": [
-    "Pichle hafte isi din tak se {amount} rupaye zyada. Panne par {item}, {count} baar. Chhoti khushiyan bhi zaroori hain.",
-    "Pichle hafte isi din tak se {amount} rupaye zyada. Panne par {item}, {count} baar. Mann khush rahe, woh bhi kamai hai."
+    "Pichle hafte isi din tak ke mukable {amount} rupaye zyada. Panne par {item}, {count} baar. Chhoti khushiyan bhi zaroori hain.",
+    "Pichle hafte isi din tak ke mukable {amount} rupaye zyada. Panne par {item}, {count} baar. Mann khush rahe, woh bhi kamai hai."
   ],
   "compare_more_top": [
-    "Pichle hafte isi din tak se {amount} rupaye zyada. Panne par sabse upar: {category}. Koi baat nahi, ho jata hai.",
-    "Pichle hafte isi din tak se {amount} rupaye zyada. Panne par sabse upar: {category}. Zindagi hai, chalta rehta hai."
+    "Pichle hafte isi din tak ke mukable {amount} rupaye zyada. Panne par sabse upar: {category}. Koi baat nahi, ho jata hai.",
+    "Pichle hafte isi din tak ke mukable {amount} rupaye zyada. Panne par sabse upar: {category}. Zindagi hai, chalta rehta hai."
   ],
   "compare_same": [
     "<happy>Pichle hafte bhi is din tak lagbhag itna hi tha.</happy> Hisaab ghadi ki tarah chal raha hai.",
@@ -58,12 +58,12 @@
     "<happy>Chai thandi hone se pehle hi hisaab poora! [LAUGH]</happy>"
   ],
   "compare_less_gentle": [
-    "Pichle hafte isi din tak se {amount} rupaye kam.",
-    "Pichle hafte isi din tak se {amount} rupaye kam. Sab dhyan se likh liya hai."
+    "Pichle hafte isi din tak ke mukable {amount} rupaye kam.",
+    "Pichle hafte isi din tak ke mukable {amount} rupaye kam. Sab dhyan se likh liya hai."
   ],
   "compare_more_gentle": [
-    "Pichle hafte isi din tak se {amount} rupaye zyada. Koi-koi hafta aisa bhi hota hai, mann chhota mat kijiye.",
-    "Pichle hafte isi din tak se {amount} rupaye zyada. Jo zaroori tha, woh zaroori tha."
+    "Pichle hafte isi din tak ke mukable {amount} rupaye zyada. Koi-koi hafta aisa bhi hota hai, mann chhota mat kijiye.",
+    "Pichle hafte isi din tak ke mukable {amount} rupaye zyada. Jo zaroori tha, woh zaroori tha."
   ],
   "compare_same_gentle": [
     "Pichle hafte bhi is din tak lagbhag itna hi tha.",

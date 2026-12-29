@@ -36,7 +36,7 @@ def test_no_page_script_or_style_leads_to_it():
 def test_no_text_of_any_language_speaks_of_it(language):
     words = strings(language)
     assert not [key for key in words if KEYS.fullmatch(key)]
-    assert not [key for key, text in words.items() if TRACES.search(text) and not (language == HINGLISH and "gullak" in text)]
+    assert not [key for key, text in words.items() if TRACES.search(text) and not (language == HINGLISH and "gullak" in text.lower())]
     told = script(language)
     assert not [part for part in told if "gullak" in part]
     # What he may say to someone who wants to save, or asks what they can still spend.

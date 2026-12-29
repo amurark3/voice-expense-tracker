@@ -2,9 +2,10 @@
 import { byId, el, icon } from './dom.js';
 import { rupees } from './format.js';
 import { action } from './goalpage.js';
-import { repeat, watch } from './home_motion.js';
-import { bars, jar, KEPT, ledger, numbered, piles, streams, voice, YEAR } from './home_pictures.js';
-import { fill, language, t } from './i18n.js';
+import { demo, numbered } from './home_demo.js';
+import { watch } from './home_motion.js';
+import { fillingPot, swaps } from './home_play.js';
+import { fill, t } from './i18n.js';
 import { htmlLang, LANGUAGES } from './languages.js';
 import { addView, onView, takeStep, turnTo } from './views.js';
 
@@ -13,46 +14,55 @@ const PLACES = [['habits', 'hpage_title', 'habits'], ['goals', 'goals_title', 's
   ['buy', 'buy_open', 'coins'], ['week', 'this_week', 'week'], ['month', 'menu_month', 'month'],
   ['bill', 'goals_bill', 'camera'], ['statement', 'goals_statement', 'statement']];
 const FILES = { pdf: 'PDF', excel: 'Excel', csv: 'CSV' };
+// Which of the Sarvam models does what.
+const MODELS = [['hears', 'Saaras'], ['understands', 'Gemma 4'], ['checks', 'Prism'], ['reads', 'Document AI'],
+  ['steps', 'Sarvam 105B'], ['speaks', 'Bulbul']];
+const RISE = { from: 260, to: 990 };
 
 const words = (key) => t(`home_${key}`);
-const box = (style, ...items) => el('div', { class: style }, ...items);
 
-const step = (key, picture) => el('li', { class: 'scene' }, el('div', { class: 'home-picture', 'aria-hidden': 'true' }, picture),
-  box('home-words', el('h4', {}, words(key)), el('p', {}, words(key + '_text'))));
+const hero = (jobs) => el('header', { class: 'home-hero' },
+  el('div', { class: 'home-hello' },
+    el('h2', { id: 'home-heading', class: 'home-headline', tabindex: -1 }, el('span', {}, words('title')), ' ', el('span', { class: 'home-mark' }, words('title_save'))),
+    el('p', {}, words('intro')),
+    el('div', { class: 'home-start' }, action('home-speak', 'button home-main', jobs.speak, icon('mic'), words('speak')),
+      action('home-example', 'button', jobs.example, t('hpage_example')))),
+  demo());
+
+const needs = (name, about, verdict) => el('li', {}, el('span', {}, name, el('small', {}, about)), el('b', {}, verdict));
+
+const never = () => el('section', { class: 'home-never scene' },
+  el('span', { class: 'home-safe' }, words('never')), el('h3', {}, words('never_title')),
+  el('ul', {}, needs(words('needs'), words('needs_text'), words('left_alone')),
+    needs(words('swiggy'), fill('home_rise', { from: rupees(RISE.from), to: rupees(RISE.to) }), words('worth'))));
+
+const thinking = () => el('section', { class: 'home-ai scene' }, el('h3', {}, words('ai')), el('p', {}, words('ai_text')),
+  el('ul', {}, ...MODELS.map(([job, model], n) => numbered(el('li', {}, fill('home_ai_' + job, { model })), n))));
 
 function place([key, name, picture], jobs) {
   return el('li', {}, action('home-' + key, 'home-place', jobs[key], icon(picture),
     el('span', {}, el('strong', {}, t(name)), el('small', {}, fill(`home_${key}_text`, FILES))), icon('right')));
 }
 
-/** A larger picture with a heading and one line about it. */
-const story = (key, heading, picture, values = {}) => el('section', { class: 'home-story scene' }, el('h3', {}, heading),
-  el('p', {}, fill(`home_${key}_text`, values)), el('div', { class: 'home-picture', 'aria-hidden': 'true' }, picture));
+const everything = (jobs) => [
+  el('h3', { class: 'home-all' }, words('all')),
+  el('ul', { class: 'home-places scene' }, ...PLACES.map((one, n) => numbered(place(one, jobs), n)),
+    numbered(el('li', {}, action('home-pay', 'home-place home-soon', jobs.pay, icon('soon'),
+      el('span', {}, el('strong', {}, t('pay_soon')), el('small', {}, t('pay_title'))), icon('right'))), PLACES.length)),
+  el('h3', { class: 'home-all' }, fill('home_languages', { count: LANGUAGES.length })),
+  action('home-language', 'home-tongues scene', jobs.language, ...LANGUAGES.map(({ code, name }, n) => numbered(el('span', { lang: htmlLang(code) }, name), n))),
+  el('p', { class: 'home-note' }, words('made_up'), ' ', words('guest')),
+];
 
 export function createHome(jobs) {
   const root = byId('home');
   let drawn = null; // the language it was drawn in
   let stop = () => {};
-  let hearing = null; // the sentence at the top
 
   function draw() {
     stop();
-    hearing = ledger(language());
-    root.replaceChildren(
-      el('header', { class: 'cover' }, box('home-hello', el('h2', { id: 'home-heading', tabindex: -1 }, words('title')), el('p', {}, words('intro')),
-        box('home-start', action('home-speak', 'button home-main', jobs.speak, icon('mic'), words('speak')),
-          action('home-example', 'button on-cover', jobs.example, t('hpage_example')))), hearing.node),
-      box('home-paper', el('h3', {}, words('how')),
-        el('ol', { class: 'home-steps' }, step('say', voice()), step('see', bars()), step('save', jar())),
-        box('home-stories', story('streams', t('by_category'), streams()),
-          story('piles', words('piles'), piles(), { week: rupees(KEPT), year: rupees(YEAR) })),
-        el('p', { class: 'home-note' }, words('made_up')),
-        el('h3', {}, words('all')),
-        el('ul', { class: 'home-places scene' }, ...PLACES.map((one, n) => numbered(place(one, jobs), n))),
-        action('home-pay', 'home-soon', jobs.pay, el('strong', {}, t('pay_soon')), el('span', {}, t('pay_title')), icon('right')),
-        el('h3', {}, fill('home_languages', { count: LANGUAGES.length })),
-        action('home-language', 'home-tongues scene', jobs.language, ...LANGUAGES.map(({ code, name }, n) => numbered(el('span', { lang: htmlLang(code) }, name), n))),
-        el('p', { class: 'home-note' }, words('guest'))));
+    root.replaceChildren(el('div', { class: 'home-page' }, hero(jobs),
+      el('div', { class: 'home-cards' }, swaps(), fillingPot(), never(), thinking()), ...everything(jobs)));
     drawn = t('home_title');
     stop = watch(root);
   }
@@ -64,7 +74,6 @@ export function createHome(jobs) {
     byId('home-heading').focus({ preventScroll: true });
   }
 
-  repeat(root, (picture) => { if (picture.classList.contains('home-hearing')) hearing.next(); });
   addView('home', { show, isState: (state) => state?.view === 'home' });
   onView((name) => {
     root.hidden = name !== 'home';

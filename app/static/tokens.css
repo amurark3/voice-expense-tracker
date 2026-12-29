@@ -3,25 +3,37 @@
 :root {
   color-scheme: light dark;
   /* Three dyes: madder for the cloth, indigo for the ink, turmeric for "please check this". */
-  --cloth: #a11d26;
-  --mic: #a11d26;
-  --cloth-pressed: #841720;
+  --cloth: #a81c26;
+  --mic: #a81c26;
+  --cloth-pressed: #7a1119;
   --thread: #fdfafa;
   --thread-soft: #f6dcdd;
-  --page: #f5f6fa;
-  --page-raised: #fcfcfe;
-  --fold: #d3d7e4;
-  --press: #dfe2ec;
-  --ink: #1c2244;
-  --ink-soft: #545b78;
-  --accent-text: #a11d26;
-  --haldi: #f6c12f;
+  --page: #faf4e8;
+  --page-raised: #fffdf8;
+  --fold: #dfd3bd;
+  --press: #f1e8d6;
+  --ink: #14172b;
+  --ink-soft: #575b73;
+  --accent-text: #a81c26;
+  --haldi: #f6c026;
   --haldi-pressed: #e3ad17;
-  --haldi-tint: #fdedbb;
-  --on-haldi: #1c2244;
-  --around: #e6e8f0;
+  --haldi-tint: #fceeb8;
+  --on-haldi: #14172b;
+  --around: #faf4e8;
   --shade: rgb(18 21 42 / 0.55);
   --veil: rgb(128 128 128 / 0.2);
+
+  /* Navy for what stands beside the book and for the live parts, and the harder line around a card. */
+  --navy: #14172b;
+  --navy-raised: #22264a;
+  --on-navy: #faf4e8;
+  --on-navy-soft: #b3b8d3;
+  --edge-line: #c7b89c;
+  --bar: #c7b89c;
+  --mint: #146c43;
+  --mint-tint: #d9f2e4;
+  --card: 22px;
+  --lift: 0 4px 0 rgb(20 23 43 / 0.09);
 
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
   --leading: 1.45;
@@ -42,7 +54,7 @@
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --edge: 20px;
-  --radius: 8px;
+  --radius: 14px;
   --column: 35rem;
   --quick: 140ms;
   --dock: 180px;
@@ -53,19 +65,26 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --cloth: #7f1a22;
-    --mic: #b8262f;
-    --cloth-pressed: #651219;
-    --page: #141727;
-    --page-raised: #1c2034;
-    --fold: #333a56;
-    --press: #2a3049;
-    --ink: #eceef7;
-    --ink-soft: #a9afc8;
+    --cloth: #c42f3b;
+    --mic: #c42f3b;
+    --cloth-pressed: #8f1a24;
+    --page: #0e101c;
+    --page-raised: #181b2e;
+    --fold: #2c3252;
+    --press: #222640;
+    --ink: #f5f0e6;
+    --ink-soft: #a6acc6;
     --accent-text: #ff9a98;
-    --haldi: #efb82a;
-    --haldi-tint: #3d3417;
-    --around: #0d0f1b;
+    --haldi: #f4be2a;
+    --haldi-tint: #3a3013;
+    --around: #0e101c;
+    --navy: #1f2340;
+    --navy-raised: #2c3158;
+    --edge-line: #414974;
+    --bar: #434a78;
+    --mint: #4ad090;
+    --mint-tint: #123323;
+    --lift: 0 4px 0 #000;
     --shade: rgb(5 6 13 / 0.7);
   }
 }
