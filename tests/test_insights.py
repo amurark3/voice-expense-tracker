@@ -138,7 +138,7 @@ def test_every_language_has_the_same_gaps():
 def test_swaps_never_count_a_purchase_twice():
     kept = [insight for _, insight in verified([claim(), INSTEAD, OVERLAP], BOOK, FINDINGS, TODAY)[0]]
     found = swaps(kept, FINDINGS, "en-IN")
-    assert len(found) == 3 and found[0] == dict(id=kept[0].id, label="Skip one Swiggy a week", saves=1350)
+    assert len(found) == 3 and found[0] == dict(id=kept[0].id, label="Skip Swiggy once a week", saves=1350)
     targets = {i.id: {e.id for e in i.claims} for i in kept} | {f.id: {e.id for e in f.rows} for f in FINDINGS}
     used = [number for swap in found for number in targets[swap["id"]]]
     assert len(used) == len(set(used))
@@ -187,7 +187,7 @@ def test_the_page_gets_facts_from_us_and_a_step_from_the_model(app):
     first, second = data["insights"]
     assert set(first) == set("id kind title fact action swap saves yearly finding entries days".split())
     assert first["fact"] == "On 5 of 6 Uber days you also spent on Swiggy." and first["action"] == "Eat before you leave."
-    assert (first["swap"], first["saves"], first["yearly"]) == ("Skip one Swiggy a week", 1350, 16200)
+    assert (first["swap"], first["saves"], first["yearly"]) == ("Skip Swiggy once a week", 1350, 16200)
     assert len(first["days"]) == 5 and len(first["entries"]) == 10
     habits = client.get("/api/habits").json()["data"]
     assert first["finding"] in {f["id"] for f in habits["findings"]}
