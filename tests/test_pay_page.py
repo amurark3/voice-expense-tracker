@@ -22,8 +22,8 @@ def test_the_page_says_what_is_coming_in_every_language():
 
 def test_a_bank_message_does_not_stay_in_the_address(tmp_path):
     """The shortcut of an earlier version may still be on a phone."""
-    around = {"dom.js": "export const byId = () => ({}); export const el = () => ({});",
-              "goalpage.js": "export const pot = () => ({});", "i18n.js": "export const t = k => k;",
+    around = {"dom.js": "export const byId = () => ({}); export const el = () => ({}); export const icon = () => ({});",
+              "i18n.js": "export const t = k => k;",
               "views.js": "export const addView = () => {}, onView = () => {}, takeStep = () => {}, turnTo = () => {};"}
     cleaned = run(tmp_path, "pay.js", around, """
       const jobs = {}, log = [];

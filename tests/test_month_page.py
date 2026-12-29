@@ -9,6 +9,7 @@ import pytest
 from app.i18n import HINGLISH, LANGUAGES, strings
 from app.recording import REACH
 from tests.test_page import STATIC, words
+from tests.test_page_parts import run
 
 SUMS = STATIC / "sums.js"
 needs_node = pytest.mark.skipif(not shutil.which("node"), reason="Node is not installed")
@@ -138,3 +139,12 @@ def test_only_english_puts_an_ending_on_a_day():
 def test_buttons_of_the_month_are_short(code):
     for key in ("clear_filter", "add_on_day", "two_days_ago", "see_that_month", "show_fewer"):
         assert len(strings(code)[key]) <= 32, key
+
+
+@needs_node
+def test_the_line_below_a_calendar_adds_up_what_was_bought_twice(tmp_path):
+    rows = [["Chai", 20.5], ["Rent", 900], ["Chai", 20], ["Milk", 66], ["Auto", 30]]
+    assert run(tmp_path, "dayline.js", {"dom.js": "export const el = null;", "format.js": "export const rupees = null;",
+                                        "labels.js": "export const nameNode = null;"}, f"""
+      report(part.dearest({json.dumps(rows)}.map(([item, amount]) => ({{ item, amount }}))));
+    """) == {"total": 1036.5, "top": [{"item": "Rent", "amount": 900}, {"item": "Milk", "amount": 66}, {"item": "Chai", "amount": 40.5}]}

@@ -42,7 +42,8 @@ window.matchMedia=()=>({matches:false});
 globalThis.Audio=class {addEventListener(){}};
 const {drawTurns}=await import('../app/static/chatpage.js');
 const {changeSlip,questionSlip}=await import('../app/static/slips.js');
-const calls=[], saved=[];
+const calls=[], saved=[], asked=[];
+let noticed=null;
 let data=empty, fail=false, actual, opened, refreshed=true;
 const goals=createGoals({refresh, saved:r=>saved.push(r)});
 const habits=createHabits({refresh, saved:r=>saved.push(r),goals,showPicker(){},buy:()=>opened='buy',month:day=>opened=day});
@@ -57,6 +58,7 @@ async function refresh(){if(refreshed)draw(data);return refreshed}
 globalThis.fetch=async(path,{method,body})=>{
   const json=body&&JSON.parse(body);
   calls.push([path,method,json]);
+  if(path.includes('/habits/insights')){calls.pop();asked.push(path);if(!noticed)throw Error();return {ok:true,headers:{get(){}},json:async()=>({success:true,data:noticed})}}
   if(fail)throw Error();
   let result={};
   if(method==='GET')result=path.includes('example')?{...book,example:true}:actual??data;
@@ -84,7 +86,8 @@ await click('exit');assert(!get('dock').hidden);assert(has('habit-statement'));
 await click('goal');assert.equal(view(),'goals');openWeek();assert.equal(view(),'week');goHome();
 draw(book);
 for(const word of ['₹420','₹980','₹1,880','Saturday','Goa trip','20%','₹800'])assert(page.text.includes(word),word);
-assert.equal(page.text.split('₹1,320').length,2);
+// Once in the words of the habit, once as a choice, and once in the sum of what is picked.
+assert.equal(page.text.split('₹1,320').length,4);
 draw({...book,findings:book.findings.slice(0,2)});assert(!has('habit-all'));
 draw(book);assert(has('habit-all'));
 await click('all');assert.match(page.text,/Fewer rides/);
@@ -114,7 +117,7 @@ refreshed=false;await click('put');assert.equal(saved[0].batch_id,90);assert.mat
 assert.equal(calls.at(-1)[0],'/api/habits/tries/12/put');assert(calls.at(-1)[2].request_id);
 assert(!has('habit-put'));
 draw({...data,goal:null,try:{...data.try,id:17}});assert(has('habit-goal'));assert(!has('habit-put'));
-draw({...book,findings:[],could_free:0});assert(!has('habit-try'));
+draw({...book,findings:[],could_free:0});assert(!has('habit-try'));assert(!has('habit-swap-0'));
 draw({...book,goal:{...book.goal,fixed:false,sooner:3}});assert.match(page.text,/3 days sooner/);
 const usual=globalThis.fetch;
 globalThis.fetch=async()=>({ok:false,status:429,headers:{get(){}},json:async()=>({success:false,data:null,error:{code:'limit'}})});
@@ -188,7 +191,7 @@ const early={...empty,where:[{category:'chai_snacks',amount:160,keep:0},{categor
   so_far:'chai · 4 times, ₹160 in all'};
 draw(early);
 for(const word of ['Where it went','₹320','chai · 4 times','What are you saving for'])assert(page.text.includes(word),word);
-assert(has('habit-statement'));assert(!page.text.includes('Or just tell me'));
+assert(has('habit-statement'));
 await click('week');assert.equal(view(),'week');goHome();
 draw({...empty,expenses:0,missing:{days:14,expenses:10}});assert.match(page.text,/Or just tell me/);assert(!has('habit-week'));
 // An ended try owns the first page only until it is told, or while something waits.
@@ -221,13 +224,47 @@ await click('start');await tick();assert(has('habit-stop'));assert(!page.text.in
 globalThis.fetch=answers;
 // Praise says what went well. Money that was put away is shown where it went.
 draw({...book,findings:[finding,book.findings[4]]});assert.match(page.text,/Fewer rides · ₹300 less/);
-draw({...book,try:{...waiting,to:'2026-12-25',put:true}});assert.match(page.text,/Goa trip₹18,500 of ₹50,000/);
+draw({...book,try:{...waiting,to:'2026-12-25',put:true}});assert.match(page.text,/Goa trip\u00a0›₹18,500 of ₹50,000/);
 // Never a bare name under the total.
 draw({...book,goal:{...book.goal,percent:null,beyond:{name:'Vietnam',amount:1160}}});
 assert.match(page.text,/Covers all that Goa trip needs each month · about ₹1,160 left for Vietnam/);
 draw({...book,goal:{...book.goal,percent:null,beyond:{}}});assert.match(page.text,/Covers all that Goa trip needs each month/);
 draw({...book,goal:{...book.goal,percent:null}});assert.match(page.text,/You’re saving for Goa trip/);
 // The rent has no bar beside what can be kept.
-assert.equal(page.all.filter(n=>n.class==='habit-whole').length,1);assert.match(page.text,/Auto, bus and cab₹1,900/);
+assert.equal(page.all.filter(n=>n.class==='habit-whole').length,1);assert.match(page.text,/Auto, bus and cab₹1,900Left alone/);
 // What stops a try stands at its top.
 draw({...book,try:attempt});assert(page.all.find(n=>n.tag==='header').contains(get('habit-stop')));
+
+// The choices add up, and the goal follows them.
+const button=label=>page.all.find(n=>n.tag==='button'&&n.text.includes(label));
+const list=[{id:1,name:'Goa trip',target:50000,saved:18500,left:31500,by:'2027-03-31',rate_day:332}];
+const own2=next=>{data=next;const week={habits:next,entries:[],categories:[],today:'2026-12-26',goals:{first:1,goals:list,reached:[]}};goals.draw(week);habits.draw(week)};
+own2(book);assert.equal(button('Swiggy · ₹1,320')['aria-pressed'],'true');
+assert.match(page.text,/With the changes you picked: 11 days sooner/);
+await click('swap-1');assert.match(page.text,/About ₹1,880 a month/);assert.match(page.text,/picked: 15 days sooner/);
+await click('swap-0');await click('swap-1');assert.equal(button('Swiggy · ₹1,320')['aria-pressed'],'false');assert(!page.text.includes('days sooner'));
+await click('swap-0');
+// Every day can be picked, with a finger or with the arrow keys. The line below tells what is known about it.
+assert.match(page.text,/Saturday, 19 December₹800/);assert.equal(page.all.filter(n=>n.class==='habit-cell'&&n.tabindex==='0').length,1);
+get('habit-day-20').on.keydown({key:'ArrowDown',preventDefault(){}});assert.equal(document.activeElement.id,'habit-day-27');
+assert.match(page.text,/Saturday, 26 December₹600/);
+own2({...book,days_detail:[{date:'2026-12-26',total:600,top:[{item:'Shoes',amount:560},{item:'Tea',amount:40}]}]});
+assert.match(page.text,/26 DecemberShoes ₹560, Tea ₹40₹600/);
+// What the AI noticed comes later, and its own choices with it. It can be tried only where a habit stands behind it.
+assert(!page.text.includes('Noticed by AI'));
+noticed={ready:true,insights:[{id:'i1',finding:finding.id,title:'Uber <b>',fact:'On 5 days.',action:'Eat first.',saves:1100,days:['2026-12-16','2026-12-04','2026-11-30']},{id:'x',finding:null,title:'Two subscriptions',fact:'₹649 and ₹299.',action:'Keep one.',saves:470,days:[]}],
+  swaps:[{id:'s',label:'One Swiggy fewer',saves:900}]};
+own2({...book,expenses:65});await tick();await tick();
+assert.match(page.text,/Noticed by AI, checked in your bookUber <b>On 5 days. Eat first.30 November, 4, 16 DecemberAbout ₹1,100 a month/);assert(!page.querySelectorAll('b').some(n=>n.text));
+assert(button('Swiggy · ₹1,320'),'a choice they made stays');
+const before=asked.length;own2({...book,expenses:65});await tick();assert.equal(asked.length,before,'the same book is asked about once');
+assert(!has('habit-insight-1'));
+await click('insight-0');assert(has('habit-start'));goHome();
+// Without an answer the page stays as it was.
+noticed=null;own2({...book,expenses:66});await tick();await tick();assert(!page.text.includes('Noticed by AI'));assert(!has('habit-error'));
+// The choices can be there before there is anything to notice.
+noticed={ready:false,insights:[],swaps:[{id:'s',label:'One Swiggy fewer',saves:900}]};goHome();draw(empty);own2({...book,expenses:67});await tick();await tick();
+// The example asks for its own, and offers nothing that would need a real book.
+noticed={ready:true,insights:[{id:'x',finding:null,title:'Two subscriptions',fact:'a',action:'b',saves:470,days:[]}],swaps:[{id:'s',label:'One Swiggy fewer',saves:900}]};
+draw(empty);await click('example');await tick();await tick();assert.match(asked.at(-1),/insights\?example=1&language=en-IN/);
+assert.match(page.text,/Two subscriptions/);assert(!has('habit-insight-0'));await click('put-in');assert.match(page.text,/your own book/);

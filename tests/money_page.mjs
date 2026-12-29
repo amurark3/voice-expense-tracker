@@ -26,7 +26,7 @@ const money = { months: [], report: { income: 100, spent: 210, stayed: -110 },
 const found = { today: '2025-01-30', month: '2025-01', money };
 drawMoney(found);
 const text = n => typeof n === 'string' ? n : (n.textContent ?? '') + (n.children || []).map(text).join(' ');
-const page = () => text(byId('money'));
+const page = () => text(byId('month-sums')) + ' ' + text(byId('money'));
 for (const label of ['<img>', '<script>', '₹1.10', 'money_interest_note', 'money_short', '₹0.50']) assert.ok(page().includes(label), label);
 byId('money-add').click();
 byId('money-item').value = 'Wages';

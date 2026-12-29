@@ -34,10 +34,9 @@ export function createMonth({ drawMoney, openForm, openEntry, onNoVisitor, today
     chosen = { ...chosen, day, category };
     page.draw(found, chosen);
     if (category) bring('month-list', 'start');
-    else if (day) bring('month-day', 'nearest');
   }
 
-  /** What was chosen opens below the charts, out of sight at times. */
+  /** The entries of a category stand below the charts, out of sight at times. What a day came to is told below the calendar. */
   function bring(id, block) {
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     byId(id).scrollIntoView({ block, behavior: calm ? 'auto' : 'smooth' });

@@ -18,6 +18,8 @@ let below = 0; // changes hidden further down the slip
 
 export const currentSlip = () => shown;
 
+let spent = null; // what today came to
+
 const was = (...children) => el('del', {}, ...children);
 const now = (...children) => el('ins', {}, ...children);
 
@@ -48,12 +50,16 @@ function wholeLine({ before, after }) {
   return [[nameNode('bdi', entry.item), after ? amount : was(amount)]];
 }
 
-function change(one) {
+const wordFor = ({ before, after }) => (before && after ? 'change_changed' : after ? 'change_added' : 'change_deleted');
+
+/** The stamp says it once for all changes of a kind. A screen reader hears it with each. */
+function change(one, index, all) {
   const entry = one.after ?? one.before;
   const both = one.before && one.after;
-  const word = both ? 'change_changed' : one.after ? 'change_added' : 'change_deleted';
+  const word = wordFor(one);
+  const isTold = index > 0 && wordFor(all[index - 1]) === word;
   const when = both || entry.date === today ? null : dayName(entry.date, today);
-  const head = [words(t(word)), both ? null : categoryNode('span', entry.category), when && words(when)];
+  const head = [words(t(word), isTold ? 'unseen' : 'stamp'), both ? null : categoryNode('span', entry.category), when && words(when)];
   const parts = [
     el('span', { class: 'change-head' }, ...head),
     ...(both ? changedLines(one) : wholeLine(one)).map((line) => el('span', { class: 'change-what' }, ...line)),
@@ -66,6 +72,19 @@ function change(one) {
   return el('li', {}, open);
 }
 
+/** What today comes to with this, once the list knows. */
+function total() {
+  if (spent === null || !shown?.changes?.some(({ after }) => after?.date === today)) return null;
+  return el('p', { class: 'slip-total' }, el('span', {}, t('today')), el('span', { class: 'amount' }, rupees(spent)));
+}
+
+function drawTotal() {
+  const place = byId('slip-words');
+  const sum = total();
+  place.querySelector('.slip-total')?.remove();
+  if (sum) place.querySelector('.changes')?.after(sum);
+}
+
 function drawWords() {
   const parts = [];
   if (shown?.said) parts.push(el('p', { class: 'said' }, el('span', { class: 'unseen' }, `${t('you_said')} `), `“${shown.said}”`));
@@ -73,6 +92,7 @@ function drawWords() {
     const list = el('ul', { class: 'changes' }, ...shown.changes.map(change));
     list.addEventListener('scroll', countBelow);
     parts.push(list);
+    if (total()) parts.push(total());
   }
   if (shown?.note) parts.push(el('p', { class: shown.text ? 'slip-note' : 'slip-text' }, t(shown.note)));
   if (shown?.text) parts.push(el('p', { class: 'slip-text' }, shown.text));
@@ -146,6 +166,9 @@ export function setSlip(slip) {
   drawSlip();
 }
 
-export function setToday(day) {
+/** entries: the list, or nothing until it is there. */
+export function setToday(day, entries = null) {
   today = day;
+  spent = entries && entries.filter(({ date }) => date === day).reduce((sum, { amount }) => sum + Math.round(amount * 100), 0) / 100;
+  if (entries) drawTotal();
 }

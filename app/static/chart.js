@@ -1,5 +1,6 @@
 // "Your days", a calendar whose colours show the spending, and "Where it went", a bar for each category.
 import { tipText } from './charttip.js';
+import { dayLine, dearest } from './dayline.js';
 import { el } from './dom.js';
 import { dateName, dayName, dayNumber, monthWord, paiseAmount, rupees } from './format.js';
 import { fill, t } from './i18n.js';
@@ -27,8 +28,17 @@ function dayNote({ days, peak }) {
   return el('p', { class: 'chart-note' }, t('mpage_strong'), ...(peak ? [' ', ...phrase(peak.category ? 'mpage_peak_on' : 'mpage_peak', values)] : []));
 }
 
+/** The navy line: the chosen day, or the dearest one until there is one. */
+function toldDay(found, day, amountOn) {
+  const line = dayLine();
+  const entries = found.entries.filter((entry) => entry.date === day);
+  line.say({ title: dayName(day, found.today), amount: rupees(amountOn(found, day)), top: dearest(entries).top,
+    note: amountOn(found, day) ? '' : t('nothing_on_day') });
+  return line.node;
+}
+
 /** onChoose(day), or null to close the open one. */
-export function dayCalendar(found, chosen, onChoose) {
+export function dayCalendar(found, chosen, amountOn, onChoose) {
   const days = calendar(found);
   const open = days.filter((day) => !day.future);
   const options = { chosen, today: found.today, reachable: chosen ?? found.peak?.date ?? open.at(-1).date };
@@ -49,7 +59,7 @@ export function dayCalendar(found, chosen, onChoose) {
     button.tabIndex = 0;
     button.focus();
   });
-  return [el('h3', {}, t('mpage_days')), dayNote(found), grid];
+  return [el('h3', {}, t('mpage_days')), dayNote(found), grid, toldDay(found, options.reachable, amountOn)];
 }
 
 const thenName = ({ month, until }) => (until ? fill('mpage_until', { month: monthWord(month), day: dayNumber(until) }) : monthWord(month));

@@ -24,6 +24,14 @@ function plot(goal, ends) {
   return svg;
 }
 
+/** How many days earlier the money is there with so much more a month. More than a year of that is a guess, and not told. */
+export function sooner(goal, saves) {
+  const rate = goal.rate_day;
+  if (!(rate > 0) || !(goal.left > 0) || !(saves > 0)) return 0;
+  const days = Math.ceil(goal.left / rate) - Math.ceil(goal.left / (rate + saves / MONTH));
+  return days <= 365 ? days : 0;
+}
+
 const picture = (goal, ends, last, ...names) => line('goal-path habit-path', plot(goal, ends),
   line('habit-pair habit-ends', el('span', {}, t('today')), el('span', {}, last)), ...names);
 

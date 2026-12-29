@@ -23,6 +23,16 @@ export function stopVoice() {
   active = false;
 }
 
+/** Only a button to hear it. */
+export function offer(order, answer, stale) {
+  const button = byId('buy-play');
+  button.hidden = false;
+  button.setAttribute('aria-label', t('play'));
+  button.setAttribute('aria-disabled', 'false');
+  button.replaceChildren(icon('play'));
+  button.onclick = () => readOut(order, answer, stale);
+}
+
 export function readOut(order, answer, stale) {
   active = true;
   const path = `/goal/check/speech?id=${encodeURIComponent(answer.id)}`;

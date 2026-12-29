@@ -1,9 +1,11 @@
 import { send } from './api.js';
 import { byId, el, newId } from './dom.js';
-import { action } from './goalpage.js';
-import { habitPage } from './habit_page.js';
+import { action, days } from './goalpage.js';
+import { createInsights } from './habit_insights.js';
+import { allowed, habitPage } from './habit_page.js';
 import { setupNudges } from './habit_nudge.js';
 import { rupees } from './habit_charts.js';
+import { createPicks } from './habit_swaps.js';
 import { fill, language, t } from './i18n.js';
 import { waitAt } from './loader.js';
 import { addView, goHome, onView, openWeek, takeStep, turnTo, view } from './views.js';
@@ -19,6 +21,9 @@ class HabitBook {
   started = false;
 
   arriving = false;
+  picks = createPicks();
+  insights = createInsights(() => { if (this.isOverview()) this.render(); });
+  allowed = allowed;
 
   constructor({ refresh, saved, goals, buy, month, showPicker }) {
     Object.assign(this, { refresh, saved, goals, buy, month, showPicker });
@@ -79,7 +84,14 @@ class HabitBook {
     const parts = data ? habitPage(data, screen, this) : [waiting()];
     this.root.replaceChildren(...[banner, ...parts].filter(Boolean));
     if (focus) (byId(focus) ?? this.root).focus({ preventScroll: true });
+    if (this.isOverview()) this.insights.ask(data, this.week.today);
   }
+
+  /** The page with all the habits, the only one that shows what the AI noticed. */
+  isOverview = () => active() && this.root.contains(byId('habit-overview'));
+
+  /** What a day was spent on, or nothing while an older server does not tell. */
+  bought = date => (this.sample?.book ?? this.data).days_detail?.find(day => day.date === date) ?? null;
 
   show = state => {
     if (state.example && !this.sample) return this.loadExample(state.screen);
@@ -122,13 +134,16 @@ class HabitBook {
   back = () => action('habit-back', 'pot-link', () => this.sample ? this.visit(null) : goHome(), '‹ ', t('hpage_title'));
   statement = () => byId('open-statement').click();
   goal = () => this.goals.open();
+  putIn = goal => this.goals.jobs.move(goal, 'put');
 
   balance = data => {
     const { goal, path } = data;
     const current = !data.example && this.week.goals?.goals.find(g => g.id === goal?.id);
     if (current) return current;
-    if (path) return { saved: path.now[0], target: path.target };
-    return data.example ? { saved: 18500, target: 50000 } : null;
+    if (!path) return data.example ? { saved: 18500, target: 50000 } : null;
+    const [saved] = path.now;
+    const left = path.target - saved;
+    return { saved, target: path.target, left, by: path.to, rate_day: left / days(path.from, path.to) };
   };
 
   example = () => this.loadExample(null);

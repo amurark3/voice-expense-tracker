@@ -6,7 +6,7 @@
   display: flex;
   align-items: center;
   background: var(--cloth);
-  padding: calc(env(safe-area-inset-top) + 8px) 10px 0;
+  padding: calc(env(safe-area-inset-top) + 8px) 10px 4px;
   color: var(--thread);
 }
 #masthead img { height: 34px; margin: 0; }

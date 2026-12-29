@@ -48,7 +48,7 @@ const talk = createTalk({ refresh, askPrice: (order) => byId('chat').hidden && b
 const chat = createChat({ talk, refresh, today, showPicker });
 const month = createMonth({ drawMoney, openForm, openEntry, onNoVisitor: showPicker, today, serverDay: () => serverDay });
 const { sheet, buy } = bookForms({ today, week: () => week, refresh, saved: talk.savedByHand, showPicker });
-const goals = createGoals({ refresh, saved: talk.savedByHand, buy: buy.open, habit: () => habits.open(0), showPicker });
+const goals = createGoals({ refresh, saved: talk.savedByHand, buy: buy.open, habit: (at) => habits.open(at), showPicker });
 const habits = createHabits({ refresh, saved: talk.savedByHand, goals, buy: buy.open, month: month.openAt, showPicker });
 const onImport = result => { talk.savedByHand(result); refresh(); };
 const pay = connectPay();
@@ -80,7 +80,7 @@ function switchLanguage(code, words) {
 }
 function drawBook() {
   drawWeek(week, openEntry);
-  byId('cover').hidden = byId('pages').hidden;
+  byId('week-chart').hidden = byId('cover').hidden = byId('pages').hidden;
   goals.draw(week);
   habits.draw(week);
   drawSign(week);
@@ -102,7 +102,7 @@ function keep(latest) {
   week = latest;
   learnNames(week.names);
   serverDay = week.today;
-  setToday(serverDay);
+  setToday(serverDay, week.entries);
   onNewDay(serverDay, returned);
 }
 
@@ -210,14 +210,14 @@ async function openBook(code) {
   setToday(today());
   drawMenu();
   drawWaiting();
-  byId('cover').hidden = true;
+  byId('week-chart').hidden = byId('cover').hidden = true;
   drawMic();
   showBook();
 }
 function startFailed(code) {
   week = withoutList();
   draw();
-  for (const part of ['cover', 'pages']) byId(part).hidden = true; // not ₹0 to someone whose book did not arrive
+  for (const part of ['cover', 'week-chart', 'pages']) byId(part).hidden = true; // not ₹0 to someone whose book did not arrive
   trouble = { note: code === 'offline' ? 'err_offline' : 'err_start', actions: () => [retryAction(() => window.location.reload())] };
   setSlip(trouble);
 }

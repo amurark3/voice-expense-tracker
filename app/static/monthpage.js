@@ -12,7 +12,7 @@ import { isCut, shares, shiftDay } from './sums.js';
 import { day as daySection, LONG_AMOUNT, row } from './week.js';
 
 const TOP = 6;
-const TOP_ROOMY = 14; // on a wide screen
+const TOP_ROOMY = 7; // on a wide screen
 const inPage = (name) => byId(`month-${name}`);
 const amountFor = (found, category) => found.categories.find((one) => one.category === category).amount;
 const amountOn = (found, day) => found.days.find((one) => one.date === day)?.amount ?? 0;
@@ -110,7 +110,7 @@ export function createMonthPage(actions) {
   const isNew = (found) => !found.money.months.length;
   const drawMonths = (found) => monthBars(found, actions.openMonth);
   const drawAdding = (found) => monthLine(found, tips);
-  const drawDays = (found, { day }) => (isNew(found) ? [] : dayCalendar(found, day, (one) => actions.choose({ day: one })));
+  const drawDays = (found, { day }) => (isNew(found) ? [] : dayCalendar(found, day, amountOn, (one) => actions.choose({ day: one })));
 
   /** Says which category the list is cut down to, and stays in sight as long as it is. */
   const chosenHead = (category, amount) => el('div', { class: 'filter list-head' }, icon('filter'),
@@ -126,7 +126,7 @@ export function createMonthPage(actions) {
     const daily = new Map(found.days.map((one) => [one.date, one.amount]));
     const dates = [...new Set(listed.map((entry) => entry.date))];
     return [
-      category ? chosenHead(category, amount) : el('div', { class: 'list-head' }, el('h2', {}, t('all_expenses'))),
+      category ? chosenHead(category, amount) : el('div', { class: 'list-head plain' }, el('h2', {}, t('all_expenses'))),
       el('div', { class: 'pages filled' }, ...dates.map((date) => daySection(
         date, listed.filter((entry) => entry.date === date), found.today, actions.openEntry, category ? undefined : daily.get(date)))),
       cutNote(listed, amount),

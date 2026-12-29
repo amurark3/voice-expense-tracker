@@ -1,48 +1,48 @@
-/* The outlined button on the cloth and the answer on the same paper as other sheets. */
+/* Can I buy this: a price to slide or to type, and the answer in the colour of what it means. */
 #buy-sheet { container-type: inline-size; overflow-wrap: anywhere; }
-#buy-sheet .rupee::before { top: 50%; transform: translateY(-50%); }
-#buy-sheet .rupee input { padding-left: calc(1.25em + var(--s3)); }
 #buy-sheet .button { min-width: 0; max-width: 100%; }
 #buy-sheet .form-error:empty { display: none; }
-.buy-actions { display: flex; gap: var(--s2); flex-wrap: wrap; margin-top: var(--s3); }
-.buy-actions .button { flex: 1 1 auto; padding-inline: var(--s3); }
-#buy-summary { margin-block: var(--s2); font-size: var(--text-xl); font-weight: 700; }
-.buy-spoken { display: flex; align-items: center; gap: var(--s2); margin-block: var(--s3); }
-#buy-answer { flex: 1; font-weight: 600; text-wrap: pretty; }
-#buy-play { border: 1px solid var(--ink-soft); border-radius: 50%; }
+.buy-price { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; margin-top: var(--s4); }
+#buy-sheet .buy-price label { margin: 0; }
+.buy-price .rupee { flex: 0 1 11.5rem; min-width: 0; }
+#buy-sheet .rupee::before { top: 50%; font-size: 1.5rem; font-weight: 800; line-height: 1; transform: translateY(-50%); }
+#buy-price { min-height: 58px !important; padding: 6px 14px 6px 2.25rem !important; font-size: 1.75rem !important; font-weight: 800 !important; letter-spacing: -.02em; text-align: right; }
+.buy-ends { display: flex; justify-content: space-between; color: var(--ink-soft); font-size: .9375rem; font-variant-numeric: tabular-nums; }
+
+/* A real slider, drawn as a red thread with a yellow bead. */
+.sheet input.slide { -webkit-appearance: none; appearance: none; height: 44px; min-height: 44px; margin: 6px 0 0; padding: 0; border: 0; border-radius: 99px; background: transparent; cursor: pointer; touch-action: pan-y; }
+.slide::-webkit-slider-runnable-track { height: 12px; border-radius: 99px; background: linear-gradient(90deg, var(--cloth) var(--at, 0%), var(--fold) 0); }
+.slide::-moz-range-track { height: 12px; border-radius: 99px; background: linear-gradient(90deg, var(--cloth) var(--at, 0%), var(--fold) 0); }
+.slide::-webkit-slider-thumb { -webkit-appearance: none; width: 32px; height: 32px; margin-top: -10px; border: 2.5px solid #14172b; border-radius: 50%; background: #f6c026; }
+.slide::-moz-range-thumb { box-sizing: border-box; width: 32px; height: 32px; border: 2.5px solid #14172b; border-radius: 50%; background: #f6c026; }
+.sheet input.slide:focus-visible { outline: 3px solid var(--ink); outline-offset: 0; }
+
+/* Once there is an answer, only the slider stays of the form. */
+#buy-form[data-done="true"] > :not(.slide) { display: none; }
+#buy-summary { margin-top: var(--s2); color: var(--ink-soft); font-size: 1rem; font-weight: 400; white-space: pre-wrap; }
+#buy-summary:focus { outline: none; } /* It takes the focus so that it is read out, but it is a heading and not a field. */
+#buy-result { display: grid; gap: 14px; margin-top: 6px; }
+#buy-result[aria-busy="true"] > .card { opacity: .55; }
+#buy-impact { font-size: 1.3125rem; font-weight: 750; line-height: 1.3; white-space: pre-wrap; }
+.mint-card #buy-impact { color: var(--mint); }
+.buy-spoken { display: flex; align-items: center; gap: var(--s2); }
+#buy-impact:not([hidden]) + .buy-spoken { margin-top: 6px; color: var(--ink-soft); }
+#buy-answer { flex: 1; min-width: 0; text-wrap: pretty; }
+#buy-play { width: 44px; height: 44px; border: 1.5px solid currentColor; }
 #buy-play[aria-disabled="true"] { cursor: progress; }
-
-@media (prefers-reduced-motion: reduce) {
-  #buy-sheet .ring-thread { animation: none !important; }
-}
-
-/* It takes the focus so that it is read out, but it is a heading and not a field. */
-#buy-summary:focus { outline: none; }
-
-/* The price question starts with the decision. */
-#buy-result[data-named="true"] {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0,1fr));
-  gap: 10px;
-}
-#buy-result[data-named="true"] > * { grid-column: 1 / -1; }
-#buy-result[data-named="true"] .buy-actions { display: contents; }
-#buy-result[data-named="true"] #buy-summary { font-size: 1rem; font-weight: 400; color: var(--ink-soft); }
-#buy-impact { font-size: 1.625rem; font-weight: 750; line-height: 1.2; }
-#buy-dates { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block: 12px; }
-#buy-dates small { color: var(--ink-soft); }
-#buy-dates strong { display: block; font-size: 1.3125rem; }
-#buy-dates div:last-child { padding: 8px 12px; background: var(--haldi-tint); border-radius: var(--radius); }
-#buy-result[data-named="true"] #buy-later { grid-column: 1 / -1; order: 2; margin: 0; }
-#buy-result[data-named="true"] #buy-another { grid-column: 1; order: 3; }
-#buy-result[data-named="true"] #buy-bought { grid-column: 2; order: 3; }
+#buy-dates { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 13px 18px; }
+#buy-dates small { color: var(--ink-soft); white-space: pre-wrap; }
+#buy-dates strong { display: block; }
+#buy-to { color: var(--accent-text); }
+.buy-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.buy-actions .button { flex: 1 1 auto; border-radius: 26px; white-space: pre-wrap; }
+.buy-actions .primary { flex: 3 1 9rem; }
+#buy-result .pot-link { justify-self: start; }
+.buy-note { color: var(--ink-soft); font-size: .9375rem; }
 @container (max-width: 18rem) {
   #buy-dates { flex-direction: column; align-items: start; }
   #buy-dates > span { transform: rotate(90deg); }
-  #buy-result[data-named="true"] #buy-another, #buy-result[data-named="true"] #buy-bought { grid-column: 1 / -1; }
 }
-#buy-from-label, #buy-impact, #buy-later { white-space: pre-wrap; }
-#buy-result[data-named="true"] .buy-spoken { margin-block: 0; }
-#buy-dates > span { display: flex; align-items: center; font-size: 0; }
-#buy-dates > span::before { content: ""; width: clamp(20px, 9vw, 56px); border-top: 2px dashed var(--ink); }
-#buy-dates > span::after { content: ""; width: 8px; height: 8px; border: solid var(--ink); border-width: 2px 2px 0 0; transform: translateX(-10px) rotate(45deg); }
+@media (prefers-reduced-motion: reduce) {
+  #buy-sheet .ring-thread { animation: none !important; }
+}

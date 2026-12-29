@@ -3,7 +3,7 @@ const content = n => typeof n === 'string' ? n : (n.textContent ?? '') + n.child
 for (const [code, dict] of Object.entries(locales)) {
   useWords(code, dict);
   drawMoney({ ...found, money: { ...money, cards: [], report: { income: 100, spent: 210, stayed: -110 } } });
-  const report = content(byId('money').children[0]);
+  const report = content(byId('month-sums'));
   for (const word of [dict.money_in, dict.money_out, dict.money_short, '₹1.10']) assert.ok(report.includes(word), report);
   assert.ok(!dict.money_due_total.includes('₹') && dict.money_total.includes('(₹)'));
   assert.notEqual(dict.money_receipts, dict.money_in);

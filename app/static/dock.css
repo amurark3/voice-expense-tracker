@@ -29,7 +29,7 @@
   line-height: 1.35;
   text-align: center;
 }
-.mic-time { color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.mic-time { color: var(--accent-text); font-variant-numeric: tabular-nums; flex: none; white-space: nowrap; }
 .mic-time:empty { display: none; }
 .hint { padding: 0 var(--edge) var(--s1); color: var(--ink-soft); font-size: var(--text-s); text-align: center; text-wrap: balance; }
 .hint:empty, .dock:not([data-state="ready"], [data-state="done"]) .hint { display: none; }

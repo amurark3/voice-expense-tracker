@@ -192,7 +192,7 @@
       <section id="goals" tabindex="-1" hidden data-i18n-label="goals_title"></section>
       <section id="chat" aria-labelledby="chat-title" hidden>
         <div class="cover chat-cover">
-          <h2 id="chat-title" tabindex="-1" data-icon="savings"><span data-i18n="chat_title"></span></h2>
+          <h2 id="chat-title" tabindex="-1"><span data-i18n="chat_title"></span></h2>
           <button id="chat-clear" type="button" class="button on-cover" hidden>
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>
             <span data-i18n="chat_clear"></span>
@@ -212,28 +212,29 @@
         <p id="chat-error" role="alert"></p>
         <button type="button" id="chat-retry" class="button" data-i18n="retry" hidden></button>
       </section>
-      <header id="cover" class="cover">
-        <div class="week-line">
+      <header id="cover" class="cover with-side">
+        <div class="cover-words">
           <img class="lettering cover-name" src="/static/lettering.svg" alt="" width="910" height="333">
-          <h2 class="week-label"><span data-i18n="this_week"></span> <span id="week-dates" class="week-dates"></span></h2>
-          <button type="button" id="hear" class="button on-cover" data-icon="play" hidden><span data-i18n="hear_week"></span></button>
-        </div>
-        <div class="total-line">
+          <h2 class="week-label over"><span data-i18n="this_week"></span> · <span id="week-dates" class="week-dates"></span></h2>
           <p class="total" id="total"></p>
+          <p id="week-than" class="than"></p>
+        </div>
+        <div class="week-side">
+          <button type="button" id="hear" class="button" data-icon="play" hidden><span data-i18n="hear_week"></span></button>
           <button type="button" id="sign" class="sign" hidden>
             <span id="sign-pot" class="sign-pot"></span>
             <span class="sign-words"><span id="sign-amount" class="sign-amount"></span> <span id="sign-label"></span></span>
           </button>
         </div>
-        <ul id="week-days" class="week-days"></ul>
       </header>
-      <section id="weeks" class="weeks"></section>
+      <section id="week-chart" class="week-chart"><div class="month-card"><h3 data-i18n="by_day"></h3><ul id="week-days" class="week-days"></ul></div></section>
       <div id="pages" class="pages"></div>
+      <section id="weeks" class="weeks"></section>
       <div id="month" hidden>
         <header class="cover month-cover">
           <div class="month-turn">
             <button type="button" id="month-before" class="icon-button" data-icon="left" data-i18n-label="previous_month"></button>
-            <h2 id="month-name" tabindex="-1" aria-live="polite"></h2>
+            <h2 id="month-name" class="over" tabindex="-1" aria-live="polite"></h2>
             <button type="button" id="month-after" class="icon-button" data-icon="right" data-i18n-label="next_month"></button>
           </div>
           <p id="month-total" class="total"></p>
@@ -241,9 +242,10 @@
         </header>
         <div id="month-pages" class="month-pages">
           <div id="month-status" role="status"></div>
+          <section id="month-sums" class="month-sums" hidden></section>
           <div id="month-charts" class="month-charts">
             <section id="month-months" class="month-card" hidden></section>
-            <section id="month-adding" class="month-card" hidden></section>
+            <section id="month-adding" class="month-card navy" hidden></section>
             <section id="month-split" class="month-card" hidden></section>
             <section id="month-days" class="month-card" hidden></section>
           </div>
@@ -340,28 +342,34 @@
       <button type="button" class="icon-button" data-close data-icon="close" data-i18n-label="close"></button>
     </div>
     <p class="unseen" role="status" data-news></p>
+    <h3 id="buy-summary" tabindex="-1" aria-describedby="buy-answer" hidden></h3>
     <form id="buy-form" novalidate>
-      <label for="buy-price" data-i18n="goal_ask_price"></label>
-      <div class="rupee"><input id="buy-price" type="text" inputmode="decimal" maxlength="14" autocomplete="off" enterkeyhint="next" required autofocus aria-describedby="buy-error"></div>
       <label for="buy-thing" data-i18n="buy_thing"></label>
-      <input id="buy-thing" type="text" maxlength="60" autocomplete="off" enterkeyhint="done">
+      <input id="buy-thing" type="text" maxlength="60" autocomplete="off" enterkeyhint="next">
+      <div class="buy-price">
+        <label for="buy-price" data-i18n="buy_price"></label>
+        <div class="rupee"><input id="buy-price" type="text" inputmode="decimal" maxlength="14" autocomplete="off" enterkeyhint="done" required autofocus aria-describedby="buy-error"></div>
+      </div>
+      <input id="buy-slide" class="slide" type="range" min="0" autocomplete="off" aria-label="" data-i18n-label="buy_price">
+      <p class="buy-ends" aria-hidden="true"><span>₹0</span><span id="buy-top"></span></p>
       <p id="buy-error" class="form-error" role="alert"></p>
       <button type="submit" id="buy-check" class="button primary wide" data-i18n="buy_check"></button>
     </form>
     <section id="buy-result" hidden>
-      <h3 id="buy-summary" tabindex="-1" aria-describedby="buy-answer"></h3>
-      <div id="buy-goal" hidden><p id="buy-impact"></p>
-        <div id="buy-dates"><div><small id="buy-from-label"></small><strong id="buy-from"></strong></div><span aria-hidden="true">⟶</span><div><small data-i18n="buy_after"></small><strong id="buy-to"></strong></div></div>
+      <div id="buy-card" class="card">
+        <p id="buy-impact"></p>
+        <div class="buy-spoken">
+          <p id="buy-answer"></p>
+          <button type="button" id="buy-play" class="icon-button" hidden></button>
+        </div>
       </div>
-      <div class="buy-spoken">
-        <p id="buy-answer"></p>
-        <button type="button" id="buy-play" class="icon-button" hidden></button>
-      </div>
-      <button type="button" id="buy-another" class="button primary wide" data-i18n="buy_another"></button>
+      <div id="buy-dates" class="card"><div><small id="buy-from-label"></small><strong id="buy-from"></strong></div><span data-icon="arrow" aria-hidden="true"></span><div><small data-i18n="buy_after"></small><strong id="buy-to"></strong></div></div>
       <div class="buy-actions">
-        <button type="button" id="buy-later" class="button" data-i18n="buy_later"></button>
+        <button type="button" id="buy-later" class="button primary" data-i18n="buy_later"></button>
         <button type="button" id="buy-bought" class="button" data-i18n="buy_bought" aria-haspopup="dialog"></button>
       </div>
+      <button type="button" id="buy-another" class="pot-link" data-i18n="buy_another"></button>
+      <p class="buy-note" data-i18n="buy_note"></p>
     </section>
   </dialog>
   <dialog id="named-sheet" class="sheet" aria-labelledby="named-title">

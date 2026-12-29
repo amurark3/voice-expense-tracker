@@ -1,42 +1,44 @@
-/* The month: one sentence on the cloth, and below it cards with the open month in madder and the others in slate. */
-:root { --now: #a11d26; --then: #868eac; --on-now: #fdfafa; }
-@media (prefers-color-scheme: dark) {
-  :root { --now: #ff8f8d; --then: #747da3; --on-now: #141727; }
-}
+/* The month: one sentence at the top, and below it cards with the open month in red and the others in the colour of straw. */
+:root { --now: var(--cloth); --then: var(--bar); --on-now: #fff; }
 
 .book:not([data-view="week"]) .hint { display: none; }
 #month-name:focus, .list-head h2:focus { outline: none; }
 .month-cover { padding-top: var(--s1); }
 .month-turn { display: flex; align-items: center; margin: 0 -12px; }
-.month-turn h2 { min-width: 0; padding: 0 var(--s1); font-size: var(--text-l); font-weight: 700; line-height: 1.35; text-wrap: balance; }
+.month-turn h2 { min-width: 0; line-height: 1.35; text-wrap: balance; }
+.month-turn .icon-button { color: var(--accent-text); }
 .month-turn .icon-button:disabled, .day-turn .icon-button:disabled { opacity: 0.35; cursor: not-allowed; }
 .month-cover .total { margin-top: var(--s1); font-variant-numeric: normal; }
-.than { min-height: 1lh; max-width: 34rem; font-size: 1.0625rem; line-height: var(--leading); overflow-wrap: anywhere; text-wrap: pretty; }
+.than { min-height: 1lh; max-width: 46rem; color: var(--ink-soft); font-size: 1.0625rem; line-height: var(--leading); overflow-wrap: anywhere; text-wrap: pretty; }
 #month[aria-busy="true"] :is(.total, .than, .month-pages) { opacity: 0.55; }
 
 .month-pages { padding-bottom: calc(var(--dock) + var(--s5)); }
-.month-pages h2 { font-size: var(--text-m); font-weight: 700; }
+.month-pages h2 { font-size: 1.25rem; font-weight: 750; }
+.month-sums { padding: 20px var(--edge) 0; }
+.money-report { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 14px 20px; margin: 0; }
+.money-report dt { color: var(--ink-soft); font-size: .9375rem; }
+.money-report dd { margin: 0; }
 .month-pages .pages { padding: 0; }
 .month-note { padding: var(--s3) var(--edge); color: var(--ink-soft); }
 #month-status { padding: 0 var(--edge); }
 #month-status:not(:empty) { padding-block: var(--s4); }
 #month-status p { margin-bottom: var(--s2); }
-#month-day, #month-list { scroll-margin-block: var(--above) var(--dock); padding-top: var(--s4); }
+#month-day, #month-list { scroll-margin-block: var(--above) var(--dock); border: 1.5px solid var(--edge-line); border-radius: var(--card); background: var(--page-raised); box-shadow: var(--lift); margin: 20px var(--edge) 0; padding-block: 10px 8px; }
 .list-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 46px; padding: 0 var(--edge); }
 .list-head h2 { min-width: 0; overflow-wrap: anywhere; }
 .list-head .button { flex: none; max-width: 50%; }
 
 /* What the list is cut down to, in the colour of the mark that was chosen. It stays in sight with its way out. */
 .filter { background: var(--haldi-tint); border-block: 1px solid var(--haldi); }
+.filter:first-child { border-radius: calc(var(--card) - 2px) calc(var(--card) - 2px) 0 0; border-top: 0; }
 .filter.list-head { position: sticky; z-index: 1; top: var(--above); flex-wrap: wrap; gap: var(--s1) var(--s2); padding-block: var(--s1); }
 .filter.list-head h2 { display: flex; flex: 1 1 8rem; flex-wrap: wrap; gap: 0 var(--s2); }
 .filter.list-head .button { max-width: 100%; }
 .filter .button { min-height: 44px; padding-inline: var(--s3); background: var(--page-raised); font-size: var(--text-s); }
-.filter .button.primary { background: var(--cloth); }
+.filter .button.primary { background: var(--haldi); }
 
 /* The chosen day opens right below the calendar. */
-#month-list:has(> .filter) { padding-top: 0; }
-#month-day { padding-block: 0 var(--s2); border-bottom: 1px solid var(--fold); }
+#month-list:has(> .filter), #month-day { padding-top: 0; }
 #month-day .filter { padding-top: var(--s1); border-top: 0; }
 .day-turn { display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; align-items: center; padding: 0 var(--s2); }
 .day-turn h2 { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--s3); }

@@ -30,6 +30,7 @@
   --on-navy-soft: #b3b8d3;
   --edge-line: #c7b89c;
   --bar: #c7b89c;
+  --tag-ink: #6b4b00;
   --mint: #146c43;
   --mint-tint: #d9f2e4;
   --card: 22px;
@@ -82,6 +83,7 @@
     --navy-raised: #2c3158;
     --edge-line: #414974;
     --bar: #434a78;
+    --tag-ink: #ffd970;
     --mint: #4ad090;
     --mint-tint: #123323;
     --lift: 0 4px 0 #000;
