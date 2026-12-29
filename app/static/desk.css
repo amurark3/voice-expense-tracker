@@ -8,25 +8,23 @@
   .cover { padding-top: var(--s4); }
   .month-cover .total { margin-top: 0; }
   .cover-name { display: none; }
-  .week-label { position: static; width: auto; height: auto; clip-path: none; }
 
   /* The month: the charts two by two, then the expenses on the left and the money on the right. */
   .book[data-view="month"] { --left: minmax(0, 1fr); --right: minmax(0, 1fr); }
-  .book[data-view="month"] .month-cover { padding-bottom: var(--s6); }
   .book[data-view="month"] .month-pages {
     display: grid;
-    grid-template: auto auto 1fr / minmax(0, 1fr) minmax(0, 1fr);
+    grid-template: auto auto auto 1fr / minmax(0, 1fr) minmax(0, 1fr);
   }
-  .book[data-view="month"] :is(#month-status, .month-charts) { grid-column: 1 / -1; }
+  .book[data-view="month"] :is(#month-status, .month-sums, .month-charts) { grid-column: 1 / -1; }
   .book[data-view="month"] .month-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* Without the line there are three. The calendar takes the whole width, or lies left of many categories. */
   .book[data-view="month"] #month-months:not([hidden]) ~ #month-adding[hidden] ~ #month-days { grid-column: 1 / -1; }
   .book[data-view="month"] #month-months:not([hidden]) ~ #month-adding[hidden] + #month-split:has(li:nth-child(6)) { grid-area: 1 / 2 / span 2; }
   .book[data-view="month"] #month-months:not([hidden]) ~ #month-adding[hidden] + #month-split:has(li:nth-child(6)) ~ #month-days { grid-column: 1; }
   .book[data-view="month"] #month-split[hidden] ~ #month-days { grid-column: auto; }
-  .book[data-view="month"] :is(#month-day, #month-list) { grid-area: 3 / 1; }
-  .book[data-view="month"] #money { grid-area: 3 / 2; align-self: start; }
-  .book[data-view="month"] #month-list[hidden] ~ #money { grid-column: 1; }
+  .book[data-view="month"] :is(#month-day, #month-list) { grid-area: 4 / 1; margin-right: 10px; }
+  .book[data-view="month"] #money { grid-area: 4 / 2; align-self: start; padding-left: 10px; }
+  .book[data-view="month"] #month-list[hidden] ~ #money { grid-column: 1 / -1; }
   .book[data-view="month"] #month-day:not([hidden]) ~ #money { grid-column: 2; }
 
 

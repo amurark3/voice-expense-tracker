@@ -80,7 +80,7 @@ function switchLanguage(code, words) {
 }
 function drawBook() {
   drawWeek(week, openEntry);
-  byId('cover').hidden = byId('pages').hidden;
+  byId('week-chart').hidden = byId('cover').hidden = byId('pages').hidden;
   goals.draw(week);
   habits.draw(week);
   drawSign(week);
@@ -102,7 +102,7 @@ function keep(latest) {
   week = latest;
   learnNames(week.names);
   serverDay = week.today;
-  setToday(serverDay);
+  setToday(serverDay, week.entries);
   onNewDay(serverDay, returned);
 }
 
@@ -210,14 +210,14 @@ async function openBook(code) {
   setToday(today());
   drawMenu();
   drawWaiting();
-  byId('cover').hidden = true;
+  byId('week-chart').hidden = byId('cover').hidden = true;
   drawMic();
   showBook();
 }
 function startFailed(code) {
   week = withoutList();
   draw();
-  for (const part of ['cover', 'pages']) byId(part).hidden = true; // not ₹0 to someone whose book did not arrive
+  for (const part of ['cover', 'week-chart', 'pages']) byId(part).hidden = true; // not ₹0 to someone whose book did not arrive
   trouble = { note: code === 'offline' ? 'err_offline' : 'err_start', actions: () => [retryAction(() => window.location.reload())] };
   setSlip(trouble);
 }

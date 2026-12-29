@@ -73,14 +73,12 @@ function note(turn, today, { undo, undoTry, ask }) {
     tools.append(voiceButton(turn.id));
   }
   for (const text of turn.suggestions ?? []) {
-    tools.append(button({ label: text, onClick: () => ask(text) }));
+    tools.append(button({ label: text, className: text === t('hpage_try') ? 'button primary' : 'button', onClick: () => ask(text) }));
   }
+  const back = turn.try_undo ? () => undoTry(turn.id) : turn.status === 'undo' ? () => undo(turn.batch_id) : null;
+  if (back) tools.prepend(button({ key: 'undo', picture: 'undo', label: t('undo'), onClick: back }));
   result.append(tools);
-  if (turn.try_undo) {
-    result.append(button({ key: 'undo', picture: 'undo', label: t('undo'), onClick: () => undoTry(turn.id) }));
-  } else if (turn.status === 'undo') {
-    result.append(button({ key: 'undo', picture: 'undo', label: t('undo'), onClick: () => undo(turn.batch_id) }));
-  } else if (turn.status) {
+  if (!back && turn.status) {
     result.append(el('strong', { class: 'chat-status' }, t(turn.status === 'undone' ? 'undone' : 'chat_' + turn.status)));
   }
   return result;

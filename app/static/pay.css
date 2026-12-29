@@ -1,16 +1,10 @@
+/* Coming soon: what it will read, and that it is up to them. */
 #pay { min-width: 0; padding-bottom: calc(var(--dock) + var(--s5)); overflow-wrap: anywhere; }
-#pay .cover { padding-block: var(--s4) var(--s5); display: flow-root; }
-#pay .jar { float: right; width: min(24%, 92px); margin-left: var(--s3); }
-#pay .cover p { color: var(--thread-soft); margin: var(--s2) 0 0; max-width: 52ch; }
-#pay .cover .pay-soon { margin: 0 0 var(--s1); color: var(--haldi); font-weight: 700; }
+#pay .cover p { max-width: 52ch; }
 #pay-heading:focus { outline: none; }
-.pay-paper { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 0 var(--s5); padding: var(--s2) var(--edge); }
-.pay-paper section { padding: var(--s4) 0; border-bottom: 1px solid var(--fold); }
-.pay-paper h3 { color: var(--accent-text); }
-.pay-paper p { max-width: 60ch; margin-top: var(--s1); }
-@media (min-width: 760px) and (min-height: 480px) {
-  #pay { grid-area: 2 / 1 / -1 / -1; }
-}
-@media (min-width: 900px) {
-  #pay { grid-area: 1 / 2 / -1 / -1; padding-bottom: var(--s5); }
-}
+.pay-paper { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 20px; padding: 20px var(--edge); }
+.pay-paper .card:last-child { grid-column: 1 / -1; }
+.pay-paper p { max-width: 60ch; margin-top: 4px; color: var(--ink-soft); }
+.pay-picture { display: grid; place-items: center; width: 46px; height: 46px; margin-bottom: 14px; border-radius: 14px; background: var(--haldi-tint); color: var(--accent-text); }
+@media (min-width: 760px) and (min-height: 480px) { #pay { grid-area: 2 / 1 / -1 / -1; } }
+@media (min-width: 900px) { #pay { grid-area: 1 / 2 / -1 / -1; padding-bottom: var(--s5); } }

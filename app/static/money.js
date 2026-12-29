@@ -34,15 +34,17 @@ function figure(amount) {
   return el('strong', {}, el('span', { 'aria-hidden': 'true' }, price(amount)), el('span', { class: 'unseen' }, spoken));
 }
 
-/** What came in, what was spent and what stayed, once, and only when income is written down for this month. */
-function report({ income, spent, stayed }) {
-  const line = (key, amount) => el('div', { class: 'money-row' }, el('dt', {}, words(key)), el('dd', {}, figure(amount)));
-  return el('dl', { class: 'money-report' }, line('in', income), line('out', spent), line(stayed < 0 ? 'short' : 'stayed', stayed));
+/** What came in, what was spent and what stayed: three cards at the top, and only when income is written down for this month. */
+function drawSums(sums) {
+  const place = byId('month-sums');
+  place.hidden = !sums;
+  const part = (key, amount, colour = '') => el('div', { class: `card ${colour}`.trim() }, el('dt', {}, words(key)), el('dd', { class: 'big' }, figure(amount)));
+  place.replaceChildren(...(sums ? [el('dl', { class: 'money-report' }, part('in', sums.income), part('out', sums.spent),
+    part(sums.stayed < 0 ? 'short' : 'stayed', sums.stayed, sums.stayed < 0 ? 'red-card' : 'sun'))] : []));
 }
 
-function incomePart({ report: sums, receipts }, today) {
+function incomePart({ receipts }, today) {
   return [
-    sums && report(sums),
     receipts.length ? el('details', { id: 'money-receipts' }, el('summary', {}, words('receipts')),
       el('ul', {}, ...receipts.map(({ item, amount, day, kind }) => el('li', { class: 'money-row' }, el('bdi', {}, item),
         el('strong', {}, price(amount)), el('small', {}, dayName(day, today), ' · ', words(kind)))))) : null,
@@ -89,15 +91,16 @@ function account(card, i, today) {
 
 export function drawMoney(data) {
   const page = byId('money');
-  if (!data?.money) { found = null; page.replaceChildren(); return; }
+  if (!data?.money) { found = null; page.replaceChildren(); drawSums(null); return; }
   const keep = data.month === found?.month;
   if (keep && data.money === found.money && page.lang === document.documentElement.lang) return;
   page.lang = document.documentElement.lang;
   found = data;
   const expanded = keep ? [...page.querySelectorAll('details[open]')].map(d => d.id) : [];
   const { money, today } = data;
-  page.replaceChildren(el('div', { class: 'money-income' }, ...incomePart(money, today)),
-    el('div', { class: 'money-cards' }, ...cardPart(money, today)));
+  drawSums(money.report);
+  page.replaceChildren(el('div', { class: 'money-income card' }, ...incomePart(money, today)),
+    el('div', { class: 'money-cards card' }, ...cardPart(money, today)));
   for (const id of expanded) if (byId(id)) byId(id).open = true;
 }
 
@@ -114,7 +117,7 @@ function fields(flow, card) {
   const amount = field('money-amount', '', 'text', { inputmode: 'decimal' });
   const date = field('money-date', day, 'date', { max: day });
   const nodes = answer?.nodes ?? [label('money_name', item), label('money_kind', kind)];
-  nodes.push(label('field_amount', amount), label('field_date', date));
+  nodes.push(el('div', { class: 'pair' }, label('field_amount', amount), label('field_date', date)));
   return { nodes, read() {
     const values = answer ? answer.read() : { item: item.value.trim(), kind: kind.value };
     if (!values) return null;

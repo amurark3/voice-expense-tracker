@@ -1,30 +1,25 @@
 /* Beside the total of the week: the first goal, or what the habits could free. */
-.total-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s3); }
-.total-line .total { flex: none; }
 .sign {
   display: flex;
   align-items: center;
   gap: var(--s2);
   min-height: 48px;
   max-width: 100%;
-  margin-right: calc(-1 * var(--s2));
-  padding: var(--s1) var(--s2);
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
+  padding: 5px 18px 5px 10px;
+  border: 1.5px solid var(--edge-line);
+  border-radius: 28px;
+  background: var(--page-raised);
+  color: var(--ink);
   text-align: left;
 }
-.sign:active { background: var(--cloth-pressed); }
-.sign-words { display: grid; max-width: 7.5rem; font-size: 0.8125rem; line-height: 1.3; }
-.sign-amount { font-size: var(--text-l); font-weight: 700; font-variant-numeric: tabular-nums; }
-.sign[data-kind="words"] .sign-amount { font-size: var(--text-m); line-height: 1.25; }
+.sign:active { background: var(--press); }
+.sign-words { display: grid; max-width: 11rem; color: var(--ink-soft); font-size: 0.8125rem; line-height: 1.3; }
+.sign-amount { color: var(--ink); font-size: var(--text-m); font-weight: 700; font-variant-numeric: tabular-nums; }
 .sign-amount:empty { display: none; }
-.sign-pot { flex: none; color: var(--ink); }
-.sign-pot .jar { display: block; width: 44px; height: 44px; }
+.sign-pot { flex: none; }
+.sign-pot .jar { display: block; width: 40px; height: 40px; }
 .sign bdi { overflow-wrap: anywhere; }
-@media (hover: hover) {
-  .sign:hover { background: var(--cloth-pressed); }
-}
+@media (hover: hover) { .sign:hover { background: var(--press); } }
 
 /* An amount in a sheet. */
 .sheet .rupee { position: relative; }

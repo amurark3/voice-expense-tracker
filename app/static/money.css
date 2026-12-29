@@ -3,13 +3,15 @@
 #money {
   min-width: 0;
   display: grid;
-  gap: var(--s2);
-  padding: var(--s4) var(--edge);
+  align-content: start;
+  gap: 20px;
+  padding: 20px var(--edge) 0;
   font-variant-numeric: tabular-nums;
 }
 #money:empty { display: none; }
 #money > div { min-width: 0; }
-#money h3, #money h4 { margin: 0 0 var(--s2); font-size: var(--text-m); }
+#money h3 { margin: 0 0 var(--s2); font-size: 1.25rem; font-weight: 750; }
+#money h4 { margin: 0 0 var(--s2); font-size: var(--text-m); }
 .money-link {
   min-height: 44px;
   padding: var(--s2) 0;
@@ -21,16 +23,13 @@
 }
 .money-cards > .money-link { color: var(--ink-soft); font-size: var(--text-s); font-weight: 400; }
 .money-link:hover { text-decoration: underline; }
-.money-report { margin: 0 0 var(--s2); }
-.money-report dd { margin: 0; }
-.money-report .money-row:last-child { border-top: 1px solid var(--fold); }
 #money summary {
   cursor: pointer;
   min-height: 46px;
   padding-block: var(--s3);
   font-weight: 600;
 }
-#money details { border-top: 1px dashed var(--fold); }
+#money .card > :first-child:is(details) summary { margin-top: -10px; }
 #money .button { margin-block: var(--s2); max-width: 100%; min-width: 0; padding-inline: var(--s3); }
 .money-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .money-actions .button { flex: 1 1 8rem; }

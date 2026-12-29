@@ -236,7 +236,7 @@ def test_a_chosen_category_is_told_to_screen_readers(tmp_path):
     """) == "c1, 99"
 
 
-@pytest.mark.parametrize("roomy,count,shown", [(False, 9, 6), (True, 9, 9), (True, 30, 14), (False, 6, 6)])
+@pytest.mark.parametrize("roomy,count,shown", [(False, 9, 6), (True, 9, 7), (True, 30, 7), (False, 6, 6)])
 def test_a_wide_screen_shows_more_categories(tmp_path, roomy, count, shown):
     assert month_drawing(tmp_path, f"""
       part.createMonthPage({{ isRoomy: () => {json.dumps(roomy)} }}).draw(found({count}), chosen);

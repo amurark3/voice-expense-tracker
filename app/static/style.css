@@ -123,16 +123,9 @@ button { cursor: pointer; touch-action: manipulation; }
 }
 .week-line .button { flex: none; max-width: 72%; min-height: 44px; padding-inline: var(--s3); font-size: var(--text-s); }
 
-/* The pages: no ruled lines, one fold that makes the amount column, as in a bahi. */
+/* The entries, in cards, with a column of their own for the amounts. */
 .pages { --amounts: 6.75rem; position: relative; padding: var(--s3) 0 calc(var(--dock) + var(--s5)); }
 .pages.wide { --amounts: 8.25rem; }
-.pages.filled::before {
-  content: "";
-  position: absolute;
-  inset: 0 var(--amounts) 0 auto;
-  width: 1px;
-  background: var(--fold);
-}
 .day { position: relative; padding-top: var(--s2); }
 .day-head {
   display: grid;
@@ -143,6 +136,7 @@ button { cursor: pointer; touch-action: manipulation; }
 .day-head h3 { padding-left: var(--edge); font-size: inherit; font-weight: 600; overflow-wrap: anywhere; }
 .amount { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .day-head .amount, .entry .amount { padding-right: var(--edge); }
+li + li > .entry { border-top: 1px solid var(--fold); }
 .entry {
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--amounts);
@@ -150,7 +144,7 @@ button { cursor: pointer; touch-action: manipulation; }
   width: 100%;
   min-height: 60px;
   padding: var(--s2) 0;
-  border: 0;
+  border: 0 solid var(--fold);
   background: transparent;
   text-align: left;
 }

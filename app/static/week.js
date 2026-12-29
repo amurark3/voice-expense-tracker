@@ -21,15 +21,14 @@ export function markTouched(ids) {
 
 const weekday = (date, width) => new Intl.DateTimeFormat(htmlLang(language()), { timeZone: 'UTC', weekday: width }).format(new Date(date));
 
-/** A bar for each day from Monday to Sunday, with the amount above it. */
+/** A bar for each day from Monday to Sunday, with the whole rupees above it. The list has them exactly. The highest one is red. */
 function dayBar({ date, amount, part, future }, today) {
   const bar = el('i', { class: 'week-bar' });
   bar.style.setProperty('--part', part);
-  return el('li', { class: `week-day${date === today ? ' now' : ''}${future ? ' future' : ''}` },
+  return el('li', { class: `week-day${date === today ? ' now' : ''}${future ? ' future' : ''}${amount && part === 1 ? ' most' : ''}` },
     el('span', { class: 'unseen' }, `${weekday(date, 'long')}, ${paiseAmount(amount)}`),
     el('span', { class: 'week-plot', 'aria-hidden': 'true' },
-      // Whole rupees without the sign: seven amounts share the width of a phone. The list below has them exactly.
-      amount ? el('span', { class: 'week-amount' }, rupees(Math.round(amount / 100)).slice(1)) : null, bar),
+      amount ? el('span', { class: 'week-amount' }, rupees(Math.round(amount / 100))) : null, bar),
     el('span', { class: 'week-name', 'aria-hidden': 'true' }, weekday(date, 'short')));
 }
 
@@ -43,10 +42,10 @@ function weekName(monday) {
 
 /** This week against the same days of the last one. */
 function againstLast({ total, before }) {
-  if (!before) return null;
+  if (!before) return '';
   const change = Math.round((total - before) * 100) / 100;
   const key = change > 0 ? 'summary_more' : change < 0 ? 'summary_less' : 'summary_same';
-  return el('p', { class: 'chart-note' }, fill(key, { amount: rupees(Math.abs(change)).slice(1) }));
+  return fill(key, { amount: rupees(Math.abs(change)).slice(1) });
 }
 
 /** The weeks of this month under each other. One alone has nothing to stand against. */
@@ -54,10 +53,10 @@ function drawWeeks(week) {
   const weeks = week.weeks ?? [];
   const most = Math.max(...weeks.map(({ amount }) => amount), 1);
   byId('weeks').replaceChildren(...(weeks.length < 2 ? [] : [el('div', { class: 'month-card' },
-    el('h3', {}, t('weeks_title')), againstLast(week),
+    el('h3', {}, t('weeks_title')),
     el('ol', { class: 'week-rows' }, ...weeks.map(({ number, start, amount }, index) => {
       const isNow = index === weeks.length - 1;
-      const bar = el('i', { class: 'week-row-bar', 'aria-hidden': 'true' });
+      const bar = el('i', { class: 'week-row-bar', 'aria-hidden': 'true' }, el('i', {}));
       bar.style.setProperty('--part', amount / most);
       return el('li', { 'aria-current': isNow && 'date' },
         el('span', { class: 'split-name' }, el('b', {}, number ? fill('hpage_week', { n: number }) : t('period_last_week')), ' ',
@@ -69,6 +68,7 @@ function drawCover(week, days) {
   const total = byId('total');
   total.textContent = rupees(week.total);
   total.style.setProperty('--digits', total.textContent.length);
+  byId('week-than').textContent = againstLast(week);
   byId('week-dates').textContent = weekName(days[0].date);
   byId('week-days').replaceChildren(...days.map((one) => dayBar(one, week.today)));
   byId('hear').hidden = week.categories.length === 0;
@@ -114,7 +114,7 @@ export function day(date, entries, today, onOpen, amount = sumOf(entries)) {
 }
 
 function empty() {
-  return el('div', { class: 'empty' }, el('h2', {}, t('first_title')),
+  return el('div', { class: 'empty' }, el('h3', {}, t('first_title')),
     el('blockquote', {}, `“${t('first_example')}”`), el('p', {}, t('empty_list')));
 }
 
@@ -124,7 +124,7 @@ const daysOf = (entries, today, onOpen) => [...new Set(entries.map((entry) => en
 /** Folded, so that the page is about this week. It opens by itself when a change went there. */
 function lastWeek(entries, today, onOpen) {
   if (reveal && entries.some(({ id }) => touched.has(id))) isLastOpen = true;
-  const node = el('details', { class: 'last-week' },
+  const node = el('details', { class: 'last-week month-card' },
     el('summary', {}, el('span', { class: 'last-name' }, icon('right'), el('span', {}, t('period_last_week'))),
       el('span', { class: 'amount' }, rupees(sumOf(entries)))),
     ...daysOf(entries, today, onOpen));
@@ -142,8 +142,9 @@ export function drawWeek(week, onOpen) {
   const isFilled = thisWeek.length + before.length > 0;
   pages.classList.toggle('filled', isFilled);
   pages.replaceChildren(...(isFilled ? [
-    ...(thisWeek.length ? daysOf(thisWeek, week.today, onOpen) : [el('p', { class: 'week-none' }, t('week_empty'))]),
-    ...(before.length ? [lastWeek(before, week.today, onOpen)] : [])] : [empty()]));
+    el('div', { class: 'month-card' }, el('h3', {}, t('week_written')),
+      ...(thisWeek.length ? daysOf(thisWeek, week.today, onOpen) : [el('p', { class: 'week-none' }, t('week_empty'))])),
+    ...(before.length ? [lastWeek(before, week.today, onOpen)] : [])] : [el('div', { class: 'month-card' }, empty())]));
   const amounts = [...pages.querySelectorAll('.amount')];
   pages.classList.toggle('wide', amounts.some((amount) => amount.textContent.length > LONG_AMOUNT));
   if (focused) focusEntry(focused);

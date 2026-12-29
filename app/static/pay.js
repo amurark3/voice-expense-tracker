@@ -1,17 +1,17 @@
 // "Coming soon": what reading payment messages and mail will be and do. Nothing here works yet, so nothing can be tapped.
-import { byId, el } from './dom.js';
-import { pot } from './goalpage.js';
+import { byId, el, icon } from './dom.js';
 import { t } from './i18n.js';
 import { addView, onView, takeStep, turnTo } from './views.js';
 
-const PARTS = ['messages', 'mail', 'choice', 'until'];
+const PARTS = [['messages', 'chat'], ['mail', 'statement'], ['choice', null, 'navy'], ['until', null]];
 
 function draw() {
   byId('pay').replaceChildren(
-    el('header', { class: 'cover' }, pot({ saved: 0, target: 1 }), el('p', { class: 'pay-soon' }, t('pay_soon')),
+    el('header', { class: 'cover' }, el('p', { class: 'over' }, t('pay_soon')),
       el('h2', { id: 'pay-heading', tabindex: -1 }, t('pay_title')), el('p', {}, t('pay_intro'))),
-    el('div', { class: 'pay-paper' }, ...PARTS.map(key =>
-      el('section', {}, el('h3', {}, t(`pay_${key}`)), el('p', {}, t(`pay_${key}_text`))))));
+    el('div', { class: 'pay-paper' }, ...PARTS.map(([key, picture, colour = '']) =>
+      el('section', { class: `card ${colour}`.trim() }, picture && el('span', { class: 'pay-picture' }, icon(picture)),
+        el('h3', {}, t(`pay_${key}`)), el('p', {}, t(`pay_${key}_text`))))));
 }
 
 function show() {

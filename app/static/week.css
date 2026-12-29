@@ -1,64 +1,59 @@
-/* This week: seven days on the cover, its entries below, and last week folded away. */
-.book .week-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s2); color: var(--thread); font-weight: 700; }
-.week-dates { color: var(--thread-soft); font-size: var(--text-s); font-weight: 400; }
-.week-days { --plot: 4.5rem; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: var(--s3); }
-.week-day { position: relative; min-width: 0; text-align: center; }
-.week-plot { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: calc(var(--plot) + 1.25rem); border-bottom: 1px solid var(--thread-soft); }
-.week-amount { font-size: 0.75rem; font-variant-numeric: tabular-nums; line-height: 1.25rem; white-space: nowrap; }
-.week-bar { width: min(60%, 34px); height: calc(var(--part) * var(--plot)); border-radius: 4px 4px 0 0; background: var(--thread-soft); }
-.week-day:not(.future) .week-amount ~ .week-bar { min-height: 3px; }
-.week-name { display: block; padding-top: var(--s1); overflow: hidden; color: var(--thread-soft); font-size: 0.8125rem; line-height: 1.5; white-space: nowrap; }
-.week-day.now .week-bar { background: var(--haldi); }
-.week-day.now :is(.week-name, .week-amount) { color: var(--thread); font-weight: 700; }
-.week-day.future .week-name { opacity: 0.75; }
-
-/* Seven names in the longest scripts, on the narrowest phones. */
-@container (max-width: 21rem) { .week-dates { display: none; } .week-name { font-size: 0.6875rem; } .week-amount { font-size: 0.6875rem; } }
-
-.weeks { padding: var(--s4) var(--edge) 0; }
+/* This week: what it came to, its days and its entries, and beside them the weeks of the month. */
+.week-dates { display: inline-block; }
+.week-side { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; max-width: 100%; }
+.week-side:not(:has(> :not([hidden]))) { display: none; }
+.week-chart, .weeks { padding: 20px var(--edge) 0; }
 .weeks:empty { display: none; }
-.week-rows { display: grid; gap: var(--s3); margin: var(--s3) 0 0; padding: 0; list-style: none; }
+.week-days { --plot: 8rem; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.week-day { min-width: 0; text-align: center; }
+.week-plot { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: calc(var(--plot) + 1.5rem); }
+.week-amount { font-size: .84375rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.5rem; white-space: nowrap; }
+.week-bar { width: 100%; height: calc(var(--part) * var(--plot)); border-radius: 10px 10px 0 0; background: var(--bar); }
+.week-day:not(.future) .week-bar { min-height: 4px; }
+.week-day.most .week-bar { background: var(--cloth); }
+.week-name { display: block; padding-top: 6px; overflow: hidden; color: var(--ink-soft); font-size: .875rem; line-height: 1.5; white-space: nowrap; }
+.week-day.now .week-name { color: var(--ink); font-weight: 700; }
+/* Seven names in the longest scripts, on the narrowest phones. */
+@container (max-width: 24rem) { .week-days { gap: 5px; } .week-name, .week-amount { font-size: .75rem; } }
+@container (max-width: 18rem) { .week-name { font-size: .6875rem; } .week-amount { font-size: .625rem; letter-spacing: -.02em; } }
+
+.week-rows { display: grid; gap: 18px; margin: 14px 0 0; padding: 0; list-style: none; }
 .week-rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
 .week-rows .amount { font-weight: 700; }
-.week-row-bar { grid-column: 1 / -1; height: 14px; margin-top: var(--s1); width: calc(var(--part) * 100%); border-radius: 0 4px 4px 0; background: var(--then); }
+.week-row-bar { grid-column: 1 / -1; display: block; height: 12px; margin-top: 7px; overflow: hidden; border-radius: 99px; background: var(--press); }
+.week-row-bar i { display: block; width: calc(var(--part) * 100%); height: 100%; border-radius: 99px; background: var(--ink-soft); }
+.week-rows [aria-current] .week-row-bar i { background: var(--cloth); }
 .week-rows b { display: inline-block; font-weight: 700; }
 .week-rows b::first-letter { text-transform: uppercase; }
-.week-rows small { display: inline-block; margin-right: var(--s1); color: var(--ink-soft); font-size: var(--text-s); }
-.week-rows [aria-current] small { color: var(--ink); }
-.week-rows [aria-current] .week-row-bar { background: var(--now); }
+.week-rows small { display: inline-block; color: var(--ink-soft); font-size: .9375rem; }
 
-.week-none { padding: var(--s4) var(--edge); color: var(--ink-soft); }
-.last-week { position: relative; margin-top: var(--s4); border-top: 1px solid var(--fold); }
-.last-week summary { display: grid; grid-template-columns: minmax(0, 1fr) var(--amounts); align-items: center; min-height: 60px; list-style: none; cursor: pointer; }
+.week-none { padding-top: var(--s2); color: var(--ink-soft); }
+.last-week summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; min-height: 48px; margin: -8px 0; list-style: none; cursor: pointer; }
 .last-week summary::-webkit-details-marker { display: none; }
-.last-week summary:active { background: var(--press); }
-.last-week summary:focus-visible { outline-offset: -3px; }
-.last-week summary .amount { padding-right: var(--edge); font-size: 1.0625rem; font-weight: 600; }
-.last-name { display: flex; align-items: center; gap: var(--s2); padding-left: var(--edge); font-size: 1.0625rem; font-weight: 600; }
+.last-week summary .amount { font-size: 1.0625rem; font-weight: 700; }
+.last-week .day:first-of-type { margin-top: 14px; }
+.last-name { display: flex; align-items: center; gap: var(--s2); font-size: 1.0625rem; font-weight: 700; }
 .last-name > :last-child::first-letter { text-transform: uppercase; }
 .last-name > :last-child { display: inline-block; }
 .last-name .icon { width: 1.125rem; height: 1.125rem; transition: transform var(--quick); }
 .last-week[open] .last-name .icon { transform: rotate(90deg); }
 
-/* The total on the left and the days on the right, over a list that is not wider than the eye can follow. */
+/* The days and the entries on the left, the weeks beside them. */
 @media (min-width: 760px) and (min-height: 480px) {
-  #cover { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0 clamp(24px, 5vw, 72px); padding-bottom: var(--s6); }
-  #cover[hidden] { display: none; }
-  #cover > .week-line, #cover > .total-line { grid-column: 1; }
-  #cover > .total-line { flex-direction: column; align-items: flex-start; }
-  #cover > .week-days { --plot: 6rem; grid-area: 1 / 2 / span 2; align-self: end; margin-top: 0; }
-  .week-amount { font-size: 0.875rem; }
-  /* The entries on the left, and the weeks beside them on the right. */
-  .book[data-view="week"] { --left: minmax(0, 1fr); --right: minmax(0, 1fr); }
-  .book:has(#weeks:not(:empty)) #pages { grid-column-end: -2; }
-  #weeks { grid-area: 3 / 2; align-self: start; padding-block: var(--s5); }
-  #pages { max-width: 60rem; }
+  .book[data-view="week"] { --left: minmax(0, 5fr); --right: minmax(0, 4fr); grid-template-rows: auto auto auto 1fr; }
+  #week-chart { grid-area: 3 / 1; }
+  .book[data-view="week"] #pages { grid-area: 4 / 1; }
+  #weeks { grid-area: 3 / 2 / span 2; padding-left: 0; }
+  :is(#week-chart, .book[data-view="week"] #pages):has(~ #weeks:not(:empty)) { padding-right: 20px; }
+  .book[data-view="week"]:has(#weeks:empty) :is(#week-chart, #pages) { grid-column-end: -1; }
 }
 @media (min-width: 900px) and (min-height: 480px) {
-  #weeks { grid-area: 2 / 3; }
+  .book[data-view="week"] { grid-template-rows: auto auto 1fr; }
+  #week-chart { grid-area: 2 / 2; }
+  .book[data-view="week"] #pages { grid-area: 3 / 2; }
+  #weeks { grid-area: 2 / 3 / span 2; }
 }
 @media (forced-colors: active) {
-  .week-row-bar { background: CanvasText !important; forced-color-adjust: none; }
-  .week-bar { background: CanvasText; forced-color-adjust: none; }
-  .week-day.now .week-bar { background: Highlight; }
+  .week-row-bar i, .week-bar { background: CanvasText !important; forced-color-adjust: none; }
+  .week-day.most .week-bar { background: Highlight !important; }
 }
