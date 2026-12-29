@@ -2,7 +2,7 @@
 
 Bahi Khata finds the spending habit that could save you the most, suggests one small change for a week, and helps you put what you kept towards something you named, such as a trip to Goa. You talk or type to it in any of 12 languages. There is no login.
 
-**[Try it](https://bahi-khata-voice.vercel.app)** · [First demo on YouTube](https://www.youtube.com/watch?v=uYnQXx8Ur-Y) (recorded before habits, goals and the new look were added) <!-- DEMO LINK: replace when the new film is on YouTube -->
+**[Try it](https://bahi-khata-voice.vercel.app)** · [Watch the 99-second demo](https://youtu.be/Y9zCeUHHMto)
 
 Built by Aditya Murarka for the **Save More Money** track of the Sarvam Year-End Hackathon.
 
