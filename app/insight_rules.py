@@ -11,7 +11,7 @@ from app.habit_sums import group, groups, label, median
 from app.wording import plain, untagged
 
 KINDS = ("together", "overlap", "instead", "time")
-TELLING = ("together", "instead", "overlap", "time")  # the most specific first
+TELLING = ("instead", "together", "overlap", "time")  # the most useful first: another thing that does the same job
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 WEEKEND = "weekend"
 WINDOW = 28

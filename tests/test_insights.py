@@ -104,8 +104,8 @@ def test_what_a_rule_told_is_not_said_again():
 
 def test_no_more_than_three_and_each_once():
     kept, refused = verified([claim(), claim(skip="Uber", fewer=1), OVERLAP, INSTEAD, FRIDAYS], BOOK, [], TODAY)
-    assert len(kept) == 3 and [why for _, why in refused] == ["said twice", "too many"]
-    assert SCHEMA["properties"]["insights"]["maxItems"] == 3
+    assert len(kept) == 3 and [why for _, why in refused] == ["the same thing twice", "too many"]
+    assert SCHEMA["properties"]["insights"]["maxItems"] == 5
 
 
 @pytest.mark.parametrize("action,why", [
@@ -323,10 +323,10 @@ def test_one_insight_for_each_thing_to_have_less_of():
     assert refused == [(time, "the same thing twice")]
 
 
-def test_two_specific_ones_about_the_same_ride_leave_the_first_kind():
+def test_of_two_about_the_same_ride_the_swap_for_another_stays():
     ride = claim(items=("Uber", "Swiggy"), skip="Uber", fewer=2)
     kept, refused = verified([INSTEAD, OVERLAP, ride], BOOK, [], TODAY)
-    assert [i.kind for _, i in kept] == ["overlap", "together"] and refused[0][0] == INSTEAD
+    assert [i.kind for _, i in kept] == ["instead", "overlap"] and refused[0][0] == ride
 
 
 def test_a_time_on_the_days_of_a_pair_is_no_news():
