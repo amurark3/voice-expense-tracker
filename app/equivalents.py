@@ -40,7 +40,7 @@ ALLOWED = set("’")  # as in "Haldiram’s"
 UNUSUAL = {"So", "Sk", "Ps", "Pe", "Pi", "Pf"}  # pictures, brackets and quotation marks of any kind
 # Text after the end of a sentence. Short parts before the stop are titles or short forms: "Dr. Sharma", "एल.पी.जी. बिल".
 NEXT_SENTENCE = re.compile(r"[^\s.]{5,}[.!?;।॥]\s+\S")
-RUPEES = re.compile(r"₹|\b(?:rs|inr|rupees?|rupaye|rupaiya)\b", re.IGNORECASE)
+RUPEES = re.compile(r"₹|\b(?:rs|inr|rupees?|rupay[ae]|rupaiya)\b", re.IGNORECASE)
 
 OPENING = "You write the names in a person's list of expenses for a page in"
 INSTRUCTIONS = OPENING + """ {language}.

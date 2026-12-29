@@ -2,10 +2,10 @@
 import re
 import unicodedata
 
-from app.equivalents import ENGLISH, LATIN, LATIN_WORD, RUPEES, SCRIPTS, _odd_signs
+from app.equivalents import LATIN, LATIN_WORD, RUPEES, SCRIPTS, _odd_signs
 from app.habit_private import private
 from app.habit_text import cash, figure
-from app.i18n import strings
+from app.i18n import LATIN_LETTERS, strings
 from app.insight_rules import DAYS, WEEKEND, Insight, recent
 from app.names import find_name
 from app.plain_words import AND_WORDS
@@ -14,16 +14,18 @@ from app.wording import has_words, plain, untagged
 
 MOST_WORDS, MOST_LETTERS = 20, 160
 _MONEY = re.compile("रुप|रूप|টাকা|রুপ|ரூபா|రూపా|રૂપિ|ರೂಪಾ|രൂപ|ਰੁਪ|ଟଙ୍କ")
-_CALENDAR = re.compile(r"\b(?:mon|tues?|wednes|thurs?|fri|satur|sun)days?\b|\bweek-?(?:end|day)s?\b|\b(?:jan|feb)(?:ruary)?\b|"
+_CALENDAR = re.compile(r"\b(?:mon|tues?|wednes|thurs?|fri|satur|sun)days?\b|\bweek-?(?:end|day)s?\b|"
+                       r"\b(?:som|mangal|budh|guru|shukra|shani|ravi|it)[vw]aa?r\b|\b(?:jan|feb)(?:ruary)?\b|"
                        r"\b(?:january|march|april|june|july|august|september|october|november|december|dec|nov|oct|sept?)\b", re.I)
 _BORROWED = re.compile("संडे|सन्डे|मंडे|मन्डे|ट्यूज़डे|ट्यूजडे|वेडनेसडे|थर्सडे|फ्राइडे|फ़्राइडे|सैटरडे|इतवार|वीकेंड|वीकेन्ड|উইকেন্ড|সানডে|சண்டே|வார இறுதி|"
                        "వీకెండ్|సండే|વીકેન્ડ|ವೀಕೆಂಡ್|വീക്കെൻഡ്|ਵੀਕੈਂਡ|ୱିକେଣ୍ଡ")
-_SCOLDING = re.compile(r"\b(?:wast\w*|should|must|lazy|greedy|careless|bad|guilt\w*|unhealthy|junk|addict\w*|shame\w*)\b|"
+_SCOLDING = re.compile(r"\b(?:wast\w*|should|must|lazy|greedy|careless|bad|guilt\w*|unhealthy|junk|addict\w*|shame\w*|"
+                       r"fi[zj]ool\w*|faltu|bekaa?r|barbaa?d\w*|aalsi|laalach\w*|lalach\w*|ghalat|galat)\b|"
                        "फिजूल|फिज़ूल|फ़िज़ूल|बर्बाद|बरबाद|आलसी|लालच|वायफळ|उधळ|অপচয়|বাজে|வீண்|వృథా|దుబారా|વેડફ|ફિજૂલ|ದುಂದು|ವ್ಯರ್ಥ|"
                        "പാഴ|ധൂർത്ത|ਫ਼ਜ਼ੂਲ|ਫਜ਼ੂਲ|ਬਰਬਾਦ|ଅପଚୟ", re.I)
-_HEALTHY = re.compile(r"\b(?:gym|yoga|exercise|workout|meals?|milk|vegetables|sabzi|doodh)\b|जिम|व्यायाम|कसरत|दूध|सब्ज़ी|सब्जी|ஜிம்|జిమ్", re.I)
+_HEALTHY = re.compile(r"\b(?:gym|yoga|exercise|workout|meals?|milk|vegetables|sabzi|doodh|kasrat|vyayam)\b|जिम|व्यायाम|कसरत|दूध|सब्ज़ी|सब्जी|ஜிம்|జిమ్", re.I)
 
-_BOTH = re.compile(plain(r"\bboth\b|दोनों|दोन्ही|দুটোই|দুটোকে|দুটোর|দুটিই|উভয়|இரண்டும்|இரண்டையும்|இரண்டுக்கும்|రెండూ|రెండిం|બંને|બન્ને|"
+_BOTH = re.compile(plain(r"\b(?:both|dono|donon)\b|दोनों|दोन्ही|দুটোই|দুটোকে|দুটোর|দুটিই|উভয়|இரண்டும்|இரண்டையும்|இரண்டுக்கும்|రెండూ|రెండిం|બંને|બન્ને|"
                    "ಎರಡೂ|ಎರಡನ್ನೂ|ಎರಡಕ್ಕೂ|രണ്ടും|രണ്ടിനും|ਦੋਵੇਂ|ਦੋਵਾਂ|ਦੋਨੋਂ|ଦୁଇଟିଯାକ|ଉଭୟ"))
 
 
@@ -40,9 +42,9 @@ def _gaps(insight: Insight, words) -> dict[str, str]:
 
 
 def _begun(text: str, language: str) -> str:
-    """An English sentence that starts with a name typed as "bus" gets its capital. "eBus" keeps its own."""
+    """A sentence in Latin letters that starts with a name typed as "bus" gets its capital. "eBus" keeps its own."""
     first = text.partition(" ")[0]
-    return text[:1].upper() + text[1:] if language == ENGLISH and first.islower() else text
+    return text[:1].upper() + text[1:] if language in LATIN_LETTERS and first.islower() else text
 
 
 def swap_label(fewer: int, name: str, words) -> str:
@@ -87,8 +89,8 @@ def _names_a_day(text: str, insight: Insight, words) -> bool:
 
 def _foreign(text: str, language: str) -> bool:
     letters = [c for c in text if unicodedata.category(c)[0] in "LM" and c not in "\u200c\u200d"]
-    own = re.compile(f"[{LATIN if language == ENGLISH else SCRIPTS[language][1]}]")
-    return not letters or not all(map(own.match, letters)) or language != ENGLISH and bool(LATIN_WORD.search(text))
+    own = re.compile(f"[{LATIN if language in LATIN_LETTERS else SCRIPTS[language][1]}]")
+    return not letters or not all(map(own.match, letters)) or language not in LATIN_LETTERS and bool(LATIN_WORD.search(text))
 
 
 def _less_of_both(text: str, insight: Insight) -> bool:

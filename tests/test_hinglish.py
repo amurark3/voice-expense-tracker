@@ -7,12 +7,15 @@ import pytest
 from app.chat_words import _BOOK, _valid
 from app.equivalents import fitting
 from app.i18n import HINGLISH, LANGUAGES, own_letters, spoken, strings
+from app.insight_text import fault, view
+from app.insights import _messages
 from app.instructions import instructions
 from app.interpret import interpret
 from app.performer import VOICES, Performer
 from app.sarvam import Sarvam
 from app.story import script
 from tests.fakes import FakeSarvam, ask
+from tests.test_insights import BOOK, FINDINGS, TODAY as INSIGHT_DAY, claim, verify
 from tests.test_questions import AUTO, TODAY
 from tests.test_sarvam import Client
 
@@ -60,3 +63,20 @@ def test_no_devanagari_and_one_spelling():
     for text in (*strings(HINGLISH).values(), *told):
         assert not re.search("[\u0900-\u0d7f]", text), text
         assert not re.search(r"\b(nahin|hein|he|kia|mahiney|rupay|rupees|jyada|jyaada|zyaada|yaha|khaata|acha|bro)\b", text, re.I), text
+
+
+@pytest.mark.parametrize("action,why", [
+    ("Uber wale din ghar se khaakar niklein.", None), ("Uber वाले दिन घर से खाकर निकलें।", "letters of another script"),
+    ("Swiggy aur Uber saath mein kam karein.", "less of both"), ("Dono thoda kam karein.", "less of both"),
+    ("Shukravar ko ghar par khayein.", "an unproven day"), ("Friday ko ghar par khayein.", "an unproven day"),
+    ("Swiggy par fizool kharch na karein.", "scolds"), ("Swiggy chhodkar rupaye bachayein.", "an amount of money")])
+def test_the_step_of_an_insight(action, why):
+    assert fault(action, verify(claim(), BOOK, FINDINGS, INSIGHT_DAY), BOOK, INSIGHT_DAY, HINGLISH) == why
+
+
+def test_the_model_writes_insights_in_latin_letters():
+    insight = verify(claim(), BOOK, FINDINGS, INSIGHT_DAY)
+    assert own_letters(HINGLISH) in _messages(BOOK, FINDINGS, INSIGHT_DAY, HINGLISH)[0]["content"]
+    assert "Devanagari" not in _messages(BOOK, FINDINGS, INSIGHT_DAY, "hi-IN")[0]["content"]
+    shown = view(insight, HINGLISH)
+    assert all(shown[part][0].isupper() and shown[part].isascii() for part in ("title", "fact", "action", "swap"))

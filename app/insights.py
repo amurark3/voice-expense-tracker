@@ -10,6 +10,7 @@ from dataclasses import dataclass, replace
 from datetime import timedelta
 
 from app.habit_sums import analyse, estimates
+from app.i18n import HINGLISH, own_letters
 from app.instructions import LANGUAGE_NAMES
 from app.insight_rules import DAYS, KINDS, WEEKEND, Insight, possible, recent, thing, verified
 from app.insight_text import fault, view
@@ -57,12 +58,18 @@ class Found:
     refused: tuple = ()  # with the reasons, for tests and the live script. Never logged: it holds what people wrote.
 
 
+def _named(language: str) -> str:
+    """The language for the model. The letters of Hinglish are not the ones it would expect."""
+    name = LANGUAGE_NAMES[language]
+    return f"{name}, {own_letters(language)}" if language == HINGLISH else name
+
+
 def _messages(entries, findings, today, language) -> list[dict]:
     rows = sorted(filter(thing, recent(entries, today)), key=lambda e: (e.day, e.id))[-MOST_ROWS:]
     facts = {"already_told": [dict(kind=f.kind, item=f.rows[0].item) for f in findings if f.rows],
              "expenses": [dict(id=e.id, day=e.day.strftime("%a %d %b"), item=e.item, rupees=e.amount_paise/100, category=e.category)
                           for e in rows]}
-    return [{"role": "system", "content": INSTRUCTIONS.format(language=LANGUAGE_NAMES[language])},
+    return [{"role": "system", "content": INSTRUCTIONS.format(language=_named(language))},
             {"role": "user", "content": json.dumps(facts, ensure_ascii=False)}]
 
 

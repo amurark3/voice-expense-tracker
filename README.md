@@ -1,6 +1,6 @@
 # Bahi Khata
 
-Bahi Khata finds the spending habit that could save you the most, suggests one small change for a week, and helps you put what you kept towards something you named, such as a trip to Goa. You talk to it in any of 11 languages. There is no login.
+Bahi Khata finds the spending habit that could save you the most, suggests one small change for a week, and helps you put what you kept towards something you named, such as a trip to Goa. You talk to it in any of 12 languages. There is no login.
 
 **[Try it](https://bahi-khata-voice.vercel.app)** · [First demo on YouTube](https://www.youtube.com/watch?v=uYnQXx8Ur-Y) (recorded before habits and goals were added)
 
